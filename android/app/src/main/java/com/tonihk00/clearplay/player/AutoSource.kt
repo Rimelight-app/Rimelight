@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.player
 
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -64,6 +65,13 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
         return when (s) {
             is Session.Active -> {
                 val name = serverName(s.client)
+                // Cold start (Android Auto started the process): the first moments can look offline
+                // (no network for a process started in the background yet, the first ping not back).
+                // Wait a little for the server check rather than show the car the offline library.
+                val age = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+                if (app.library.value !is SubsonicClient && age < COLD_START_MS) {
+                    withTimeoutOrNull((COLD_START_MS - age).coerceAtMost(5_000)) { app.library.first { it is SubsonicClient } }
+                }
                 when (val lib = app.library.value) {
                     is SubsonicClient -> AutoSource.Where.Online(lib, lib, name)
                     null -> AutoSource.Where.Online(s.client, s.client, name)
@@ -96,6 +104,9 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
     override fun serverFailed() = app.connection.recheck()
 
     companion object {
+        /** How long after the process starts an offline look may still be the start-up (see where()). */
+        private const val COLD_START_MS = 10_000L
+
         /** The server as the user named it, else its host (never the whole address with a path). */
         fun serverName(c: SubsonicClient): String =
             c.server.name.ifBlank { runCatching { java.net.URI(c.server.baseUrl).host }.getOrNull() ?: "your server" }

@@ -27,7 +27,8 @@ data class AutoNode(
         /** A browsable row whose children are albums (shown as a grid). */
         AlbumFolder(true, false, Style.Grid),
         Album(true, false, Style.List),
-        Artist(true, false, Style.Grid),
+        /** An artist's albums are a list: a grid hint on every artist row cost room in Artists A–Z. */
+        Artist(true, false, Style.List),
         Playlist(true, false, Style.List),
         Song(false, true, null),
         /** Playable row that isn't a song: Resume, Shuffle library, Shuffle (album). */
@@ -39,7 +40,7 @@ data class AutoNode(
     enum class Style { List, Grid }
 
     /** Monochrome 24 dp icons (res/drawable) for rows without a cover. */
-    enum class Icon { Home, Library, Playlists, Downloads, Shuffle, Resume, Albums, Artists, Favourites, Recent, Alert }
+    enum class Icon { Home, Library, Playlists, Downloads, Shuffle, Resume, Albums, Artists, Favourites, Recent, Alert, Search, Song }
 
     val browsable get() = kind.browsable
     val playable get() = kind.playable
@@ -58,11 +59,6 @@ object AutoTree {
     const val SEARCH_ARTISTS = 10
     const val MAX_TABS = 4
 
-    /**
-     * Largest Albums A–Z / Artists A–Z list sent to the car. Measured with 5 006 albums and 2 004
-     * artists through the fake-Auto app (1.6.2 report): both arrive whole, so there is no cap.
-     */
-    const val LIBRARY_CAP = Int.MAX_VALUE
 
     const val GROUP_PHONE = "On this phone"
     const val GROUP_SONGS = "Songs"
@@ -131,9 +127,9 @@ object AutoTree {
     fun albumList(albums: List<Album>): List<AutoNode> = albums.take(RECENT_ALBUMS).map { albumRow(it) }
 
     /** Every album, A–Z (case and accents ignored), for Auto's A·Z button. */
-    fun albumsAZ(albums: List<Album>): List<AutoNode> = sortedByName(albums) { it.name }.take(LIBRARY_CAP).map { albumRow(it) }
+    fun albumsAZ(albums: List<Album>): List<AutoNode> = sortedByName(albums) { it.name }.map { albumRow(it) }
 
-    fun artistsAZ(artists: List<Artist>): List<AutoNode> = sortedByName(artists) { it.name }.take(LIBRARY_CAP).map(::artistRow)
+    fun artistsAZ(artists: List<Artist>): List<AutoNode> = sortedByName(artists) { it.name }.map(::artistRow)
 
     fun artistAlbums(artist: Artist): List<AutoNode> = artist.album.map { albumRow(it) }
 

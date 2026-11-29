@@ -78,8 +78,7 @@ class AutoTreeTest {
         )
         val groups = AutoTree.search(r).groupingBy { it.group }.eachCount()
         assertEquals(mapOf(AutoTree.GROUP_SONGS to 20, AutoTree.GROUP_ALBUMS to 10, AutoTree.GROUP_ARTISTS to 10), groups)
-        assertEquals("Library A–Z: no cap needed (measured, see report)", Int.MAX_VALUE, AutoTree.LIBRARY_CAP)
-        assertEquals(5006, AutoTree.albumsAZ((1..5006).map { Album("a$it", "Album $it") }).size)
+        assertEquals("the tree keeps every album; AutoBrowser.fit cuts what the car can't take", 5006, AutoTree.albumsAZ((1..5006).map { Album("a$it", "Album $it") }).size)
     }
 
     @Test fun aToZIgnoresCaseAndAccents() {
@@ -122,6 +121,6 @@ class AutoTreeTest {
         val lib = AutoTree.library(Mode.Online, "S")
         assertEquals(AutoNode.Style.Grid, lib.first { it.id == AutoId.LibAlbums }.kind.childStyle)
         assertEquals(AutoNode.Style.List, lib.first { it.id == AutoId.LibArtists }.kind.childStyle)
-        assertEquals("an artist's albums: grid", AutoNode.Style.Grid, AutoTree.artistRow(Artist("a", "A")).kind.childStyle)
+        assertEquals("an artist's albums: list (keeps Artists A–Z rows small)", AutoNode.Style.List, AutoTree.artistRow(Artist("a", "A")).kind.childStyle)
     }
 }

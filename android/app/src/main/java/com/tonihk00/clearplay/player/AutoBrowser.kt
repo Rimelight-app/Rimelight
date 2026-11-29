@@ -47,7 +47,10 @@ class AutoBrowser(
     var session: MediaLibrarySession? = null
 
     /** A list shown in the car, and for song lists the songs it was made from (what a tap plays). */
-    class Loaded(val nodes: List<AutoNode>, val songs: List<Song>? = null)
+    class Loaded(val nodes: List<AutoNode>, val songs: List<Song>? = null) {
+        /** How many the list stands for ("Showing 393 of 10000" when it doesn't fit): its songs, else its rows. */
+        val total: Int get() = songs?.size ?: nodes.size
+    }
 
     private class Entry(val at: Long, val loaded: Loaded)
 
@@ -103,7 +106,7 @@ class AutoBrowser(
             try {
                 val loaded = loaded(id, where, rootLimits[browser.packageName] ?: AutoTree.MAX_TABS)
                     ?: return@future errorFor(where)
-                LibraryResult.ofItemList(ImmutableList.copyOf(loaded.nodes.map { item(it) }), params)
+                LibraryResult.ofItemList(ImmutableList.copyOf(fit(loaded.nodes, loaded.total).map { item(it) }), params)
             } catch (e: ServerProblem) {
                 // Never the sign-in error for this: the account is fine, the server didn't answer.
                 source.serverFailed()
@@ -253,7 +256,7 @@ class AutoBrowser(
                 source.serverFailed()
                 return@future LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "Search failed"))
             }
-        LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { item(it) }), params)
+        LibraryResult.ofItemList(ImmutableList.copyOf(fit(nodes).map { item(it) }), params)
     }
 
     /** Songs (20), Albums (10), Artists (10), as groups. */
@@ -290,25 +293,71 @@ class AutoBrowser(
 
     // ------------------------------------------------------------------ items
 
+    /**
+     * A row as small as it can be: Media3 sends a legacy browser (Android Auto) at most 256 KB per
+     * list and drops the rest, so only what differs from the defaults goes in (list style is the
+     * root's default; grid is set only on rows whose children are albums).
+     */
     fun item(n: AutoNode): MediaItem {
-        val extras = Bundle()
-        n.kind.childStyle?.let { style ->
-            val v = if (style == AutoNode.Style.Grid) MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM else MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
-            extras.putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, v)
-            extras.putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+        var extras: Bundle? = null
+        if (n.kind.childStyle == AutoNode.Style.Grid) {
+            extras = Bundle().apply { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM) }
         }
-        n.group?.let { extras.putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
-        val art = n.coverArt?.let { CoverUris.uri(context.packageName, it, source.client()?.server?.baseUrl) } ?: n.icon?.let(::iconUri)
+        n.group?.let { (extras ?: Bundle().also { b -> extras = b }).putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
         val meta = MediaMetadata.Builder()
             .setTitle(n.title)
-            .setSubtitle(n.subtitle)
             .setIsBrowsable(n.browsable)
             .setIsPlayable(n.playable)
-            .setMediaType(mediaType(n))
-            .setArtworkUri(art)
+            .setArtworkUri(artOf(n))
             .setExtras(extras)
-        if (n.kind == AutoNode.Kind.Song) meta.setArtist(n.subtitle)
+        // A song's second line is its artist (Bluetooth and Auto read it there); other rows a subtitle.
+        if (n.kind == AutoNode.Kind.Song) meta.setArtist(n.subtitle) else meta.setSubtitle(n.subtitle)
+        if (n.kind in FOLDER_KINDS) meta.setMediaType(mediaType(n))
         return MediaItem.Builder().setMediaId(AutoIds.encode(n.id)).setMediaMetadata(meta.build()).build()
+    }
+
+    private fun artOf(n: AutoNode): Uri? =
+        n.coverArt?.let { CoverUris.uri(context.packageName, it, source.client()?.server?.baseUrl) }
+            ?: (n.icon ?: fallbackIcon(n.kind))?.let(::iconUri)
+
+    /** Rows without a cover get the icon of what they are. */
+    private fun fallbackIcon(kind: AutoNode.Kind): AutoNode.Icon? = when (kind) {
+        AutoNode.Kind.Album -> AutoNode.Icon.Albums
+        AutoNode.Kind.Artist -> AutoNode.Icon.Artists
+        AutoNode.Kind.Playlist -> AutoNode.Icon.Playlists
+        AutoNode.Kind.Song -> AutoNode.Icon.Song
+        else -> null
+    }
+
+    /**
+     * Keeps [nodes] under what Media3 hands a legacy browser in one list (256 KB of parcel; it cuts
+     * the rest silently). A list that doesn't fit ends where it fits, with a row saying how many are
+     * shown. The size is estimated from the strings each row carries.
+     */
+    fun fit(nodes: List<AutoNode>, total: Int = nodes.size, budget: Int = LIST_BUDGET_BYTES): List<AutoNode> {
+        var used = 0
+        val note = 2_000 // room for the closing row
+        for ((i, n) in nodes.withIndex()) {
+            used += estimate(n)
+            if (used > budget - note) {
+                val kept = nodes.subList(0, i)
+                // Song lists count songs (not the Shuffle row); a tap on one still plays the whole list.
+                val shown = if (nodes.any { it.kind == AutoNode.Kind.Song }) kept.count { it.kind == AutoNode.Kind.Song } else kept.size
+                val hint = if (shown < kept.size || nodes.first().kind == AutoNode.Kind.Song) "A song plays the whole list from there" else "Search finds the rest"
+                return kept + AutoNode(AutoId.Message, "Showing $shown of $total", hint, AutoNode.Kind.Message, icon = AutoNode.Icon.Search)
+            }
+        }
+        return nodes
+    }
+
+    /** Parcel bytes of one row as a legacy MediaBrowserCompat.MediaItem (strings are UTF-16, plus fixed overhead). */
+    fun estimate(n: AutoNode): Int {
+        fun str(s: String?) = if (s == null) 4 else 4 + ((s.length + 1) * 2 + 3) / 4 * 4
+        val art = artOf(n)?.toString()
+        var bytes = ROW_OVERHEAD_BYTES + str(AutoIds.encode(n.id)) + str(n.title) + str(n.subtitle) + str(art)
+        if (n.kind.childStyle == AutoNode.Style.Grid) bytes += BUNDLE_KEY_BYTES
+        if (n.group != null) bytes += BUNDLE_KEY_BYTES + str(n.group)
+        return bytes
     }
 
     private fun mediaType(n: AutoNode): Int = when (n.kind) {
@@ -321,6 +370,8 @@ class AutoBrowser(
         AutoNode.Kind.Tab -> if (n.id == AutoId.Tab(AutoId.TabKind.Playlists)) MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS else MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
         AutoNode.Kind.Action, AutoNode.Kind.Message -> MediaMetadata.MEDIA_TYPE_MIXED
     }
+
+    private val FOLDER_KINDS = setOf(AutoNode.Kind.Tab, AutoNode.Kind.ListFolder, AutoNode.Kind.AlbumFolder)
 
     @DrawableRes
     private fun iconRes(icon: AutoNode.Icon): Int = when (icon) {
@@ -335,6 +386,8 @@ class AutoBrowser(
         AutoNode.Icon.Favourites -> R.drawable.ic_heart
         AutoNode.Icon.Recent -> R.drawable.ic_refresh_cw
         AutoNode.Icon.Alert -> R.drawable.ic_circle_alert
+        AutoNode.Icon.Search -> R.drawable.ic_search
+        AutoNode.Icon.Song -> R.drawable.ic_music
     }
 
     /** android.resource://<package>/drawable/<name> (names read at run time, so resource shrinking can't break them). */
@@ -350,5 +403,16 @@ class AutoBrowser(
         const val CACHE_MS = 5 * 60_000L
         const val CALL_TIMEOUT_MS = 8_000L
         private const val ALBUM_PAGE = 500
+
+        /** Media3's limit for one list to a legacy browser is 256 KB (MediaUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES); a little margin. */
+        const val LIST_BUDGET_BYTES = 248 * 1024
+
+        /**
+         * Class names, flags and the description's fixed fields of one row. Measured on the emulator
+         * (1.6.2): Media3 let 486 compact album rows and 521 artist rows through, ≈ 220–240 bytes
+         * besides the strings; rounded up.
+         */
+        const val ROW_OVERHEAD_BYTES = 250
+        private const val BUNDLE_KEY_BYTES = 180
     }
 }

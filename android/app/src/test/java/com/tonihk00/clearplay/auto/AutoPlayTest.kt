@@ -188,4 +188,24 @@ class AutoPlayTest {
         val failed = runCatching { play.set(listOf(MediaItem.Builder().setMediaId("no-such-song").build()), 0, 0) }
         assertTrue(failed.exceptionOrNull() is AutoPlay.NothingToPlay)
     }
+
+    @Test fun longListsEndWhereTheyFitWithARowSayingSo() {
+        val albums = com.tonihk00.clearplay.player.AutoTree.albumsAZ((1..5006).map { com.tonihk00.clearplay.data.api.Album("al-${"%05d".format(it)}_abcdef01", "Album number $it", "Some Artist $it", coverArt = "al-${"%05d".format(it)}_abcdef01") })
+        val fitted = browser.fit(albums)
+        val last = fitted.last()
+        assertEquals(com.tonihk00.clearplay.player.AutoId.Message, last.id)
+        assertEquals("Showing ${fitted.size - 1} of 5006", last.title)
+        assertTrue("first ones kept, in order", fitted.dropLast(1) == albums.take(fitted.size - 1))
+        assertTrue("within Media3's 256 KB", fitted.sumOf { browser.estimate(it) } <= AutoBrowser.LIST_BUDGET_BYTES)
+        val few = albums.take(50)
+        assertEquals("short lists untouched", few, browser.fit(few))
+        // Long names take more room: fewer rows fit.
+        val long = albums.map { it.copy(title = "x".repeat(300)) }
+        assertTrue(browser.fit(long).size < fitted.size)
+        // A playlist cut by size counts its songs against the whole playlist.
+        val big = com.tonihk00.clearplay.data.api.Playlist("3meo5hiCLW7EL08pl3PLOz", "Big", 10_000, entry = (1..10_000).map { com.tonihk00.clearplay.data.api.Song("3meo5hiCLW7EL08pl3P%03d".format(it % 1000), "A song with a title of ordinary length $it", "Some Artist $it", coverArt = "al-77B8HqR8SxFFCcGDrgyb66_ea773280654d%04d".format(it)) })
+        val rows = browser.fit(com.tonihk00.clearplay.player.AutoTree.playlistSongs(big), 10_000)
+        assertEquals("Showing ${rows.size - 1} of 10000", rows.last().title)
+        assertEquals("A song plays the whole list from there", rows.last().subtitle)
+    }
 }
