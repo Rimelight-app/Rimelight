@@ -106,4 +106,13 @@ class CoverUrisTest {
         assertEquals("the one just written stays even if oldest", listOf("1.jpg", "4.jpg", "5.jpg"), dir.list()!!.sorted())
         assertEquals("file names are hashes", 64, CoverProvider.sha256("300|al-1").length)
     }
+
+    @Test fun systemMediaControlsAndNotificationListenersMayRead() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        assertFalse(CoverProvider.trustedForMediaControl(ctx, "com.example.wear"))
+        android.provider.Settings.Secure.putString(ctx.contentResolver, "enabled_notification_listeners", "com.example.wear/.Listener:com.other/.L")
+        assertTrue("an app with notification access (Wear, Bluetooth companions)", CoverProvider.trustedForMediaControl(ctx, "com.example.wear"))
+        assertFalse(CoverProvider.trustedForMediaControl(ctx, "com.example.wearx"))
+        assertFalse(CoverProvider.trustedForMediaControl(ctx, null))
+    }
 }

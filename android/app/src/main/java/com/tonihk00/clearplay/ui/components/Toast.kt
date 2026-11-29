@@ -49,8 +49,12 @@ class ToastState {
 /** Small glass confirmation that rises above the player bar and fades after ~1.8 s. */
 @Composable
 fun ToastHost(state: ToastState, haze: dev.chrisbanes.haze.HazeState?, modifier: Modifier = Modifier) {
+    // Debug builds note each toast as it shows: UI tests sample the screen every ~2.5 s on the
+    // emulator, slower than a toast stays up (tools/audit/fault_cases.py reads these lines).
+    val debuggable = androidx.compose.ui.platform.LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
     LaunchedEffect(state.serial) {
         if (state.visible) {
+            if (debuggable) state.message?.let { android.util.Log.d("RimelightToast", it) }
             delay(1800)
             state.hide()
         }

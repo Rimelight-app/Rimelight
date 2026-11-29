@@ -73,15 +73,22 @@ def wait_state(pred, timeout):
 
 
 def watch_messages(seconds):
-    """Texts that look like playback messages, seen in the UI over [seconds]."""
+    """Texts that look like playback messages, shown in the UI over [seconds]: seen on screen, or
+    logged by a debug build as its toast showed (tag RimelightToast; a UI dump takes ~2.2 s on the
+    emulator and a toast stays up 1.8 s, so sampling the screen alone missed single messages)."""
     seen = []
+    since = ui.shell("date +%m-%d\\ %H:%M:%S.000", check=False).strip()
+    def note(t):
+        if (t.startswith("Couldn't") or "in a row" in t or "Playback stopped" in t or "can't be reached" in t.lower()) and t not in seen:
+            seen.append(t)
     end = time.time() + seconds
     while time.time() < end:
         for t in ui.texts():
-            if t.startswith("Couldn't") or "in a row" in t or "Playback stopped" in t or "can't be reached" in t.lower():
-                if t not in seen:
-                    seen.append(t)
+            note(t)
         time.sleep(0.3)
+    for line in ui.adb("shell", f"logcat -d -s RimelightToast:D -T '{since}'", check=False).splitlines():
+        if "RimelightToast" in line:
+            note(line.split("RimelightToast", 1)[1].split(":", 1)[-1].strip())
     return seen
 
 

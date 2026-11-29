@@ -50,7 +50,7 @@ class CoverProvider : ContentProvider() {
         val app = ctx.applicationContext as? ClearPlayApp ?: throw FileNotFoundException("Not ready")
         val caller = callingPackage
         val debuggable = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (!mayRead(caller, Binder.getCallingUid() == Process.myUid(), debuggable)) {
+        if (!mayRead(caller, Binder.getCallingUid() == Process.myUid(), debuggable) && !trustedForMediaControl(ctx, caller)) {
             if (debuggable) Log.d(AutoAccess.TAG, "cover refused for $caller")
             throw SecurityException("Rimelight covers are for Android Auto and the system's media controls")
         }
@@ -98,6 +98,21 @@ class CoverProvider : ContentProvider() {
                     caller in connected ||
                     (debuggable && caller == AutoAccess.TEST_APP_PACKAGE)
                 )
+
+        /**
+         * Android's own test for who may control media sessions (Media3 calls such a controller
+         * trusted): the system, holders of MEDIA_CONTENT_CONTROL (System UI's media controls), and
+         * enabled notification listeners. System UI talks to the platform session directly, so it
+         * never shows up among the connected controllers above.
+         */
+        fun trustedForMediaControl(ctx: android.content.Context, caller: String?): Boolean {
+            val uid = Binder.getCallingUid()
+            if (uid == Process.SYSTEM_UID) return true
+            if (ctx.checkCallingPermission("android.permission.MEDIA_CONTENT_CONTROL") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true
+            caller ?: return false
+            val listeners = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners").orEmpty()
+            return listeners.split(':').any { android.content.ComponentName.unflattenFromString(it)?.packageName == caller }
+        }
 
         /** Servers that downloads came from (their covers may be served while signed out or offline). */
         fun knownDownloadBases(app: ClearPlayApp): Set<String> {
