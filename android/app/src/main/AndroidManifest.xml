@@ -64,6 +64,13 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- Covers for Android Auto (content:// only): read-only, and PlaybackService's CoverProvider
+             checks who asks (Android Auto, the system's media controls, this app). -->
+        <provider
+            android:name=".player.CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true"
+            android:grantUriPermissions="false" />
         <service
             android:name=".player.CpDownloadService"
             android:exported="false"

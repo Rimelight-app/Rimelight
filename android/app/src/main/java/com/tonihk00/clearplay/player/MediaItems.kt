@@ -1,6 +1,5 @@
 package com.tonihk00.clearplay.player
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -44,13 +43,17 @@ fun Song.toMetadata(client: SubsonicClient?): MediaMetadata =
         .setDiscNumber(discNumber)
         .setRecordingYear(year)
         .setDurationMs(duration * 1000L)
-        // Artwork is loaded by CoverBitmapLoader from the song in the extras (works offline).
-        .setArtworkUri(coverArt?.let { Uri.parse("clearplay-cover://$it") })
+        // content:// (CoverProvider) so Android Auto can show it too; in the app, CoverBitmapLoader
+        // loads it through the cover cache (works offline). The app's own screens use coverArt.
+        .setArtworkUri(coverArt?.let { CoverUris.uri(ownPackage(), it, client?.server?.baseUrl) })
         .setIsPlayable(true)
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .setExtras(Bundle().apply { putString(EXTRA_SONG, SubsonicClient.json.encodeToString(Song.serializer(), this@toMetadata)) })
         .build()
+
+/** This app's package (the cover provider's authority); the release id when the app isn't up (plain JVM tests). */
+internal fun ownPackage(): String = runCatching { com.tonihk00.clearplay.ClearPlayApp.instance.packageName }.getOrDefault("com.tonihk00.clearplay")
 
 /** The Song a queue item was built from (falls back to its plain metadata). */
 fun MediaItem.toSong(): Song {

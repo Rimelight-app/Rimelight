@@ -32,10 +32,17 @@ class CoverBitmapLoader(private val context: Context, private val scope: Corouti
             ?: Futures.immediateFailedFuture(IllegalArgumentException("Not an image"))
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
-        val art = if (uri.scheme == "clearplay-cover") uri.toString().removePrefix("clearplay-cover://") else null
+        val app = ClearPlayApp.instance
+        // content://<this app>.covers/… (queue items since 1.6.2, CoverUris) or the older clearplay-cover://<coverArt>.
+        val (art, size) = when (uri.scheme) {
+            "clearplay-cover" -> uri.toString().removePrefix("clearplay-cover://") to 300
+            "content" -> CoverUris.parse(uri, context.packageName, app.client?.server?.baseUrl, CoverProvider.knownDownloadBases(app))
+                ?.let { it.coverArt to it.bucket } ?: (null to 300)
+            else -> null to 300
+        }
         val future = SettableFuture.create<Bitmap>()
         scope.launch {
-            val req = art?.let { coverRequest(context, ClearPlayApp.instance.client, it, 300) }
+            val req = art?.let { coverRequest(context, app.client, it, size) }
                 ?.newBuilder()?.allowHardware(false)?.build()
             val result = req?.let { SingletonImageLoader.get(context).execute(it) as? SuccessResult }
             result?.let { future.set(it.image.toBitmap()) } ?: future.setException(IllegalStateException("No cover"))
