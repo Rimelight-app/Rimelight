@@ -200,9 +200,12 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                     val s = kotlinx.coroutines.withTimeoutOrNull(30_000) {
                         androidx.profileinstaller.ProfileVerifier.getCompilationStatusAsync().await()
                     } ?: return@runCatching
+                    // ProfileVerifier.CompilationStatus.RESULT_CODE_*: 0 no profile installed, 1 compiled
+                    // with the profile, 2 installed and waiting for ART to compile it, 3 compiled with an
+                    // older profile, 65536 and up errors (327680: no profile in the APK).
                     android.util.Log.i(
-                        "ProfileVerifier",
-                        "status=${s.profileInstallResultCode} compiledWithProfile=${s.isCompiledWithProfile} pendingCompilation=${s.hasProfileEnqueuedForCompilation()}",
+                        "RimelightStartup",
+                        "ProfileVerifier status=${s.profileInstallResultCode} compiledWithProfile=${s.isCompiledWithProfile} pendingCompilation=${s.hasProfileEnqueuedForCompilation()}",
                     )
                 }
             }
