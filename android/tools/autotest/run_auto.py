@@ -7,7 +7,7 @@ Checks: full, denied, library, covers, recent, offline, signedout, coldstart, er
 Env: APP (Rimelight package, default com.tonihk00.clearplay.debug), PROXY (fault proxy on the
 host, default http://127.0.0.1:4534). Always targets ANDROID_SERIAL: never a phone by accident.
 """
-import json, os, subprocess, sys, time, urllib.request
+import json, os, shlex, subprocess, sys, time, urllib.request
 
 SERIAL = os.environ.get("ANDROID_SERIAL") or sys.exit("Set ANDROID_SERIAL to the emulator (e.g. emulator-5554).")
 ADB = os.path.expanduser("~/android-sdk/platform-tools/adb")
@@ -33,7 +33,7 @@ def scenario(name, pkg=ALLOWED, timeout=420, **extras):
     cmd = ["shell", "am", "start", "-n", f"{pkg}/com.tonihk00.clearplay.autotest.AutoTestActivity",
            "--es", "scenario", name, "--es", "target", APP]
     for k, v in extras.items():
-        cmd += ["--es", k, str(v)]
+        cmd += ["--es", k, shlex.quote(str(v))]  # adb shell joins and re-splits at spaces
     adb(*cmd)
     end = time.time() + timeout
     lines = []

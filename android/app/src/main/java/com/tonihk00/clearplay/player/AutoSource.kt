@@ -13,6 +13,7 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -98,8 +99,11 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
 
     override fun items(songs: List<Song>): List<MediaItem> = queueItems(songs, app.client, app)
 
+    /** Online the library is the same client whatever is downloaded, so downloads and phone music count on their own. */
     override val changes: Flow<Unit> =
-        combine(app.session, app.library) { s, lib -> s to lib }.drop(1).map { }
+        combine(app.session, app.library, app.downloads.songs, app.phone.songs, app.settings.state.map { it.phoneMusic }) { s, lib, dl, ph, on ->
+            listOf(s, lib, dl, ph, on)
+        }.distinctUntilChanged().drop(1).map { }
 
     override fun serverFailed() = app.connection.recheck()
 

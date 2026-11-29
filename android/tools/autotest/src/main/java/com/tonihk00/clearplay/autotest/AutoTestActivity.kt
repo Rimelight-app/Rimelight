@@ -365,7 +365,8 @@ class Script(private val ctx: Context, private val args: Bundle) {
         connect() ?: return
         synchronized(states) { states.clear(); errors.clear() }
         controller?.transportControls?.playFromMediaId(args.getString("id"), null)
-        waitFor(40_000) { synchronized(states) { errors.isNotEmpty() } }
+        // The player's own error first ("Source error"), then Rimelight retries once and skips with its message.
+        waitFor(40_000) { synchronized(states) { errors.any { it.startsWith("Couldn't") } } }
         Thread.sleep(2_000)
         log("play-error", "errors" to JSONArray(synchronized(states) { errors.toList() }), "now" to nowPlaying())
     }

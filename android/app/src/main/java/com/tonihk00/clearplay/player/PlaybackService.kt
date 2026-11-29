@@ -268,13 +268,21 @@ class PlaybackService : MediaLibraryService() {
      * there once.
      */
     private fun tellCars(message: String) {
-        val s = session ?: return
-        var legacySent = false
-        for (c in AutoAccess.carControllers()) {
-            val legacy = c.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
-            if (legacy && legacySent) continue
-            legacySent = legacySent || legacy
-            s.sendError(c, androidx.media3.session.SessionError(androidx.media3.session.SessionError.ERROR_UNKNOWN, message))
+        if (AutoAccess.carControllers().isEmpty()) return
+        scope.launch {
+            // While the player itself is in error, the platform session shows the player's message
+            // ("Source error") and not this one: wait until it has moved on (retry or next song).
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                while (session?.player?.playerError != null) kotlinx.coroutines.delay(50)
+            }
+            val s = session ?: return@launch
+            var legacySent = false
+            for (c in AutoAccess.carControllers()) {
+                val legacy = c.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+                if (legacy && legacySent) continue
+                legacySent = legacySent || legacy
+                s.sendError(c, androidx.media3.session.SessionError(androidx.media3.session.SessionError.ERROR_UNKNOWN, message))
+            }
         }
     }
 
