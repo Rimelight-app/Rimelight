@@ -2,6 +2,24 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.2] - unreleased
+
+### Added
+- **Android Auto:** browse Home, Library (albums and artists, A–Z), Playlists and Downloads in the car, and search. Tapping a song plays its album or playlist from there; a song from search plays its album from that song. Resume and Shuffle library work in the car too. Because Rimelight isn't on Google Play, turn on Unknown sources in Android Auto's developer settings first (see the README).
+
+### Changed
+- Only Android Auto, the system and apps you've given notification access can browse your library through Rimelight's media session; other apps can still see what's playing, as before.
+
+### Fixed
+- With **Live glass blur off**, the page no longer shows through the player bar and the tab bar (its text ran over the artist's name).
+- **The song menu over the full player** no longer shows the white Play button through its glass as a bright spot.
+- **Search** lists the artists that match best first (the exact name, then names that start with what you typed), those with the most albums first; artists with no albums and no songs come last. Searching "don" now shows Don Toliver before Don C.
+- **Back from the lyrics** goes back to the player; Back again closes it (it used to close the player at once).
+- Apps that start a song by its id now play phone music and downloads correctly and use your bitrate setting.
+
+### Known limits
+- **Long lists in the car stop where Android Auto stops taking them** (about 400–500 rows per list: Albums A–Z, Artists A–Z, a big playlist); the last row says how many are shown, and search finds the rest. Tapping any song still plays the whole album or playlist.
+
 ## [1.6.1] - 2026-11-27
 
 ### Changed

@@ -6,7 +6,7 @@ It was called ClearPlay for Android up to 1.6.0 (same app, same application ID; 
 Kotlin, Jetpack Compose, Media3 (ExoPlayer + MediaLibraryService), Coil, Haze, Ktor.
 Same design tokens as the desktop `.glass` theme (`src/themes.css`).
 
-Status: **1.6.1** — see `CHANGELOG.md`.
+Status: **1.6.1**, 1.6.2 in progress — see `CHANGELOG.md`.
 
 ## Install and update with F-Droid
 
@@ -27,6 +27,22 @@ C8DCE8F319249C51F8FD1C7421BF96A90F90D8B073364CB33B4CA9317D26A661
 
 The repository is rebuilt by the `fdroid-repo` job in `.github/workflows/android.yml` on every `android-v*`
 release (`android/tools/fdroid/publish.sh`). The listing text comes from `android/fastlane/metadata/`.
+
+## Android Auto
+
+Rimelight shows up in Android Auto as a media app (1.6.2): Home, Library, Playlists and Downloads in
+the car, search, Resume and Shuffle library.
+
+- Needs Google Play services on the phone (Android Auto itself depends on it).
+- Rimelight isn't on Google Play, so Android Auto lists it only with **Unknown sources** on: in the
+  Android Auto app, open **Version** and tap it 10 times to unlock developer settings, then
+  **⋮ → Developer settings → Unknown sources** on. Disconnect and reconnect the car (or restart the
+  head unit).
+- Downloads (and music on the phone, if Settings allows it) work in the car without a connection.
+
+For developers: the debug build (`./gradlew :app:assembleDebug`) logs what Android Auto asks under
+the tag `RimelightAuto`; `tools/autotest/` is a fake Android Auto for emulator tests (its README
+has the build and run commands).
 
 ## Build
 
@@ -97,7 +113,7 @@ losing it means the next APK can't update the installed app). Repository secrets
    genres), search, background playback with notification / lock screen / Bluetooth,
    queue (play next, add to end, clear keeping the playing song, shuffle library), likes,
    1–5 ratings, scrobbling, fullscreen player with synced lyrics.
-2. Offline downloads, queue hand-off with the desktop, Android Auto, ReplayGain, EQ,
+2. Offline downloads, queue hand-off with the desktop, Android Auto (1.6.2), ReplayGain, EQ,
    sleep timer, bitrate cap.
 3. AutoDJ, stats, widget, several servers.
 
