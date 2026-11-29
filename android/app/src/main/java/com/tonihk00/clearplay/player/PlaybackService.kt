@@ -230,6 +230,7 @@ class PlaybackService : MediaLibraryService() {
             app.queueFiller.detach(p)
         }
         app.servicePlayer = null
+        AutoAccess.clear()
         bitPerfect?.clear()
         scrobbler.release()
         scope.cancel()
@@ -241,7 +242,24 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    /** Debug build (the test hooks and RimelightAuto logs are on). */
+    private val debuggable by lazy { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+        /** Who gets what: [AutoAccess] (full access for this app, the system, Android Auto; Media3's untrusted defaults, without browsing, for the rest). */
+        override fun onConnectAsync(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            val rule = AutoAccess.ruleFor(session, controller, packageName, debuggable)
+            AutoAccess.connected(controller, rule, debuggable)
+            return Futures.immediateFuture(AutoAccess.result(session, controller, rule))
+        }
+
+        override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            AutoAccess.disconnected(controller)
+        }
+
         /** Restores the stream URL that Media3 strips between controller and session. */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
