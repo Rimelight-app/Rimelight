@@ -382,6 +382,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // While the fullscreen player covers them, the page and dock are hidden from TalkBack;
             // while a sheet shows, everything under it is (it is a dialog).
             val sheetShowing = sheetHost.showing
+            sheetHost.overFullPlayer = fullOpen && current != null
             val hidden = if (fullOpen || sheetShowing) Modifier.clearAndSetSemantics {} else Modifier
             // While the player fully covers the app, don't draw the page or the blurred bars at
             // all (they redrew on every progress tick behind an opaque screen). They come back
@@ -643,7 +644,7 @@ private fun DockContent(
     Column(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
         MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
         Row(
-            Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             Tab.entries.forEach { t -> TabItem(t, t == selected) { onTab(t) } }

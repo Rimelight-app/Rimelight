@@ -60,7 +60,8 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
         (cache.map[key(q)] as SearchResult?)?.let { result = it; failed = false; return@LaunchedEffect }
         delay(220)
         try {
-            val found = client.search(q)
+            // More artists than are shown, ranked here (the server sorts them by name only).
+            val found = com.tonihk00.clearplay.data.api.SearchRanking.ranked(q, client.search(q, artists = 40), 12)
             result = found
             failed = false
             cache.map[key(q)] = found

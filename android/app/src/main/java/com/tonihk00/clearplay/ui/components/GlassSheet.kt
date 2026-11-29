@@ -71,6 +71,9 @@ class SheetHost {
     /** Live blur source, or null (blur off): the sheet then uses liveGlass's solid fallback. */
     var haze by mutableStateOf<HazeState?>(null)
 
+    /** The full player is open under the sheet (AppRoot): the sheet's glass blurs only what is under the player. */
+    var overFullPlayer by mutableStateOf(false)
+
     /** A sheet is showing: everything under it is hidden from TalkBack (AppRoot). */
     val showing: Boolean get() = content != null
 
@@ -111,7 +114,7 @@ const val SheetDim = 0.6f
 fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val host = LocalSheetHost.current
     if (host == null) {
-        GlassSheetLayout(null, paneTitle, onDismiss, content)
+        GlassSheetLayout(null, paneTitle, onDismiss, content = content)
         return
     }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -119,14 +122,14 @@ fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, content: @Composable Co
     val title by rememberUpdatedState(paneTitle)
     val key = remember { Any() }
     DisposableEffect(host, key) {
-        host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }) { body() } }
+        host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer) { body() } }
         onDispose { host.hide(key) }
     }
 }
 
 /** The sheet itself, drawn where it is called. [haze] null: solid dark glass. */
 @Composable
-fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit, overFullPlayer: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val reduce = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
     // 1 = hidden below the screen edge, 0 = fully up.
@@ -209,7 +212,7 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
                 )
                 // The page behind is dimmed like the scrim and more: text over a white cover
                 // stays readable (white 7:1, the faint line 3:1 over pure white).
-                .liveGlass(haze, SheetShape, dim = SheetDim)
+                .liveGlass(haze, SheetShape, dim = SheetDim, belowFullPlayer = overFullPlayer)
                 // Focus moves into the sheet (keyboard, D-pad, TalkBack). A focused node gets the
                 // Back key before the back dispatcher (Compose would only clear the focus), so the
                 // sheet takes it itself; the back gesture goes through BackHandler below.

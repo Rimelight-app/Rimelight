@@ -126,6 +126,9 @@ fun FullPlayer(
             throw e
         }
     }
+    // Back (key and gesture) from lyrics returns to the player; Back again closes it. Registered
+    // after the player's own handler, so it is asked first while lyrics show.
+    androidx.activity.compose.BackHandler(enabled = panel == Panel.Lyrics) { panel = Panel.None }
 
     Box(
         modifier.fillMaxSize()

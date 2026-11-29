@@ -52,7 +52,7 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     Box(
         modifier
             .fillMaxWidth()
-            .liveGlass(haze, MiniShape)
+            .liveGlass(haze, MiniShape, opaque = true)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onOpen),
     ) {
         Column {

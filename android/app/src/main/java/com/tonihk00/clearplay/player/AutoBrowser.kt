@@ -261,8 +261,8 @@ class AutoBrowser(
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val lib = libraryOf(source.where()) ?: return emptyList()
-        val r = call { lib.search(q, AutoTree.SEARCH_SONGS, AutoTree.SEARCH_ALBUMS, AutoTree.SEARCH_ARTISTS) }
-        return AutoTree.search(r)
+        val r = call { lib.search(q, AutoTree.SEARCH_SONGS, AutoTree.SEARCH_ALBUMS, 40) }
+        return AutoTree.search(com.tonihk00.clearplay.data.api.SearchRanking.ranked(q, r, AutoTree.SEARCH_ARTISTS))
     }
 
     /** The library a request is answered from: the server online, downloads (and phone music) otherwise. */

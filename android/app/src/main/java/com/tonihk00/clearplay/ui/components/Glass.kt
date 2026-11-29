@@ -213,18 +213,32 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), modifier, style = MaterialTheme.typography.labelSmall, color = Cp.TextFaint)
 }
 
+/** Haze sources under the full player (AppRoot: page 0, dock 1, full player 2). */
+private val BelowFullPlayer = dev.chrisbanes.haze.HazeSourceSelection.Behind.where { it.zIndex < 2f }
+
 /**
  * Live frosted glass (Haze) over whatever scrolls behind: the mini player and the tab bar.
  * With [haze] null (blur turned off in Settings, or in tests) it is a solid dark glass.
  * [dim]: extra black under the tint (the sheets: text must stay readable over a white cover,
  * and with blur off nothing sharp may show through under it); 0 for the bars.
+ * [opaque]: with blur off, the glass sits on the app's base colour (what the blur draws on), so
+ * nothing behind reads through (the dock: page text showed through the mini player).
+ * [belowFullPlayer]: blur only what lies under the full player, never the player itself (a sheet
+ * over it: its white Play button showed through as a bright blob), as the mini player's glass does.
  */
-fun Modifier.liveGlass(haze: dev.chrisbanes.haze.HazeState?, shape: Shape, dim: Float = 0f): Modifier =
+fun Modifier.liveGlass(
+    haze: dev.chrisbanes.haze.HazeState?,
+    shape: Shape,
+    dim: Float = 0f,
+    opaque: Boolean = false,
+    belowFullPlayer: Boolean = false,
+): Modifier =
     this.clip(shape)
+        .then(if (haze == null && opaque) Modifier.background(Cp.Base) else Modifier)
         .then(
             if (haze != null) {
                 Modifier.hazeBlur(
-                    dev.chrisbanes.haze.HazeInput.Sources(haze),
+                    if (belowFullPlayer) dev.chrisbanes.haze.HazeInput.Sources(haze, selection = BelowFullPlayer) else dev.chrisbanes.haze.HazeInput.Sources(haze),
                     dev.chrisbanes.haze.blur.HazeBlurStyle {
                         blurRadius(28.dp)
                         backgroundColor(Cp.Base)
