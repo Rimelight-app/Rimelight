@@ -310,8 +310,33 @@ class PlaybackService : MediaLibraryService() {
             if (mediaItems.isNotEmpty() && mediaItems.all { it.requestMetadata.mediaUri != null }) {
                 return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             }
-            return scope.future { autoPlay.set(mediaItems, startIndex, startPositionMs) }
+            return scope.future {
+                try {
+                    autoPlay.set(mediaItems, startIndex, startPositionMs)
+                } catch (e: AutoPlay.NothingToPlay) {
+                    // Legacy controllers (Android Auto) only hear about it this way: the car shows the message.
+                    mediaSession.sendError(controller, androidx.media3.session.SessionError(androidx.media3.session.SessionError.ERROR_BAD_VALUE, e.message ?: "Couldn't play this"))
+                    throw e
+                }
+            }
         }
+
+        /** Car search: the server (downloads and phone music offline); results are announced when ready. */
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = auto.search(browser, query, params)
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = auto.searchResult(query, params)
 
         /**
          * Playback resumption (media button or the system's resume card after the app was killed

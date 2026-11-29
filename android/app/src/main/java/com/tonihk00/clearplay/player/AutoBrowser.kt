@@ -218,6 +218,46 @@ class AutoBrowser(
         return runCatching { dl.album(id) }.getOrNull() ?: runCatching { phone.album(id) }.getOrNull()
     }
 
+    // ------------------------------------------------------------------ search
+
+    private class Found(val at: Long, val nodes: List<AutoNode>)
+
+    private val searches = ConcurrentHashMap<String, Found>()
+
+    /**
+     * onSearch: searches now (the server, or downloads and phone music offline) and tells the
+     * browser when the results are ready (notifySearchResultChanged); onGetSearchResult reads them.
+     */
+    fun search(browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+        scope.launch {
+            val nodes = runCatching { searchNodes(query) }.getOrDefault(emptyList())
+            searches[query] = Found(clock(), nodes)
+            session?.notifySearchResultChanged(browser, query, nodes.size, params)
+        }
+        return com.google.common.util.concurrent.Futures.immediateFuture(LibraryResult.ofVoid(params))
+    }
+
+    fun searchResult(query: String, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+        val nodes = searches[query]?.takeIf { clock() - it.at < CACHE_MS }?.nodes
+            ?: try { searchNodes(query) } catch (e: ServerProblem) {
+                source.serverFailed()
+                return@future LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "Search failed"))
+            }
+        LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { item(it) }), params)
+    }
+
+    /** Songs (20), Albums (10), Artists (10), as groups. */
+    suspend fun searchNodes(query: String): List<AutoNode> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val lib = libraryOf(source.where()) ?: return emptyList()
+        val r = call { lib.search(q, AutoTree.SEARCH_SONGS, AutoTree.SEARCH_ALBUMS, AutoTree.SEARCH_ARTISTS) }
+        return AutoTree.search(r)
+    }
+
+    /** The library a request is answered from: the server online, downloads (and phone music) otherwise. */
+    suspend fun library(): MusicLibrary? = libraryOf(source.where())
+
     // ------------------------------------------------------------------ changes
 
     /** The playing song changed: the Resume row names it (refreshed in the car once per song). */
@@ -232,6 +272,7 @@ class AutoBrowser(
     /** The account or the library changed: everything is loaded again. */
     fun invalidate() {
         cache.clear()
+        searches.clear()
         val s = session ?: return
         s.notifyChildrenChanged(AutoIds.encode(AutoId.Root), AutoTree.MAX_TABS, null)
         for (t in AutoId.TabKind.entries) s.notifyChildrenChanged(AutoIds.encode(AutoId.Tab(t)), 5, null)

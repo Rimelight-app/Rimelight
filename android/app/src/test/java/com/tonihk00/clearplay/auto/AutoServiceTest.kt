@@ -135,4 +135,15 @@ class AutoServiceTest {
         assertEquals(LibraryResult.RESULT_SUCCESS, children("recent").resultCode)
         assertEquals("no network", 0, requests)
     }
+
+    @Test fun searchReturnsGroups() {
+        assertEquals(LibraryResult.RESULT_SUCCESS, await(browser.search("glass", null)).resultCode)
+        val found = await(browser.getSearchResult("glass", 0, 100, null)).value!!
+        val groups = found.map { it.mediaMetadata.extras!!.getString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE) }
+        assertEquals(listOf("Songs", "Albums", "Artists"), groups.distinct())
+        assertEquals(9, groups.count { it == "Songs" })
+        assertTrue(found.first().mediaId.startsWith("song/search-album/al1/"))
+        assertEquals("album/al4", found.first { it.mediaMetadata.title.toString() == "Static Bloom" }.mediaId)
+        assertEquals("artist/ar-1", found.last().mediaId)
+    }
 }

@@ -87,7 +87,7 @@ class AutoPlay(
     private suspend fun songsOf(id: AutoId, where: AutoSource.Where): List<Song>? =
         try { browser.loaded(id, where)?.songs } catch (e: AutoBrowser.ServerProblem) { null }
 
-    private fun libraryOf(where: AutoSource.Where) = when (where) {
+    private fun libraryOf(where: AutoSource.Where): com.tonihk00.clearplay.data.api.MusicLibrary? = when (where) {
         is AutoSource.Where.Online -> where.library
         is AutoSource.Where.Offline -> where.offline
         is AutoSource.Where.Local -> where.library
@@ -116,6 +116,11 @@ class AutoPlay(
      * or a song id and becomes its whole queue; several are played as the songs they name.
      */
     suspend fun set(items: List<MediaItem>, startIndex: Int, startPositionMs: Long): MediaSession.MediaItemsWithStartPosition {
+        val one = items.singleOrNull()
+        // Voice ("play … on Rimelight", playFromSearch): the query, and what the assistant understood.
+        if (one != null && one.requestMetadata.mediaUri == null && (one.requestMetadata.searchQuery != null || one.mediaId.isEmpty())) {
+            return apply(voice(one.requestMetadata.searchQuery.orEmpty(), one.requestMetadata.extras))
+        }
         if (items.size == 1 && items[0].requestMetadata.mediaUri == null) {
             val plan = plan(items[0].mediaId) ?: throw NothingToPlay("Couldn't play this")
             return apply(plan)
@@ -126,6 +131,44 @@ class AutoPlay(
         setEndless(false)
         val index = if (startIndex == C.INDEX_UNSET) C.INDEX_UNSET else keep.indexOf(resolved.getOrNull(startIndex)).coerceAtLeast(0)
         return MediaSession.MediaItemsWithStartPosition(keep, index, startPositionMs)
+    }
+
+    /**
+     * A voice request: an exact album (name, and artist if the assistant gave one), else a
+     * playlist of that name, else the songs that match, else "Couldn't find <query>". Nothing
+     * asked for ("play some music"): the saved queue, else shuffle library.
+     * [extras] may carry MediaStore.EXTRA_MEDIA_ARTIST / ALBUM / TITLE / PLAYLIST / GENRE.
+     */
+    suspend fun voice(query: String, extras: android.os.Bundle?): Plan {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            return plan(AutoIds.encode(AutoId.Resume)) ?: plan(AutoIds.encode(AutoId.Shuffle)) ?: throw NothingToPlay("Couldn't find any music")
+        }
+        val where = source.where()
+        val lib = libraryOf(where) ?: throw NothingToPlay("Open Rimelight on your phone to sign in")
+        fun hint(key: String) = extras?.getString(key)?.trim()?.takeIf { it.isNotEmpty() }
+        val album = hint(android.provider.MediaStore.EXTRA_MEDIA_ALBUM)
+        val artist = hint(android.provider.MediaStore.EXTRA_MEDIA_ARTIST)
+        val title = hint(android.provider.MediaStore.EXTRA_MEDIA_TITLE)
+        val playlist = hint(PLAYLIST_EXTRA)
+        fun same(a: String?, b: String?) = a != null && b != null && AutoTree.sortKey(a) == AutoTree.sortKey(b)
+        suspend fun <T> quiet(block: suspend () -> T): T? = try {
+            kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS) { block() }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
+        // 1. An album of exactly that name (by that artist, if given).
+        val albumName = album ?: q
+        quiet { lib.search(albumName, 0, 20, 0) }?.albums
+            ?.firstOrNull { same(it.name, albumName) && (artist == null || same(it.artist, artist)) }
+            ?.let { a -> songsOf(AutoId.Album(a.id), where)?.takeIf { it.isNotEmpty() }?.let { return Plan(it, 0) } }
+        // 2. A playlist of that name.
+        quiet { lib.playlists() }?.firstOrNull { same(it.name, playlist ?: q) }
+            ?.let { p -> songsOf(AutoId.Playlist(p.id), where)?.takeIf { it.isNotEmpty() }?.let { return Plan(it, 0) } }
+        // 3. The songs that match (by that artist first, if given).
+        val songs = quiet { lib.search(title ?: q, VOICE_SONGS, 0, 0) }?.songs.orEmpty()
+        val byArtist = if (artist != null) songs.filter { same(it.artist, artist) } else emptyList()
+        (byArtist.ifEmpty { songs }).takeIf { it.isNotEmpty() }?.let { return Plan(it, 0) }
+        throw NothingToPlay("Couldn't find $q")
     }
 
     /** The queue for a [Plan], with its modes set: shuffle library only for shuffle, the saved modes for resume. */
@@ -149,6 +192,12 @@ class AutoPlay(
             else -> plan(item.mediaId)?.takeIf { it.prebuilt == null && !it.endless }?.songs.orEmpty()
         }
         source.items(songs)
+    }
+
+    companion object {
+        /** MediaStore.EXTRA_MEDIA_PLAYLIST ("android.intent.extra.playlist"; the constant is newer than minSdk). */
+        const val PLAYLIST_EXTRA = "android.intent.extra.playlist"
+        const val VOICE_SONGS = 50
     }
 
     /** The app's own items: Media3 strips the URL between controller and session, it travels in requestMetadata. */
