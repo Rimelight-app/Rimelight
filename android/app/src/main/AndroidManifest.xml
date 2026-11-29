@@ -25,6 +25,16 @@
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.ClearPlay">
 
+        <!-- Android Auto: a media app (PlaybackService's browse tree). Sideloaded, it shows in the
+             car only with Android Auto's developer setting "Unknown sources" on (README). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- The small monochrome logo Android Auto tints and shows next to the app's content. -->
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_stat_clearplay" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
