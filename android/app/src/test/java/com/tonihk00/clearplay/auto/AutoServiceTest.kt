@@ -98,4 +98,17 @@ class AutoServiceTest {
         assertEquals("Glass Harbour", songs[3].mediaMetadata.title.toString())
         assertEquals(listOf("Late drive", "Sunday"), titles("tab/playlists"))
     }
+
+    @Test fun playingTheThirdSongOfAnAlbumPlaysTheAlbumFromThere() {
+        children("album/al1")
+        browser.setMediaItem(MediaItem.Builder().setMediaId("song/album/al1/al1-s3").build())
+        browser.prepare()
+        val end = System.currentTimeMillis() + 10_000
+        while (browser.mediaItemCount != 7 && System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS); Thread.sleep(2) }
+        assertEquals(7, browser.mediaItemCount)
+        assertEquals(2, browser.currentMediaItemIndex)
+        assertEquals("al1-s3", browser.currentMediaItem!!.mediaId)
+        assertEquals(listOf("al1-s1", "al1-s2", "al1-s3"), (0 until 3).map { browser.getMediaItemAt(it).mediaId })
+        assertTrue("covers through the provider", browser.currentMediaItem!!.mediaMetadata.artworkUri.toString().startsWith("content://"))
+    }
 }

@@ -54,6 +54,15 @@ class QueueFiller(
         if (timeline.isEmpty) _endless.value = false
     }
 
+    companion object {
+        /** Shuffle library starts with this many random songs. */
+        const val START_SONGS = 100
+
+        /** The songs shuffle library starts with (the app's button and the car share this). */
+        suspend fun startingSongs(library: MusicLibrary): List<Song> =
+            runCatching { library.randomSongs(START_SONGS) }.getOrNull().orEmpty()
+    }
+
     private fun refillIfNeeded() {
         val p = player ?: return
         if (!_endless.value || filling || p.mediaItemCount == 0) return

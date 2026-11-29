@@ -17,7 +17,6 @@ import com.tonihk00.clearplay.data.ServerStore
 import com.tonihk00.clearplay.data.SongEdits
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.player.PlayerConnection
-import com.tonihk00.clearplay.player.toMediaItem
 import com.tonihk00.clearplay.player.toSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -51,10 +50,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** Shuffle library's refill, attached to the player service's player. */
     val queueFiller by lazy {
         com.tonihk00.clearplay.player.QueueFiller(appScope, { library.value }) { songs ->
-            val c = client
-            val bitrate = streamBitrate()
-            val format = settings.state.value.format.param
-            songs.map { it.toMediaItem(c, bitrate, format) }
+            com.tonihk00.clearplay.player.queueItems(songs, client, this)
         }
     }
 

@@ -96,6 +96,10 @@ object FakeServer {
         "getStarred2" -> ok(""","starred2":{"album":[${albumJson("al2", false)}],"song":[${songs.filter { it.starred != null }.joinToString(",") { songJson(it) }}]}""")
         "getPlaylists" -> ok(""","playlists":{"playlist":[{"id":"p1","name":"Late drive","songCount":24,"duration":5400,"coverArt":"al4"},{"id":"p2","name":"Sunday","songCount":12,"duration":2700,"coverArt":"al3"}]}""")
         "getGenres" -> ok(""","genres":{"genre":[{"value":"Electronic","songCount":11,"albumCount":1},{"value":"Synthpop","songCount":7,"albumCount":1},{"value":"Indie","songCount":6,"albumCount":1},{"value":"Folk","songCount":5,"albumCount":1}]}""")
+        // 1.6.2 (Android Auto: a song alone, shuffle library).
+        "getSong" -> songs.firstOrNull { it.id == params["id"] }?.let { ok(""","song":${songJson(it)}""") }
+            ?: """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"data not found"}}}"""
+        "getRandomSongs" -> ok(""","randomSongs":{"song":[${songs.take(params["size"]?.toIntOrNull() ?: 10).joinToString(",") { songJson(it) }}]}""")
         else -> """{"subsonic-response":{"status":"failed","error":{"code":0,"message":"not faked: $endpoint"}}}"""
     }
 

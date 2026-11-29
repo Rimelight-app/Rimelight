@@ -131,13 +131,8 @@ class PlayerConnection(
         )
     }
 
-    private fun items(songs: List<Song>): List<MediaItem>? {
-        val cl = client()
-        val app = context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp
-        val bitrate = app?.streamBitrate() ?: 0
-        val format = app?.settings?.state?.value?.format?.param
-        return songs.map { it.toMediaItem(cl, bitrate, format) }
-    }
+    private fun items(songs: List<Song>): List<MediaItem>? =
+        queueItems(songs, client(), context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)
 
     fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) {
         val c = controller ?: return
@@ -186,7 +181,7 @@ class PlayerConnection(
     fun shuffleLibrary() {
         val lib = library() ?: return
         scope.launch {
-            val songs = runCatching { lib.randomSongs(100) }.getOrNull().orEmpty()
+            val songs = QueueFiller.startingSongs(lib)
             if (songs.isEmpty()) return@launch
             whenConnected {
                 play(songs)

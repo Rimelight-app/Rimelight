@@ -40,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -57,6 +58,8 @@ class PlaybackService : MediaLibraryService() {
     @Volatile private var nextBits: Int? = null
     /** Android Auto's browse tree. */
     private lateinit var auto: AutoBrowser
+    /** What a play request from the car (or another app) means. */
+    private lateinit var autoPlay: AutoPlay
 
     override fun onCreate() {
         super.onCreate()
@@ -112,7 +115,8 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
-        auto = AutoBrowser(this, scope, sourceForTests ?: AppAutoSource(app))
+        val autoSource = sourceForTests ?: AppAutoSource(app)
+        auto = AutoBrowser(this, scope, autoSource)
         scrobbler = Scrobbler(player, scope, client = { ClearPlayApp.instance.client })
         player.addListener(scrobbler)
         // Saved queue (playback resumption), "Continue on other devices", the Resume shortcut and
@@ -127,6 +131,14 @@ class PlaybackService : MediaLibraryService() {
             onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
         app.servicePlayer = player
+        val main = Handler(mainLooper)
+        autoPlay = AutoPlay(
+            autoSource, auto,
+            setEndless = app.queueFiller::setEndless,
+            setShuffle = { player.shuffleModeEnabled = it },
+            resume = { Resumption.restore(this, player, forPlayback = true) },
+            afterSet = { main.post(it) },
+        )
         // Songs that can't be played: retry once, then skip with a message; pause when the server
         // can't be reached; stop after 3 in a row or on the last song (PlaybackErrors).
         player.addListener(
@@ -246,6 +258,11 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    private fun withStreamUrl(item: MediaItem): MediaItem {
+        val uri = item.requestMetadata.mediaUri ?: return item
+        return item.buildUpon().setUri(uri).setCustomCacheKey(Downloads.cacheKey(item.mediaId)).build()
+    }
+
     /** Debug build (the test hooks and RimelightAuto logs are on). */
     private val debuggable by lazy { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
 
@@ -264,19 +281,36 @@ class PlaybackService : MediaLibraryService() {
             AutoAccess.disconnected(controller)
         }
 
-        /** Restores the stream URL that Media3 strips between controller and session. */
+        /**
+         * The app's own items get back the stream URL Media3 strips between controller and session;
+         * anything else (a song id from another app, a list from the car) goes through [AutoPlay].
+         */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
-            val client = ClearPlayApp.instance.client
-            val resolved = mediaItems.map { item ->
-                val uri = item.requestMetadata.mediaUri
-                    ?: client?.streamUrl(item.mediaId)?.let(android.net.Uri::parse)
-                if (uri == null) item else item.buildUpon().setUri(uri).setCustomCacheKey(Downloads.cacheKey(item.mediaId)).build()
+            if (mediaItems.all { it.requestMetadata.mediaUri != null }) {
+                return Futures.immediateFuture(mediaItems.map(::withStreamUrl).toMutableList())
             }
-            return Futures.immediateFuture(resolved.toMutableList())
+            return scope.future { autoPlay.add(mediaItems).toMutableList() }
+        }
+
+        /**
+         * The app's own queue (every item has its stream URL): as Media3 does it, through
+         * onAddMediaItems. Otherwise (Android Auto, a song id) [AutoPlay] builds the whole queue.
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (mediaItems.isNotEmpty() && mediaItems.all { it.requestMetadata.mediaUri != null }) {
+                return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            }
+            return scope.future { autoPlay.set(mediaItems, startIndex, startPositionMs) }
         }
 
         /**
