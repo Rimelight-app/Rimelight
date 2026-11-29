@@ -92,6 +92,13 @@ class AutoBrowser(
         scope.future {
             val id = AutoIds.parse(parentId)
                 ?: return@future LibraryResult.ofError(SessionError(SessionError.ERROR_BAD_VALUE, "Unknown item"))
+            // The recently-played root: the saved song from disk, never the network; nothing saved
+            // (or signed out) is an empty list, not an error.
+            if (id == AutoId.Recent) {
+                val saved = source.savedQueue()
+                val nodes = AutoTree.recent(saved?.songs?.getOrNull(saved.index))
+                return@future LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map { item(it) }), params)
+            }
             val where = source.where()
             try {
                 val loaded = loaded(id, where, rootLimits[browser.packageName] ?: AutoTree.MAX_TABS)
@@ -154,7 +161,6 @@ class AutoBrowser(
         val server = serverOf(where)
         return when (id) {
             AutoId.Root -> Loaded(AutoTree.tabs(rootLimit))
-            AutoId.Recent -> Loaded(emptyList())
             is AutoId.Tab -> when (id.tab) {
                 AutoId.TabKind.Home -> {
                     val saved = source.savedQueue()

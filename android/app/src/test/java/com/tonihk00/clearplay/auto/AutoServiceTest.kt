@@ -13,6 +13,7 @@ import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.SessionToken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
+import com.tonihk00.clearplay.FakeServer
 import com.tonihk00.clearplay.player.PlaybackService
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,5 +111,28 @@ class AutoServiceTest {
         assertEquals("al1-s3", browser.currentMediaItem!!.mediaId)
         assertEquals(listOf("al1-s1", "al1-s2", "al1-s3"), (0 until 3).map { browser.getMediaItemAt(it).mediaId })
         assertTrue("covers through the provider", browser.currentMediaItem!!.mediaMetadata.artworkUri.toString().startsWith("content://"))
+    }
+
+    @Test fun recentRootIsTheSavedSongFromDiskOnly() {
+        var requests = 0
+        source.client = FakeServer.faultyClient { _, _ -> requests++; 500 to "down" }
+        val root = await(browser.getLibraryRoot(LibraryParams.Builder().setRecent(true).build()))
+        assertEquals("recent", root.value!!.mediaId)
+        assertTrue(root.params!!.isRecent)
+        val empty = children("recent")
+        assertEquals("nothing saved: an empty list, not an error", LibraryResult.RESULT_SUCCESS, empty.resultCode)
+        assertTrue(empty.value!!.isEmpty())
+        val songs = FakeServer.album("al2").song
+        source.saved = com.tonihk00.clearplay.player.SavedPlayback("demo@http://demo.local", songs, 3, 12_000)
+        val one = children("recent").value!!
+        assertEquals(listOf("resume"), one.map { it.mediaId })
+        assertEquals("Kites", one.single().mediaMetadata.title.toString())
+        assertEquals("The Quiet Hours", one.single().mediaMetadata.subtitle.toString())
+        assertTrue(one.single().mediaMetadata.isPlayable == true)
+        assertEquals("content://${app.packageName}.covers/300/al2", one.single().mediaMetadata.artworkUri.toString())
+        source.signOut()
+        source.saved = null
+        assertEquals(LibraryResult.RESULT_SUCCESS, children("recent").resultCode)
+        assertEquals("no network", 0, requests)
     }
 }
