@@ -160,7 +160,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 },
                 markUnreachable = { app.connection.recheck() },
-                message = { app.playbackMessages.tryEmit(it) },
+                message = { app.playbackMessages.tryEmit(it); tellCars(it) },
             ),
         )
         player.addListener(object : Player.Listener {
@@ -182,6 +182,7 @@ class PlaybackService : MediaLibraryService() {
             val pos = player.currentPosition
             player.seekTo(if (pos > 0) pos - 1 else 1)
         }
+        scope.launch { AudioPath.state.collect { logAudioPathForCar("audio output changed") } }
         output.onUsbChanged = { scope.launch { if (app.settings.state.value.bitPerfect) reopenOutput() } }
         scope.launch {
             app.settings.state.map { it.bitPerfect }.distinctUntilChanged().drop(1).collect { reopenOutput() }
@@ -199,6 +200,9 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, LibraryCallback())
             .setBitmapLoader(CoverBitmapLoader(this, scope))
             .setSessionActivity(open)
+            // Signed out, the car's lists answer ERROR_SESSION_AUTHENTICATION_EXPIRED; FATAL turns that
+            // into the platform session's STATE_ERROR with the message, which Android Auto shows.
+            .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .build()
         auto.session = session
     }
@@ -258,6 +262,32 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    /**
+     * Playback messages ("Couldn't play …") reach the app's toast; Android Auto / Automotive hear
+     * them as a session error. Legacy controllers all read the one platform session, so it is sent
+     * there once.
+     */
+    private fun tellCars(message: String) {
+        val s = session ?: return
+        var legacySent = false
+        for (c in AutoAccess.carControllers()) {
+            val legacy = c.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+            if (legacy && legacySent) continue
+            legacySent = legacySent || legacy
+            s.sendError(c, androidx.media3.session.SessionError(androidx.media3.session.SessionError.ERROR_UNKNOWN, message))
+        }
+    }
+
+    /** Debug builds: what the bit-perfect output sees while a car is connected (no change in behaviour). */
+    private fun logAudioPathForCar(why: String) {
+        if (!debuggable || !AutoAccess.anyCarConnected()) return
+        val app = ClearPlayApp.instance
+        android.util.Log.d(
+            AutoAccess.TAG,
+            "$why: bit-perfect setting ${app.settings.state.value.bitPerfect}, USB DAC ${app.usbDacConnected()}, output ${AudioPath.state.value}",
+        )
+    }
+
     private fun withStreamUrl(item: MediaItem): MediaItem {
         val uri = item.requestMetadata.mediaUri ?: return item
         return item.buildUpon().setUri(uri).setCustomCacheKey(Downloads.cacheKey(item.mediaId)).build()
@@ -274,6 +304,7 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<MediaSession.ConnectionResult> {
             val rule = AutoAccess.ruleFor(session, controller, packageName, debuggable)
             AutoAccess.connected(controller, rule, debuggable)
+            if (rule == AutoAccess.Rule.AndroidAuto || rule == AutoAccess.Rule.Automotive || rule == AutoAccess.Rule.DebugTestApp) logAudioPathForCar("car connected (${controller.packageName})")
             return Futures.immediateFuture(AutoAccess.result(session, controller, rule))
         }
 

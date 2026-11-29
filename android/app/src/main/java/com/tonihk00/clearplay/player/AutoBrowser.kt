@@ -105,14 +105,24 @@ class AutoBrowser(
                     ?: return@future errorFor(where)
                 LibraryResult.ofItemList(ImmutableList.copyOf(loaded.nodes.map { item(it) }), params)
             } catch (e: ServerProblem) {
+                // Never the sign-in error for this: the account is fine, the server didn't answer.
                 source.serverFailed()
-                LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "Couldn't load this list"))
+                LibraryResult.ofError(SessionError(SessionError.ERROR_IO, unreachableText(serverOf(where))))
             }
         }
 
-    /** No library to show for [where] (signed out, still starting). */
+    /**
+     * No library to show for [where]. Signed out: Media3 turns this error into the platform
+     * session's error state (LIBRARY_ERROR_REPLICATION_MODE_FATAL), which Android Auto shows.
+     */
     private fun errorFor(where: AutoSource.Where): LibraryResult<ImmutableList<MediaItem>> =
-        LibraryResult.ofError(SessionError(SessionError.ERROR_INVALID_STATE, if (where == AutoSource.Where.Starting) "Rimelight is starting" else "Not signed in"))
+        if (where == AutoSource.Where.Starting) {
+            LibraryResult.ofError(SessionError(SessionError.ERROR_INVALID_STATE, "Rimelight is starting. Try again in a moment."))
+        } else {
+            LibraryResult.ofError(SessionError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, SIGN_IN_TEXT))
+        }
+
+    private fun unreachableText(server: String) = "Can't reach ${server.ifEmpty { "the server" }}. Downloads still work."
 
     /** The list for [id], from the cache when it is younger than 5 minutes. Null: nothing to show for [where]. */
     suspend fun loaded(id: AutoId, where: AutoSource.Where, rootLimit: Int = AutoTree.MAX_TABS): Loaded? {
@@ -336,6 +346,7 @@ class AutoBrowser(
     }
 
     companion object {
+        const val SIGN_IN_TEXT = "Open Rimelight on your phone to sign in"
         const val CACHE_MS = 5 * 60_000L
         const val CALL_TIMEOUT_MS = 8_000L
         private const val ALBUM_PAGE = 500

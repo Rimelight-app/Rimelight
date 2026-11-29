@@ -146,4 +146,40 @@ class AutoServiceTest {
         assertEquals("album/al4", found.first { it.mediaMetadata.title.toString() == "Static Bloom" }.mediaId)
         assertEquals("artist/ar-1", found.last().mediaId)
     }
+
+    @Test fun signedOutListsAnswerTheSignInError() {
+        source.signOut()
+        val root = await(browser.getLibraryRoot(autoHints))
+        assertEquals("the root still answers (a failed root would disconnect a legacy browser)", LibraryResult.RESULT_SUCCESS, root.resultCode)
+        for (id in listOf("root", "tab/home", "tab/downloads", "album/al1")) {
+            val r = children(id)
+            assertEquals(id, androidx.media3.session.SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, r.resultCode)
+            assertEquals("Open Rimelight on your phone to sign in", r.sessionError!!.message)
+        }
+    }
+
+    @Test fun serverDownCantReachButDownloadsStillListed() {
+        source.downloads = FakeServer.album("al3").song.map { it.copy(server = "http://demo.local") }
+        source.client = FakeServer.faultyClient { _, _ -> 503 to "down" }
+        val playlists = children("tab/playlists")
+        assertEquals(androidx.media3.session.SessionError.ERROR_IO, playlists.resultCode)
+        assertEquals("Can't reach Demo server. Downloads still work.", playlists.sessionError!!.message)
+        assertTrue("the app is asked to check the server", source.serverFailures > 0)
+        assertEquals(androidx.media3.session.SessionError.ERROR_IO, children("lib/albums").resultCode)
+        assertEquals(listOf("Field Notes"), titles("tab/downloads"))
+        assertEquals(listOf("shuffle-album/al3", "song/dl-album/al3/al3-s1"), children("dl-album/al3").value!!.take(2).map { it.mediaId })
+        // Once the app knows the server is unreachable (offline library):
+        source.goOffline()
+        browser.release(); browser = await(MediaBrowser.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync())
+        val home = children("tab/home").value!!
+        assertEquals("Can't reach Demo server.", home.first().mediaMetadata.title.toString())
+        assertEquals("msg", home.first().mediaId)
+        assertEquals(listOf("msg", "shuffle"), home.map { it.mediaId })
+        assertEquals(listOf("msg"), children("tab/library").value!!.map { it.mediaId })
+        assertEquals(listOf("Field Notes"), titles("tab/downloads"))
+        browser.setMediaItem(MediaItem.Builder().setMediaId("song/dl-album/al3/al3-s2").build())
+        val end = System.currentTimeMillis() + 10_000
+        while (browser.mediaItemCount != 5 && System.currentTimeMillis() < end) { shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS); Thread.sleep(2) }
+        assertEquals("a download plays offline, its album from that song", 1, browser.currentMediaItemIndex)
+    }
 }
