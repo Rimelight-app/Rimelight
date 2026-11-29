@@ -69,3 +69,13 @@ fun MediaItem.toSong(): Song {
         duration = ((m.durationMs ?: 0L) / 1000).toInt(),
     )
 }
+
+/**
+ * Queue items as the app builds them (PlayerConnection, the car): today's stream bitrate (Wi-Fi or
+ * mobile data) and format; downloads play from storage (cache key), phone music from MediaStore.
+ */
+fun queueItems(songs: List<Song>, client: SubsonicClient?, app: com.tonihk00.clearplay.ClearPlayApp?): List<MediaItem> {
+    val bitrate = app?.streamBitrate() ?: 0
+    val format = app?.settings?.state?.value?.format?.param
+    return songs.map { it.toMediaItem(client, bitrate, format) }
+}

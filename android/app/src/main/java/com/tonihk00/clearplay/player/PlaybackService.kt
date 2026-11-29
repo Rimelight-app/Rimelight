@@ -55,6 +55,8 @@ class PlaybackService : MediaLibraryService() {
     private var watcher: QueueWatcher? = null
     private var bitPerfect: BitPerfectOutputProvider? = null
     @Volatile private var nextBits: Int? = null
+    /** Android Auto's browse tree. */
+    private lateinit var auto: AutoBrowser
 
     override fun onCreate() {
         super.onCreate()
@@ -110,6 +112,7 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        auto = AutoBrowser(this, scope, sourceForTests ?: AppAutoSource(app))
         scrobbler = Scrobbler(player, scope, client = { ClearPlayApp.instance.client })
         player.addListener(scrobbler)
         // Saved queue (playback resumption), "Continue on other devices", the Resume shortcut and
@@ -121,7 +124,7 @@ class PlaybackService : MediaLibraryService() {
             endless = { app.queueFiller.endless.value },
             autoEdit = { app.queueFiller.adding },
             handoff = { app.handoff },
-            onSongChange = { app.shortcuts.songChanged(it) },
+            onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
         app.servicePlayer = player
         // Songs that can't be played: retry once, then skip with a message; pause when the server
@@ -185,6 +188,7 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(CoverBitmapLoader(this, scope))
             .setSessionActivity(open)
             .build()
+        auto.session = session
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -300,21 +304,14 @@ class PlaybackService : MediaLibraryService() {
             return future
         }
 
+        /** Answers at once: the root (Android Auto's tabs), or with isRecent the saved song. */
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val root = MediaItem.Builder()
-                .setMediaId(ROOT)
-                .setMediaMetadata(
-                    MediaMetadata.Builder().setTitle("Rimelight").setIsBrowsable(true).setIsPlayable(false)
-                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
-                ).build()
-            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
-        }
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(auto.root(browser, params))
 
-        // Android Auto browsing arrives in stage 2; until then the tree is empty.
+        /** Android Auto's tabs and lists (AutoBrowser; pages are ignored: the car takes whole lists). */
         override fun onGetChildren(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -322,11 +319,12 @@ class PlaybackService : MediaLibraryService() {
             page: Int,
             pageSize: Int,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = auto.children(browser, parentId, params)
     }
 
     companion object {
-        private const val ROOT = "root"
+        /** Tests: what the car's tree reads instead of the app (FakeServer). */
+        @androidx.annotation.VisibleForTesting
+        var sourceForTests: AutoSource? = null
     }
 }

@@ -1,0 +1,101 @@
+package com.tonihk00.clearplay.auto
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Looper
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaConstants
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.SessionToken
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.ListenableFuture
+import com.tonihk00.clearplay.player.PlaybackService
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
+
+/**
+ * 1.6.2: a Media3 MediaBrowser against the real PlaybackService (in-process binder), with the
+ * car's tree reading FakeServer through [FakeAutoSource].
+ */
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AutoServiceTest {
+    private val app = RuntimeEnvironment.getApplication()
+    private val source = FakeAutoSource()
+    private lateinit var service: ServiceController<PlaybackService>
+    private lateinit var browser: MediaBrowser
+
+    @Before fun connect() {
+        PlaybackService.sourceForTests = source
+        service = Robolectric.buildService(PlaybackService::class.java).create()
+        val component = ComponentName(app, PlaybackService::class.java)
+        val binder = service.get().onBind(Intent(MediaLibraryService.SERVICE_INTERFACE).setComponent(component))
+        shadowOf(app).setComponentNameAndServiceForBindServiceForIntent(
+            Intent(MediaLibraryService.SERVICE_INTERFACE).setClassName(app.packageName, component.className), component, binder,
+        )
+        shadowOf(app).setComponentNameAndServiceForBindService(component, binder)
+        browser = await(MediaBrowser.Builder(app, SessionToken(app, component)).buildAsync())
+    }
+
+    @After fun release() {
+        runCatching { browser.release() }
+        runCatching { service.destroy() }
+        PlaybackService.sourceForTests = null
+        idle()
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** Waits for [f], letting the main looper and the loaders' threads run. */
+    fun <T> await(f: ListenableFuture<T>, timeoutMs: Long = 10_000): T {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (!f.isDone) {
+            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
+            if (System.currentTimeMillis() > end) throw AssertionError("timed out")
+            Thread.sleep(2)
+        }
+        idle()
+        return f.get()
+    }
+
+    private val autoHints = LibraryParams.Builder().setExtras(android.os.Bundle().apply { putInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4) }).build()
+
+    fun children(id: String): LibraryResult<ImmutableList<MediaItem>> = await(browser.getChildren(id, 0, Int.MAX_VALUE, null))
+
+    fun titles(id: String) = children(id).value!!.map { it.mediaMetadata.title.toString() }
+
+    @Test fun rootTabsAlbumSongs() {
+        val root = await(browser.getLibraryRoot(autoHints))
+        assertEquals(LibraryResult.RESULT_SUCCESS, root.resultCode)
+        assertEquals("root", root.value!!.mediaId)
+        val tabs = children("root").value!!
+        assertEquals(listOf("tab/home", "tab/library", "tab/playlists", "tab/downloads"), tabs.map { it.mediaId })
+        assertTrue(tabs.all { it.mediaMetadata.isBrowsable == true && it.mediaMetadata.artworkUri.toString().startsWith("android.resource://") })
+        assertEquals(listOf("Shuffle library", "Recently added", "Recently played", "Most played"), titles("tab/home"))
+        assertEquals(listOf("Albums A–Z", "Artists A–Z", "Favourite songs"), titles("tab/library"))
+        val albums = children("lib/albums").value!!
+        assertEquals(listOf("Field Notes", "Neon Tides", "Paper Moons", "Static Bloom"), albums.map { it.mediaMetadata.title.toString() })
+        assertTrue("covers through the provider", albums.all { it.mediaMetadata.artworkUri!!.toString().startsWith("content://${app.packageName}.covers/300/") })
+        val songs = children("album/al1").value!!
+        assertEquals("shuffle-album/al1", songs.first().mediaId)
+        assertEquals("song/album/al1/al1-s3", songs[3].mediaId)
+        assertEquals("Glass Harbour", songs[3].mediaMetadata.title.toString())
+        assertEquals(listOf("Late drive", "Sunday"), titles("tab/playlists"))
+    }
+}
