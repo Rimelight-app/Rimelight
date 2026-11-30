@@ -147,7 +147,10 @@ def library():
     pss1 = app_pss()
     for name in ("albums-az", "artists-az"):
         s = step(L, name)
-        check(f"{name} arrives whole", s.get("ok"), f"{s.get('count')} rows in {s.get('ms')} ms; first {[i['title'] for i in s.get('items', [])]}, last {s.get('last', {}).get('title')}")
+        last = (s.get("last") or {}).get("title", "")
+        # A list longer than Media3 sends must end with Rimelight's own "Showing N of M" row (not a silent cut).
+        check(f"{name} arrives, ends with 'Showing N of M'", s.get("ok") and last == f"Showing {s.get('count', 0) - 1} of {last.split(' of ')[-1]}",
+              f"{s.get('count')} rows in {s.get('ms')} ms; first {[i['title'] for i in s.get('items', [])]}, last {last}")
     print(f"INFO  app PSS before {pss0} kB, after {pss1} kB")
     return L, pss0, pss1
 

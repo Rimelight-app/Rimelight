@@ -316,9 +316,10 @@ class AutoBrowser(
         return MediaItem.Builder().setMediaId(AutoIds.encode(n.id)).setMediaMetadata(meta.build()).build()
     }
 
+    /** As a plain string URI (Uri.parse): how a Uri parcels depends on its kind, and [estimate] must match Media3's. */
     private fun artOf(n: AutoNode): Uri? =
-        n.coverArt?.let { CoverUris.uri(context.packageName, it, source.client()?.server?.baseUrl) }
-            ?: (n.icon ?: fallbackIcon(n.kind))?.let(::iconUri)
+        (n.coverArt?.let { CoverUris.uri(context.packageName, it, source.client()?.server?.baseUrl) }
+            ?: (n.icon ?: fallbackIcon(n.kind))?.let(::iconUri))?.let { Uri.parse(it.toString()) }
 
     /** Rows without a cover get the icon of what they are. */
     private fun fallbackIcon(kind: AutoNode.Kind): AutoNode.Icon? = when (kind) {
@@ -340,6 +341,7 @@ class AutoBrowser(
         for ((i, n) in nodes.withIndex()) {
             used += estimate(n)
             if (used > budget - note) {
+                if (debuggable) android.util.Log.d(AutoAccess.TAG, "list of ${nodes.size} rows cut at $i (${used / 1024} KB measured)")
                 val kept = nodes.subList(0, i)
                 // Song lists count songs (not the Shuffle row); a tap on one still plays the whole list.
                 val shown = if (nodes.any { it.kind == AutoNode.Kind.Song }) kept.count { it.kind == AutoNode.Kind.Song } else kept.size
@@ -347,17 +349,38 @@ class AutoBrowser(
                 return kept + AutoNode(AutoId.Message, "Showing $shown of $total", hint, AutoNode.Kind.Message, icon = AutoNode.Icon.Search)
             }
         }
+        if (debuggable && nodes.size > 100) android.util.Log.d(AutoAccess.TAG, "list of ${nodes.size} rows fits (${used / 1024} KB measured)")
         return nodes
     }
 
-    /** Parcel bytes of one row as a legacy MediaBrowserCompat.MediaItem (strings are UTF-16, plus fixed overhead). */
+    private val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    /**
+     * Parcel bytes of one row as Media3 hands it to a legacy browser: Media3's
+     * MediaBrowserCompat.MediaItem writes its class name, its flags and the platform
+     * MediaDescription, so the same platform objects are parcelled here (exact on every Android
+     * version: API 26 rows are ~30 % bigger than Android 17's).
+     */
     fun estimate(n: AutoNode): Int {
-        fun str(s: String?) = if (s == null) 4 else 4 + ((s.length + 1) * 2 + 3) / 4 * 4
-        val art = artOf(n)?.toString()
-        var bytes = ROW_OVERHEAD_BYTES + str(AutoIds.encode(n.id)) + str(n.title) + str(n.subtitle) + str(art)
-        if (n.kind.childStyle == AutoNode.Style.Grid) bytes += BUNDLE_KEY_BYTES
-        if (n.group != null) bytes += BUNDLE_KEY_BYTES + str(n.group)
-        return bytes
+        val item = item(n)
+        val m = item.mediaMetadata
+        val desc = android.media.MediaDescription.Builder()
+            .setMediaId(item.mediaId)
+            .setTitle(m.title)
+            .setSubtitle(if (n.kind == AutoNode.Kind.Song) m.artist else m.subtitle)
+            .setIconUri(m.artworkUri)
+            .setExtras(m.extras?.let(::Bundle)?.apply { if (n.kind in FOLDER_KINDS) putLong(MEDIA_TYPE_KEY, 0L) })
+            .build()
+        val flags = (if (n.browsable) android.media.browse.MediaBrowser.MediaItem.FLAG_BROWSABLE else 0) or
+            (if (n.playable) android.media.browse.MediaBrowser.MediaItem.FLAG_PLAYABLE else 0)
+        val p = android.os.Parcel.obtain()
+        return try {
+            p.writeString(LEGACY_ITEM_CLASS)
+            android.media.browse.MediaBrowser.MediaItem(desc, flags).writeToParcel(p, 0)
+            (p.dataSize() * ROW_MARGIN).toInt() + ROW_SLACK_BYTES
+        } finally {
+            p.recycle()
+        }
     }
 
     private fun mediaType(n: AutoNode): Int = when (n.kind) {
@@ -405,14 +428,20 @@ class AutoBrowser(
         private const val ALBUM_PAGE = 500
 
         /** Media3's limit for one list to a legacy browser is 256 KB (MediaUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES); a little margin. */
-        const val LIST_BUDGET_BYTES = 248 * 1024
+        const val LIST_BUDGET_BYTES = 250 * 1024
+
+        /** Media3's legacy item class name, as Parcel.writeParcelable writes it. */
+        private const val LEGACY_ITEM_CLASS = "androidx.media3.session.legacy.MediaBrowserCompat\$MediaItem"
+        private const val MEDIA_TYPE_KEY = "androidx.media3.session.EXTRAS_KEY_MEDIA_TYPE_COMPAT"
+
+        /** Media3's own MediaDescriptionCompat wrapper fields per row (a few ints). */
+        private const val ROW_SLACK_BYTES = 24
 
         /**
-         * Class names, flags and the description's fixed fields of one row. Measured on the emulator
-         * (1.6.2): Media3 let 486 compact album rows and 521 artist rows through, ≈ 220–240 bytes
-         * besides the strings; rounded up.
+         * Media3's own measure of a row came out up to ~9 % above this one on API 26 (377 rows cut
+         * where 407 were measured to fit; on Android 17 it matched within a few %), so rows count
+         * 15 % more: the list then always ends with its own "Showing N of M" row.
          */
-        const val ROW_OVERHEAD_BYTES = 250
-        private const val BUNDLE_KEY_BYTES = 180
+        private const val ROW_MARGIN = 1.15
     }
 }
