@@ -90,6 +90,8 @@ class CoverProvider : ContentProvider() {
         const val DIR = "auto-covers"
         const val MAX_BYTES = 30L * 1024 * 1024
         const val TIMEOUT_MS = 8_000L
+        private const val SHELL_UID = 2000 // AID_SHELL (Process.SHELL_UID is hidden)
+        private const val ROOT_UID = 0
 
         /** Who may read: this app, Android Auto, full-access session controllers, the debug test app. */
         fun mayRead(caller: String?, ownUid: Boolean, debuggable: Boolean, connected: Set<String> = AutoAccess.fullAccessPackages()): Boolean =
@@ -107,6 +109,8 @@ class CoverProvider : ContentProvider() {
          */
         fun trustedForMediaControl(ctx: android.content.Context, caller: String?): Boolean {
             val uid = Binder.getCallingUid()
+            // adb's shell (and root) hold MEDIA_CONTENT_CONTROL too, but aren't media controls.
+            if (uid == SHELL_UID || uid == ROOT_UID) return false
             if (uid == Process.SYSTEM_UID) return true
             if (ctx.checkCallingPermission("android.permission.MEDIA_CONTENT_CONTROL") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true
             caller ?: return false
