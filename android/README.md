@@ -6,24 +6,26 @@ It was called ClearPlay for Android up to 1.6.0 (same app, same application ID; 
 Kotlin, Jetpack Compose, Media3 (ExoPlayer + MediaLibraryService), Coil, Haze, Ktor.
 Same design tokens as the desktop `.glass` theme (`src/themes.css`).
 
-Status: **1.6.1**, 1.6.2 in progress — see `CHANGELOG.md`.
+Status: **1.6.2** — see `CHANGELOG.md`.
 
 ## Install and update with F-Droid
 
 Releases are also published to an F-Droid repository, signed with the same app key as the APKs on the
 GitHub release, so it installs and updates over a GitHub install (and the other way round).
 
-In F-Droid (or Droid-ify, Neo Store): Settings → Repositories → add
+<img src="docs/fdroid-repo-qr.png" alt="QR code to add the Rimelight F-Droid repository" width="200">
+
+**Add it:** in F-Droid (or Droid-ify, Neo Store) go to Settings → Repositories → **+** and scan the QR code
+above, or paste this link (it includes the key fingerprint, so F-Droid can check the repository is real):
 
 ```
-https://rimelight-app.github.io/Rimelight/repo
+https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1c7421bf96a90f90d8b073364cb33b4ca9317d26a661
 ```
 
-Fingerprint of the repository key (check it matches when F-Droid asks):
+Then search for **Rimelight** and install. If your app asks for the address and the fingerprint separately:
 
-```
-C8DCE8F319249C51F8FD1C7421BF96A90F90D8B073364CB33B4CA9317D26A661
-```
+- Address: `https://rimelight-app.github.io/Rimelight/repo`
+- Fingerprint: `C8DCE8F319249C51F8FD1C7421BF96A90F90D8B073364CB33B4CA9317D26A661`
 
 The repository is rebuilt by the `fdroid-repo` job in `.github/workflows/android.yml` on every `android-v*`
 release (`android/tools/fdroid/publish.sh`). The listing text comes from `android/fastlane/metadata/`.

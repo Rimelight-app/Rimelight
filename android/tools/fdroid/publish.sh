@@ -27,6 +27,8 @@ mkdir -p "$PAGES/repo" "$WORK/metadata/$APP_ID"
 cp "$APKS"/*.apk "$PAGES/repo/"
 ln -s "$PAGES/repo" "$WORK/repo"
 cp -r "$ANDROID_DIR/fastlane/metadata/android/." "$WORK/metadata/$APP_ID/"
+# The repo's own icon (shown next to the repo in F-Droid clients). fdroid copies $WORK/icon.png to repo/icons/.
+cp "$ANDROID_DIR/tools/fdroid/repo-icon.png" "$WORK/icon.png"
 
 cat > "$WORK/metadata/$APP_ID.yml" <<YML
 Categories:
@@ -42,6 +44,7 @@ cat > "$WORK/config.yml" <<YML
 repo_url: ${REPO_URL}
 repo_name: Rimelight
 repo_description: Rimelight for Android, built and signed by the project itself.
+repo_icon: icon.png
 repo_keyalias: rimelight-repo
 keystore: ${KEYSTORE}
 keystorepass: '${STORE_PASS}'

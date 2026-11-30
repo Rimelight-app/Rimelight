@@ -8,6 +8,7 @@ What it does:
 - Synced lyrics, ratings and likes, scrobbling that waits for the server when you are offline, and a statistics page.
 - Bit-perfect output to a USB DAC on Android 14 and later.
 - A sleep timer and home-screen shortcuts.
+- Android Auto: browse Home, Library (every album and artist, A–Z), Playlists and Downloads in the car, and search. Rimelight isn't on Google Play, so turn on Unknown sources in Android Auto's developer settings first.
 
 The interface uses a frosted-glass look. Live blur can be switched off in Settings if your phone struggles with it.
 
