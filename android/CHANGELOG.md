@@ -9,7 +9,7 @@ Called ClearPlay for Android up to 1.6.0.
 - Rimelight's colours in Android Auto.
 
 ### Changed
-- Only Android Auto, the system and apps you've given notification access can browse your library through Rimelight's media session; other apps can still see what's playing, as before.
+- Apps you haven't given notification access can no longer browse your library through Rimelight's media session.
 - The lyrics screen uses less battery.
 - Rimelight no longer wakes the phone while paused in the background.
 - The full player uses a little less battery while playing.
