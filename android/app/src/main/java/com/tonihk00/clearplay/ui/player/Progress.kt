@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,8 +45,9 @@ import kotlinx.coroutines.isActive
  * else recomposes on progress ticks (the desktop's old player-bar bug).
  */
 @Composable
-fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250): Long {
-    var pos by remember(key) { mutableLongStateOf(position()) }
+fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250): State<Long> {
+    val posState = remember(key) { mutableLongStateOf(position()) }
+    var pos by posState
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(playing, key, lifecycle) {
         pos = position()
@@ -59,16 +64,20 @@ fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, interval
             }
         }
     }
-    return pos
+    return posState
 }
 
-/** Thin white track with a grab-to-seek area, elapsed and total time underneath. */
+/**
+ * Thin white track with a grab-to-seek area, elapsed and total time underneath. The position is
+ * read where it's drawn: each 250 ms tick redraws only the track (its own layer) and, once a
+ * second, the elapsed time; nothing else in the full player recomposes or re-records.
+ */
 @Composable
 fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     val pos = rememberPosition(position, playing, songKey)
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
-    val frac = if (dragging) dragFrac else if (durationMs > 0) (pos.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    fun frac() = if (dragging) dragFrac else if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val thickness by animateDpAsState(if (dragging) 6.dp else 4.dp, tween(Cp.ControlMs), label = "thick")
 
     Column(modifier) {
@@ -86,7 +95,8 @@ fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: A
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.fillMaxWidth().height(thickness)) {
+            Canvas(Modifier.fillMaxWidth().height(thickness).graphicsLayer()) {
+                val frac = frac()
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = r)
                 drawRoundRect(Color.White, size = Size(size.width * frac, size.height), cornerRadius = r)
@@ -94,19 +104,26 @@ fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: A
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            val shown = if (dragging) (dragFrac * durationMs).toLong() else pos
-            Text(formatDuration((shown / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint, modifier = Modifier.weight(1f))
+            ElapsedText({ ((if (dragging) (dragFrac * durationMs).toLong() else pos.value) / 1000).toInt() }, Modifier.weight(1f))
             Text(formatDuration((durationMs / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint)
         }
     }
+}
+
+/** The elapsed time: recomposes (in its own small layer) only when the second changes. */
+@Composable
+private fun ElapsedText(seconds: () -> Int, modifier: Modifier = Modifier) {
+    val current by rememberUpdatedState(seconds) // the next song's position is another state
+    val secs by remember { derivedStateOf { current() } }
+    Text(formatDuration(secs), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint, modifier = modifier.graphicsLayer())
 }
 
 /** Hairline progress for the mini player. */
 @Composable
 fun MiniProgress(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, modifier: Modifier = Modifier) {
     val pos = rememberPosition(position, playing, songKey, intervalMs = 1000)
-    val frac = if (durationMs > 0) (pos.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    Canvas(modifier.fillMaxWidth().height(2.dp)) {
+    Canvas(modifier.fillMaxWidth().height(2.dp).graphicsLayer()) {
+        val frac = if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
         drawRect(Color.White.copy(alpha = 0.12f))
         drawRect(Color.White.copy(alpha = 0.85f), size = Size(size.width * frac, size.height))
     }
