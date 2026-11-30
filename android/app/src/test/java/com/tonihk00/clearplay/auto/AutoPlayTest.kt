@@ -196,7 +196,8 @@ class AutoPlayTest {
         assertEquals(com.tonihk00.clearplay.player.AutoId.Message, last.id)
         assertEquals("Showing ${fitted.size - 1} of 5006", last.title)
         assertTrue("first ones kept, in order", fitted.dropLast(1) == albums.take(fitted.size - 1))
-        assertTrue("within Media3's 256 KB", fitted.sumOf { browser.estimate(it) } <= AutoBrowser.LIST_BUDGET_BYTES)
+        assertEquals("Media3 sends every row of it, the closing row too", fitted.size, androidx.media3.session.RimelightLegacyLists.fittingCount(fitted.map(browser::item)))
+        assertTrue("…and would have cut the whole list", androidx.media3.session.RimelightLegacyLists.fittingCount(albums.map(browser::item)) < albums.size)
         val few = albums.take(50)
         assertEquals("short lists untouched", few, browser.fit(few))
         // Long names take more room: fewer rows fit.
