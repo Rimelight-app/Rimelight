@@ -23,6 +23,21 @@ class AutoDeclarationTest {
         assertEquals("the monochrome status-bar logo", R.drawable.ic_stat_clearplay, meta.getInt("androidx.car.app.TintableAttributionIcon"))
     }
 
+    @Test fun androidAutoGetsRimelightsAccentFromAStyleOfItsOwn() {
+        val meta = app.packageManager.getApplicationInfo(app.packageName, PackageManager.GET_META_DATA).metaData
+        val style = meta.getInt("com.google.android.gms.car.application.theme")
+        assertEquals(R.style.RimelightCarTheme, style)
+        val car = app.resources.newTheme().apply { applyStyle(style, true) }
+        val a = car.obtainStyledAttributes(intArrayOf(android.R.attr.colorAccent))
+        assertEquals("Cp.Primary", 0xFFF5F5F5.toInt(), a.getColor(0, 0))
+        a.recycle()
+        // The phone app's theme is untouched: no accent of its own there.
+        val phone = app.resources.newTheme().apply { applyStyle(R.style.Theme_ClearPlay, true) }
+        val p = phone.obtainStyledAttributes(intArrayOf(android.R.attr.colorAccent))
+        org.junit.Assert.assertNotEquals(0xFFF5F5F5.toInt(), p.getColor(0, 0))
+        p.recycle()
+    }
+
     @Test fun descriptionDeclaresMediaOnly() {
         val uses = ArrayList<String>()
         app.resources.getXml(R.xml.automotive_app_desc).use { p ->

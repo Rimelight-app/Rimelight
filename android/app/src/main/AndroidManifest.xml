@@ -34,6 +34,11 @@
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
             android:resource="@drawable/ic_stat_clearplay" />
+        <!-- Android Auto's accent colour (Rimelight's near-white instead of Auto's default teal);
+             a style of its own, so the phone app's theme doesn't change. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application.theme"
+            android:resource="@style/RimelightCarTheme" />
 
         <activity
             android:name=".MainActivity"

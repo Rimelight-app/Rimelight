@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android Auto / Automotive only: the manifest's com.google.android.gms.car.application.theme
+         meta-data points here, and the car reads colorAccent from it (playback controls, progress bar,
+         the "now playing" button). The phone app never uses this style (it keeps Theme.ClearPlay).
+         Colour = Cp.Primary (ui/theme/Theme.kt). -->
+    <style name="RimelightCarTheme" parent="">
+        <item name="android:colorAccent">@color/cp_car_accent</item>
+    </style>
+    <color name="cp_car_accent">#F5F5F5</color>
+</resources>
