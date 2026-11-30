@@ -12,6 +12,20 @@ import androidx.media3.common.MediaItem
  * exact (an estimate calibrated on Android 17 was 9–19 % off on API 26 and for some rows).
  */
 object RimelightLegacyLists {
+    /** Media3's limit: a list's items, parcelled one after another, stay below it. */
+    const val LIMIT: Int = MediaUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES
+
+    /** What [item] adds to that parcel (sizes add up: [fittingCount] keeps items while their sum < [LIMIT]). */
+    fun parcelSize(item: MediaItem): Int {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeParcelable(LegacyConversions.convertToBrowserItem(item, null), 0)
+            return parcel.dataSize()
+        } finally {
+            parcel.recycle()
+        }
+    }
+
     fun fittingCount(items: List<MediaItem>): Int {
         val parcel = Parcel.obtain()
         try {

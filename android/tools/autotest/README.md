@@ -35,7 +35,7 @@ adb -s emulator-5554 install -r tools/autotest/build/outputs/apk/denied/debug/ri
 # Rimelight signed in to the rig (big library behind the fault proxy: http://10.0.2.2:4534), then:
 ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py full       # every tab, album, play, search, voice, covers
 ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py denied     # the not-allowed app
-ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py library    # Albums / Artists A–Z timing
+ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py library 5009 2005  # Albums / Artists A–Z: timing, every letter folder crawled, totals
 ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py coldstart  # Rimelight's process killed first
 ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py recent | offline | signedout
 ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py raw covers uris="content://…"  # read covers as the test app

@@ -2,7 +2,7 @@
 
 Usage (from android/):
   ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py <check> [...]
-Checks: full, denied, library, covers, recent, offline, signedout, coldstart, error <song id>,
+Checks: full, denied, library [albums artists] (totals, default 5009 2005), covers, recent, offline, signedout, coldstart, error <song id>,
         raw <scenario> [key=value ...]  (prints the JSON lines only)
 Env: APP (Rimelight package, default com.tonihk00.clearplay.debug), PROXY (fault proxy on the
 host, default http://127.0.0.1:4534). Always targets ANDROID_SERIAL: never a phone by accident.
@@ -141,16 +141,27 @@ def denied():
     return L
 
 
-def library():
+def library(albums="5009", artists="2005"):
+    """Albums / Artists A–Z: flat when they fit, else letter folders; every folder arrives uncut
+    (as many rows as its row promised) and the leaves add up to the library ([albums] / [artists])."""
     pss0 = app_pss()
-    L = scenario("library")
+    L = scenario("library", timeout=900)
     pss1 = app_pss()
-    for name in ("albums-az", "artists-az"):
+    for name, list_name, total in (("albums-az", "albums", int(albums)), ("artists-az", "artists", int(artists))):
         s = step(L, name)
-        last = (s.get("last") or {}).get("title", "")
-        # A list longer than Media3 sends must end with Rimelight's own "Showing N of M" row (not a silent cut).
-        check(f"{name} arrives, ends with 'Showing N of M'", s.get("ok") and last == f"Showing {s.get('count', 0) - 1} of {last.split(' of ')[-1]}",
-              f"{s.get('count')} rows in {s.get('ms')} ms; first {[i['title'] for i in s.get('items', [])]}, last {last}")
+        first = [i["title"] for i in s.get("items", [])]
+        letters = bool(s.get("items")) and all("/letter/" in i["id"] for i in s["items"])
+        print(f"INFO  {name}: {s.get('count')} rows in {s.get('ms')} ms ({'letter folders' if letters else 'flat'}); first {first}")
+        c = next((l for l in L if l["step"] == "crawl" and l["list"] == list_name), {})
+        folders = [l for l in L if l["step"] == "folder" and l["list"] == list_name]
+        check(f"{list_name}: every list arrives", s.get("ok") and folders and all(f["ok"] for f in folders), f"{len(folders)} lists")
+        check(f"{list_name}: no folder cut (each holds what its row says)", c.get("cut") == 0, f"cut {c.get('cut')}")
+        check(f"{list_name}: no 'Showing N of M' row", c.get("showing") == 0, f"showing {c.get('showing')}")
+        check(f"{list_name}: every one reachable, once ({total})", c.get("leaves") == total and c.get("unique") == total,
+              f"{c.get('leaves')} rows, {c.get('unique')} unique, {c.get('lists')} lists, largest {c.get('largest')}, crawl {c.get('ms')} ms")
+        for f in folders:
+            if f.get("title"):
+                print(f"      {f['title']:<14} {f['count']:>4} rows, {f['leaves']:>4} {list_name} inside" + (f" (its row says {f['promised']})" if f.get("promised") is not None else ""))
     print(f"INFO  app PSS before {pss0} kB, after {pss1} kB")
     return L, pss0, pss1
 

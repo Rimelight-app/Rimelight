@@ -256,8 +256,9 @@ class Script(private val ctx: Context, private val args: Bundle) {
         val tabs = listStep("root", "root").items.orEmpty()
         for (t in tabs) listStep("tab", t.mediaId!!)
         listStep("home-list", "list/newest", keep = 3)
-        val albums = listStep("albums-az", "lib/albums", keep = 5).items.orEmpty()
-        val artists = listStep("artists-az", "lib/artists", keep = 5).items.orEmpty()
+        // A big library comes as letter folders: the albums / artists of the first one.
+        val albums = firstRows(listStep("albums-az", "lib/albums", keep = 5).items.orEmpty())
+        val artists = firstRows(listStep("artists-az", "lib/artists", keep = 5).items.orEmpty())
         artists.firstOrNull { it.description.subtitle?.toString()?.startsWith("0 ") == false }?.let { listStep("artist", it.mediaId!!, keep = 5) }
         listStep("favourites", "fav", keep = 3)
         val playlists = children("tab/playlists").items.orEmpty()
@@ -353,11 +354,55 @@ class Script(private val ctx: Context, private val args: Bundle) {
         log("coldstart", "totalMs" to (SystemClock.elapsedRealtime() - t0))
     }
 
-    /** The big lists alone (Albums A–Z, Artists A–Z), for timing. */
+    private fun isLetter(i: MediaBrowserCompat.MediaItem) = i.mediaId?.contains("/letter/") == true
+
+    /** [items] themselves, or when they are letter folders the rows of the first folder (as deep as needed). */
+    private fun firstRows(items: List<MediaBrowserCompat.MediaItem>): List<MediaBrowserCompat.MediaItem> {
+        var rows = items
+        while (rows.isNotEmpty() && rows.all(::isLetter)) rows = children(rows.first().mediaId!!).items.orEmpty()
+        return rows
+    }
+
+    /**
+     * Every list under [id]: one "folder" line per list (its count, and for a letter folder the
+     * count its row promised), then one "crawl" line with every leaf row counted.
+     */
+    private fun crawl(name: String, id: String) {
+        val leaves = ArrayList<String>()
+        var lists = 0
+        var largest = 0
+        var cut = 0
+        var showing = 0
+        val t0 = SystemClock.elapsedRealtime()
+        fun walk(parent: String, title: String?, promised: Int?) {
+            val c = children(parent, timeoutS = 60)
+            val items = c.items.orEmpty()
+            lists++
+            largest = maxOf(largest, items.size)
+            val before = leaves.size
+            for (i in items) {
+                when {
+                    isLetter(i) -> walk(i.mediaId!!, i.description.title?.toString(), i.description.subtitle?.toString()?.substringBefore(' ')?.toIntOrNull())
+                    i.description.title?.toString()?.startsWith("Showing ") == true -> showing++
+                    else -> leaves += i.mediaId!!
+                }
+            }
+            val got = leaves.size - before
+            if (promised != null && got != promised) cut++
+            log("folder", "list" to name, "parent" to parent, "title" to title, "ok" to !c.error, "count" to items.size, "promised" to promised, "leaves" to got)
+        }
+        walk(id, null, null)
+        log("crawl", "list" to name, "ms" to (SystemClock.elapsedRealtime() - t0), "leaves" to leaves.size, "unique" to leaves.toSet().size,
+            "lists" to lists, "largest" to largest, "cut" to cut, "showing" to showing)
+    }
+
+    /** The big lists (Albums A–Z, Artists A–Z): first answer timed, then every letter folder crawled. */
     private fun library() {
         connect() ?: return
         listStep("albums-az", "lib/albums", keep = 3)
         listStep("artists-az", "lib/artists", keep = 3)
+        crawl("albums", "lib/albums")
+        crawl("artists", "lib/artists")
     }
 
     /** Plays [args.id] (a song the proxy breaks) and collects the error messages the session shows. */

@@ -200,8 +200,9 @@ class AutoBrowser(
                 }
             }
             is AutoId.AlbumList -> Loaded(AutoTree.albumList(call { lib.albumList(id.type, AutoTree.RECENT_ALBUMS) }))
-            AutoId.LibAlbums -> Loaded(AutoTree.albumsAZ(allAlbums(lib)))
-            AutoId.LibArtists -> Loaded(AutoTree.artistsAZ(call { lib.artists() }))
+            AutoId.LibAlbums -> az(AutoId.LetterList.Albums, lib).let { (rows, folders) -> Loaded(folders?.let { AutoTree.letterRows(AutoId.LetterList.Albums, it) } ?: rows) }
+            AutoId.LibArtists -> az(AutoId.LetterList.Artists, lib).let { (rows, folders) -> Loaded(folders?.let { AutoTree.letterRows(AutoId.LetterList.Artists, it) } ?: rows) }
+            is AutoId.Letter -> letter(id, lib)
             is AutoId.Artist -> Loaded(AutoTree.artistAlbums(call { lib.artist(id.id) }))
             is AutoId.Album -> call { lib.album(id.id) }.let { Loaded(AutoTree.albumSongs(it), it.song) }
             is AutoId.DownloadedAlbum -> downloadedAlbum(id.id)?.let { Loaded(AutoTree.albumSongs(it, downloaded = true), it.song) } ?: Loaded(emptyList(), emptyList())
@@ -209,6 +210,55 @@ class AutoBrowser(
             AutoId.Favourites -> call { lib.starred() }.songs.let { Loaded(AutoTree.favourites(it), it) }
             else -> Loaded(emptyList())
         }
+    }
+
+    // ------------------------------------------------------------------ A–Z and letter folders
+
+    private class Az(val at: Long, val rows: List<AutoNode>, val folders: List<AutoLetters.Folder>?)
+
+    private val azCache = ConcurrentHashMap<AutoId.LetterList, Az>()
+
+    /**
+     * Albums / Artists A–Z: every row, and when they don't all fit one list (Media3's 256 KB)
+     * the letter folders they are shown in instead (null: the flat list fits). Kept 5 minutes.
+     */
+    private suspend fun az(list: AutoId.LetterList, lib: MusicLibrary): Pair<List<AutoNode>, List<AutoLetters.Folder>?> {
+        azCache[list]?.let { if (clock() - it.at < CACHE_MS) return it.rows to it.folders }
+        val rows = when (list) {
+            AutoId.LetterList.Albums -> AutoTree.albumsAZ(allAlbums(lib))
+            AutoId.LetterList.Artists -> AutoTree.artistsAZ(call { lib.artists() })
+        }
+        val folders = letterFolders(rows)
+        azCache[list] = Az(clock(), rows, folders)
+        return rows to folders
+    }
+
+    private suspend fun letter(id: AutoId.Letter, lib: MusicLibrary): Loaded {
+        val folders = az(id.list, lib).second ?: return Loaded(emptyList())
+        val f = AutoLetters.find(folders, id.top, id.from, id.to, id.part) ?: return Loaded(emptyList())
+        return Loaded(if (f.sub.isNotEmpty()) AutoTree.letterRows(id.list, folders, f) else f.items)
+    }
+
+    /**
+     * Null when [rows] fit one list; else the letter folders, each checked with Media3's own count
+     * (sizes add up, but should a folder still be cut, the grouping is redone with less room).
+     */
+    fun letterFolders(rows: List<AutoNode>, locale: java.util.Locale = java.util.Locale.getDefault()): List<AutoLetters.Folder>? {
+        val sizes = java.util.IdentityHashMap<AutoNode, Int>(rows.size)
+        for (n in rows) sizes[n] = androidx.media3.session.RimelightLegacyLists.parcelSize(item(n))
+        val limit = androidx.media3.session.RimelightLegacyLists.LIMIT
+        if (rows.sumOf { sizes.getValue(it).toLong() } < limit) return null
+        var room = limit
+        repeat(5) {
+            val folders = AutoLetters.group(rows, locale, AutoLetters.Measure({ sizes[it] ?: androidx.media3.session.RimelightLegacyLists.parcelSize(item(it)) }, room))
+            val leaves = folders.flatMap { if (it.sub.isEmpty()) listOf(it) else it.sub }
+            if (leaves.all { androidx.media3.session.RimelightLegacyLists.fittingCount(it.items.map(::item)) == it.items.size }) {
+                if (debuggable) android.util.Log.d(AutoAccess.TAG, "${rows.size} rows in ${folders.size} letter folders, ${leaves.size} lists (largest ${leaves.maxOf { it.items.size }})")
+                return folders
+            }
+            room = room * 9 / 10
+        }
+        error("letter folders don't fit")
     }
 
     /** Every album: Navidrome gives at most 500 a page. */
@@ -285,6 +335,7 @@ class AutoBrowser(
     /** The account or the library changed: everything is loaded again. */
     fun invalidate() {
         cache.clear()
+        azCache.clear()
         searches.clear()
         val s = session ?: return
         s.notifyChildrenChanged(AutoIds.encode(AutoId.Root), AutoTree.MAX_TABS, null)
@@ -304,6 +355,7 @@ class AutoBrowser(
             extras = Bundle().apply { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM) }
         }
         n.group?.let { (extras ?: Bundle().also { b -> extras = b }).putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
+        if (n.listRow) (extras ?: Bundle().also { b -> extras = b }).putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
         val meta = MediaMetadata.Builder()
             .setTitle(n.title)
             .setIsBrowsable(n.browsable)
@@ -369,7 +421,7 @@ class AutoBrowser(
         AutoNode.Kind.Playlist -> MediaMetadata.MEDIA_TYPE_PLAYLIST
         AutoNode.Kind.Song -> MediaMetadata.MEDIA_TYPE_MUSIC
         AutoNode.Kind.AlbumFolder -> MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
-        AutoNode.Kind.ListFolder -> if (n.id == AutoId.LibArtists) MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS else MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+        AutoNode.Kind.ListFolder -> if (n.id == AutoId.LibArtists || (n.id as? AutoId.Letter)?.list == AutoId.LetterList.Artists) MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS else MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
         AutoNode.Kind.Tab -> if (n.id == AutoId.Tab(AutoId.TabKind.Playlists)) MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS else MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
         AutoNode.Kind.Action, AutoNode.Kind.Message -> MediaMetadata.MEDIA_TYPE_MIXED
     }

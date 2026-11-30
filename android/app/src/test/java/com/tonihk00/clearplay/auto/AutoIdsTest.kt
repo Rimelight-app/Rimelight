@@ -17,6 +17,10 @@ class AutoIdsTest {
         AutoId.Artist("ar-1"), AutoId.Album("al-5Ab3_67a1b2c3"), AutoId.ShuffleAlbum("al-1"), AutoId.Playlist("pl 1"), AutoId.DownloadedAlbum("al-9"),
         AutoId.Song("album", "al-1", "mf-1"), AutoId.Song("playlist", "p1", "mf-2"), AutoId.Song("fav", "", "mf-3"),
         AutoId.Song("dl-album", "song:mf-4", "mf-4"), AutoId.Song("search-album", "", "mf-5"),
+        AutoId.Letter(AutoId.LetterList.Albums, "A"), AutoId.Letter(AutoId.LetterList.Artists, "Я"),
+        AutoId.Letter(AutoId.LetterList.Albums, "#"), AutoId.Letter(AutoId.LetterList.Artists, "other"),
+        AutoId.Letter(AutoId.LetterList.Albums, "T", "ta", "th"), AutoId.Letter(AutoId.LetterList.Albums, "T", "the best of", "the best of", 3),
+        AutoId.Letter(AutoId.LetterList.Albums, "#", "😀 /:%", "😀~"), AutoId.Letter(AutoId.LetterList.Albums, "#", "", "", 1),
     )
 
     @Test fun everyKindRoundTrips() {
@@ -52,6 +56,21 @@ class AutoIdsTest {
         }
         assertEquals(AutoId.Song("dl-album", "song:mf-1", "mf-1"), AutoIds.parse("song/dl-album/song%3Amf-1/mf-1"))
         assertEquals(AutoId.Album("local:5"), AutoIds.parse(AutoIds.encode(AutoId.Album("local:5"))))
+    }
+
+    @Test fun letterFolderIds() {
+        assertEquals("lib/albums/letter/A", AutoIds.encode(AutoId.Letter(AutoId.LetterList.Albums, "A")))
+        assertEquals("lib/artists/letter/%23", AutoIds.encode(AutoId.Letter(AutoId.LetterList.Artists, "#")))
+        assertEquals("lib/albums/letter/%D0%AF", AutoIds.encode(AutoId.Letter(AutoId.LetterList.Albums, "Я")))
+        assertEquals("lib/albums/letter/T/ta/th", AutoIds.encode(AutoId.Letter(AutoId.LetterList.Albums, "T", "ta", "th")))
+        assertEquals("lib/albums/letter/T/the%20best%20of/the%20best%20of/2", AutoIds.encode(AutoId.Letter(AutoId.LetterList.Albums, "T", "the best of", "the best of", 2)))
+        val bad = listOf(
+            "lib/albums/letter", "lib/albums/letter/", "lib/albums/letter/AB", "lib/albums/letter/a", "lib/albums/letter/Ё",
+            "lib/albums/letter/%C3%89", "lib/songs/letter/A", "lib/albums/letters/A", "lib/albums/x/A", "lib/albums/letter/T/ta",
+            "lib/albums/letter/T/ta/th/0", "lib/albums/letter/T/ta/th/01", "lib/albums/letter/T/ta/th/x", "lib/albums/letter/T/ta/th/-1",
+            "lib/albums/letter/T/ta/th/2/x", "lib/albums/letter/T/%/th", "lib/albums/letter/T/" + "a".repeat(201) + "/b", "lib/albums/A",
+        )
+        for (s in bad) assertNull(s, AutoIds.parse(s))
     }
 
     @Test fun malformedIsNullNeverAThrow() {

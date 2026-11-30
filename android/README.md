@@ -39,6 +39,9 @@ the car, search, Resume and Shuffle library.
   **⋮ → Developer settings → Unknown sources** on. Disconnect and reconnect the car (or restart the
   head unit).
 - Downloads (and music on the phone, if Settings allows it) work in the car without a connection.
+- Albums A–Z and Artists A–Z list everything. A library too big for one car list (Android Auto
+  takes about 400–500 rows) comes in letter folders: A–Z, the Cyrillic letters, # and Other; a
+  letter that is still too big is split again (Ta–Th, Ti–Tz).
 
 For developers: the debug build (`./gradlew :app:assembleDebug`) logs what Android Auto asks under
 the tag `RimelightAuto`; `tools/autotest/` is a fake Android Auto for emulator tests (its README

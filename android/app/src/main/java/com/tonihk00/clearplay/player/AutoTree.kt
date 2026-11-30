@@ -19,6 +19,8 @@ data class AutoNode(
     val icon: Icon? = null,
     /** Group header (Android Auto's CONTENT_STYLE_GROUP_TITLE); rows of a group are contiguous. */
     val group: String? = null,
+    /** Shown as a list row even where its siblings are a grid (letter folders in Albums A–Z). */
+    val listRow: Boolean = false,
 ) {
     enum class Kind(val browsable: Boolean, val playable: Boolean, val childStyle: Style?) {
         Tab(true, false, Style.List),
@@ -131,6 +133,23 @@ object AutoTree {
 
     fun artistsAZ(artists: List<Artist>): List<AutoNode> = sortedByName(artists) { it.name }.map(::artistRow)
 
+    /**
+     * Letter folders of [list] (Albums / Artists A–Z too big for one list, see [AutoLetters]):
+     * the letters, or with [parent] the ranges a too-big letter was split into. A folder that
+     * holds albums shows them as a grid; the folder rows themselves are list rows.
+     */
+    fun letterRows(list: AutoId.LetterList, folders: List<AutoLetters.Folder>, parent: AutoLetters.Folder? = null): List<AutoNode> =
+        (parent?.sub ?: folders).map { f ->
+            val albums = list == AutoId.LetterList.Albums
+            AutoNode(
+                AutoId.Letter(list, f.top, f.from, f.to, f.part), f.title,
+                if (albums) albumsText(f.count) else artistsText(f.count),
+                if (albums && f.sub.isEmpty()) AutoNode.Kind.AlbumFolder else AutoNode.Kind.ListFolder,
+                icon = if (albums) AutoNode.Icon.Albums else AutoNode.Icon.Artists,
+                listRow = true,
+            )
+        }
+
     fun artistAlbums(artist: Artist): List<AutoNode> = artist.album.map { albumRow(it) }
 
     /** An album's songs in order, under a Shuffle row. */
@@ -174,4 +193,5 @@ object AutoTree {
 
     private fun songsText(n: Int) = if (n == 1) "1 song" else "$n songs"
     private fun albumsText(n: Int) = if (n == 1) "1 album" else "$n albums"
+    private fun artistsText(n: Int) = if (n == 1) "1 artist" else "$n artists"
 }

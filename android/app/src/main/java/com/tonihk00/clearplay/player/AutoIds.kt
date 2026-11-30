@@ -17,6 +17,15 @@ sealed interface AutoId {
     data class Tab(val tab: TabKind) : AutoId
     data object LibAlbums : AutoId
     data object LibArtists : AutoId
+
+    enum class LetterList(val key: String) { Albums("albums"), Artists("artists") }
+
+    /**
+     * A letter folder of Albums / Artists A–Z (only when the whole list doesn't fit what the car
+     * takes, see [AutoLetters]): [top] is A…Z, А…Я, "#" or "other"; [from]/[to] the folded name
+     * prefixes of a range inside a letter that was split, [part] > 0 a numbered part of it.
+     */
+    data class Letter(val list: LetterList, val top: String, val from: String? = null, val to: String? = null, val part: Int = 0) : AutoId
     data object Favourites : AutoId
     data object Resume : AutoId
     data object Shuffle : AutoId
@@ -54,6 +63,11 @@ object AutoIds {
         is AutoId.Tab -> join("tab", id.tab.key)
         AutoId.LibAlbums -> join("lib", "albums")
         AutoId.LibArtists -> join("lib", "artists")
+        is AutoId.Letter -> when {
+            id.from == null -> join("lib", id.list.key, "letter", id.top)
+            id.part == 0 -> join("lib", id.list.key, "letter", id.top, id.from, id.to.orEmpty())
+            else -> join("lib", id.list.key, "letter", id.top, id.from, id.to.orEmpty(), id.part.toString())
+        }
         AutoId.Favourites -> "fav"
         AutoId.Resume -> "resume"
         AutoId.Shuffle -> "shuffle"
@@ -80,7 +94,11 @@ object AutoIds {
             "resume" -> AutoId.Resume.takeIf { args.isEmpty() }
             "shuffle" -> AutoId.Shuffle.takeIf { args.isEmpty() }
             "tab" -> one()?.let { k -> AutoId.TabKind.entries.firstOrNull { it.key == k } }?.let { AutoId.Tab(it) }
-            "lib" -> when (one()) { "albums" -> AutoId.LibAlbums; "artists" -> AutoId.LibArtists; else -> null }
+            "lib" -> if (args.size == 1) {
+                when (one()) { "albums" -> AutoId.LibAlbums; "artists" -> AutoId.LibArtists; else -> null }
+            } else {
+                letter(args)
+            }
             "list" -> one()?.takeIf { it in AutoId.ALBUM_LISTS }?.let { AutoId.AlbumList(it) }
             "artist" -> one()?.let { AutoId.Artist(it) }
             "album" -> one()?.let { AutoId.Album(it) }
@@ -91,6 +109,20 @@ object AutoIds {
             else -> null
         }
     }
+
+    /** lib/<albums|artists>/letter/<top>[/<from>/<to>[/<part>]]; anything else is null. */
+    private fun letter(args: List<String>): AutoId.Letter? {
+        if (args.size !in setOf(3, 5, 6) || args[1] != "letter") return null
+        val list = AutoId.LetterList.entries.firstOrNull { it.key == args[0] } ?: return null
+        val top = args[2].takeIf { AutoLetters.isTop(it) } ?: return null
+        if (args.size == 3) return AutoId.Letter(list, top)
+        val (from, to) = args[3] to args[4]
+        if (from.length > MAX_PREFIX || to.length > MAX_PREFIX) return null
+        val part = if (args.size == 6) args[5].toIntOrNull()?.takeIf { it in 1..99_999 && it.toString() == args[5] } ?: return null else 0
+        return AutoId.Letter(list, top, from, to, part)
+    }
+
+    private const val MAX_PREFIX = 200
 
     private fun join(vararg parts: String) = parts.joinToString("/") { encodePart(it) }
 
