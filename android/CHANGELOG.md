@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.6.2] - unreleased
+## [1.6.2] - 2026-11-30
 
 ### Added
 - **Android Auto:** browse Home, Library (every album and artist, A–Z), Playlists and Downloads in the car, and search. Big libraries are grouped by letter. Tapping a song plays its album or playlist from there; a song from search plays its album from that song. Resume and Shuffle library work in the car too. Because Rimelight isn't on Google Play, turn on Unknown sources in Android Auto's developer settings first (see the README).
