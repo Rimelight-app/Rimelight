@@ -16,6 +16,9 @@ android {
         targetSdk = 36
         versionCode = (project.findProperty("cpVersionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("cpVersionName") as String?) ?: "0.1.0-dev"
+        // Local testing only: -PcpAppLabel="Rimelight debug" names a test build differently from the
+        // real app on the phone and in the car. Unset in CI (the label stays @string/app_name).
+        manifestPlaceholders["appLabel"] = (project.findProperty("cpAppLabel") as String?) ?: "@string/app_name"
     }
 
     signingConfigs {
@@ -43,7 +46,11 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // Local testing only: -PcpReleaseSuffix=.rtest installs a release-speed build next to
             // the real app (animations can't be judged in the slow debug build). Unset in CI.
-            (project.findProperty("cpReleaseSuffix") as String?)?.let { applicationIdSuffix = it }
+            // Such a local build is also profileable (Perfetto / simpleperf on a phone).
+            (project.findProperty("cpReleaseSuffix") as String?)?.let {
+                applicationIdSuffix = it
+                isProfileable = true
+            }
         }
     }
 
