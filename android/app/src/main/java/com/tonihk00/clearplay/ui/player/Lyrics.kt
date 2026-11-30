@@ -3,11 +3,9 @@ package com.tonihk00.clearplay.ui.player
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,7 +37,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -158,7 +162,19 @@ fun SyncedLyrics(
         manualJob?.cancel()
         manual.snapTo(0f)
         val target = active.coerceAtLeast(0).toFloat()
-        if (reduce) anim.snapTo(target) else anim.animateTo(target, tween(900, easing = Cp.EaseOutSoft))
+        if (reduce) {
+            anim.snapTo(target)
+        } else {
+            // The glide's last ~220 ms move the lines by less than half a pixel (and their
+            // brightness by less than half a step): those frames are skipped, the end is exact.
+            var done = false
+            anim.animateTo(target, tween(900, easing = Cp.EaseOutSoft)) {
+                if (!done && abs(target - value) < GLIDE_INVISIBLE) {
+                    done = true
+                    scope.launch { anim.snapTo(target) }
+                }
+            }
+        }
     }
 
     fun centerOf(f: Float): Float {
@@ -171,9 +187,21 @@ fun SyncedLyrics(
         return ci + (cj - ci) * t
     }
 
+    // The column's offset as last drawn (see the Column below); a plain holder, not state.
+    val offsetNow = remember { FloatArray(1) }
     BoxWithConstraints(
         modifier.fillMaxSize().clipToBounds()
             .preferredFrameRate(FrameRateCategory.High)
+            // A tap on a line seeks to it. Lines are found from their geometry and the current
+            // offset (the glide is drawn, not placed, so the lines' own bounds don't move).
+            .pointerInput(lines) {
+                detectTapGestures { p ->
+                    val y = p.y - offsetNow[0]
+                    for (i in 0 until n) {
+                        if (y >= tops[i] && y < tops[i] + heights[i]) { lines[i].timeMs?.let(onSeek); break }
+                    }
+                }
+            }
             .draggable(
                 rememberDraggableState { d -> scope.launch { manual.snapTo(manual.value + d) } },
                 Orientation.Vertical,
@@ -188,13 +216,38 @@ fun SyncedLyrics(
     ) {
         val boxH = with(LocalDensity.current) { maxHeight.toPx() }
         val anchor = boxH * 0.30f
+        // The lines on screen (with a margin) at the current offset: only they follow the glide
+        // frame by frame. The others sit off screen, where the edge fade has them at 0 anyway,
+        // and their layers aren't touched until they come near (a change of this range).
+        val visible by remember(lines, boxH) {
+            derivedStateOf {
+                @Suppress("UNUSED_VARIABLE") val g = geometry
+                val off = anchor - centerOf(anim.value) + manual.value
+                var first = n
+                var last = -1
+                for (i in 0 until n) {
+                    val top = off + tops[i]
+                    if (top + heights[i] >= -VISIBLE_MARGIN_PX && top <= boxH + VISIBLE_MARGIN_PX) {
+                        if (i < first) first = i
+                        last = i
+                    }
+                }
+                if (last < 0) IntRange.EMPTY else first..last
+            }
+        }
         Column(
             // Unbounded: every line keeps its real height even far below the visible area.
+            // The glide moves the column at draw time, in its own layer: moving it by placement
+            // or by a layer translation made Compose re-track every line's position each frame
+            // (most of the lyrics screen's main-thread time on a phone).
             Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-                .graphicsLayer {
+                .graphicsLayer()
+                .drawWithContent {
                     @Suppress("UNUSED_VARIABLE") val g = geometry
                     val nudge = if (tick.intValue % 2 == 0) 0f else 0.02f
-                    translationY = anchor - centerOf(anim.value) + manual.value + nudge
+                    val off = anchor - centerOf(anim.value) + manual.value
+                    offsetNow[0] = off
+                    translate(top = off + nudge) { this@drawWithContent.drawContent() }
                 },
         ) {
             lines.forEachIndexed { i, line ->
@@ -215,9 +268,10 @@ fun SyncedLyrics(
                                 geometry++
                             }
                         }
-                        .clickable(remember { MutableInteractionSource() }, null) { line.timeMs?.let(onSeek) }
+                        .semantics { line.timeMs?.let { t -> onClick { onSeek(t); true } } }
                         .padding(vertical = 12.dp)
                         .graphicsLayer {
+                            if (i !in visible) { alpha = 0f; return@graphicsLayer }
                             @Suppress("UNUSED_VARIABLE") val g = geometry
                             val a = anim.value
                             val d = abs(i - a)
@@ -277,6 +331,12 @@ private tailrec fun android.content.Context.findActivity(): android.app.Activity
     is android.content.ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
+/** What's left of a glide (in lines) when it can't be seen any more: < 0.5 px, < 0.5/255 alpha. */
+private const val GLIDE_INVISIBLE = 0.003f
+
+/** Lines this far outside the box still follow the glide (they may be fading in). */
+private const val VISIBLE_MARGIN_PX = 200f
 
 /** How long before a line change the lyrics start drawing every frame (see SyncedLyrics). */
 private const val WARM_UP_MS = 350L

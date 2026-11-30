@@ -10,6 +10,7 @@ Called ClearPlay for Android up to 1.6.0.
 
 ### Changed
 - Only Android Auto, the system and apps you've given notification access can browse your library through Rimelight's media session; other apps can still see what's playing, as before.
+- The lyrics screen uses less battery.
 
 ### Fixed
 - With **Live glass blur off**, the page no longer shows through the player bar and the tab bar (its text ran over the artist's name).
