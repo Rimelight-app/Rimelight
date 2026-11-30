@@ -60,6 +60,9 @@ import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.preferredFrameRate
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -119,17 +122,27 @@ fun SyncedLyrics(
     var active by remember(lines) { mutableIntStateOf(fixedPositionMs?.let { activeLine(lines, it) } ?: -1) }
     // True shortly before a line change: frames start flowing early (see below).
     var warm by remember(lines) { mutableStateOf(false) }
-    LaunchedEffect(lines, playing, songKey, fixedPositionMs) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lines, playing, songKey, fixedPositionMs, lifecycle) {
         warm = false
         if (fixedPositionMs != null) return@LaunchedEffect
         active = activeLine(lines, position())
-        while (playing && isActive) {
-            delay(100) // like the desktop: 10 checks a second; only a line change does anything
-            val pos = position()
-            active = activeLine(lines, pos)
-            warm = !reduce && (msUntilNextLine(lines, pos) ?: Long.MAX_VALUE) in 0..WARM_UP_MS
+        if (!playing) return@LaunchedEffect
+        // Only while the app is on screen (see rememberPosition): in the background [playing]
+        // stays at what the screen last saw, and these checks and the warm-up frames ran on.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                active = activeLine(lines, position())
+                while (isActive) {
+                    delay(100) // like the desktop: 10 checks a second; only a line change does anything
+                    val pos = position()
+                    active = activeLine(lines, pos)
+                    warm = !reduce && (msUntilNextLine(lines, pos) ?: Long.MAX_VALUE) in 0..WARM_UP_MS
+                }
+            } finally {
+                warm = false
+            }
         }
-        warm = false
     }
 
     // Line geometry, filled in at placement. The version counter is what drawing observes, so

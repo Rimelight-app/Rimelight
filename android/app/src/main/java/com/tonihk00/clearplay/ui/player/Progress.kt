@@ -30,21 +30,33 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.ui.components.formatDuration
 import com.tonihk00.clearplay.ui.theme.Cp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * Polls the player position only while it is shown and playing, so nothing else
- * recomposes on progress ticks (the desktop's old player-bar bug).
+ * Polls the player position only while it is shown (app on screen) and playing, so nothing
+ * else recomposes on progress ticks (the desktop's old player-bar bug).
  */
 @Composable
 fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250): Long {
     var pos by remember(key) { mutableLongStateOf(position()) }
-    LaunchedEffect(playing, key) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(playing, key, lifecycle) {
         pos = position()
-        while (playing && isActive) {
-            delay(intervalMs)
+        if (!playing) return@LaunchedEffect
+        // Only while the app is on screen. In the background [playing] is the last value the
+        // screen saw (AppRoot stops collecting the player state there), so after a pause in the
+        // background this kept waking the phone 4 times a second for nothing. Back on screen it
+        // reads the position at once.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             pos = position()
+            while (isActive) {
+                delay(intervalMs)
+                pos = position()
+            }
         }
     }
     return pos
