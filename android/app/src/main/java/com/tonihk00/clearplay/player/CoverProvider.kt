@@ -42,6 +42,9 @@ import java.security.MessageDigest
 class CoverProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
+    /** Debug builds: who read covers (logged once per package). */
+    private val readers = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     override fun getType(uri: Uri): String = "image/jpeg"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -54,6 +57,7 @@ class CoverProvider : ContentProvider() {
             if (debuggable) Log.d(AutoAccess.TAG, "cover refused for $caller")
             throw SecurityException("Rimelight covers are for Android Auto and the system's media controls")
         }
+        if (debuggable && readers.add(caller.orEmpty())) Log.d(AutoAccess.TAG, "covers read by $caller")
         val file = runBlocking(Dispatchers.IO) {
             // Right after the process starts, the signed-in account is still being read.
             withTimeoutOrNull(5_000) { app.session.first { it !is Session.Loading } }
