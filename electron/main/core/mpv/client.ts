@@ -1,6 +1,12 @@
 import { ChildProcess, spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -53,6 +59,21 @@ export function stopLeftoverMpv() {
     // no leftover
   }
   forgetPid()
+}
+
+/**
+ * Test rig only: RIMELIGHT_MPV_TRACE=<file> logs every command sent to mpv
+ * and every event from it (JSON lines with a timestamp), so the tests can
+ * count `loadfile … replace` and time what mpv does between songs.
+ */
+const traceFile = process.env.RIMELIGHT_MPV_TRACE ?? ''
+function trace(entry: Record<string, unknown>) {
+  if (!traceFile) return
+  try {
+    appendFileSync(traceFile, `${JSON.stringify({ t: Date.now(), ...entry })}\n`)
+  } catch {
+    // ignore
+  }
 }
 
 type Pending = {
@@ -254,6 +275,12 @@ export class MpvClient extends EventEmitter {
       }
       if (typeof msg.event === 'string') {
         const ev = msg as unknown as MpvEvent
+        if (
+          traceFile &&
+          ev.event !== 'log-message' &&
+          !(ev.event === 'property-change' && ev.name === 'time-pos')
+        )
+          trace({ ev })
         if (ev.event === 'property-change' && ev.name) {
           this.emit('property', ev.name, ev.data)
         }
@@ -284,6 +311,7 @@ export class MpvClient extends EventEmitter {
         reject: (e) => reject(new MpvError(e.message, command)),
         timer,
       })
+      trace({ cmd: command })
       socket.write(`${JSON.stringify({ command, request_id: id })}\n`)
     })
   }

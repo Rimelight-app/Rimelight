@@ -72,6 +72,16 @@ const deviceMap = new Map(
 )
 const mapDevice = (device: string) => deviceMap.get(device) ?? device
 
+/**
+ * Test rig only: with a device mapped to "pcm" above, mpv writes what it plays
+ * to this file (WAV, appended on each reopen; a FIFO in the gapless tests,
+ * read at real-time pace by tools/dev-rig/lib/pcm-sink.mjs).
+ */
+const pcmFile = process.env.RIMELIGHT_MPV_PCM_FILE ?? ''
+const pcmArgs = pcmFile
+  ? [`--ao-pcm-file=${pcmFile}`, '--ao-pcm-append=yes']
+  : []
+
 const isLinux = process.platform === 'linux'
 const isWindows = process.platform === 'win32'
 
@@ -150,6 +160,7 @@ class MpvEngine {
         '--cache=yes',
         '--demuxer-max-bytes=64MiB',
         '--msg-level=all=warn',
+        ...pcmArgs,
       ])
       client.on('event', (ev: MpvEvent) => this.onEvent(ev))
       client.on('property', (name: string, data: unknown) =>
