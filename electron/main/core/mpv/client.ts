@@ -89,6 +89,7 @@ export type MpvEvent = {
   id?: number
   reason?: string
   file_error?: string
+  playlist_entry_id?: number
   prefix?: string
   level?: string
   text?: string

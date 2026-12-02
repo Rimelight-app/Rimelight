@@ -31,6 +31,8 @@ interface RimelightSettings {
   visualizer: boolean
   /** Song progress on the taskbar button (Windows). */
   taskbarProgress: boolean
+  /** Songs follow each other without a pause (the next one is prepared). */
+  gapless: boolean
   set: (patch: Partial<Omit<RimelightSettings, 'set'>>) => void
 }
 
@@ -48,6 +50,7 @@ export const useRimelightSettings = create<RimelightSettings>()(
       autoDj: false,
       visualizer: false,
       taskbarProgress: true,
+      gapless: true,
       set: (patch) => set(patch),
     }),
     { name: 'clearplay_settings' },

@@ -1,10 +1,19 @@
+import { getSongStreamUrl } from '@/api/httpClient'
+import {
+  GaplessNext,
+  nextGaplessSong,
+  repeatOf,
+  sameNext,
+} from '@/service/gapless-rules'
 import { useAppStore } from '@/store/app.store'
+import { useSleepTimer } from '@/store/audio-fx.store'
 import {
   isMpvSession,
   useBitPerfect,
   useMpvRuntime,
 } from '@/store/bitperfect.store'
 import { usePlayerStore } from '@/store/player.store'
+import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import type { ISong } from '@/types/responses/song'
 import {
   allowedRates,
@@ -88,6 +97,7 @@ export async function initMpvEngine() {
   )
   api().onEvent(onEvent)
   refreshDevices().then(() => syncSliderToDevice())
+  startGaplessNext()
 }
 
 function onEvent(ev: MpvEventPayload) {
@@ -162,6 +172,18 @@ export async function ensureCaps(key: string, force = false) {
 /** Devices whose saved level was applied this session. */
 const levelApplied = new Set<string>()
 
+/**
+ * The rate a song is sent to the device at (0 = its own): bit-perfect when
+ * the device runs at the song's rate, otherwise the nearest rate it can.
+ * Used for every load and for the gapless next song.
+ */
+function outputRateFor(song: ISong | null): number {
+  const key = activeDeviceKey()
+  if (deviceKind(key) !== 'exclusive' || !song) return 0
+  const prefs = useBitPerfect.getState().devices[key]
+  return pickOutputRate(song.samplingRate ?? 0, allowedRates(prefs))
+}
+
 async function buildRequest(o: LoadOptions): Promise<MpvLoadRequest> {
   // A saved device that was not connected may be back (USB DAC plugged in).
   const { device } = useBitPerfect.getState()
@@ -174,11 +196,7 @@ async function buildRequest(o: LoadOptions): Promise<MpvLoadRequest> {
   const prefs = useBitPerfect.getState().devices[key]
   const mode = effectiveVolumeMode(prefs, kind)
   const slider = usePlayerStore.getState().playerState.volume
-  const songRate = o.song?.samplingRate ?? 0
-  const samplerate =
-    kind === 'exclusive' && o.song
-      ? pickOutputRate(songRate, allowedRates(prefs))
-      : 0
+  const samplerate = outputRateFor(o.song)
   const quietStart = kind === 'exclusive' && !prefs?.started && mode !== 'fixed'
 
   return {
@@ -325,6 +343,81 @@ export function reloadCurrent() {
   current?.reloadHere()
 }
 
+// ---------------- gapless: the next song ----------------
+
+/** The store's next song (gapless-rules.ts), for both engines. */
+export function storeNextSong(): ISong | null {
+  const p = usePlayerStore.getState()
+  return nextGaplessSong({
+    enabled: useRimelightSettings.getState().gapless,
+    mediaType: p.playerState.mediaType,
+    list: p.songlist.currentList,
+    index: p.songlist.currentSongIndex,
+    repeat: repeatOf(p.playerState.loopState),
+    sleepAfterSong: useSleepTimer.getState().until === 'track',
+  })
+}
+
+/** The mpv URL of a song (as player.tsx builds it for mpv: the original file). */
+const mpvSongUrl = (id: string) => getSongStreamUrl(id, '0', 'raw')
+
+/** undefined: not now (the element and the store disagree for a moment). */
+function computeNext(): GaplessNext | null | undefined {
+  const el = current
+  if (!el || !el.song || !el.src) return null
+  const p = usePlayerStore.getState()
+  const playing = p.songlist.currentList[p.songlist.currentSongIndex]
+  if (p.playerState.mediaType !== 'song' || playing?.id !== el.song.id)
+    return undefined
+  const next = storeNextSong()
+  if (!next) return null
+  return {
+    songId: next.id,
+    url: mpvSongUrl(next.id),
+    samplerate: outputRateFor(next),
+    afterUrl: el.src,
+  }
+}
+
+let sentNext: GaplessNext | null = null
+let nextTimer: number | undefined
+
+/**
+ * Sends the next song to mpv when it changed, ~150 ms after the last change
+ * (queue edits come in bursts).
+ */
+export function scheduleGaplessNext() {
+  if (!isMpvSession()) return
+  const next = computeNext()
+  window.clearTimeout(nextTimer)
+  if (next === undefined || sameNext(next, sentNext)) return
+  nextTimer = window.setTimeout(() => {
+    const now = computeNext()
+    if (now === undefined || sameNext(now, sentNext)) return
+    sentNext = now
+    api()
+      .setNext(now)
+      .catch((e) => logger.error('[mpv] next', e))
+  }, 150)
+}
+
+let gaplessStarted = false
+function startGaplessNext() {
+  if (gaplessStarted) return
+  gaplessStarted = true
+  usePlayerStore.subscribe(scheduleGaplessNext)
+  useSleepTimer.subscribe(scheduleGaplessNext)
+  useRimelightSettings.subscribe(scheduleGaplessNext)
+  useBitPerfect.subscribe(scheduleGaplessNext)
+  useMpvRuntime.subscribe(scheduleGaplessNext)
+}
+
+/** A new file: mpv cleared its playlist (sendNext must be sent again). */
+function forgetSentNext() {
+  sentNext = null
+  scheduleGaplessNext()
+}
+
 const RELEASE_AFTER_PAUSE_MS = 60_000
 
 /**
@@ -346,6 +439,10 @@ export class MpvMediaElement extends EventTarget {
   private pendingSeek: number | null = null
   private releaseTimer: number | undefined
   private restarts = 0
+  /** Gapless step: the next 'duration' is the new song's metadata. */
+  private metaPending = false
+  /** setupDuration rewinds to the saved progress: not after a gapless step. */
+  private ignoreSeek = false
   song: ISong | null = null
   /** Radio: every play starts the live stream again. */
   live = false
@@ -367,7 +464,7 @@ export class MpvMediaElement extends EventTarget {
   }
 
   set currentTime(t: number) {
-    if (!Number.isFinite(t)) return
+    if (!Number.isFinite(t) || this.ignoreSeek) return
     if (!this.loaded) {
       this.pendingSeek = t
       return
@@ -428,6 +525,7 @@ export class MpvMediaElement extends EventTarget {
     this.loaded = false
     this.released = false
     this.pendingSeek = null
+    this.metaPending = false
     window.clearTimeout(this.releaseTimer)
     this._time = start ?? this.getStart()
     this._duration = Number.NaN
@@ -447,6 +545,8 @@ export class MpvMediaElement extends EventTarget {
       speed: this._rate,
     })
     if (seq !== this.loadSeq) return
+    // mpv's playlist starts over with this file: the next song is sent again.
+    if (this.song) forgetSentNext()
     try {
       const token = await api().load(req)
       if (seq === this.loadSeq) this.mainToken = token
@@ -515,7 +615,21 @@ export class MpvMediaElement extends EventTarget {
         break
       case 'duration':
         this._duration = ev.duration
+        if (this.loaded && this.metaPending) {
+          // The song that started gaplessly: the player reads its duration
+          // here, without rewinding it to the saved progress.
+          this.metaPending = false
+          this.ignoreSeek = true
+          try {
+            this.dispatchEvent(new Event('loadedmetadata'))
+          } finally {
+            this.ignoreSeek = false
+          }
+        }
         if (this.loaded) this.dispatchEvent(new Event('durationchange'))
+        break
+      case 'advanced':
+        this.onAdvanced(ev.token, ev.songId)
         break
       case 'loaded': {
         if (ev.token !== this.mainToken) {
@@ -548,6 +662,8 @@ export class MpvMediaElement extends EventTarget {
         this.dispatchEvent(new Event('ended'))
         break
       case 'error':
+        // A song that started gaplessly and failed is the element's song.
+        if (ev.songId && this.song && ev.songId !== this.song.id) return
         this.dispatchEvent(new Event('error'))
         break
       case 'released':
@@ -567,5 +683,31 @@ export class MpvMediaElement extends EventTarget {
       default:
         break
     }
+  }
+
+  /** mpv started the next song gaplessly. */
+  private onAdvanced(token: number, songId: string) {
+    if (token !== this.mainToken || !this.loaded) return
+    const next = storeNextSong()
+    if (next && next.id === songId) {
+      this.song = next
+      // The player computes the same URL for it: setting src is no reload.
+      this._src = mpvSongUrl(next.id)
+      this._time = 0
+      this._duration = Number.NaN
+      this.metaPending = true
+      this.restarts = 0
+      usePlayerStore.getState().actions.advanceGapless()
+      this.dispatchEvent(new Event('timeupdate'))
+      return
+    }
+    // The queue changed in the last instant: mpv started a song that is no
+    // longer next. Like an ordinary end: the store's own next song loads
+    // (with replace), whatever its URL.
+    this.loaded = false
+    this.released = true
+    this._src = ''
+    this._time = 0
+    this.dispatchEvent(new Event('ended'))
   }
 }

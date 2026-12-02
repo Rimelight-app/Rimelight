@@ -126,6 +126,7 @@ const api: IRimelightAPI = {
       ipcRenderer.invoke(IpcChannels.MpvSetHwVolume, key, percent),
     setLoop: (loop) => ipcRenderer.invoke(IpcChannels.MpvSetLoop, loop),
     setSpeed: (speed) => ipcRenderer.invoke(IpcChannels.MpvSetSpeed, speed),
+    setNext: (next) => ipcRenderer.invoke(IpcChannels.MpvSetNext, next),
     onEvent: (func) => {
       const listener = (_: unknown, event: MpvEventPayload) => func(event)
       ipcRenderer.on(IpcChannels.MpvEvent, listener)

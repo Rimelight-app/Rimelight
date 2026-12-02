@@ -7,12 +7,14 @@ import {
   MpvDeviceCaps,
   MpvEventPayload,
   MpvLoadRequest,
+  MpvNextRequest,
   MpvOutputState,
 } from '../../../preload/types'
 import { localLibraryOrigin } from '../local-library'
 import { httpOrigin, isAllowedMpvUrl } from '../safe-url'
 import { MpvClient, MpvEvent, stopLeftoverMpv } from './client'
 import { engineStatus, findMpvBinary, probeMpv, saveEngine } from './config'
+import { loadfileCommand, loadfileTakesIndex } from './loadfile'
 import {
   findVolumeControl,
   getMixerPercent,
@@ -107,6 +109,34 @@ function toParams(p: unknown): MpvAudioParams | null {
   }
 }
 
+/** The renderer's next song, checked (it comes over IPC). */
+function toNextRequest(v: unknown): MpvNextRequest | null | undefined {
+  if (v === null) return null
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>
+  const rate = Number(o.samplerate)
+  if (
+    typeof o.songId !== 'string' ||
+    !o.songId ||
+    o.songId.length > 200 ||
+    typeof o.url !== 'string' ||
+    typeof o.afterUrl !== 'string' ||
+    !Number.isInteger(rate) ||
+    rate < 0 ||
+    rate > 1_536_000
+  )
+    return undefined
+  return {
+    songId: o.songId,
+    url: o.url,
+    samplerate: rate,
+    afterUrl: o.afterUrl,
+  }
+}
+
+/** How long mpv may take from one file's end to the next one's start. */
+const ADVANCE_TIMEOUT_MS = 4000
+
 function classifyFailure(lines: string[]): 'busy' | 'refused' | 'other' {
   const text = lines.join('\n')
   if (/busy|in use|DEVICE_IN_USE|0x8889000a/i.test(text)) return 'busy'
@@ -135,6 +165,26 @@ class MpvEngine {
   private mixers = new Map<string, MixerControl | null>()
   private probing = new Map<string, Promise<MpvDeviceCaps | null>>()
 
+  // ---- gapless ----
+  /** mpv >= 0.38 takes an index argument in loadfile (see loadfile.ts). */
+  private loadfileIndex = true
+  /** The renderer's latest next song (applied while afterUrl plays). */
+  private nextWanted: MpvNextRequest | null = null
+  /** The next song in mpv's playlist, behind the playing file. */
+  private queued: { entryId: number; req: MpvNextRequest } | null = null
+  /** Sent to mpv, entry id not known yet. */
+  private appending: MpvNextRequest | null = null
+  /** The file mpv is playing (URL) and its playlist entry. */
+  private playingUrl = ''
+  private playingEntryId: number | null = null
+  /** The current file ended with a next one queued; waiting for it. */
+  private transition = false
+  private transitionTimer: NodeJS.Timeout | null = null
+  /** Entry that started gaplessly: its first playback-restart re-reads the output. */
+  private advancedEntry: { id: number; req: MpvNextRequest } | null = null
+  private outputPending = false
+  private nextChain: Promise<void> = Promise.resolve()
+
   attach(window: BrowserWindow) {
     this.window = window
   }
@@ -160,6 +210,14 @@ class MpvEngine {
         '--cache=yes',
         '--demuxer-max-bytes=64MiB',
         '--msg-level=all=warn',
+        // Gapless: the next file starts on the sample after the last one when
+        // the output format stays the same; a changed format reopens the
+        // device ("weak", mpv's default, set explicitly). Never "yes": that
+        // would resample every song to the first one's format.
+        '--gapless-audio=weak',
+        // Opens the next playlist entry once the current file is fully read
+        // into the cache, so the network open doesn't cause a pause.
+        '--prefetch-playlist=yes',
         ...pcmArgs,
       ])
       client.on('event', (ev: MpvEvent) => this.onEvent(ev))
@@ -171,10 +229,16 @@ class MpvEngine {
           this.client = null
           this.applied = null
           this.loaded = false
+          this.resetGapless()
           this.emit({ type: 'exit' })
         }
       })
       await client.start()
+      // Which form of loadfile this mpv takes.
+      let takes = loadfileTakesIndex((await probeMpv().catch(() => null))?.version)
+      if (takes === null)
+        takes = loadfileTakesIndex(await client.tryGet<string>('mpv-version'))
+      this.loadfileIndex = takes ?? true
       await client.command('request_log_messages', 'warn')
       for (const p of ['time-pos', 'duration', 'pause', 'audio-out-params'])
         await client.observe(p)
@@ -195,17 +259,245 @@ class MpvEngine {
       if (this.logs.length > 40) this.logs.shift()
       return
     }
+    if (ev.event === 'start-file') this.onStartFile(ev.playlist_entry_id)
     if (ev.event === 'end-file' && this.loaded) {
-      if (ev.reason === 'eof') {
+      const id = ev.playlist_entry_id
+      // Only the playing file's end matters (not a queued entry's).
+      const current =
+        id === undefined ||
+        this.playingEntryId === null ||
+        id === this.playingEntryId
+      if (current && ev.reason === 'eof') {
+        if (this.queued || this.appending) {
+          // The next song takes over: its start-file follows.
+          this.transition = true
+          this.startTransitionTimer()
+        } else {
+          this.loaded = false
+          this.emit({ type: 'ended' })
+        }
+      } else if (current && ev.reason === 'error') {
         this.loaded = false
-        this.emit({ type: 'ended' })
-      } else if (ev.reason === 'error') {
-        this.loaded = false
-        this.emit({ type: 'error', message: String(ev.file_error ?? 'error') })
+        const failed = this.advancedEntry
+        this.emit({
+          type: 'error',
+          message: String(ev.file_error ?? 'error'),
+          ...(failed && failed.id === id ? { songId: failed.req.songId } : {}),
+        })
+      }
+    }
+    if (ev.event === 'playback-restart') {
+      const a = this.advancedEntry
+      if (a && this.outputPending && a.id === this.playingEntryId) {
+        this.outputPending = false
+        this.refreshOutputAfterAdvance(this.gen, a.id, a.req)
       }
     }
     if (ev.event === 'seek' || ev.event === 'playback-restart') {
       this.lastTimeSent = 0
+    }
+  }
+
+  /** A playlist entry started: a fresh load, or the queued next song. */
+  private onStartFile(id: number | undefined) {
+    const q = this.queued
+    const gapless =
+      this.loaded &&
+      id !== undefined &&
+      ((q && q.entryId === id) ||
+        (!q && this.appending !== null && id !== this.playingEntryId))
+    if (!gapless) {
+      if (id !== undefined) this.playingEntryId = id
+      return
+    }
+    const req = q ? q.req : (this.appending as MpvNextRequest)
+    this.clearTransition()
+    this.queued = null
+    this.appending = null
+    this.playingEntryId = id as number
+    this.playingUrl = req.url
+    this.advancedEntry = { id: id as number, req }
+    this.outputPending = true
+    this.lastTimeSent = 0
+    // The file plays at its own per-file rate now: keep `applied` truthful,
+    // so the next manual load decides correctly whether to reopen.
+    if (this.applied)
+      this.applied = { ...this.applied, samplerate: req.samplerate }
+    this.emit({ type: 'advanced', token: this.gen, songId: req.songId })
+    const gen = this.gen
+    this.client
+      ?.tryGet<number>('duration')
+      .then((d) => {
+        if (gen === this.gen && typeof d === 'number')
+          this.emit({ type: 'duration', duration: d })
+      })
+      .catch(() => {})
+    // A next song asked for while the step was on its way.
+    this.applyNext()
+  }
+
+  private startTransitionTimer() {
+    if (this.transitionTimer) clearTimeout(this.transitionTimer)
+    const gen = this.gen
+    this.transitionTimer = setTimeout(() => {
+      this.transitionTimer = null
+      if (gen !== this.gen || !this.transition) return
+      // The next file never started (removed in the last instant, or mpv
+      // gave up on it): the song simply ended.
+      this.transition = false
+      this.queued = null
+      this.appending = null
+      this.loaded = false
+      this.emit({ type: 'ended' })
+    }, ADVANCE_TIMEOUT_MS)
+  }
+
+  private clearTransition() {
+    this.transition = false
+    if (this.transitionTimer) clearTimeout(this.transitionTimer)
+    this.transitionTimer = null
+  }
+
+  private resetGapless() {
+    this.clearTransition()
+    this.queued = null
+    this.appending = null
+    this.playingUrl = ''
+    this.playingEntryId = null
+    this.advancedEntry = null
+    this.outputPending = false
+  }
+
+  /** The output line follows the song that started gaplessly. */
+  private async refreshOutputAfterAdvance(
+    gen: number,
+    entryId: number,
+    req: MpvNextRequest,
+  ) {
+    const client = this.client
+    const spec = this.spec
+    const prev = this.output
+    if (!client || !spec || !prev) return
+    const read = async () => ({
+      source: toParams(await client.tryGet('audio-params')),
+      output: await this.readOutputParams(client, spec, prev.exclusive),
+    })
+    let now = await read()
+    // A changed format reopens the device; until it has, the device may
+    // still report the last song's rate. Don't let the renderer mistake
+    // that for a rate the device can't do ("learned unsupported").
+    for (
+      let i = 0;
+      i < 8 &&
+      now.source &&
+      now.output &&
+      req.samplerate === 0 &&
+      now.source.rate !== now.output.rate;
+      i++
+    ) {
+      await new Promise((r) => setTimeout(r, 100))
+      now = await read()
+    }
+    if (gen !== this.gen || this.playingEntryId !== entryId || !this.output)
+      return
+    this.output = {
+      ...this.output,
+      source: now.source,
+      output: now.output,
+      requestedRate: req.samplerate,
+    }
+    this.emit({ type: 'output', output: this.output })
+  }
+
+  /** The renderer's next song (null: none). */
+  setNext(next: unknown) {
+    const req = toNextRequest(next)
+    if (req === undefined) return
+    if (
+      req &&
+      !isAllowedMpvUrl(req.url, 'song', [serverOrigin, localLibraryOrigin()])
+    ) {
+      console.warn('[mpv] refused next', String(req.url).slice(0, 200))
+      return
+    }
+    this.nextWanted = req
+    return this.applyNext()
+  }
+
+  /** Puts nextWanted behind the playing file in mpv's playlist (one at a time). */
+  private applyNext(): Promise<void> {
+    this.nextChain = this.nextChain
+      .then(() => this.doApplyNext())
+      .catch((e) => console.warn('[mpv] next', e))
+    return this.nextChain
+  }
+
+  private async doApplyNext() {
+    const client = this.client
+    // Between one file's end and the next one's start, wait for the start.
+    if (!client?.running || !this.loaded || this.transition || !this.playingUrl)
+      return
+    const wanted = this.nextWanted
+    const want = wanted && wanted.afterUrl === this.playingUrl ? wanted : null
+    const q = this.queued
+    if (
+      q &&
+      want &&
+      q.req.url === want.url &&
+      q.req.samplerate === want.samplerate &&
+      q.req.songId === want.songId
+    )
+      return
+    if (!q && !want) return
+    const gen = this.gen
+    // Removes every entry except the playing one.
+    await client.command('playlist-clear').catch(() => {})
+    this.queued = null
+    if (!want || gen !== this.gen || this.transition || !this.loaded) return
+    this.appending = want
+    let reply: unknown
+    try {
+      reply = await this.loadfile(client, want.url, 'append', want.samplerate)
+    } catch (e) {
+      if (this.appending === want) this.appending = null
+      throw e
+    }
+    if (this.appending !== want) return // it already started (or was dropped)
+    this.appending = null
+    if (gen !== this.gen) return // a new load replaced the playlist
+    let id = (reply as { playlist_entry_id?: number } | null)?.playlist_entry_id
+    if (typeof id !== 'number') {
+      const list = await client.tryGet<Array<{ id?: number }>>('playlist')
+      id = list?.at(-1)?.id
+    }
+    if (typeof id === 'number') this.queued = { entryId: id, req: want }
+  }
+
+  /**
+   * loadfile with the output rate as a per-file option, in the form this mpv
+   * takes. If mpv refuses the form (a version string we misread), the other
+   * one is tried once and kept.
+   */
+  private async loadfile(
+    client: MpvClient,
+    url: string,
+    flags: 'replace' | 'append',
+    samplerate: number,
+  ) {
+    const options = { 'audio-samplerate': samplerate }
+    try {
+      return await client.send(
+        loadfileCommand(url, flags, options, this.loadfileIndex),
+      )
+    } catch (e) {
+      if (!/invalid parameter|parameter/i.test(String((e as Error).message)))
+        throw e
+      const other = !this.loadfileIndex
+      const reply = await client.send(
+        loadfileCommand(url, flags, options, other),
+      )
+      this.loadfileIndex = other
+      return reply
     }
   }
 
@@ -537,6 +829,8 @@ class MpvEngine {
     const client = await this.ensure()
     const spec = await this.specFor(req.deviceKey)
     this.loaded = false
+    // loadfile replace (and stop) clear mpv's playlist: nothing is queued.
+    this.resetGapless()
 
     // Leaving a device: give a suspended PipeWire sink back.
     if (this.spec && this.spec.key !== spec.key) await this.resumeSink()
@@ -602,9 +896,12 @@ class MpvEngine {
     if (token !== this.gen) return token
     if (typeof duration === 'number') this.emit({ type: 'duration', duration })
     this.loaded = true
+    this.playingUrl = req.url
     this.emit({ type: 'loaded', token })
     if (!req.paused) await client.set('pause', false)
     else this.emit({ type: 'pause', paused: true })
+    // Gapless: queue the next song again (replace and stop cleared it).
+    if (req.kind === 'song') this.applyNext()
 
     this.output = {
       deviceKey: spec.key,
@@ -686,7 +983,10 @@ class MpvEngine {
       client.on('property', onProp)
     })
     try {
-      await client.command('loadfile', req.url, 'replace')
+      // The rate also as a per-file option: after a gapless step the playing
+      // file's rate came from its own per-file option, not the global one,
+      // so every load states its rate (see onStartFile).
+      await this.loadfile(client, req.url, 'replace', req.samplerate)
     } catch {
       return 'other'
     }
@@ -798,6 +1098,7 @@ class MpvEngine {
   async release() {
     this.gen++
     this.loaded = false
+    this.resetGapless()
     if (this.client?.running) await this.client.command('stop').catch(() => {})
     this.applied = null
     this.output = null
@@ -905,4 +1206,5 @@ export function setupMpvIpc(window: BrowserWindow) {
   )
   handle(IpcChannels.MpvSetLoop, (loop: boolean) => mpvEngine.setLoop(loop))
   handle(IpcChannels.MpvSetSpeed, (speed: number) => mpvEngine.setSpeed(speed))
+  handle(IpcChannels.MpvSetNext, (next: unknown) => mpvEngine.setNext(next))
 }

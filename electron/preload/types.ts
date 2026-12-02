@@ -54,6 +54,7 @@ export enum IpcChannels {
   MpvSetHwVolume = 'mpv-set-hw-volume',
   MpvSetLoop = 'mpv-set-loop',
   MpvSetSpeed = 'mpv-set-speed',
+  MpvSetNext = 'mpv-set-next',
   MpvEvent = 'mpv-event',
   FinishPlayback = 'finish-playback',
   PlaybackFinished = 'playback-finished',
@@ -134,6 +135,20 @@ export type MpvLoadRequest = {
   speed: number
 }
 
+/**
+ * Gapless playback: the song to play right after `afterUrl` (the file mpv is
+ * playing). mpv opens it ahead of time and starts it on the sample after the
+ * current one ends, when the output format stays the same.
+ */
+export type MpvNextRequest = {
+  songId: string
+  url: string
+  /** Output rate for it, as in MpvLoadRequest (0 = the song's own). */
+  samplerate: number
+  /** Only after this file; a message about another file is ignored. */
+  afterUrl: string
+}
+
 export type MpvAudioParams = {
   rate: number
   format: string
@@ -170,7 +185,10 @@ export type MpvEventPayload =
   | { type: 'pause'; paused: boolean }
   | { type: 'loaded'; token: number }
   | { type: 'ended' }
-  | { type: 'error'; message: string }
+  /** Gapless: the next song (MpvNextRequest.songId) took over from the last. */
+  | { type: 'advanced'; token: number; songId: string }
+  /** songId: a song that started gaplessly and then failed. */
+  | { type: 'error'; message: string; songId?: string }
   | { type: 'output'; output: MpvOutputState }
   | { type: 'caps'; key: string; caps: MpvDeviceCaps }
   | { type: 'devices' }
@@ -281,6 +299,8 @@ export interface IRimelightAPI {
     setHwVolume: (key: string, percent: number) => Promise<number | null>
     setLoop: (loop: boolean) => Promise<void>
     setSpeed: (speed: number) => Promise<void>
+    /** Gapless: the song after the current one (null = none). */
+    setNext: (next: MpvNextRequest | null) => Promise<void>
     onEvent: (func: (event: MpvEventPayload) => void) => () => void
   }
 }

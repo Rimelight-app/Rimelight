@@ -185,6 +185,11 @@ export interface IPlayerActions {
   toggleShuffle: () => void
   checkActiveSong: (id: string) => boolean
   playNextSong: () => void
+  /**
+   * Gapless: the next song already took over from the last one (the engine
+   * started it). Same as playNextSong; the playing state stays.
+   */
+  advanceGapless: () => void
   playPrevSong: () => void
   hasNextSong: () => boolean
   hasPrevSong: () => boolean
