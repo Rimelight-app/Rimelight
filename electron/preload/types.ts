@@ -23,6 +23,7 @@ export enum IpcChannels {
   DownloadFailed = 'download-failed',
   UpdatePlayerState = 'update-player-state',
   SetTaskbarProgress = 'set-taskbar-progress',
+  SetKeepAwake = 'set-keep-awake',
   PlayerStateListener = 'player-state-listener',
   SaveAppSettings = 'save-app-settings',
   CheckForUpdates = 'check-for-updates',
@@ -256,6 +257,8 @@ export interface IRimelightAPI {
     progress: number,
     mode: 'normal' | 'paused' | 'error' | 'none',
   ) => void
+  /** Keep the computer from going to sleep (the screen can still turn off). */
+  setKeepAwake: (on: boolean) => void
   playerStateListener: (
     func: (action: PlayerStateListenerActions) => void,
   ) => void

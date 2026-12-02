@@ -52,6 +52,9 @@ const api: IRimelightAPI = {
   setTaskbarProgress: (progress, mode) => {
     ipcRenderer.send(IpcChannels.SetTaskbarProgress, progress, mode)
   },
+  setKeepAwake: (on) => {
+    ipcRenderer.send(IpcChannels.SetKeepAwake, on)
+  },
   updatePlayerState: (payload) => {
     ipcRenderer.send(IpcChannels.UpdatePlayerState, payload)
   },

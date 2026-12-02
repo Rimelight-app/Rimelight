@@ -3,6 +3,7 @@
 import './core/migrate-user-data'
 import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
+import { setKeepAwake } from './core/keep-awake'
 import { initLocalLibrary } from './core/local-library'
 import { createAppMenu } from './core/menu'
 import { decideEngineAtLaunch } from './core/mpv/config'
@@ -85,6 +86,8 @@ if (!instanceLock) {
     if (mpvClosed) return
     event.preventDefault()
     mpvClosed = true
+    // Give a held sleep blocker back now (Electron also does on exit).
+    setKeepAwake(false)
     // The quit already ran its events; app.exit finishes it once mpv is closed.
     Promise.race([
       mpvEngine.shutdown().catch(() => {}),

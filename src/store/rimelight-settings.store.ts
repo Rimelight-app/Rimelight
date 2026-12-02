@@ -33,6 +33,8 @@ interface RimelightSettings {
   taskbarProgress: boolean
   /** Songs follow each other without a pause (the next one is prepared). */
   gapless: boolean
+  /** Keep the computer from sleeping while music plays (the screen may sleep). */
+  keepAwake: boolean
   set: (patch: Partial<Omit<RimelightSettings, 'set'>>) => void
 }
 
@@ -51,6 +53,7 @@ export const useRimelightSettings = create<RimelightSettings>()(
       visualizer: false,
       taskbarProgress: true,
       gapless: true,
+      keepAwake: true,
       set: (patch) => set(patch),
     }),
     { name: 'clearplay_settings' },

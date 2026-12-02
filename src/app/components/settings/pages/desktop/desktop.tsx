@@ -20,6 +20,7 @@ export function DesktopSettings() {
   const { minimizeToTray } = useAppDesktopData()
   const { setMinimizeToTray } = useAppDesktopActions()
   const taskbarProgress = useRimelightSettings((s) => s.taskbarProgress)
+  const keepAwake = useRimelightSettings((s) => s.keepAwake)
   const setSettings = useRimelightSettings((s) => s.set)
 
   return (
@@ -56,6 +57,18 @@ export function DesktopSettings() {
             </ContentItemForm>
           </ContentItem>
         )}
+        <ContentItem>
+          <ContentItemTitle info={t('rimelight.keepAwake.info')}>
+            {t('rimelight.keepAwake.label')}
+          </ContentItemTitle>
+          <ContentItemForm>
+            <Switch
+              checked={keepAwake}
+              onCheckedChange={(v) => setSettings({ keepAwake: v })}
+              data-testid="keep-awake-switch"
+            />
+          </ContentItemForm>
+        </ContentItem>
       </Content>
       <ContentSeparator />
     </Root>
