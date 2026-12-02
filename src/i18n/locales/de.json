@@ -640,10 +640,6 @@
             "playerBar": {
               "label": "Untere Player-Leiste",
               "info": "Animierte Cover für das aktuelle Songcover in der unteren Player-Leiste aktivieren."
-            },
-            "drawer": {
-              "label": "Warteschlange und Songtexte",
-              "info": "Aktiviere animierte Cover für das aktuelle Song-Cover in der Warteschlange und im Songtext-Drawer"
             }
           }
         }

@@ -16,6 +16,7 @@ import {
 } from '@/types/playerContext'
 import { ISong } from '@/types/responses/song'
 import { isAudioGraphFallbackActive } from '@/utils/audio-graph-fallback'
+import { useSleepTimer } from './audio-fx.store'
 import { areSongListsEqual } from '@/utils/compareSongLists'
 import { isDesktop } from '@/utils/desktop'
 import { discordRpc } from '@/utils/discordRpc'
@@ -605,6 +606,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 playFirstSongInQueue()
               }
             },
+            advanceGapless: () => {
+              get().actions.playNextSong()
+            },
             playPrevSong: () => {
               const {
                 resetProgress,
@@ -988,7 +992,20 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 clearPlayerState,
               } = get().actions
 
-              if (hasNextSong() || loopState === LoopState.All) {
+              if (
+                get().playerState.mediaType === 'song' &&
+                useSleepTimer.getState().until === 'track'
+              ) {
+                // Sleep timer "end of song": this song is over. The next one
+                // is selected but doesn't start (not even for a moment).
+                useSleepTimer.getState().set(null)
+                if (hasNextSong() || loopState === LoopState.All) {
+                  setPlayingState(false)
+                  playNextSong()
+                } else {
+                  get().actions.stopAtEnd()
+                }
+              } else if (hasNextSong() || loopState === LoopState.All) {
                 playNextSong()
                 setPlayingState(true)
               } else if (get().playerState.mediaType === 'song') {

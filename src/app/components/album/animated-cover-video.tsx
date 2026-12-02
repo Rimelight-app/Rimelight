@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   acquireCoverPlayer,
+  CoverPlayer,
   canShareCoverPlayers,
   releaseCoverPlayer,
+  setCoverPlayerVisible,
 } from '@/app/components/album/shared-cover-player'
 import { useAnimatedAlbumArtwork } from '@/app/hooks/use-animated-album-artwork'
 import { cn } from '@/lib/utils'
 import { useAppAnimatedCovers } from '@/store/app.store'
+import { usePlayerStore } from '@/store/player.store'
 import { isDesktop } from '@/utils/desktop'
 
 type AnimatedCoverScreen = 'album' | 'fullscreen' | 'playerBar'
@@ -45,6 +48,17 @@ export function AnimatedCoverVideo({
   })()
 
   const effectiveEnabled = globalEnabled && isScreenEnabled
+  // The fullscreen player covers the album page and the player bar: their
+  // live covers pause (the shared player keeps running only if fullscreen
+  // shows the same cover) and resume, in step, when it closes.
+  const fullscreenOpen = usePlayerStore((s) => s.fullscreen.isFullscreen)
+  const covered = screen !== 'fullscreen' && fullscreenOpen
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+  /** The shared player this screen holds and whether it counts as visible. */
+  const holdRef = useRef<{ player: CoverPlayer; visible: boolean } | null>(
+    null,
+  )
   const { data: streamUrl } = useAnimatedAlbumArtwork(
     artists,
     album,
@@ -67,7 +81,10 @@ export function AnimatedCoverVideo({
     // Desktop: show the stream's shared player (shared-cover-player.ts), so
     // every screen is on the same frame.
     if (canShareCoverPlayers()) {
-      const player = acquireCoverPlayer(streamUrl)
+      const visible = !coveredRef.current
+      const player = acquireCoverPlayer(streamUrl, visible)
+      const hold = { player, visible }
+      holdRef.current = hold
       const sync = () => {
         if (player.status === 'failed') {
           setHasVideoError(true)
@@ -75,11 +92,15 @@ export function AnimatedCoverVideo({
         }
         if (player.stream && video.srcObject !== player.stream) {
           video.srcObject = player.stream
-          video.play().catch(() => {})
+          if (hold.visible) video.play().catch(() => {})
         }
       }
       const resume = () => {
-        if (document.visibilityState === 'visible' && video.paused) {
+        if (
+          document.visibilityState === 'visible' &&
+          video.paused &&
+          hold.visible
+        ) {
           video.play().catch(() => {})
         }
       }
@@ -92,7 +113,8 @@ export function AnimatedCoverVideo({
         unsubscribe()
         video.pause()
         video.srcObject = null
-        releaseCoverPlayer(player)
+        if (holdRef.current === hold) holdRef.current = null
+        releaseCoverPlayer(player, hold.visible)
       }
     }
 
@@ -175,6 +197,19 @@ export function AnimatedCoverVideo({
       video.load()
     }
   }, [streamUrl, hasVideoError, effectiveEnabled])
+
+  // Covered / shown again: pause or resume this screen and tell the player.
+  useEffect(() => {
+    const hold = holdRef.current
+    const video = videoRef.current
+    if (!hold || !video) return
+    const visible = !covered
+    if (hold.visible === visible) return
+    hold.visible = visible
+    setCoverPlayerVisible(hold.player, visible)
+    if (visible) video.play().catch(() => {})
+    else video.pause()
+  }, [covered])
 
   if (!effectiveEnabled || !streamUrl || hasVideoError) {
     return null

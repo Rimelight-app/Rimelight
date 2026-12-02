@@ -718,10 +718,6 @@
             "playerBar": {
               "label": "Alsó lejátszó sáv",
               "info": "Engedélyezd az animált borítókat az aktuális dal borítóján a lejátszósávban."
-            },
-            "drawer": {
-              "label": "Lejátszási sor és dalszöveg",
-              "info": "Engedélyezd az animált borítókat az aktuális dal borítóján a lejátszási sor és a dalszöveg panelben."
             }
           }
         }

@@ -19,6 +19,9 @@ const state = fs.mkdtempSync('/tmp/cp-fake-audio-')
 const userData = path.join(rig, 'userdata-mpv')
 const EW200 = 'alsa:hw:CARD=SIMGOT,DEV=0'
 
+// A fresh profile every run: the checks expect a first start (the quiet first
+// level on the EW200, the output line in Settings until it is moved).
+fs.rmSync(userData, { recursive: true, force: true })
 fs.mkdirSync(path.join(userData, 'store'), { recursive: true })
 fs.writeFileSync(path.join(userData, 'store', 'audio-engine.json'), JSON.stringify({ engine: process.env.ENGINE || 'mpv' }))
 

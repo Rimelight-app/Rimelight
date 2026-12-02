@@ -804,10 +804,6 @@
             "playerBar": {
               "label": "Barra Inferior de Reproductor",
               "info": "Habilita coberturas animadas para la cubierta de la canción actual dentro de la barra del reproductor."
-            },
-            "drawer": {
-              "label": "Cola y Líricas",
-              "info": "Habilita coberturas animadas para la cubierta de la canción actual en la Cola y el cajón de Líricas."
             }
           }
         }

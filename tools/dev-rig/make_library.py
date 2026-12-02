@@ -1,9 +1,15 @@
-"""Generate a small test library: albums with covers, tagged MP3s and .lrc lyrics."""
-import math, os, random, subprocess, sys
+"""Generate a small test library: albums with covers, tagged MP3s and .lrc lyrics.
+
+Usage: make_library.py <music dir>            the whole library
+       make_library.py <music dir> --tones    only the gapless tone albums (adds
+                                              them to an existing rig library)
+"""
+import math, os, random, shutil, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter
 from mutagen.easyid3 import EasyID3
 
 root = sys.argv[1]
+tones_only = "--tones" in sys.argv[2:]
 random.seed(7)
 albums = [
     ("Neon Tides", "Mira Vale", 2024, [(255, 80, 160), (90, 40, 200)], "Synthpop"),
@@ -27,6 +33,80 @@ def cover(path, c1, c2):
     d = ImageDraw.Draw(img)
     d.rectangle([60, 60, w - 60, w - 60], outline=(255, 255, 255), width=6)
     img.save(path, quality=90)
+
+
+# Gapless tone albums (tools/dev-rig/e2e-gapless.mjs, gapless-measure.mjs):
+# one continuous 440 Hz sine cut into 8 s tracks at exact sample positions,
+# so any gap, overlap or jump shows at the cuts. "Rig Gapless": 3 cuts as
+# 44.1 kHz / 16-bit FLAC plus a 4th track at 96 kHz / 24-bit (forces a rate
+# change). "Rig Gapless MP3": the same 3 cuts as MP3 (LAME, with its gapless
+# header: encoder delay and padding). Rig only: e2e-local leaves the "Rig
+# Gapless" folder out, like the other rig-only albums.
+TONE_HZ, TONE_RATE, TONE_SECONDS, TONE_TRACKS = 440, 44100, 8, 3
+TONE_ARTIST = "Rig Gapless"
+
+
+def tone_albums():
+    from mutagen.flac import FLAC
+    base = os.path.join(root, TONE_ARTIST)
+    flac_dir = os.path.join(base, "Rig Gapless")
+    mp3_dir = os.path.join(base, "Rig Gapless MP3")
+    if os.path.isdir(flac_dir) and os.path.isdir(mp3_dir):
+        return
+    shutil.rmtree(base, ignore_errors=True)
+    os.makedirs(flac_dir)
+    os.makedirs(mp3_dir)
+    cover(os.path.join(flac_dir, "cover.jpg"), (200, 240, 255), (30, 80, 120))
+    cover(os.path.join(mp3_dir, "cover.jpg"), (255, 230, 200), (120, 60, 30))
+    n = TONE_SECONDS * TONE_RATE  # samples per track
+    total = n * TONE_TRACKS
+    src = os.path.join(base, "tone.wav")
+    # One signal, then cut: the phase runs on across the cuts.
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    f"sine=frequency={TONE_HZ}:sample_rate={TONE_RATE}:duration={total / TONE_RATE}",
+                    "-af", "volume=4", "-c:a", "pcm_s16le", src], check=True)
+
+    def tag(f, title, album, i, count, flac):
+        tags = FLAC(f) if flac else EasyID3()
+        tags.update({"title": title, "artist": TONE_ARTIST, "albumartist": TONE_ARTIST,
+                     "album": album, "date": "2026", "tracknumber": f"{i}/{count}", "genre": "Test"})
+        tags.save() if flac else tags.save(f)
+
+    lame = shutil.which("lame")
+    for i in range(TONE_TRACKS):
+        cut = f"atrim=start_sample={i * n}:end_sample={(i + 1) * n},asetpts=N/SR/TB"
+        title = f"Gapless {i + 1}"
+        f = os.path.join(flac_dir, f"{i + 1:02d} - {title}.flac")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af", cut,
+                        "-c:a", "flac", "-sample_fmt", "s16", f], check=True)
+        tag(f, title, "Rig Gapless", i + 1, TONE_TRACKS + 1, True)
+        title = f"Gapless MP3 {i + 1}"
+        f = os.path.join(mp3_dir, f"{i + 1:02d} - {title}.mp3")
+        if lame:
+            wav = f[:-4] + ".wav"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af", cut,
+                            "-c:a", "pcm_s16le", wav], check=True)
+            subprocess.run(["lame", "--quiet", "-b", "192", wav, f], check=True)
+            os.remove(wav)
+        else:
+            # ffmpeg's libmp3lame is LAME too, and writes the same gapless header.
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af", cut,
+                            "-c:a", "libmp3lame", "-b:a", "192k", f], check=True)
+        tag(f, title, "Rig Gapless MP3", i + 1, TONE_TRACKS, False)
+    title = "Gapless 4 (96 kHz)"
+    f = os.path.join(flac_dir, f"04 - {title}.flac")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    f"sine=frequency={TONE_HZ}:sample_rate=96000:duration={TONE_SECONDS}",
+                    "-af", "volume=4", "-c:a", "flac", "-sample_fmt", "s32",
+                    "-bits_per_raw_sample", "24", "-ar", "96000", f], check=True)
+    tag(f, title, "Rig Gapless", TONE_TRACKS + 1, TONE_TRACKS + 1, True)
+    os.remove(src)
+
+
+if tones_only:
+    tone_albums()
+    print("done")
+    sys.exit(0)
 
 for album, artist, year, cols, genre in albums:
     folder = os.path.join(root, artist, album)
@@ -95,4 +175,6 @@ for i, (title, artists) in enumerate(duo_songs):
     tags.update({"title": title, "artist": artists, "albumartist": duo_artists, "album": duo_album,
                  "date": "2025", "tracknumber": f"{i+1}/{len(duo_songs)}", "genre": "Synthpop"})
     tags.save(f, v2_version=4)
+
+tone_albums()
 print("done")

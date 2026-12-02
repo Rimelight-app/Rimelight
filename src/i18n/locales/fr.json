@@ -557,10 +557,6 @@
             "playerBar": {
               "label": "Barre du lecteur inférieure",
               "info": "Activer les animations pour la pochette du morceau en cours dans la barre de lecture."
-            },
-            "drawer": {
-              "label": "File d'attente et paroles",
-              "info": "Activer les pochettes d'album animées pour la piste en cours dans le panneau File d'attente et paroles."
             }
           }
         }

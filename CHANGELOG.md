@@ -2,6 +2,19 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.6.4] - 2026-12-02
+
+### Added
+- **Gapless playback**: albums play without a pause between songs (Settings → Player & Audio → Queue, on by default). With the bit-perfect engine, songs at the same sample rate follow each other seamlessly; when the rate changes, the device needs a moment to switch.
+- With the built-in engine, the next song is loaded ahead of time, so the pause between songs is down to about 10 ms.
+- Rimelight keeps your computer from going to sleep while music plays; the screen can still turn off (Settings → Desktop Application, on by default).
+
+### Changed
+- Live covers on the album page and player bar now pause while the fullscreen player covers them, and play on in step when it closes.
+
+### Fixed
+- The sleep timer's "end of song" now stops right at the end of the song; the next song no longer plays for a moment before it stops.
+
 ## [0.6.3] - 2026-11-27
 
 ### Changed

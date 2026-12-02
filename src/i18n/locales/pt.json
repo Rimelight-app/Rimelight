@@ -362,10 +362,6 @@
             "playerBar": {
               "label": "Player Principal",
               "info": "Ativa as capas animadas para a música atual no player principal."
-            },
-            "drawer": {
-              "label": "Fila de Reprodução e Letras",
-              "info": "Ativa as capas animadas para a música atual na gaveta da Fila de Reprodução e Letras."
             }
           }
         }

@@ -15,7 +15,7 @@ import { useRimelightSettings } from '@/store/rimelight-settings.store'
 
 export function QueueSettings() {
   const { t } = useTranslation()
-  const { syncQueue, autoDj, set } = useRimelightSettings()
+  const { syncQueue, autoDj, gapless, set } = useRimelightSettings()
   const k = 'rimelight.queue'
 
   return (
@@ -25,6 +25,18 @@ export function QueueSettings() {
         <HeaderDescription>{t(`${k}.description`)}</HeaderDescription>
       </Header>
       <Content>
+        <ContentItem>
+          <ContentItemTitle info={t(`${k}.gapless.info`)}>
+            {t(`${k}.gapless.label`)}
+          </ContentItemTitle>
+          <ContentItemForm>
+            <Switch
+              checked={gapless}
+              onCheckedChange={(v) => set({ gapless: v })}
+              data-testid="gapless-switch"
+            />
+          </ContentItemForm>
+        </ContentItem>
         <ContentItem>
           <ContentItemTitle info={t(`${k}.sync.info`)}>
             {t(`${k}.sync.label`)}

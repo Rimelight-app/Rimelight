@@ -17,15 +17,14 @@ import {
   usePlayerRef,
   usePlayerSonglist,
   usePlayerStore,
-  useReplayGainState,
 } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { LoopState } from '@/types/playerContext'
-import { ensureSupportForAlac } from '@/utils/alac'
 import { hasPiPSupport } from '@/utils/browser'
 import { logger } from '@/utils/logger'
-import { ReplayGainParams } from '@/utils/replayGain'
+import { builtinSongUrl } from '@/utils/song-stream-url'
 import { AudioPlayer } from './audio'
+import { HtmlSongAudio } from './html-song-audio'
 import { PlayerClearQueueButton } from './clear-queue-button'
 import { PlayerControls } from './controls'
 import { PlayerExpandButton } from './expand-button'
@@ -78,8 +77,6 @@ export function Player() {
   const currentPlaybackRate = usePlayerStore(
     (state) => state.playerState.currentPlaybackRate,
   )
-  const { replayGainType, replayGainPreAmp, replayGainDefaultGain } =
-    useReplayGainState()
 
   const song = currentList[currentSongIndex]
   const radio = radioList[currentSongIndex]
@@ -102,16 +99,9 @@ export function Player() {
     if (!songId) return ''
     if (mpv) return getSongStreamUrl(songId, '0', 'raw')
 
-    const cacheBustToken = mediaCacheEnabled ? undefined : Date.now().toString()
-    // Only ask the server to convert when the file is above the cap.
-    const limit = Number(maxBitRate)
-    const convert = limit > 0 && songBitRate > limit
-
-    return getSongStreamUrl(
-      songId,
-      convert ? maxBitRate : undefined,
-      convert ? streamFormat : ensureSupportForAlac(songSuffix),
-      cacheBustToken,
+    return builtinSongUrl(
+      { id: songId, bitRate: songBitRate, suffix: songSuffix },
+      { mediaCache: mediaCacheEnabled, maxBitRate, streamFormat },
     )
   }, [
     songId,
@@ -217,32 +207,6 @@ export function Player() {
       })
   }, [isPodcast, podcast])
 
-  const trackReplayGain = useMemo<ReplayGainParams>(() => {
-    const preAmp = replayGainPreAmp
-    const defaultGain = replayGainDefaultGain
-
-    if (!song || !song.replayGain) {
-      return { gain: defaultGain, peak: 1, preAmp }
-    }
-
-    if (replayGainType === 'album') {
-      let { albumGain = defaultGain, albumPeak = 1 } = song.replayGain
-
-      if (albumGain === 0) {
-        albumGain = defaultGain
-      }
-
-      return { gain: albumGain, peak: albumPeak, preAmp }
-    }
-
-    let { trackGain = defaultGain, trackPeak = 1 } = song.replayGain
-
-    if (trackGain === 0) {
-      trackGain = defaultGain
-    }
-    return { gain: trackGain, peak: trackPeak, preAmp }
-  }, [song, replayGainDefaultGain, replayGainPreAmp, replayGainType])
-
   return (
     <footer className="cp-player-bar glass-panel h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-[22px]">
       <div className="w-full h-full grid grid-cols-player gap-2 pl-3 pr-4">
@@ -344,11 +308,9 @@ export function Player() {
       )}
 
       {!mpv && isSong && song && (
-        <AudioPlayer
-          songId={song.id}
-          replayGain={trackReplayGain}
+        <HtmlSongAudio
+          song={song}
           src={songStreamUrl}
-          autoPlay={isPlaying}
           audioRef={audioRef}
           loop={loopState === LoopState.One}
           onPlay={() => setPlayingState(true)}

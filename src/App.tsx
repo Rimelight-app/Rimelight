@@ -4,6 +4,7 @@ import { Linux } from '@/app/components/controls/linux'
 import { SettingsDialog } from '@/app/components/settings/dialog'
 import { EffectsObserver } from '@/app/observers/effects-observer'
 import { HandoffObserver } from '@/app/observers/handoff-observer'
+import { KeepAwakeObserver } from '@/app/observers/keep-awake-observer'
 import { LangObserver } from '@/app/observers/lang-observer'
 import { LocalLibraryObserver } from '@/app/observers/local-library-observer'
 import { MediaSessionObserver } from '@/app/observers/media-session-observer'
@@ -27,6 +28,7 @@ function App() {
       {isElectron() && <UpdateObserver />}
       {isElectron() && <LocalLibraryObserver />}
       {isElectron() && <TaskbarProgressObserver />}
+      {isElectron() && <KeepAwakeObserver />}
       <MediaSessionObserver />
       <LangObserver />
       <ThemeObserver />

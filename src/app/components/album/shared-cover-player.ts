@@ -10,6 +10,9 @@
  *
  * Screens acquire a player and release it; the last release destroys it
  * after RELEASE_DELAY_MS, so moving between pages doesn't restart the clip.
+ * A screen that is covered (the album page and player bar under the
+ * fullscreen player) says so: the player pauses when no screen that shows it
+ * is visible, and runs again when one is, so all its screens stay in step.
  */
 
 export type CoverPlayerStatus = 'loading' | 'ready' | 'failed'
@@ -29,6 +32,8 @@ interface Entry extends CoverPlayer {
   source: HTMLVideoElement
   hls: { destroy: () => void } | null
   refs: number
+  /** Screens holding it that are visible (not covered). */
+  visible: number
   releaseTimer: ReturnType<typeof setTimeout> | null
   listeners: Set<() => void>
   destroyed: boolean
@@ -77,6 +82,18 @@ function sourceHost(): HTMLDivElement {
   })
   document.body.append(host)
   return host
+}
+
+/** Runs the hidden player while a visible screen shows it, pauses it otherwise. */
+function applyRunning(entry: Entry) {
+  if (entry.destroyed || entry.status === 'failed') return
+  const video = entry.source
+  if (entry.visible > 0) {
+    if (video.paused && video.getAttribute('src') !== null)
+      video.play().catch(() => {})
+  } else if (!video.paused) {
+    video.pause()
+  }
 }
 
 function notify(entry: Entry) {
@@ -154,6 +171,8 @@ function start(entry: Entry) {
         fail(entry)
       })
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        // Covered on every screen that holds it: load, but don't run yet.
+        if (entry.visible === 0) return
         video.play().catch(() => fail(entry))
       })
       hls.loadSource(entry.url)
@@ -170,8 +189,11 @@ function destroy(entry: Entry) {
   entry.listeners.clear()
 }
 
-/** The shared player of `url`; call releaseCoverPlayer when done with it. */
-export function acquireCoverPlayer(url: string): CoverPlayer {
+/**
+ * The shared player of `url`; call releaseCoverPlayer when done with it.
+ * `visible`: whether the acquiring screen is shown (not covered) now.
+ */
+export function acquireCoverPlayer(url: string, visible = true): CoverPlayer {
   let entry = players.get(url)
   if (!entry) {
     const created: Entry = {
@@ -181,6 +203,7 @@ export function acquireCoverPlayer(url: string): CoverPlayer {
       source: document.createElement('video'),
       hls: null,
       refs: 0,
+      visible: 0,
       releaseTimer: null,
       listeners: new Set(),
       destroyed: false,
@@ -200,13 +223,26 @@ export function acquireCoverPlayer(url: string): CoverPlayer {
     entry.releaseTimer = null
   }
   entry.refs++
+  if (visible) entry.visible++
+  applyRunning(entry)
   return entry
 }
 
-export function releaseCoverPlayer(player: CoverPlayer) {
+/** A screen holding `player` was covered (false) or shows again (true). */
+export function setCoverPlayerVisible(player: CoverPlayer, visible: boolean) {
+  const entry = players.get(player.url)
+  if (!entry || entry !== player) return
+  entry.visible = Math.max(0, entry.visible + (visible ? 1 : -1))
+  applyRunning(entry)
+}
+
+/** `visible`: whether the releasing screen was counted as visible. */
+export function releaseCoverPlayer(player: CoverPlayer, visible = true) {
   const entry = players.get(player.url)
   if (!entry || entry !== player) return
   entry.refs = Math.max(0, entry.refs - 1)
+  if (visible) entry.visible = Math.max(0, entry.visible - 1)
+  applyRunning(entry)
   if (entry.refs > 0 || entry.releaseTimer) return
   entry.releaseTimer = setTimeout(() => {
     entry.releaseTimer = null
@@ -221,10 +257,6 @@ export function releaseCoverPlayer(player: CoverPlayer) {
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
-    for (const entry of players.values()) {
-      if (entry.status !== 'failed' && entry.source.paused) {
-        entry.source.play().catch(() => {})
-      }
-    }
+    for (const entry of players.values()) applyRunning(entry)
   })
 }

@@ -719,10 +719,6 @@
             "playerBar": {
               "label": "Bottom Player Bar",
               "info": "Enable animated covers for the current song cover in the player bar."
-            },
-            "drawer": {
-              "label": "Queue and Lyrics",
-              "info": "Enable animated covers for the current song cover in the Queue and Lyrics drawer."
             }
           }
         }
@@ -1065,6 +1061,10 @@
     "queue": {
       "group": "Queue",
       "description": "Continue on other devices and keep the music going.",
+      "gapless": {
+        "label": "Gapless playback",
+        "info": "Songs follow each other without a pause. With the bit-perfect engine, a change of sample rate between songs still takes a moment, because the device has to switch."
+      },
       "sync": {
         "label": "Continue on other devices",
         "info": "Saves your queue and position to Navidrome when the song changes or you pause, so Rimelight on your phone (or another app such as Symfonium) can continue it. Shuffle library and similar-music refills don't carry over."
@@ -1219,6 +1219,10 @@
     "taskbarProgress": {
       "label": "Show song progress on the taskbar button",
       "info": "The Rimelight button on the taskbar fills up as the song plays: green while playing, yellow when paused, red when a song couldn't be played."
+    },
+    "keepAwake": {
+      "label": "Keep the computer awake while music plays",
+      "info": "The screen can still turn off."
     }
   }
 }

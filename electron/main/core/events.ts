@@ -19,6 +19,7 @@ import { updateDockMenu } from './dockMenu'
 import { appEntryUrl, openExternalIfSafe } from './external'
 import { playerState } from './playerState'
 import { isAppUrl } from './safe-url'
+import { setKeepAwake } from './keep-awake'
 import { getAppSetting, ISettingPayload, saveAppSettings } from './settings'
 import { setTaskbarButtons } from './taskbar'
 import { DEFAULT_TITLE_BAR_HEIGHT } from './titleBarOverlay'
@@ -167,6 +168,7 @@ function resetIpcEvents() {
     IpcChannels.UpdateNativeTheme,
     IpcChannels.UpdatePlayerState,
     IpcChannels.SetTaskbarProgress,
+    IpcChannels.SetKeepAwake,
     IpcChannels.SaveAppSettings,
     IpcChannels.MpvRelaunch,
   ]
@@ -196,6 +198,10 @@ export function setupIpcEvents(window: BrowserWindow | null) {
       window.setProgressBar(p < 0 ? -1 : Math.min(1, p), { mode: m })
     },
   )
+
+  ipcMain.on(IpcChannels.SetKeepAwake, (_, on: unknown) => {
+    setKeepAwake(on === true)
+  })
 
   ipcMain.on(IpcChannels.ToggleFullscreen, (_, isFullscreen: boolean) => {
     window.setFullScreen(isFullscreen)

@@ -52,6 +52,9 @@ const api: IRimelightAPI = {
   setTaskbarProgress: (progress, mode) => {
     ipcRenderer.send(IpcChannels.SetTaskbarProgress, progress, mode)
   },
+  setKeepAwake: (on) => {
+    ipcRenderer.send(IpcChannels.SetKeepAwake, on)
+  },
   updatePlayerState: (payload) => {
     ipcRenderer.send(IpcChannels.UpdatePlayerState, payload)
   },
@@ -126,6 +129,7 @@ const api: IRimelightAPI = {
       ipcRenderer.invoke(IpcChannels.MpvSetHwVolume, key, percent),
     setLoop: (loop) => ipcRenderer.invoke(IpcChannels.MpvSetLoop, loop),
     setSpeed: (speed) => ipcRenderer.invoke(IpcChannels.MpvSetSpeed, speed),
+    setNext: (next) => ipcRenderer.invoke(IpcChannels.MpvSetNext, next),
     onEvent: (func) => {
       const listener = (_: unknown, event: MpvEventPayload) => func(event)
       ipcRenderer.on(IpcChannels.MpvEvent, listener)
