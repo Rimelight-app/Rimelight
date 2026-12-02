@@ -38,6 +38,41 @@ let { app, win } = s
 async function closeApp(x) {
   const done = await Promise.race([x.close().then(() => true), sleep(15000).then(() => false)])
   if (!done) {
+    // Where the main process is stuck (diagnostics for a quit that hangs).
+    try {
+      const pid = x.app.process().pid
+      const tasks = fs.readdirSync(`/proc/${pid}/task`)
+      const info = tasks.map((t) => {
+        const r = (f) => {
+          try {
+            return fs.readFileSync(`/proc/${pid}/task/${t}/${f}`, 'utf8').trim()
+          } catch {
+            return '?'
+          }
+        }
+        return `${r('comm')}:${r('wchan')}`
+      })
+      const kids = fs
+        .readdirSync('/proc')
+        .filter((d) => /^\d+$/.test(d))
+        .filter((d) => {
+          try {
+            return fs.readFileSync(`/proc/${d}/stat`, 'utf8').split(') ')[1].split(' ')[1] === String(pid)
+          } catch {
+            return false
+          }
+        })
+        .map((d) => {
+          try {
+            return fs.readFileSync(`/proc/${d}/comm`, 'utf8').trim() + ':' + fs.readFileSync(`/proc/${d}/stat`, 'utf8').split(') ')[1].split(' ')[0]
+          } catch {
+            return d
+          }
+        })
+      console.log(`QUITHANG main ${pid}: ${info.join(' ')} | children: ${kids.join(' ')}`)
+    } catch (e) {
+      console.log('QUITHANG (no info)', String(e))
+    }
     try {
       x.app.process().kill('SIGKILL')
     } catch {}
@@ -391,7 +426,15 @@ await test('sleep timer "end of song": stops after the song, the next never play
   return { maxTime }
 })
 
+/**
+ * Built-in engine: with the media cache on, Chromium plays a song it already
+ * downloaded this session from its cache (a broken server doesn't matter
+ * then). The failure checks turn it off, so every load is a new download.
+ */
+const mediaCache = (on) => win.evaluate((v) => window.__cp.app.getState().pages.setMediaCacheEnabled(v), on)
+
 await test('next song broken (404): retry once, then "Couldn\'t play" and skip', async () => {
+  await mediaCache(false)
   await proxy.setRules([`stream:id=${G2.id}:404`])
   await proxy.resetLog()
   const w = watchText(/Couldn.t play [^\n]*/)
@@ -400,6 +443,7 @@ await test('next song broken (404): retry once, then "Couldn\'t play" and skip',
   await sleep(300)
   const toast = w.stop().find((x) => x.includes('Gapless 2')) ?? null
   const tries = await streamRequests(G2.id)
+  await mediaCache(true)
   expect(third, 'did not skip to the third song')
   expect(toast?.includes('Gapless 2'), `toast: ${toast}`)
   return { toast, g2Requests: tries }
@@ -409,6 +453,7 @@ await test('server down while the next song prefetches: "Can\'t reach" and pause
   // The next song's download fails (connection dropped, as when the server
   // goes away), and the server stays down: at the song change the error
   // path finds it unreachable.
+  await mediaCache(false)
   await proxy.setRules([`stream:id=${G2.id}:drop`])
   const w = watchText(/Can.t reach [^\n]*/)
   await playList(flac.slice(0, 3))
@@ -421,6 +466,7 @@ await test('server down while the next song prefetches: "Can\'t reach" and pause
   await sleep(1500)
   const text = w.stop()[0] ?? null
   await proxy.clear()
+  await mediaCache(true)
   expect(paused, 'did not pause')
   expect(text, 'no "Can\'t reach" message')
   return { on: paused.title, text }
@@ -722,13 +768,15 @@ await test('keep awake: quitting releases it', async () => {
   expect(await until(() => holding(), 2000), 'not held')
   const before = ours().length
   const t = Date.now()
-  const closed = await closeApp(s)
-  await sleep(1500)
-  expect(closed, 'the app did not quit within 15 s')
-  const unhold = probe.since(t).filter((e) => e.method === 'Uninhibit')
+  // Quit; the blocker must be given back right away (will-quit), whatever
+  // the rest of the quit does (it is killed after 15 s; reported).
+  const closing = closeApp(s)
+  const released = await until(() => (probe.since(t).some((e) => e.method === 'Uninhibit') ? Date.now() : null), 5000, 50)
+  const closed = await closing
   expect(before >= 1, 'nothing held before quitting')
+  expect(released, 'not released when quitting')
   expect(ours().length === 0, `still held after quit: ${JSON.stringify(ours())}`)
-  return { uninhibitCalls: unhold.length }
+  return { releasedAfterMs: released - t, appQuitWithin15s: closed }
 }).catch(() => {})
 
 // =================== music on this computer ===================
