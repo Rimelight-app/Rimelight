@@ -714,10 +714,6 @@
               "label": "Barra di riproduzione inferiore",
               "info": "Abilita le animazioni per la cover attuale sulla barra di riproduzione."
             },
-            "drawer": {
-              "label": "Coda e testi",
-              "info": "Abilita le animazioni per la cover corrente nel pannello Code e Testi."
-            },
             "album": {
               "label": "Pagina album",
               "info": "Abilita le copertine animate nella vista intestazione album."

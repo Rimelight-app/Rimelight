@@ -773,10 +773,6 @@
             "playerBar": {
               "label": "Dolny pasek odtwarzacza",
               "info": "Włącz animowane okładki dla aktualnej piosenki w pasku odtwarzacza."
-            },
-            "drawer": {
-              "label": "Kolejka I Tekst",
-              "info": "Włącz animowane okładki dla aktualnej piosenki w szufladzie kolejki i tekstu."
             }
           }
         }

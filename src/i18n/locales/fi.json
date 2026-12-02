@@ -696,10 +696,6 @@
             "playerBar": {
               "label": "Alaosan soitinpalkki",
               "info": "Ota käyttöön animoidut levynkannet nykyiselle kappaleelle soitinpalkissa."
-            },
-            "drawer": {
-              "label": "Jono ja sanoitukset",
-              "info": "Ota käyttöön animoidut levynkannet nykyiselle kappaleelle jono ja sanoitukset -vetovalikossa."
             }
           }
         }

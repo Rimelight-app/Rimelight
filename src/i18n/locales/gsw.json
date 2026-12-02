@@ -714,10 +714,6 @@
             "playerBar": {
               "label": "Unteri Player-Leischte",
               "info": "Animierti Cover für s'aktuelle Songcover in dä undere Player-Leischte aktiviere."
-            },
-            "drawer": {
-              "label": "Warteschlange und Liedtext",
-              "info": "Aktivier animierti Cover für s'aktuelle Song-Cover i dä Warteschlange und im Liedtext-Drawer."
             }
           }
         }

@@ -719,10 +719,6 @@
             "playerBar": {
               "label": "Bottom Player Bar",
               "info": "Enable animated covers for the current song cover in the player bar."
-            },
-            "drawer": {
-              "label": "Queue and Lyrics",
-              "info": "Enable animated covers for the current song cover in the Queue and Lyrics drawer."
             }
           }
         }

@@ -729,10 +729,6 @@
             "playerBar": {
               "label": "Spodní lišta přehrávače",
               "info": "Zapnout animované přebaly pro aktuální skladbu v přehrávači ve spodní liště."
-            },
-            "drawer": {
-              "label": "Fronta a texty písní",
-              "info": "Zapnout animované přebaly u aktuální skladby ve frontě a v panelu s textem písně."
             }
           }
         }
