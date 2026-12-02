@@ -379,7 +379,8 @@ function computeNext(): GaplessNext | null | undefined {
   }
 }
 
-let sentNext: GaplessNext | null = null
+/** What mpv was last told; undefined: unknown (after a load), send again. */
+let sentNext: GaplessNext | null | undefined
 let nextTimer: number | undefined
 
 /**
@@ -390,10 +391,12 @@ export function scheduleGaplessNext() {
   if (!isMpvSession()) return
   const next = computeNext()
   window.clearTimeout(nextTimer)
-  if (next === undefined || sameNext(next, sentNext)) return
+  if (next === undefined) return
+  if (sentNext !== undefined && sameNext(next, sentNext)) return
   nextTimer = window.setTimeout(() => {
     const now = computeNext()
-    if (now === undefined || sameNext(now, sentNext)) return
+    if (now === undefined) return
+    if (sentNext !== undefined && sameNext(now, sentNext)) return
     sentNext = now
     api()
       .setNext(now)
@@ -412,9 +415,13 @@ function startGaplessNext() {
   useMpvRuntime.subscribe(scheduleGaplessNext)
 }
 
-/** A new file: mpv cleared its playlist (sendNext must be sent again). */
+/**
+ * A new file: the main process re-queues its last next song after the load
+ * (for reloads of the same song), which may no longer be right, so the
+ * current one (or "none") is sent again in any case.
+ */
 function forgetSentNext() {
-  sentNext = null
+  sentNext = undefined
   scheduleGaplessNext()
 }
 
