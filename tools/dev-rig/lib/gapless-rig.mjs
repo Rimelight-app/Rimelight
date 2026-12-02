@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { api, go, launch, RIG, sleep } from '../perf/lib.mjs'
+import { api, go, launch, login, RIG, sleep } from '../perf/lib.mjs'
 import {
   compareToReference,
   decodeReference,
@@ -47,7 +47,14 @@ export async function albumId(name) {
  * Starts the app. engine: 'mpv' | 'html'. With mpv, the EW200 plays into the
  * pcm sink (returned as `sink`). mpvBin: another mpv (e.g. a newer build).
  */
-export async function launchGapless({ engine, userData, mpvBin, env = {}, size } = {}) {
+/**
+ * pcm: false plays the EW200 on mpv's null output (real time) instead of the
+ * pcm sink. The pcm output is untimed: mpv writes to it from its core
+ * thread, which then waits on the paced FIFO, so property updates and IPC
+ * replies come late; fine for sample checks, not for checks that act while a
+ * song plays.
+ */
+export async function launchGapless({ engine, userData, mpvBin, env = {}, size, server, fresh = true, signIn = true, pcm = true } = {}) {
   let sink = null
   const extra = { ...env }
   let traceFile = null
@@ -55,19 +62,25 @@ export async function launchGapless({ engine, userData, mpvBin, env = {}, size }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-pcm-'))
     const fifo = path.join(dir, 'out.wav')
     traceFile = path.join(dir, 'mpv-trace.jsonl')
-    sink = startPcmSink(fifo)
     extra.RIMELIGHT_MPV_TRACE = traceFile
-    extra.RIMELIGHT_MPV_DEVICE_MAP = `alsa/hw:CARD=SIMGOT,DEV=0=pcm;auto=null`
-    extra.RIMELIGHT_MPV_PCM_FILE = fifo
+    if (pcm) {
+      sink = startPcmSink(fifo)
+      extra.RIMELIGHT_MPV_DEVICE_MAP = `alsa/hw:CARD=SIMGOT,DEV=0=pcm;auto=null`
+      extra.RIMELIGHT_MPV_PCM_FILE = fifo
+    } else {
+      extra.RIMELIGHT_MPV_DEVICE_MAP = `alsa/hw:CARD=SIMGOT,DEV=0=null;auto=null`
+    }
     if (mpvBin) extra.RIMELIGHT_MPV = mpvBin
   }
   const s = await launch({
     engine,
     userData: userData ?? path.join(RIG, `userdata-gapless-${engine}`),
-    fresh: true,
+    fresh,
     env: extra,
     size,
+    login: false,
   })
+  if (signIn) await login(s.win, server)
   if (engine === 'mpv') {
     await s.win.evaluate((key) => {
       window.__cp.bitPerfect.getState().set({ device: key, deviceName: 'SIMGOT EW200' })
