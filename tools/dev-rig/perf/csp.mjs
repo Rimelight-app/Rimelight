@@ -5,6 +5,8 @@
 //     from a local fake artwork service
 //   - fakes an available update and checks the release notes render
 //     (sanitized: headings and lists kept, an <img onerror> dropped)
+// One known report is allowed (see isExpectedEvent); any other report fails.
+// CSP_EXTRA=1 adds an inline handler of its own on a page to show that.
 // Run once per engine:
 //   ENGINE=html perf/xrun.sh node perf/csp.mjs
 //   ENGINE=mpv  perf/xrun.sh node perf/csp.mjs
@@ -29,22 +31,46 @@ const hlsRequests = () =>
 const s = await launch()
 const { app, win } = s
 const events = []
-await win.evaluate(() => {
+// securitypolicyviolation events, with the step they happened in; on every
+// load (the update dialog step reloads the page).
+const listen = () => {
   window.__cspEvents = []
+  window.__cspStep = window.__cspStepAfterLoad ?? 'start'
   document.addEventListener('securitypolicyviolation', (e) =>
-    window.__cspEvents.push(
-      `${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`,
-    ),
+    window.__cspEvents.push({
+      step: window.__cspStep,
+      directive: e.effectiveDirective,
+      violated: e.violatedDirective,
+      blocked: e.blockedURI,
+      source: e.sourceFile,
+      line: e.lineNumber,
+      sample: e.sample,
+      disposition: e.disposition,
+    }),
   )
-})
+}
+await win.addInitScript(listen)
+await win.evaluate(listen)
+const step = (name) =>
+  win.evaluate((n) => (window.__cspStep = n), name).catch(() => {})
+const takeEvents = async () =>
+  events.push(
+    ...(await win
+      .evaluate(() => window.__cspEvents.splice(0))
+      .catch(() => [])),
+  )
 const visited = []
+const consoleSteps = []
 const visit = async (name, fn) => {
   const before = s.csp.length + s.errors.length
+  const cspBefore = s.csp.length
+  await step(name)
   try {
     await fn()
   } catch (e) {
     s.errors.push(`${name}: ${e.message.slice(0, 200)}`)
   }
+  for (const text of s.csp.slice(cspBefore)) consoleSteps.push({ step: name, text })
   visited.push(
     `${name}${s.csp.length + s.errors.length > before ? ' (!)' : ''}`,
   )
@@ -73,6 +99,20 @@ for (const [name, hash] of [
   ['search', '/search?query=neon'],
 ]) {
   await visit(name, () => go(win, hash, 2000))
+}
+
+// CSP_EXTRA=1: an inline event handler of our own on a page, to show that
+// the sweep fails on anything but the one report it allows.
+if (process.env.CSP_EXTRA === '1') {
+  await visit('extra inline handler', async () => {
+    await win.evaluate(() => {
+      const img = document.createElement('img')
+      img.setAttribute('onerror', "document.title='EXTRA'")
+      img.src = 'data:,x'
+      document.body.append(img)
+    })
+    await sleep(800)
+  })
 }
 
 // Play something so the player bar, lyrics and fullscreen have a song.
@@ -182,8 +222,13 @@ await visit('update dialog', async () => {
   await win.evaluate(() =>
     window.__cp.app.getState().update.setRemindOnNextBoot?.(false),
   )
+  await takeEvents()
+  await win.addInitScript(() => {
+    window.__cspStepAfterLoad = 'update dialog'
+  })
   await win.reload()
   await win.waitForLoadState('domcontentloaded')
+  await step('update dialog')
   await sleep(4000)
   notes = await win.evaluate(() => {
     const body = document.querySelector('#update-info-body')
@@ -197,14 +242,50 @@ await visit('update dialog', async () => {
   })
 })
 
-const cspEvents = await win
-  .evaluate(() => window.__cspEvents ?? [])
-  .catch(() => [])
-events.push(...cspEvents)
+await takeEvents()
+
+/**
+ * The one report Chromium 156 (Electron 45) makes that is no problem: the
+ * update dialog's release notes go through DOMPurify, which parses them into
+ * an inert document; the test's notes carry <img src=x onerror=...>, and
+ * Chromium reports that inline handler against the page's CSP while
+ * parsing. Nothing runs (the title check below) and DOMPurify drops the
+ * img. The dialog sanitizes on each render, so the same report can come
+ * once per render (1 on 0.6.3, 2 on 0.6.4 in the rig). Allowed: only in the
+ * update dialog step, only exactly this report (an inline handler,
+ * script-src-attr, from the file: page, line 1, no sample: the CSP has no
+ * 'report-sample'), each event with its console line. Anything else fails.
+ */
+const isExpectedEvent = (e) =>
+  e.step === 'update dialog' &&
+  e.directive === 'script-src-attr' &&
+  e.violated === 'script-src-attr' &&
+  e.blocked === 'inline' &&
+  e.source === 'file' &&
+  e.line === 1 &&
+  e.sample === '' &&
+  e.disposition === 'enforce'
+const EXPECTED_CONSOLE =
+  "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is required to enable inline execution."
+const isExpectedConsole = (c) =>
+  c.step === 'update dialog' && c.text.startsWith(EXPECTED_CONSOLE)
+const expectedEvents = events.filter(isExpectedEvent)
+const expectedConsole = consoleSteps.filter(isExpectedConsole)
+const allowed =
+  expectedEvents.length >= 1 && expectedEvents.length === expectedConsole.length
+    ? { count: expectedEvents.length, event: expectedEvents[0] }
+    : null
+const unexplained = allowed
+  ? [
+      ...consoleSteps.filter((c) => !isExpectedConsole(c)),
+      ...events.filter((e) => !isExpectedEvent(e)),
+    ]
+  : [...consoleSteps, ...events]
 const out = {
   engine: process.env.ENGINE || 'html',
   visited,
-  cspViolations: [...s.csp, ...events],
+  allowedReport: allowed,
+  cspViolations: unexplained,
   pageErrors: s.errors,
   hls,
   hlsRequests: hlsRequests(),
@@ -214,4 +295,5 @@ console.log(JSON.stringify(out, null, 2))
 writeResult('csp', out)
 await s.close()
 await service.close()
-process.exit(out.cspViolations.length ? 1 : 0)
+const notesRan = notes?.title === 'CP-NOTES' || (notes?.imgs ?? 0) > 0
+process.exit(out.cspViolations.length || s.errors.length || notesRan ? 1 : 0)
