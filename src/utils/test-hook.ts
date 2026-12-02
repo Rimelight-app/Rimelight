@@ -1,4 +1,5 @@
 import { audioEngine } from '@/app/hooks/use-audio-context'
+import { currentHtmlElement } from '@/service/html-song-player'
 import { currentMpvElement } from '@/service/mpv-player'
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx, useSleepTimer } from '@/store/audio-fx.store'
@@ -108,6 +109,7 @@ export function installTestHook() {
       sleep: useSleepTimer,
       mpv: useMpvRuntime,
       mpvElement: currentMpvElement,
+      htmlElement: currentHtmlElement,
       settings: useRimelightSettings,
       handoff: useHandoffStore,
       levelProbe: createLevelProbe(),
