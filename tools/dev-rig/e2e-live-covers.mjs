@@ -502,31 +502,95 @@ await test('in step: minimize and restore', async () => {
   return [a.album.frame, a.playerBar.frame, b.album.frame, b.playerBar.frame]
 })
 
+/** The hidden shared players (one per stream): running or paused. */
+const sharedPlayers = () =>
+  win.evaluate(() =>
+    [...document.querySelectorAll('[data-live-cover-players] video')].map(
+      (v) => ({ paused: v.paused, time: v.currentTime }),
+    ),
+  )
+
 await test('in step: opening the fullscreen player', async () => {
   await fullscreen(true)
   if (SCREENS.has('fullscreen')) await until(() => showing('fullscreen'))
   await sleep(1500)
   const shot = await shotFrames('step-fullscreen')
-  // Under the sheet the album page and player bar still play: read their
-  // frames in the page, at one instant.
+  // Under the sheet the album page and player bar pause (0.6.4); the
+  // fullscreen cover keeps playing the same shared player.
   const p = await pageFrames()
-  inStep(p, ['album', 'playerBar'], 'album page vs player bar under fullscreen')
+  const under = await byScreen()
+  expect(
+    under.album?.paused && under.playerBar?.paused,
+    `covered live covers still play: album ${under.album?.paused}, bar ${under.playerBar?.paused}`,
+  )
   if (SCREENS.has('fullscreen')) {
     expect(
       shot.fullscreen?.frame != null,
       `fullscreen shows no clip frame: ${JSON.stringify(shot)}`,
     )
-    inStep(p, ['fullscreen', 'playerBar'], 'fullscreen vs player bar (in page)')
-    inStep(p, ['fullscreen', 'album'], 'fullscreen vs album page (in page)')
+    await sleep(1000)
+    const p2 = await pageFrames()
+    expect(
+      p2.fullscreen !== p.fullscreen,
+      `fullscreen cover stopped: frame ${p.fullscreen} → ${p2.fullscreen}`,
+    )
+    expect(
+      (await sharedPlayers()).some((x) => !x.paused),
+      'shared player paused although fullscreen shows it',
+    )
   }
   await fullscreen(false)
   await sleep(800)
   const after = await shotFrames('step-fullscreen-closed')
   inStep(after, ['album', 'playerBar'], 'after closing fullscreen')
+  const shown = await byScreen()
+  expect(
+    !shown.album?.paused && !shown.playerBar?.paused,
+    'album page / player bar did not resume',
+  )
+  await sleep(1000)
+  const later = await shotFrames('step-fullscreen-closed-later')
+  inStep(later, ['album', 'playerBar'], '1 s after closing fullscreen')
+  expect(
+    later.album.frame !== after.album.frame,
+    `not playing after closing: ${after.album.frame} → ${later.album.frame}`,
+  )
   return {
     underSheet: p,
     afterClosing: [after.album.frame, after.playerBar.frame],
   }
+})
+
+await test('behind fullscreen without a live cover: the shared player pauses, then resumes in step', async () => {
+  await artwork({ screens: { album: true, playerBar: true, fullscreen: false } })
+  await go(`/library/albums/${neon.id}`, 500)
+  for (const sc of ['album', 'playerBar'])
+    expect(await until(() => showing(sc)), `no live cover on ${sc}`)
+  await sleep(1000)
+  await fullscreen(true)
+  await sleep(1000)
+  const players = await sharedPlayers()
+  const under = await byScreen()
+  const p1 = await pageFrames()
+  await sleep(1200)
+  const p2 = await pageFrames()
+  expect(players.length > 0, 'no shared player')
+  expect(players.every((x) => x.paused), `shared player runs behind fullscreen: ${JSON.stringify(players)}`)
+  expect(under.album?.paused && under.playerBar?.paused, 'covered covers still play')
+  expect(
+    p1.album === p2.album && p1.playerBar === p2.playerBar,
+    `frames moved behind fullscreen: ${JSON.stringify([p1, p2])}`,
+  )
+  await fullscreen(false)
+  await sleep(800)
+  const a = await shotFrames('fs-off-closed')
+  inStep(a, ['album', 'playerBar'], 'after closing')
+  await sleep(1000)
+  const b = await shotFrames('fs-off-closed-later')
+  inStep(b, ['album', 'playerBar'], '1 s after closing')
+  expect(b.album.frame !== a.album.frame, 'did not resume')
+  await artwork({ screens: { album: true, playerBar: true, fullscreen: true } })
+  return { behind: p1, after: [a.album.frame, b.album.frame] }
 })
 
 await test('in step: opening the queue panel', async () => {
@@ -595,9 +659,17 @@ for (const combo of [0, 1, 2, 3, 4, 5, 6, 7]) {
       )
     const p = await pageFrames()
     const shown = ['album', 'playerBar', 'fullscreen'].filter((sc) => on[sc])
-    for (let i = 1; i < shown.length; i++)
-      inStep(p, [shown[0], shown[i]], `${label} (in page)`)
+    // Covered by the fullscreen player: paused (0.6.4).
+    for (const sc of ['album', 'playerBar'])
+      if (on[sc]) expect(fs[sc]?.paused, `${sc} plays behind fullscreen`)
     await fullscreen(false)
+    await sleep(800)
+    const back = await shotFrames(`switches-${combo}-closed`)
+    if (on.album && on.playerBar)
+      inStep(back, ['album', 'playerBar'], `${label} after closing`)
+    for (const sc of ['album', 'playerBar'])
+      if (on[sc])
+        expect(!(await byScreen())[sc]?.paused, `${sc} did not resume`)
     return Object.fromEntries(shown.map((sc) => [sc, p[sc]]))
   })
 }
