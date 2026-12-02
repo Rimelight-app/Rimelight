@@ -184,6 +184,8 @@ class MpvEngine {
   private advancedEntry: { id: number; req: MpvNextRequest } | null = null
   private outputPending = false
   private nextChain: Promise<void> = Promise.resolve()
+  /** shutdown() ran (the app is quitting). */
+  private closed = false
 
   attach(window: BrowserWindow) {
     this.window = window
@@ -196,6 +198,8 @@ class MpvEngine {
   }
 
   private async ensure(): Promise<MpvClient> {
+    // Quitting: mpv was closed on purpose; don't start it again.
+    if (this.closed) throw new Error('mpv: the app is quitting')
     if (this.client?.running) return this.client
     if (this.starting) return this.starting
     const binary = findMpvBinary()
@@ -230,7 +234,8 @@ class MpvEngine {
           this.applied = null
           this.loaded = false
           this.resetGapless()
-          this.emit({ type: 'exit' })
+          // Closed on purpose (quitting): the renderer must not restart it.
+          if (!this.closed) this.emit({ type: 'exit' })
         }
       })
       await client.start()
@@ -1153,6 +1158,10 @@ class MpvEngine {
   }
 
   async shutdown() {
+    this.closed = true
+    this.gen++
+    this.loaded = false
+    this.resetGapless()
     await this.resumeSink()
     await this.client?.stop()
     this.client = null

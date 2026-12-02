@@ -76,23 +76,27 @@ if (!instanceLock) {
     })
   })
 
-  app.on('before-quit', () => {
-    isQuitting = true
-  })
-
-  // Close mpv first (and give a held audio device back), at most 1.5 s.
+  // Quitting: first close mpv (and give a held audio device back), at most
+  // 1.5 s, and the sleep blocker; then quit for real. This runs in the first
+  // before-quit, while the app still runs normally. (In will-quit, with every
+  // window gone, the main loop could stop running tasks while it waited for
+  // mpv: the app then never exited and kept its sleep blocker.)
   let mpvClosed = false
-  app.on('will-quit', (event) => {
+  let closingMpv = false
+  app.on('before-quit', (event) => {
+    isQuitting = true
     if (mpvClosed) return
     event.preventDefault()
-    mpvClosed = true
-    // Give a held sleep blocker back now (Electron also does on exit).
-    setKeepAwake(false)
-    // The quit already ran its events; app.exit finishes it once mpv is closed.
+    if (closingMpv) return
+    closingMpv = true
+    setKeepAwake(false, true)
     Promise.race([
       mpvEngine.shutdown().catch(() => {}),
       new Promise((r) => setTimeout(r, 1500)),
-    ]).finally(() => app.exit(0))
+    ]).finally(() => {
+      mpvClosed = true
+      app.quit()
+    })
   })
 
   app.on('window-all-closed', () => {

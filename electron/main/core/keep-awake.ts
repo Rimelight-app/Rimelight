@@ -15,8 +15,12 @@ import { powerSaveBlocker } from 'electron'
  * One blocker for the app; released on quit (and by Electron on exit).
  */
 let keepAwakeId: number | null = null
+/** Quitting: no new blocker after it was given back. */
+let released = false
 
-export function setKeepAwake(on: boolean) {
+export function setKeepAwake(on: boolean, quitting = false) {
+  if (quitting) released = true
+  if (on && released) return
   const held = keepAwakeId !== null && powerSaveBlocker.isStarted(keepAwakeId)
   if (on && !held) {
     keepAwakeId = powerSaveBlocker.start('prevent-app-suspension')
