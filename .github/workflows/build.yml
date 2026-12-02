@@ -99,7 +99,7 @@ jobs:
       - name: Unit checks (live-cover artist names)
         run: node tools/dev-rig/artwork-artists-unit.mjs
 
-      - name: Unit checks (gapless: next song, mpv loadfile forms)
+      - name: Unit checks (gapless next song, mpv loadfile forms)
         run: node tools/dev-rig/gapless-unit.mjs
 
       - name: Unit checks (keep the computer awake)
