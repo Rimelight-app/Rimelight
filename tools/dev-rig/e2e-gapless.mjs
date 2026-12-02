@@ -34,6 +34,17 @@ const sampleChecks = ['tone album: the cuts', 'MP3 cuts (encoder padding): repor
 const usePcm = !mpv || !filter || sampleChecks.some((n) => filter.test(n))
 let s = await launchGapless({ engine, server: proxy.url, mpvBin: process.env.MPV_BIN, pcm: usePcm })
 let { app, win } = s
+/** Closes the app; kills it if it doesn't quit within 15 s. */
+async function closeApp(x) {
+  const done = await Promise.race([x.close().then(() => true), sleep(15000).then(() => false)])
+  if (!done) {
+    try {
+      x.app.process().kill('SIGKILL')
+    } catch {}
+    await sleep(500)
+  }
+  return done
+}
 const hookBlocker = () => app.evaluate(({ powerSaveBlocker }) => {
   globalThis.__psb = []
   const start = powerSaveBlocker.start.bind(powerSaveBlocker)
@@ -116,14 +127,15 @@ const setLoop = (loop) =>
     for (let i = 0; i < 3 && g().playerState.loopState !== l; i++) g().actions.toggleLoop()
   }, loop)
 
-async function playList(songs, index = 0, { loop = 0 } = {}) {
+async function playList(songs, index = 0, { loop = 0, timed = true } = {}) {
   const t0 = Date.now()
   await win.evaluate(([l, i]) => window.__cp.player.getState().actions.setSongList(l, i), [songs, index])
   await setLoop(loop)
   await call('setPlayingState', true)
   const ok = await until(async () => {
     const x = await st()
-    return x.id === songs[index].id && x.playing && elTime(x) > 0.1 ? x : null
+    // With mpv's pcm output the position comes late (see launchGapless).
+    return x.id === songs[index].id && x.playing && (!timed || elTime(x) > 0.1) ? x : null
   }, 15000)
   expect(ok, `${songs[index].title} did not start`)
   return t0
@@ -206,7 +218,7 @@ await test('tone album: the cuts', async () => {
   s.sink?.reset()
   const from = mpv ? 0 : ((await win.evaluate(() => window.__cp.levelProbe.now())) ?? 0)
   if (!mpv) await win.evaluate(() => window.__cp.levelProbe.clear())
-  const t0 = await playList(flac)
+  const t0 = await playList(flac, 0, { timed: !mpv })
   if (!mpv) expect(await until(() => win.evaluate(() => window.__cp.levelProbe.start()), 5000), 'level probe')
   // Built-in engine: the next song waits in the other element at its start.
   let standby = null
@@ -253,7 +265,7 @@ await test('tone album: the cuts', async () => {
 await test('MP3 cuts (encoder padding): reported', async () => {
   s.sink?.reset()
   const from = mpv ? 0 : ((await win.evaluate(() => window.__cp.levelProbe.now())) ?? 0)
-  await playList(mp3)
+  await playList(mp3, 0, { timed: !mpv })
   const end = await until(async () => {
     const x = await st()
     return x.index === 2 && !x.playing ? x : null
@@ -268,7 +280,7 @@ await test('MP3 cuts (encoder padding): reported', async () => {
 })
 
 if (mpv && usePcm) {
-  await Promise.race([s.close(), sleep(15000)])
+  await closeApp(s)
   s = await launchGapless({ engine, server: proxy.url, mpvBin: process.env.MPV_BIN, pcm: false })
   ;({ app, win } = s)
   await hookBlocker()
@@ -710,8 +722,9 @@ await test('keep awake: quitting releases it', async () => {
   expect(await until(() => holding(), 2000), 'not held')
   const before = ours().length
   const t = Date.now()
-  await s.close()
+  const closed = await closeApp(s)
   await sleep(1500)
+  expect(closed, 'the app did not quit within 15 s')
   const unhold = probe.since(t).filter((e) => e.method === 'Uninhibit')
   expect(before >= 1, 'nothing held before quitting')
   expect(ours().length === 0, `still held after quit: ${JSON.stringify(ours())}`)
@@ -723,7 +736,7 @@ await test('music on this computer: gapless too', async () => {
   const dir = fs.mkdtempSync(path.join(RIG, 'gapless-local-'))
   const src = path.join(RIG, 'music', 'Rig Gapless', 'Rig Gapless')
   for (const f of fs.readdirSync(src)) if (/^0[123] /.test(f)) fs.copyFileSync(path.join(src, f), path.join(dir, f))
-  await Promise.race([s.close(), sleep(15000)])
+  await closeApp(s)
   s = await launchGapless({
     engine,
     userData: path.join(RIG, `userdata-gapless-local-${engine}`),
@@ -773,7 +786,7 @@ await test('music on this computer: gapless too', async () => {
 
 fs.writeFileSync(report2, JSON.stringify(report, null, 2))
 console.log(`${passed} passed, ${failed} failed`)
-await s.close().catch(() => {})
+await closeApp(s).catch(() => {})
 proxy.stop()
 probe.stop()
 process.exit(failed ? 1 : 0)

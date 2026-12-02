@@ -416,13 +416,23 @@ function startGaplessNext() {
 }
 
 /**
- * A new file: the main process re-queues its last next song after the load
- * (for reloads of the same song), which may no longer be right, so the
- * current one (or "none") is sent again in any case.
+ * Before every load: the main process queues its last next song again once
+ * the file is loaded (for reloads of the same song). Tell it the current
+ * next song (or "none") right away, ahead of the load, so it never queues
+ * one that is no longer right (IPC calls arrive in order).
  */
-function forgetSentNext() {
-  sentNext = undefined
-  scheduleGaplessNext()
+function sendNextBeforeLoad() {
+  window.clearTimeout(nextTimer)
+  const next = computeNext()
+  if (next === undefined) {
+    sentNext = undefined
+    scheduleGaplessNext()
+    return
+  }
+  sentNext = next
+  api()
+    .setNext(next)
+    .catch((e) => logger.error('[mpv] next', e))
 }
 
 const RELEASE_AFTER_PAUSE_MS = 60_000
@@ -553,7 +563,7 @@ export class MpvMediaElement extends EventTarget {
     })
     if (seq !== this.loadSeq) return
     // mpv's playlist starts over with this file: the next song is sent again.
-    if (this.song) forgetSentNext()
+    if (this.song) sendNextBeforeLoad()
     try {
       const token = await api().load(req)
       if (seq === this.loadSeq) this.mainToken = token
