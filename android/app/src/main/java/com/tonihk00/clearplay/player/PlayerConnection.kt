@@ -134,9 +134,10 @@ class PlayerConnection(
     private fun items(songs: List<Song>): List<MediaItem>? =
         queueItems(songs, client(), context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)
 
-    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) {
+    /** [queue]: the list's name for the car's queue title (a playlist, Favourite songs; see [QueueTitle]). */
+    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false, queue: String? = null) {
         val c = controller ?: return
-        val list = items(songs) ?: return
+        val list = items(songs)?.named(queue) ?: return
         filler?.setEndless(false)
         c.shuffleModeEnabled = shuffle
         val start = if (shuffle && startIndex == 0) songs.indices.random() else startIndex
@@ -204,7 +205,7 @@ class PlayerConnection(
             return true
         }
         val saved = store?.load()?.takeIf { it.server == serverKey() } ?: return false
-        val list = items(saved.songs) ?: return false
+        val list = items(saved.songs)?.named(saved.queueName) ?: return false
         c.shuffleModeEnabled = saved.shuffle
         c.repeatMode = saved.repeat
         filler?.setEndless(saved.endless)

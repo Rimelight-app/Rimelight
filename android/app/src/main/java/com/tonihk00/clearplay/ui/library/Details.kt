@@ -83,6 +83,8 @@ fun DetailHeader(
     roundCover: Boolean = false,
     /** For an album page: its id, so Play becomes Pause while this album plays. */
     albumId: String? = null,
+    /** A playlist's name: the queue's title in Android Auto. */
+    queue: String? = null,
 ) {
     val actions = LocalActions.current
     Column(
@@ -130,9 +132,9 @@ fun DetailHeader(
                     val active = now.albumId == albumId
                     PlayPausePill(active && now.playing, { if (active) actions.togglePlay() else actions.play(songs) })
                 } else {
-                    PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs) })
+                    PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs, queue = queue) })
                 }
-                IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { actions.play(songs, shuffle = true) }, size = 46.dp, outlined = true)
+                IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { actions.play(songs, shuffle = true, queue = queue) }, size = 46.dp, outlined = true)
                 IconButtonCp(R.drawable.ic_list_start, "Play next", { actions.playNext(songs) }, size = 46.dp, outlined = true)
                 IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { actions.addToQueue(songs) }, size = 46.dp, outlined = true)
                 DownloadButton(songs)
@@ -142,7 +144,7 @@ fun DetailHeader(
 }
 
 /** Songs in a quiet glass card, like the desktop track table. */
-private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, actions: UiActions, numbered: Boolean) {
+private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, actions: UiActions, numbered: Boolean, queue: String? = null) {
     itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, raw ->
         val first = i == 0
         val last = i == songs.lastIndex
@@ -154,7 +156,7 @@ private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, action
             val song = raw.edited()
             SongRow(
                 song,
-                { actions.play(songs, i) },
+                { actions.play(songs, i, queue = queue) },
                 { actions.songMenu(song) },
                 playing = raw.id == playingId,
                 showCover = !numbered,
@@ -197,9 +199,9 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: ()
         LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { p: Playlist ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                 item {
-                    DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner)
+                    DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner, queue = p.name)
                 }
-                songCard(p.entry, playingId, actions, numbered = false)
+                songCard(p.entry, playingId, actions, numbered = false, queue = p.name)
             }
         }
         BackButton(onBack)

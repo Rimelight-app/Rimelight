@@ -465,7 +465,7 @@ fun FavoritesContent(s: Starred, pad: PaddingValues, playingId: String?, actions
             item { SectionLabel("Songs", Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)) }
             itemsIndexed(s.songs, key = { _, it -> it.id }) { i, raw ->
                 val song = raw.edited()
-                SongRow(song, { actions.play(s.songs, i) }, { actions.songMenu(song) }, playing = raw.id == playingId)
+                SongRow(song, { actions.play(s.songs, i, queue = com.tonihk00.clearplay.player.QueueTitle.FAVOURITES) }, { actions.songMenu(song) }, playing = raw.id == playingId)
             }
         }
         if (s.artists.isNotEmpty()) {

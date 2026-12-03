@@ -30,6 +30,8 @@ data class SavedPlayback(
     val repeat: Int = 0,
     /** Shuffle library: random songs keep being added as the queue runs out. */
     val endless: Boolean = false,
+    /** The name every song was queued under (a playlist, Favourite songs; [QueueTitle]), or null. */
+    val queueName: String? = null,
     /** This phone's clock when it was written (only to say how old it is). */
     val savedAt: Long = 0,
 )
@@ -86,6 +88,7 @@ class QueueStore(private val file: File) {
             shuffle = str("shuffle")?.toBooleanStrictOrNull() ?: false,
             repeat = str("repeat")?.toIntOrNull() ?: 0,
             endless = str("endless")?.toBooleanStrictOrNull() ?: false,
+            queueName = str("queueName"),
             savedAt = str("savedAt")?.toLongOrNull() ?: 0L,
         )
     }

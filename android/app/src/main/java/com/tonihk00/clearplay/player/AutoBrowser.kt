@@ -47,7 +47,7 @@ class AutoBrowser(
     var session: MediaLibrarySession? = null
 
     /** A list shown in the car, and for song lists the songs it was made from (what a tap plays). */
-    class Loaded(val nodes: List<AutoNode>, val songs: List<Song>? = null) {
+    class Loaded(val nodes: List<AutoNode>, val songs: List<Song>? = null, /** A playlist's name, Favourite songs: the queue's title when it plays. */ val queueName: String? = null) {
         /** How many the list stands for ("Showing 393 of 10000" when it doesn't fit): its songs, else its rows. */
         val total: Int get() = songs?.size ?: nodes.size
     }
@@ -248,8 +248,8 @@ class AutoBrowser(
             is AutoId.Artist -> Loaded(AutoTree.artistAlbums(call { lib.artist(id.id) }))
             is AutoId.Album -> call { lib.album(id.id) }.let { Loaded(AutoTree.albumSongs(it), it.song) }
             is AutoId.DownloadedAlbum -> downloadedAlbum(id.id)?.let { Loaded(AutoTree.albumSongs(it, downloaded = true), it.song) } ?: Loaded(emptyList(), emptyList())
-            is AutoId.Playlist -> call { lib.playlist(id.id) }.let { Loaded(AutoTree.playlistSongs(it), it.entry) }
-            AutoId.Favourites -> call { lib.starred() }.songs.let { Loaded(AutoTree.favourites(it), it) }
+            is AutoId.Playlist -> call { lib.playlist(id.id) }.let { Loaded(AutoTree.playlistSongs(it), it.entry, it.name) }
+            AutoId.Favourites -> call { lib.starred() }.songs.let { Loaded(AutoTree.favourites(it), it, QueueTitle.FAVOURITES) }
             else -> Loaded(emptyList())
         }
     }

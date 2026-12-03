@@ -45,6 +45,8 @@ class AutoPlay(
         val endless: Boolean = false,
         /** Already built (the saved queue): used as is. */
         val prebuilt: MediaSession.MediaItemsWithStartPosition? = null,
+        /** The list's name for the queue title (a playlist, Favourite songs; [QueueTitle]). */
+        val queue: String? = null,
     )
 
     /** Couldn't make anything playable of the request. */
@@ -56,7 +58,7 @@ class AutoPlay(
         return when (val parsed = AutoIds.parse(id)) {
             is AutoId.Song -> songIn(parsed, where)
             is AutoId.Album, is AutoId.Playlist, is AutoId.DownloadedAlbum, AutoId.Favourites ->
-                songsOf(parsed, where)?.takeIf { it.isNotEmpty() }?.let { Plan(it, 0) }
+                songList(parsed, where)?.takeIf { it.songs.isNotEmpty() }?.let { Plan(it.songs, 0, queue = it.queueName) }
             is AutoId.ShuffleAlbum -> songsOf(AutoId.Album(parsed.id), where)?.takeIf { it.isNotEmpty() }
                 ?.let { Plan(it, random(it.size), shuffle = true) }
             AutoId.Shuffle -> libraryOf(where)?.let { QueueFiller.startingSongs(it) }?.takeIf { it.isNotEmpty() }
@@ -75,17 +77,23 @@ class AutoPlay(
             AutoId.PARENT_FAV -> AutoId.Favourites
             else -> null
         }
-        val list = listId?.let { songsOf(it, where) }.orEmpty()
+        val loaded = listId?.let { songList(it, where) }
+        val list = loaded?.songs.orEmpty()
         // A playlist can hold a song twice: the first one is played.
         val at = list.indexOfFirst { it.id == id.songId }
-        if (at >= 0) return Plan(list, at)
+        if (at >= 0) return Plan(list, at, queue = loaded?.queueName)
         // The list couldn't be loaded (no album, offline and not downloaded, an error): the song alone.
         return songById(id.songId, where)?.let { Plan(listOf(it), 0) }
     }
 
     /** The songs of a list, as the car shows it (cached for 5 minutes); null when it can't be loaded. */
-    private suspend fun songsOf(id: AutoId, where: AutoSource.Where): List<Song>? =
-        try { browser.loaded(id, where)?.songs } catch (e: AutoBrowser.ServerProblem) { null }
+    private suspend fun songsOf(id: AutoId, where: AutoSource.Where): List<Song>? = songList(id, where)?.songs
+
+    /** A song list and its name, as the car shows it; null when it can't be loaded. */
+    private class SongList(val songs: List<Song>, val queueName: String?)
+
+    private suspend fun songList(id: AutoId, where: AutoSource.Where): SongList? =
+        try { browser.loaded(id, where)?.let { l -> l.songs?.let { SongList(it, l.queueName) } } } catch (e: AutoBrowser.ServerProblem) { null }
 
     private fun libraryOf(where: AutoSource.Where): com.tonihk00.clearplay.data.api.MusicLibrary? = when (where) {
         is AutoSource.Where.Online -> where.library
@@ -163,7 +171,7 @@ class AutoPlay(
             ?.let { a -> songsOf(AutoId.Album(a.id), where)?.takeIf { it.isNotEmpty() }?.let { return Plan(it, 0) } }
         // 2. A playlist of that name.
         quiet { lib.playlists() }?.firstOrNull { same(it.name, playlist ?: q) }
-            ?.let { p -> songsOf(AutoId.Playlist(p.id), where)?.takeIf { it.isNotEmpty() }?.let { return Plan(it, 0) } }
+            ?.let { p -> songsOf(AutoId.Playlist(p.id), where)?.takeIf { it.isNotEmpty() }?.let { return Plan(it, 0, queue = p.name) } }
         // 3. The songs that match (by that artist first, if given).
         val songs = quiet { lib.search(title ?: q, VOICE_SONGS, 0, 0) }?.songs.orEmpty()
         val byArtist = if (artist != null) songs.filter { same(it.artist, artist) } else emptyList()
@@ -177,7 +185,7 @@ class AutoPlay(
         setEndless(false)
         setShuffle(plan.shuffle)
         if (plan.endless) afterSet { setEndless(true) }
-        return MediaSession.MediaItemsWithStartPosition(source.items(plan.songs), plan.index, 0)
+        return MediaSession.MediaItemsWithStartPosition(source.items(plan.songs).named(plan.queue), plan.index, 0)
     }
 
     /**

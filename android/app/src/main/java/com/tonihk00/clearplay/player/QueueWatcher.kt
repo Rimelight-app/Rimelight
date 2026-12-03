@@ -130,7 +130,8 @@ class QueueWatcher(
     fun snapshot(): SavedPlayback? {
         val count = player.mediaItemCount
         if (count == 0) return null
-        val songs = (0 until count).map { player.getMediaItemAt(it).toSong() }
+        val items = (0 until count).map(player::getMediaItemAt)
+        val songs = items.map { it.toSong() }
         val (window, at) = QueueStore.window(songs, player.currentMediaItemIndex.coerceIn(0, count - 1))
         return SavedPlayback(
             server = serverKey(),
@@ -140,6 +141,7 @@ class QueueWatcher(
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,
             endless = endless(),
+            queueName = QueueTitle.sharedName(items),
             savedAt = now(),
         )
     }

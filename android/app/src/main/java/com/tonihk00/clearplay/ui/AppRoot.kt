@@ -249,7 +249,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             override fun openPlaylist(id: String) = nav.navigate("playlist/${URLEncoder.encode(id, "UTF-8")}")
             override fun openGenre(name: String) = nav.navigate("genre/${URLEncoder.encode(name, "UTF-8")}")
             override fun openDecade(start: Int) = nav.navigate("decade/$start")
-            override fun play(songs: List<Song>, index: Int, shuffle: Boolean) = player.play(songs, index, shuffle)
+            override fun play(songs: List<Song>, index: Int, shuffle: Boolean, queue: String?) = player.play(songs, index, shuffle, queue)
             override fun togglePlay() = player.togglePlay()
             override fun playNext(songs: List<Song>) {
                 player.playNext(songs)

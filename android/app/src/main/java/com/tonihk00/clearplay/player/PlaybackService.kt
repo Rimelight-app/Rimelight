@@ -130,6 +130,8 @@ class PlaybackService : MediaLibraryService() {
             handoff = { app.handoff },
             onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
+        // Android Auto's queue title (album, playlist, Shuffle library, …).
+        QueueTitleKeeper(player, scope, app.queueFiller.endless)
         app.servicePlayer = player
         val main = Handler(mainLooper)
         autoPlay = AutoPlay(

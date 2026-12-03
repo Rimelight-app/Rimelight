@@ -61,7 +61,7 @@ object Resumption {
         }
         val bitrate = app.streamBitrate()
         val format = app.settings.state.value.format.param
-        val items: List<MediaItem> = songs.map { it.toMediaItem(client, bitrate, format) }
+        val items: List<MediaItem> = songs.map { it.toMediaItem(client, bitrate, format) }.named(saved.queueName)
         player.shuffleModeEnabled = saved.shuffle
         player.repeatMode = saved.repeat
         app.queueFiller.setEndless(saved.endless)
