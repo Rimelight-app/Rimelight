@@ -3,6 +3,7 @@ package com.tonihk00.clearplay.data.api
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.prepareGet
@@ -86,8 +87,9 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     fun coverUrl(coverArt: String?, size: Int = 300): String? =
         coverArt?.let { url("getCoverArt", "id" to it, "size" to size) }
 
-    private suspend fun call(endpoint: String, vararg params: Pair<String, Any?>): JsonObject {
+    private suspend fun call(endpoint: String, vararg params: Pair<String, Any?>, timeoutMs: Long? = null): JsonObject {
         val text = http.get("${server.baseUrl}/rest/$endpoint") {
+            if (timeoutMs != null) timeout { requestTimeoutMillis = timeoutMs }
             parameter("u", server.user)
             parameter("t", server.token)
             parameter("s", server.salt)
@@ -269,13 +271,18 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     override suspend fun randomSongs(size: Int, genre: String?): List<Song> =
         call("getRandomSongs", "size" to size, "genre" to genre).list("randomSongs", "song")
 
-    /** Songs like a song (or an album, by its id): Navidrome's agents, else its own fallback. */
+    /**
+     * Songs like a song (or an album, by its id): Navidrome's agents, else its own fallback.
+     * The first answer for a seed can take Navidrome longer than [REQUEST_TIMEOUT_MS] (it asks Deezer /
+     * Last.fm / ListenBrainz for similar artists and their top songs; later answers come from its cache),
+     * so these two wait up to [SIMILAR_TIMEOUT_MS], like the desktop, which sets no limit of its own.
+     */
     override suspend fun similarSongs(id: String, count: Int): List<Song> =
-        call("getSimilarSongs", "id" to id, "count" to count).list("similarSongs", "song")
+        call("getSimilarSongs", "id" to id, "count" to count, timeoutMs = SIMILAR_TIMEOUT_MS).list("similarSongs", "song")
 
-    /** Songs like an artist. */
+    /** Songs like an artist (the same longer wait as [similarSongs]). */
     override suspend fun similarSongs2(artistId: String, count: Int): List<Song> =
-        call("getSimilarSongs2", "id" to artistId, "count" to count).list("similarSongs2", "song")
+        call("getSimilarSongs2", "id" to artistId, "count" to count, timeoutMs = SIMILAR_TIMEOUT_MS).list("similarSongs2", "song")
 
     override suspend fun albumsByYear(from: Int, to: Int): List<Album> =
         call("getAlbumList2", "type" to "byYear", "fromYear" to from, "toYear" to to, "size" to 500).list("albumList2", "album")
@@ -436,11 +443,17 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
             isLenient = true
         }
 
+        /** Every request's limit, except the similar songs ([SIMILAR_TIMEOUT_MS]). */
+        const val REQUEST_TIMEOUT_MS = 20_000L
+
+        /** getSimilarSongs / getSimilarSongs2: Navidrome's first answer for a seed can take longer than 20 s. */
+        const val SIMILAR_TIMEOUT_MS = 60_000L
+
         val defaultHttp: HttpClient by lazy {
             HttpClient(OkHttp) {
                 install(HttpTimeout) {
                     connectTimeoutMillis = 8_000
-                    requestTimeoutMillis = 20_000
+                    requestTimeoutMillis = REQUEST_TIMEOUT_MS
                 }
                 expectSuccess = false
             }

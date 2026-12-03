@@ -263,9 +263,13 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 player.shuffleLibrary()
                 toast.show("Shuffling your library")
             }
+            /** The radio still waiting for its songs: a newer Start radio replaces it (the last tap wins). */
+            private var radioJob: kotlinx.coroutines.Job? = null
+
             override fun startRadio(seed: com.tonihk00.clearplay.player.Radio.Seed) {
                 val source = app.similarSource() ?: return
-                scope.launch {
+                radioJob?.cancel()
+                radioJob = scope.launch {
                     // Like the desktop: the radio turns on Keep playing similar music, then plays.
                     val songs = com.tonihk00.clearplay.player.Radio.queue(source, seed)
                     if (songs.isEmpty()) { toast.show(com.tonihk00.clearplay.player.Radio.nothingFound(seed)); return@launch }
