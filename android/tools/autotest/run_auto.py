@@ -3,6 +3,7 @@
 Usage (from android/):
   ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py <check> [...]
 Checks: full, denied, library [albums artists] (totals, default 5009 2005), covers, recent, offline, signedout, coldstart, error <song id>,
+        queuetitle [album], homewatch [down_at up_at seconds] (needs the fault proxy),
         raw <scenario> [key=value ...]  (prints the JSON lines only)
 Env: APP (Rimelight package, default com.tonihk00.clearplay.debug), PROXY (fault proxy on the
 host, default http://127.0.0.1:4534). Always targets ANDROID_SERIAL: never a phone by accident.
@@ -195,6 +196,38 @@ def signedout():
     st = step(L, "signedout-state")
     check("signed out: children refused", not rc.get("ok") or rc.get("count", 0) <= 0, rc.get("count"))
     check("signed out: STATE_ERROR (7) with the message", st.get("state") == 7 and st.get("message") == "Open Rimelight on your phone to sign in", st)
+    return L
+
+
+def queuetitle(album=""):
+    L = scenario("queuetitle", timeout=200, **({"album": album} if album else {}))
+    a, sh = step(L, "qt-album"), step(L, "qt-shuffle")
+    check("queue title: an album's name", a.get("title") and a.get("title") == a.get("album"), a)
+    check("queue title: Shuffle library", sh.get("title") == "Shuffle library", sh.get("title"))
+    return L
+
+
+def homewatch(down_at="20", up_at="90", seconds="150"):
+    """Home stays open (subscribed) while the server (the fault proxy) goes down and comes back:
+    Home must be sent again once per change, without being reopened. Needs the app signed in
+    through the fault proxy."""
+    import threading
+    out = {}
+    t = threading.Thread(target=lambda: out.update(L=scenario("homewatch", timeout=int(seconds) + 60, seconds=seconds)))
+    t0 = time.time(); t.start()
+    try:
+        time.sleep(int(down_at)); proxy("/__fault/rules", ["*:down"]); print(f"server down at {time.time() - t0:.0f} s")
+        time.sleep(int(up_at) - int(down_at)); proxy("/__fault/clear", {}); print(f"server up at {time.time() - t0:.0f} s")
+    finally:
+        t.join()
+        proxy("/__fault/clear", {})
+    L = out.get("L", [])
+    ups = [l for l in L if l["step"] == "home-update"]
+    reach = [bool(u["titles"]) and str(u["titles"][0]).startswith("Can't reach") for u in ups]
+    for u in ups:
+        print("  home", u["n"], u["t"], u["titles"][:3])
+    check("Home refresh: online, then Can't reach, then online again (3 lists, once per change)",
+          reach == [False, True, False], reach)
     return L
 
 

@@ -77,6 +77,9 @@ class Script(private val ctx: Context, private val args: Bundle) {
             "coldstart" -> coldStart()
             "library" -> library()
             "error" -> playError()
+            "homewatch" -> homeWatch()
+            "queuetitle" -> queueTitle()
+            "now" -> now()
             else -> log("unknown-scenario")
         }
         handler.post { browser?.disconnect() }
@@ -192,6 +195,7 @@ class Script(private val ctx: Context, private val args: Bundle) {
             .put("album", c.metadata?.getString(MediaMetadataCompat.METADATA_KEY_ALBUM) ?: JSONObject.NULL)
             .put("art", c.metadata?.getString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI) ?: c.metadata?.getString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI) ?: JSONObject.NULL)
             .put("queueSize", q.size).put("index", idx)
+            .put("queueTitle", c.queueTitle?.toString() ?: JSONObject.NULL)
             .put("queueIds", JSONArray(q.take(5).map { it.description.mediaId }))
             .put("shuffle", c.shuffleMode)
     }
@@ -403,6 +407,57 @@ class Script(private val ctx: Context, private val args: Bundle) {
         listStep("artists-az", "lib/artists", keep = 3)
         crawl("albums", "lib/albums")
         crawl("artists", "lib/artists")
+    }
+
+    /**
+     * Stays on Home as Android Auto does (subscribed, not reopened) for [args.seconds] (default 150)
+     * and logs every list it is sent; tools/autotest/run_auto.py stops the server meanwhile and
+     * checks that Home changed without being asked again.
+     */
+    private fun homeWatch() {
+        connect() ?: return
+        val seconds = args.getString("seconds")?.toLongOrNull() ?: 150L
+        var n = 0
+        val cb = object : MediaBrowserCompat.SubscriptionCallback() {
+            override fun onChildrenLoaded(parentId: String, children: MutableList<MediaBrowserCompat.MediaItem>) {
+                n++
+                log("home-update", "n" to n, "count" to children.size, "titles" to JSONArray(children.take(8).map { it.description.title?.toString() }))
+            }
+            override fun onError(parentId: String) { log("home-error", "n" to n) }
+        }
+        handler.post { browser?.subscribe("tab/home", cb) }
+        log("home-watching", "seconds" to seconds)
+        Thread.sleep(seconds * 1000)
+        handler.post { runCatching { browser?.unsubscribe("tab/home", cb) } }
+        log("home-watch-end", "updates" to n)
+    }
+
+    /** What plays and the whole queue as a car sees it (artist – title per entry). */
+    private fun now() {
+        connect() ?: return
+        waitFor(3_000) { controller?.queue?.isNotEmpty() == true }
+        val q = controller?.queue.orEmpty()
+        log("now", "now" to nowPlaying(), "queue" to JSONArray(q.map { "${it.description.subtitle ?: ""} – ${it.description.title ?: ""}" }),
+            "ids" to JSONArray(q.map { it.description.mediaId }))
+    }
+
+    /** The queue's title (what Android Auto shows above its queue) for an album and Shuffle library. */
+    private fun queueTitle() {
+        connect() ?: return
+        val albums = firstRows(children("lib/albums").items.orEmpty())
+        val album = albums.firstOrNull { it.description.title.toString() == (args.getString("album") ?: "") }
+            ?: albums.firstOrNull { (children(it.mediaId!!).items?.size ?: 0) >= 3 }
+        if (album != null) {
+            val songs = children(album.mediaId!!).items.orEmpty().filter { it.isPlayable && it.mediaId!!.startsWith("song/") }
+            songs.getOrNull(1)?.let { playId("qt-album-play", it.mediaId!!, Uri.decode(it.mediaId!!.substringAfterLast('/'))) }
+            waitFor(5_000) { controller?.queueTitle != null }
+            log("qt-album", "album" to album.description.title?.toString(), "title" to controller?.queueTitle?.toString())
+        }
+        synchronized(states) { states.clear(); errors.clear() }
+        controller?.transportControls?.playFromMediaId("shuffle", null)
+        waitFor(15_000) { controller?.queueTitle?.toString() == "Shuffle library" }
+        log("qt-shuffle", "title" to controller?.queueTitle?.toString(), "now" to nowPlaying())
+        controller?.transportControls?.pause()
     }
 
     /** Plays [args.id] (a song the proxy breaks) and collects the error messages the session shows. */
