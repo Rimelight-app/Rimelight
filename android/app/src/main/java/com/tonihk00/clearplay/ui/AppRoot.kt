@@ -419,7 +419,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             AnimatedVisibility(
                 playerVisibility,
                 enter = slideInVertically(tween(if (reduce) 0 else Cp.ScreenMs, easing = Cp.EaseOutSoft)) { it } + fadeIn(tween(if (reduce) 0 else 200)),
-                exit = slideOutVertically(tween(if (reduce) 0 else Cp.ScreenMs, easing = Cp.EaseOutSoft)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
+                // Closing (its button, Back, the back gesture once the finger lifts): BackMotion.
+                exit = slideOutVertically(BackMotion.spec(reduce)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
             ) {
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
                     FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it })
@@ -470,7 +471,13 @@ private fun dec(s: String?) = URLDecoder.decode(s.orEmpty(), "UTF-8")
 private fun AppNavHost(nav: NavHostController, p: PageArgs) {
     val reduce = LocalReduceMotion.current
     val t = if (reduce) 0 else Cp.ScreenMs
+    // Going back (the arrow, and the gesture once the finger lifts): BackMotion's timing.
+    val back = if (reduce) 0 else BackMotion.MS
     val safe = rememberSafeBack(nav)
+    val dispatcher = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    val fingerDown = remember(dispatcher) {
+        { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress }
+    }
     NavHost(
         nav, startDestination = Tab.Library.route,
         // Pages are opaque sheets (each paints the blurred cover). Opening one slides it in
@@ -487,16 +494,23 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
         },
         popEnterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
-            else slideInHorizontally(tween(t, easing = Cp.EaseOutSoft)) { -it / 4 }
+            else slideInHorizontally(tween(back, easing = BackMotion.Easing)) { -it / 4 }
         },
         popExitTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(t / 2))
-            else slideOutHorizontally(tween(t, easing = Cp.EaseOutSoft)) { it }
+            else slideOutHorizontally(tween(back, easing = BackMotion.Easing)) { it }
         },
         // The Android back swipe has its own animations, which by default shrink the page.
-        // Use the same slide: the page follows the finger off to the right.
-        predictivePopEnterTransition = { slideInHorizontally(tween(t, easing = LinearEasing)) { -it / 4 } },
-        predictivePopExitTransition = { slideOutHorizontally(tween(t, easing = LinearEasing)) { it } },
+        // Use the same slide: the page follows the finger off to the right and, once the finger
+        // lifts, finishes (or returns) like the arrow: gestureSpec, BackMotion's timing.
+        predictivePopEnterTransition = {
+            if (reduce) slideInHorizontally(tween(0, easing = LinearEasing)) { -it / 4 }
+            else slideInHorizontally(gestureSpec(fingerDown)) { -it / 4 }
+        },
+        predictivePopExitTransition = {
+            if (reduce) slideOutHorizontally(tween(0, easing = LinearEasing)) { it }
+            else slideOutHorizontally(gestureSpec(fingerDown)) { it }
+        },
     ) {
         composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
         composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }

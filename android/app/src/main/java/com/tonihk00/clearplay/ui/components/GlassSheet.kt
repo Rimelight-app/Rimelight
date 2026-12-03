@@ -143,7 +143,8 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
         if (closing) return
         closing = true
         scope.launch {
-            if (reduce) hidden.snapTo(1f) else hidden.animateTo(1f, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
+            // Back, the scrim, a swipe down: BackMotion's timing (as before: 300 ms, EaseOutSoft).
+            if (reduce) hidden.snapTo(1f) else hidden.animateTo(1f, com.tonihk00.clearplay.ui.BackMotion.spec())
             dismiss()
         }
     }

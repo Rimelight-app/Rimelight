@@ -122,7 +122,7 @@ fun FullPlayer(
             progress.collect { e -> pull.follow(e.progress * screenPx * 0.35f) }
             onClose()
         } catch (e: kotlinx.coroutines.CancellationException) {
-            pull.settle(0f)
+            pull.cancelBack()
             throw e
         }
     }
@@ -210,6 +210,11 @@ class PullToDismiss(private val scope: kotlinx.coroutines.CoroutineScope, privat
 
     /** Follow an external drag (predictive back) to [px]. */
     suspend fun follow(px: Float) = anim.snapTo(px.coerceAtLeast(0f))
+
+    /** A cancelled back swipe: back up with BackMotion's timing (as the gesture's finish). */
+    fun cancelBack() {
+        scope.launch { anim.animateTo(0f, com.tonihk00.clearplay.ui.BackMotion.spec()) }
+    }
 
     fun settle(velocity: Float) {
         scope.launch {
