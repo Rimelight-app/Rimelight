@@ -318,6 +318,36 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
             AutoAccess.disconnected(controller)
+            auto.disconnected(controller)
+        }
+
+        /**
+         * Lists of the car's tree can be subscribed to, so notifyChildrenChanged reaches the car
+         * (Home's Resume row, the server going away). Media3's default asked onGetItem first.
+         */
+        override fun onSubscribe(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            if (!auto.subscribed(browser, parentId)) {
+                return Futures.immediateFuture(LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE))
+            }
+            // As Media3 does: a legacy browser (Android Auto) gets the list through onLoadChildren itself.
+            if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onUnsubscribe(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+        ): ListenableFuture<LibraryResult<Void>> {
+            auto.unsubscribed(browser, parentId)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
         }
 
         /**

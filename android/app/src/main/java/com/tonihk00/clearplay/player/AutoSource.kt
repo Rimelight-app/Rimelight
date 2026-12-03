@@ -56,6 +56,9 @@ interface AutoSource {
 
     /** The server didn't answer a request: check again (the app then switches to downloads). */
     fun serverFailed() {}
+
+    /** Ask the server whether it still answers (Android Auto shows Home and nothing else would notice). */
+    fun checkServer() = serverFailed()
 }
 
 /** The app's own state, as the car sees it. */

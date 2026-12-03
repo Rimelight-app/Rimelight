@@ -69,6 +69,48 @@ class AutoBrowser(
         scope.launch { source.changes.collect { invalidate() } }
     }
 
+    // ------------------------------------------------------------------ subscriptions
+
+    /** Browsers (cars) subscribed to Home: while there are any, the server is checked now and then. */
+    private val homeWatchers = java.util.Collections.newSetFromMap(ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>())
+    private var homeWatch: kotlinx.coroutines.Job? = null
+
+    /**
+     * onSubscribe: true for a list of the tree (Media3's default asks onGetItem, which this tree
+     * doesn't answer, and so refused every subscription: notifyChildrenChanged never reached the
+     * car). Home also starts the server check ([HOME_CHECK_MS]), so Home changes when the server
+     * goes away while it stays open.
+     */
+    fun subscribed(browser: MediaSession.ControllerInfo, parentId: String): Boolean {
+        val id = AutoIds.parse(parentId) ?: return false
+        if (!browsable(id)) return false
+        if (id == HOME) {
+            homeWatchers += browser
+            if (homeWatch?.isActive != true) homeWatch = scope.launch { watchHome() }
+        }
+        return true
+    }
+
+    fun unsubscribed(browser: MediaSession.ControllerInfo, parentId: String) {
+        if (AutoIds.parse(parentId) == HOME) homeWatchers -= browser
+    }
+
+    fun disconnected(browser: MediaSession.ControllerInfo) { homeWatchers -= browser }
+
+    /** Online with Home shown: ask the server every [HOME_CHECK_MS] (offline, the app already retries every 20 s). */
+    private suspend fun watchHome() {
+        while (homeWatchers.isNotEmpty()) {
+            kotlinx.coroutines.delay(HOME_CHECK_MS)
+            if (homeWatchers.isEmpty()) break
+            if (source.where() is AutoSource.Where.Online) source.checkServer()
+        }
+    }
+
+    private fun browsable(id: AutoId): Boolean = when (id) {
+        AutoId.Message, AutoId.Resume, AutoId.Shuffle, is AutoId.ShuffleAlbum, is AutoId.Song -> false
+        else -> true
+    }
+
     // ------------------------------------------------------------------ root
 
     /** Answers at once (no loading): the root, or with isRecent the "recently played" root. */
@@ -332,7 +374,11 @@ class AutoBrowser(
         session?.notifyChildrenChanged(home, 5, null)
     }
 
-    /** The account or the library changed: everything is loaded again. */
+    /**
+     * The account or the library changed (also the server going away or coming back: the library
+     * switches between the server and downloads): everything is loaded again, and each list the
+     * car shows is told once.
+     */
     fun invalidate() {
         cache.clear()
         azCache.clear()
@@ -456,6 +502,9 @@ class AutoBrowser(
     companion object {
         const val SIGN_IN_TEXT = "Open Rimelight on your phone to sign in"
         const val CACHE_MS = 5 * 60_000L
+        /** How often the server is asked while a car shows Home. */
+        const val HOME_CHECK_MS = 30_000L
+        private val HOME = AutoId.Tab(AutoId.TabKind.Home)
         const val CALL_TIMEOUT_MS = 8_000L
         private const val ALBUM_PAGE = 500
     }
