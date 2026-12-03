@@ -2,6 +2,16 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.3] - Unreleased
+
+### Changed
+- The back gesture finishes faster, matching the back arrow.
+
+### Fixed
+- Android Auto's queue now has a title.
+- Android Auto's Home updates when your server goes offline or comes back.
+- Voice requests that reach Rimelight now play the album, artist or song you ask for.
+
 ## [1.6.2] - 2026-11-30
 
 ### Added
