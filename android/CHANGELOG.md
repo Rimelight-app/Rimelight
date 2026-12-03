@@ -4,6 +4,11 @@ Called ClearPlay for Android up to 1.6.0.
 
 ## [1.6.3] - Unreleased
 
+### Added
+- **Keep playing similar music:** when your queue runs out, Rimelight adds songs like the ones you were listening to. Turn it on in Settings, next to Continue on other devices.
+- **Start radio** from any song, album or artist: in the song menu, and with the radio button at the top of album and artist pages.
+- Both need similar-song data on your Navidrome server (Last.fm or Deezer); without it, Navidrome answers with random songs of the same genre.
+
 ### Changed
 - The back gesture finishes faster, matching the back arrow.
 
