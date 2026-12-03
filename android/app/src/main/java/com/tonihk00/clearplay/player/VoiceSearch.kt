@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.MediaStore
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionToken
@@ -22,6 +24,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * assistant's MediaStore.EXTRA_MEDIA_* hints in its extras), so [AutoPlay.voice] resolves both
  * the same way. An empty query resumes the saved queue, else shuffles the library.
  */
+// Media3's session error callback (and the service's own API) are marked unstable.
+@OptIn(UnstableApi::class)
 object VoiceSearch {
     /** The hints [AutoPlay.voice] reads (and the focus, kept for completeness). */
     val HINTS = listOf(
