@@ -70,13 +70,15 @@ class SimilarFiller(
 
     override fun onRepeatModeChanged(repeatMode: Int) = check()
 
+    private fun isOn() = onForTests ?: enabled()
+
     /** Asks for songs when the rules say so (see the class). */
     fun check() {
         val p = player ?: return
         val seed = p.currentMediaItem?.toSong()
         if (filling) return
-        if (!shouldFill(enabled(), shuffleLibrary(), p.repeatMode, p.mediaItemCount, p.hasNextMediaItem(), seed, lastSeed)) return
-        val src = source() ?: return
+        if (!shouldFill(isOn(), shuffleLibrary(), p.repeatMode, p.mediaItemCount, p.hasNextMediaItem(), seed, lastSeed)) return
+        val src = sourceForTests ?: source() ?: return
         seed!!
         lastSeed = seed.id
         filling = true
@@ -86,7 +88,7 @@ class SimilarFiller(
                 val have = (0 until now.mediaItemCount).map { now.getMediaItemAt(it).mediaId }.toSet()
                 val more = pick(src, seed, have)
                 // Still wanted? (the setting, shuffle library or the queue may have changed meanwhile)
-                if (more.isEmpty() || player !== now || !enabled() || shuffleLibrary() || now.mediaItemCount == 0) return@launch
+                if (more.isEmpty() || player !== now || !isOn() || shuffleLibrary() || now.mediaItemCount == 0) return@launch
                 val name = QueueTitle.sharedName((0 until now.mediaItemCount).map(now::getMediaItemAt))
                 adding = true
                 try { now.addMediaItems(items(more).named(name)) } finally { adding = false }
