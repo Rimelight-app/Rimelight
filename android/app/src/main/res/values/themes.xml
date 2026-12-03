@@ -7,6 +7,13 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <!-- VoiceSearchActivity: a window nobody sees (no background, no animation, no dimming). -->
+    <style name="Theme.Rimelight.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoDisplay">false</item>
+    </style>
     <color name="cp_base">#0B0B0E</color>
     <color name="cp_logo">#F4F4F5</color>
 </resources>

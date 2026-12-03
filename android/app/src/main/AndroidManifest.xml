@@ -51,6 +51,21 @@
             </intent-filter>
         </activity>
 
+        <!-- "Play … on Rimelight" (the assistant on the phone): no screen, the request goes to
+             PlaybackService's voice resolver, as a car's playFromSearch does. -->
+        <activity
+            android:name=".VoiceSearchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Rimelight.Invisible">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"
