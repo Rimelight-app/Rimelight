@@ -459,13 +459,5 @@ class PlaybackService : MediaLibraryService() {
         /** Tests: what the car's tree reads instead of the app (FakeServer). */
         @androidx.annotation.VisibleForTesting
         var sourceForTests: AutoSource? = null
-
-        /** Tests: where similar songs come from (else the app's server while it answers). */
-        @androidx.annotation.VisibleForTesting
-        @Volatile var similarForTests: SimilarSource? = null
-
-        /** Tests: Keep playing similar music on or off (else the setting; DataStore is one per process). */
-        @androidx.annotation.VisibleForTesting
-        @Volatile var similarOnForTests: Boolean? = null
     }
 }

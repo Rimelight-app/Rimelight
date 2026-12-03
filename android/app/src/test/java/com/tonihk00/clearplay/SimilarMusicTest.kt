@@ -141,8 +141,8 @@ class SimilarMusicTest {
     private fun withService(similar: Boolean, block: (MediaBrowser) -> Unit) {
         val cp = app as ClearPlayApp
         PlaybackService.sourceForTests = FakeAutoSource()
-        PlaybackService.similarForTests = FakeServer.client
-        PlaybackService.similarOnForTests = similar
+        SimilarFiller.sourceForTests = FakeServer.client
+        SimilarFiller.onForTests = similar
         val service = Robolectric.buildService(PlaybackService::class.java).create()
         try {
             val component = ComponentName(app, PlaybackService::class.java)
@@ -157,8 +157,8 @@ class SimilarMusicTest {
         } finally {
             runCatching { service.destroy() }
             PlaybackService.sourceForTests = null
-            PlaybackService.similarForTests = null
-            PlaybackService.similarOnForTests = null
+            SimilarFiller.sourceForTests = null
+            SimilarFiller.onForTests = null
             cp.queueFiller.setEndless(false)
             idle()
         }

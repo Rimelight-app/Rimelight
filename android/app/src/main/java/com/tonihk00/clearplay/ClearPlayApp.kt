@@ -58,8 +58,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     val similarFiller by lazy {
         com.tonihk00.clearplay.player.SimilarFiller(
             appScope,
-            enabled = { com.tonihk00.clearplay.player.PlaybackService.similarOnForTests ?: settings.state.value.similarMusic },
-            source = { com.tonihk00.clearplay.player.PlaybackService.similarForTests ?: similarSource() },
+            enabled = { com.tonihk00.clearplay.player.SimilarFiller.onForTests ?: settings.state.value.similarMusic },
+            source = { com.tonihk00.clearplay.player.SimilarFiller.sourceForTests ?: similarSource() },
             shuffleLibrary = { queueFiller.endless.value },
         ) { songs -> com.tonihk00.clearplay.player.queueItems(songs, client, this) }
     }

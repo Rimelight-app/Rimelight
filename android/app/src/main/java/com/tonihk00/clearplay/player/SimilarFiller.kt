@@ -97,6 +97,14 @@ class SimilarFiller(
     }
 
     companion object {
+        /** Tests: where similar songs come from (else the app's server while it answers). */
+        @androidx.annotation.VisibleForTesting
+        @Volatile var sourceForTests: SimilarSource? = null
+
+        /** Tests: the setting on or off (DataStore is one per process, so tests can't switch it). */
+        @androidx.annotation.VisibleForTesting
+        @Volatile var onForTests: Boolean? = null
+
         const val SIMILAR_COUNT = 40
         const val RANDOM_COUNT = 30
         /** A list with fewer new songs than this isn't used (the next one is tried). */
