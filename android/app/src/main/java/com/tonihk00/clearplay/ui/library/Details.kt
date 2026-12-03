@@ -70,6 +70,20 @@ fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Start radio on an album or artist page: a frosted round button top right, like the back button top left. */
+@Composable
+fun StartRadioButton(seed: com.tonihk00.clearplay.player.Radio.Seed) {
+    if (!com.tonihk00.clearplay.ui.radioAvailable()) return
+    val actions = LocalActions.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+        Box(Modifier.statusBarsPadding().padding(12.dp)) {
+            Box(Modifier.glassPanel(CircleShape, strong = true)) {
+                IconButtonCp(R.drawable.ic_radio, "Start radio", { actions.startRadio(seed) }, size = 40.dp, iconSize = 20.dp, tint = Cp.TextStrong)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailHeader(
@@ -172,6 +186,7 @@ fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () ->
     PullDownToGoBack(onBack) {
         LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { a -> AlbumContent(a, bottomPadding, playingId) }
         BackButton(onBack)
+        (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfAlbum(a.id, a.name)) }
     }
 }
 
@@ -255,6 +270,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
             }
         }
         BackButton(onBack)
+        (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.first?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfArtist(a.id, a.name)) }
     }
 }
 

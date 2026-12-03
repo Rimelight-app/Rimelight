@@ -59,7 +59,14 @@ interface UiActions {
     fun openDecade(start: Int) {}
     /** Play, queue or download several albums at once (multi-select). */
     fun albums(albums: List<Album>, action: AlbumBulk) {}
+    /** Start radio from a song, album or artist (replaces the queue; see [com.tonihk00.clearplay.player.Radio]). */
+    fun startRadio(seed: com.tonihk00.clearplay.player.Radio.Seed) {}
 }
+
+/** Start radio is offered: the server answers and this is server music (not "music on this phone"). */
+@Composable
+fun radioAvailable(song: Song? = null): Boolean =
+    com.tonihk00.clearplay.player.Radio.available(LocalOnline.current, LocalLibrary.current?.isRemote == true, song)
 
 enum class AlbumBulk { Play, Shuffle, PlayNext, AddToQueue, Download, RemoveDownload }
 

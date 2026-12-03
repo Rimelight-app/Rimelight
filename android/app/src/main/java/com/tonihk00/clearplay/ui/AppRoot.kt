@@ -263,6 +263,16 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 player.shuffleLibrary()
                 toast.show("Shuffling your library")
             }
+            override fun startRadio(seed: com.tonihk00.clearplay.player.Radio.Seed) {
+                val source = app.similarSource() ?: return
+                scope.launch {
+                    // Like the desktop: the radio turns on Keep playing similar music, then plays.
+                    val songs = com.tonihk00.clearplay.player.Radio.queue(source, seed)
+                    if (songs.isEmpty()) { toast.show(com.tonihk00.clearplay.player.Radio.nothingFound(seed)); return@launch }
+                    app.settings.update { it.copy(similarMusic = true) }
+                    player.play(songs, 0, queue = com.tonihk00.clearplay.player.Radio.title(seed))
+                }
+            }
             override fun songMenu(song: Song) { menuSong = song }
             override fun toggleLike(song: Song) {
                 val c = client

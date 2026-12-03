@@ -87,6 +87,9 @@ object FakeServer {
         "ping" -> ok("")
         "getAlbumList2" -> ok(""","albumList2":{"album":[${albums.joinToString(",") { albumJson(it.id, false) }}]}""")
         "getAlbum" -> ok(""","album":${albumJson(params["id"] ?: "al1", true)}""")
+        "getArtist" -> albums.firstOrNull { "ar-${it.artist.hashCode()}" == params["id"] }?.let { a ->
+            ok(""","artist":{"id":"ar-${a.artist.hashCode()}","name":"${a.artist}","albumCount":1,"coverArt":"${a.id}","album":[${albumJson(a.id, false)}]}""")
+        } ?: """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"data not found"}}}"""
         "getArtists" -> ok(
             ""","artists":{"index":[{"name":"#","artist":[${albums.joinToString(",") { """{"id":"ar-${it.artist.hashCode()}","name":"${it.artist}","albumCount":1,"coverArt":"${it.id}"}""" }}]}]}""",
         )

@@ -58,6 +58,9 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         HorizontalDivider(color = Cp.Border, modifier = Modifier.padding(vertical = 6.dp))
         MenuItem(R.drawable.ic_list_start, "Play next") { actions.playNext(listOf(raw)); onDismiss() }
         MenuItem(R.drawable.ic_list_plus, "Add to queue") { actions.addToQueue(listOf(raw)); onDismiss() }
+        if (com.tonihk00.clearplay.ui.radioAvailable(raw)) MenuItem(R.drawable.ic_radio, "Start radio") {
+            onDismiss(); actions.startRadio(com.tonihk00.clearplay.player.Radio.Seed.OfSong(raw))
+        }
         if (!song.isLocal) MenuItem(if (song.isStarred) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (song.isStarred) "Remove from favourites" else "Add to favourites") {
             actions.toggleLike(song)
         }
