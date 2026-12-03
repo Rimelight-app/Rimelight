@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.6.3] - Unreleased
+## [1.6.3] - 2026-12-03
 
 ### Added
 - **Keep playing similar music:** when your queue runs out, Rimelight adds songs like the ones you were listening to. Turn it on in Settings, next to Continue on other devices.
