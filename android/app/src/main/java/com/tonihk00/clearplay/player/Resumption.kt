@@ -65,6 +65,7 @@ object Resumption {
         player.shuffleModeEnabled = saved.shuffle
         player.repeatMode = saved.repeat
         app.queueFiller.setEndless(saved.endless)
+        app.similarFiller.restore(saved.similarFor)
         return MediaSession.MediaItemsWithStartPosition(items, index, position)
     }
 

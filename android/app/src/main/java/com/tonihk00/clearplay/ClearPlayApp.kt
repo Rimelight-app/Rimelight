@@ -54,6 +54,20 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** Keep playing similar music's refill, attached to the player service's player next to [queueFiller]. */
+    val similarFiller by lazy {
+        com.tonihk00.clearplay.player.SimilarFiller(
+            appScope,
+            enabled = { com.tonihk00.clearplay.player.PlaybackService.similarOnForTests ?: settings.state.value.similarMusic },
+            source = { com.tonihk00.clearplay.player.PlaybackService.similarForTests ?: similarSource() },
+            shuffleLibrary = { queueFiller.endless.value },
+        ) { songs -> com.tonihk00.clearplay.player.queueItems(songs, client, this) }
+    }
+
+    /** Similar songs come from the server only while it answers: null offline, with music on this phone, or signed out. */
+    fun similarSource(): com.tonihk00.clearplay.player.SimilarSource? =
+        library.value as? com.tonihk00.clearplay.data.api.SubsonicClient
+
     /** The player service's own player while the service runs (main thread only). */
     @Volatile var servicePlayer: androidx.media3.common.Player? = null
 

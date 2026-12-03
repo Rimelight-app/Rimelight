@@ -59,6 +59,8 @@ data class Settings(
     val bitPerfect: Boolean = false,
     /** Continue on other devices: save the queue and position to Navidrome (off by default). */
     val syncQueue: Boolean = false,
+    /** Keep playing similar music: when the last song in the queue starts, similar songs are added (off by default, like the desktop). */
+    val similarMusic: Boolean = false,
 ) {
     /**
      * Whether something in the app would change the samples. Bit-perfect output is only honest
@@ -91,6 +93,7 @@ class AppSettings(
         val playbackSource = stringPreferencesKey("playback_source")
         val bitPerfect = booleanPreferencesKey("bit_perfect")
         val syncQueue = booleanPreferencesKey("sync_queue")
+        val similarMusic = booleanPreferencesKey("similar_music")
         val handled = stringPreferencesKey("handled_changed")
     }
 
@@ -107,6 +110,7 @@ class AppSettings(
         playbackSource = p[K.playbackSource]?.let { runCatching { PlaybackSource.valueOf(it) }.getOrNull() } ?: PlaybackSource.Auto,
         bitPerfect = p[K.bitPerfect] ?: false,
         syncQueue = p[K.syncQueue] ?: false,
+        similarMusic = p[K.similarMusic] ?: false,
     )
 
     val state: StateFlow<Settings> = context.settingsStore.data.map(::read).stateIn(scope, SharingStarted.Eagerly, Settings(liveBlur = blurDefault))
@@ -130,6 +134,7 @@ class AppSettings(
             p[K.playbackSource] = s.playbackSource.name
             p[K.bitPerfect] = s.bitPerfect
             p[K.syncQueue] = s.syncQueue
+            p[K.similarMusic] = s.similarMusic
         }
     }
 

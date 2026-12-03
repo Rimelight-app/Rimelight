@@ -99,8 +99,17 @@ object FakeServer {
         // 1.6.2 (Android Auto: a song alone, shuffle library).
         "getSong" -> songs.firstOrNull { it.id == params["id"] }?.let { ok(""","song":${songJson(it)}""") }
             ?: """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"data not found"}}}"""
+        // 1.6.3: similar songs (like Navidrome's fallback: other albums' songs; a song or an album id, or an artist id).
+        "getSimilarSongs" -> ok(""","similarSongs":{"song":[${similarTo(params["id"]).take(params["count"]?.toIntOrNull() ?: 50).joinToString(",") { songJson(it) }}]}""")
+        "getSimilarSongs2" -> ok(""","similarSongs2":{"song":[${songs.filter { it.artistId != params["id"] }.take(params["count"]?.toIntOrNull() ?: 50).joinToString(",") { songJson(it) }}]}""")
         "getRandomSongs" -> ok(""","randomSongs":{"song":[${songs.take(params["size"]?.toIntOrNull() ?: 10).joinToString(",") { songJson(it) }}]}""")
         else -> """{"subsonic-response":{"status":"failed","error":{"code":0,"message":"not faked: $endpoint"}}}"""
+    }
+
+    /** Songs "like" a song or album: the other albums' songs. */
+    private fun similarTo(id: String?): List<Song> {
+        val album = songs.firstOrNull { it.id == id }?.albumId ?: id
+        return songs.filter { it.albumId != album }
     }
 
     val client: SubsonicClient by lazy {

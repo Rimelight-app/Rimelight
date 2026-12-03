@@ -61,7 +61,7 @@ data class ServerConfig(
 }
 
 /** OpenSubsonic client. All calls are suspend and throw [SubsonicException] on API errors. */
-class SubsonicClient(val server: ServerConfig, private val http: HttpClient = defaultHttp) : MusicLibrary {
+class SubsonicClient(val server: ServerConfig, private val http: HttpClient = defaultHttp) : MusicLibrary, com.tonihk00.clearplay.player.SimilarSource {
     override val isRemote = true
 
     private fun authQuery(): String =
@@ -268,6 +268,14 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
 
     override suspend fun randomSongs(size: Int, genre: String?): List<Song> =
         call("getRandomSongs", "size" to size, "genre" to genre).list("randomSongs", "song")
+
+    /** Songs like a song (or an album, by its id): Navidrome's agents, else its own fallback. */
+    override suspend fun similarSongs(id: String, count: Int): List<Song> =
+        call("getSimilarSongs", "id" to id, "count" to count).list("similarSongs", "song")
+
+    /** Songs like an artist. */
+    override suspend fun similarSongs2(artistId: String, count: Int): List<Song> =
+        call("getSimilarSongs2", "id" to artistId, "count" to count).list("similarSongs2", "song")
 
     override suspend fun albumsByYear(from: Int, to: Int): List<Album> =
         call("getAlbumList2", "type" to "byYear", "fromYear" to from, "toYear" to to, "size" to 500).list("albumList2", "album")

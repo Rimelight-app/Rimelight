@@ -241,6 +241,8 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             if (!ui.localMode) {
                 Divider()
                 SwitchRow(R.drawable.ic_signal, "Continue on other devices", CONTINUE_NOTE, s.syncQueue) { v -> actions.update { it.copy(syncQueue = v) } }
+                Divider()
+                SwitchRow(R.drawable.ic_radio, "Keep playing similar music", SIMILAR_NOTE, s.similarMusic) { v -> actions.update { it.copy(similarMusic = v) } }
             }
         }
 
@@ -323,6 +325,10 @@ private fun InfoRow(icon: Int, title: String, value: String) {
         Text(value, style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint)
     }
 }
+
+/** The desktop's wording (v0.6.3, Settings → Queue). */
+const val SIMILAR_NOTE =
+    "When the last song in the queue starts, Rimelight adds similar songs (from Navidrome's Last.fm data, or random songs of the same genre when that isn't set up)."
 
 const val CONTINUE_NOTE =
     "Saves your queue and position to Navidrome when the song changes or you pause, so Rimelight on your computer " +

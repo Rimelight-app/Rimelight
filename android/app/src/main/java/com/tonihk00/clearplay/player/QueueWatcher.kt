@@ -27,6 +27,8 @@ class QueueWatcher(
     private val serverKey: () -> String,
     private val endless: () -> Boolean,
     private val autoEdit: () -> Boolean,
+    /** Keep playing similar music: the song its last refill was for ([SimilarFiller.lastSeed]). */
+    private val similarFor: () -> String? = { null },
     private val handoff: () -> Handoff?,
     private val onSongChange: (Song) -> Unit = {},
     private val onEnded: () -> Unit = {},
@@ -141,6 +143,7 @@ class QueueWatcher(
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,
             endless = endless(),
+            similarFor = similarFor(),
             queueName = QueueTitle.sharedName(items),
             savedAt = now(),
         )

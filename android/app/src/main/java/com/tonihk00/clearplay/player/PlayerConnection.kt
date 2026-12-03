@@ -209,6 +209,7 @@ class PlayerConnection(
         c.shuffleModeEnabled = saved.shuffle
         c.repeatMode = saved.repeat
         filler?.setEndless(saved.endless)
+        (context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)?.similarFiller?.restore(saved.similarFor)
         c.setMediaItems(list, saved.index.coerceIn(0, list.size - 1), saved.positionMs)
         c.prepare()
         c.play()

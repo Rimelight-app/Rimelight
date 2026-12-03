@@ -122,11 +122,13 @@ class PlaybackService : MediaLibraryService() {
         // Saved queue (playback resumption), "Continue on other devices", the Resume shortcut and
         // shuffle library's refill all follow this player, so they work without the UI.
         app.queueFiller.attach(player)
+        app.similarFiller.attach(player)
         watcher = QueueWatcher(
             player, scope, app.queueStore,
             serverKey = { QueueStore.keyOf(app.client) },
             endless = { app.queueFiller.endless.value },
-            autoEdit = { app.queueFiller.adding },
+            autoEdit = { app.queueFiller.adding || app.similarFiller.adding },
+            similarFor = { app.similarFiller.lastSeed },
             handoff = { app.handoff },
             onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
@@ -250,6 +252,7 @@ class PlaybackService : MediaLibraryService() {
             watcher?.saveBlocking()
             app.handoff.saveNow(QueueHandoff.SaveEvent.quit)
             app.queueFiller.detach(p)
+            app.similarFiller.detach(p)
         }
         app.servicePlayer = null
         AutoAccess.clear()
@@ -456,5 +459,13 @@ class PlaybackService : MediaLibraryService() {
         /** Tests: what the car's tree reads instead of the app (FakeServer). */
         @androidx.annotation.VisibleForTesting
         var sourceForTests: AutoSource? = null
+
+        /** Tests: where similar songs come from (else the app's server while it answers). */
+        @androidx.annotation.VisibleForTesting
+        @Volatile var similarForTests: SimilarSource? = null
+
+        /** Tests: Keep playing similar music on or off (else the setting; DataStore is one per process). */
+        @androidx.annotation.VisibleForTesting
+        @Volatile var similarOnForTests: Boolean? = null
     }
 }
