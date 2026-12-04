@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil3.SingletonImageLoader
@@ -244,6 +246,7 @@ object WidgetActions {
  * like the Resume shortcut and a Bluetooth play); with nothing saved, the recently played queue.
  */
 class WidgetActionCallback : ActionCallback {
+    @OptIn(UnstableApi::class)
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val cmd = parameters[WidgetActions.Command] ?: return
         // Glance runs this from its BroadcastReceiver, whose context may not bind to a service
