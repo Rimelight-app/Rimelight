@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -92,7 +93,10 @@ fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Flo
         else -> floatArrayOf(0.35f, 0.45f, 0.65f)
     }
     val show = if (mode == com.tonihk00.clearplay.data.Backdrop.Off) null else blurred
-    Box(modifier.fillMaxSize().background(Cp.Base)) {
+    // Clipped: the cover is drawn 1.12x (below), and unclipped it hung ~6 % of the width past each
+    // side of the page, outside the dark wash. A page sliding over another showed that overhang as
+    // a bright, undimmed strip along its edge (1.6.3). At rest the window clips it, so nothing else changes.
+    Box(modifier.fillMaxSize().clipToBounds().background(Cp.Base)) {
         // Faint cool light in the corners, visible before any cover loads.
         Box(
             Modifier.fillMaxSize().background(
