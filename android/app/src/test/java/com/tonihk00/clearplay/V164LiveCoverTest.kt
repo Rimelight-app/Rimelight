@@ -207,4 +207,22 @@ class V164LiveCoverTest {
         val a = SubsonicClient.json.decodeFromString(Album.serializer(), """{"id":"al","name":"X","artist":"A • B","artists":[{"id":"1","name":"A"},{"id":"2","name":"B"}]}""")
         assertEquals(listOf("A", "B"), a.artists.map { it.name })
     }
+
+    @Test fun driftIsPulledBackWithinAFewSteps() {
+        // On a 2 s loop, 1 990 ms vs 10 ms expected is 20 ms behind across the wrap, not 1 980 ahead.
+        assertEquals(-20L, LiveCovers.drift(1_990, 10, 2_000))
+        assertEquals(20L, LiveCovers.drift(10, 1_990, 2_000))
+        assertEquals(1f, LiveCovers.speedFor(10))
+        assertNull(LiveCovers.speedFor(500))
+        // A place 100 ms ahead, steered every STEER_MS at speedFor: under one frame (33 ms) within 0.6 s, no overshoot.
+        var d = 100.0
+        var t = 0L
+        while (t < 600) {
+            val speed = LiveCovers.speedFor(d.toLong()) ?: error("no seek expected")
+            d += (speed - 1f) * LiveCovers.STEER_MS
+            assertTrue("overshoot to $d", d >= -1.0)
+            t += LiveCovers.STEER_MS
+        }
+        assertTrue("still $d ms off after 0.6 s", d < 33.0)
+    }
 }

@@ -168,7 +168,7 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
             if (p.playbackState == Player.STATE_READY && p.duration > 0) {
                 LiveCovers.steer(p, engine.expectedPosition(v.url, p.duration), p.duration)
             }
-            delay(250)
+            delay(LiveCovers.STEER_MS)
         }
     }
     AndroidView(

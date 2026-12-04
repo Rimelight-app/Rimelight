@@ -256,6 +256,7 @@ class LiveCovers(
     fun acquire(place: LivePlace, url: String): LiveVideo {
         parked.remove(place to url)?.let { it.job.cancel(); return it.video }
         players++
+        Log.i(TAG, "player + ${place.name} (now $players)")
         return LiveVideo(place, url, factory(place, url))
     }
 
@@ -300,6 +301,7 @@ class LiveCovers(
         runCatching { v.player.clearVideoSurface() }
         v.player.release()
         players--
+        Log.i(TAG, "player - ${v.place.name} (now $players)")
     }
 
     /** Start of each stream's shared clock (elapsedRealtime): every place plays (now − start) mod duration. */
@@ -380,15 +382,30 @@ class LiveCovers(
         /** Keep a player in step with its stream's clock: seek when far off, else a slightly faster or slower speed. */
         fun steer(player: Player, expected: Long, durationMs: Long) {
             if (durationMs <= 0 || !player.isPlaying) return
-            var drift = player.currentPosition - expected
-            if (drift > durationMs / 2) drift -= durationMs
-            if (drift < -durationMs / 2) drift += durationMs
-            val speed = when {
-                kotlin.math.abs(drift) > 400 -> { player.seekTo(Math.floorMod(expected + 60, durationMs)); 1f }
-                kotlin.math.abs(drift) > 20 -> (1f - drift / 2000f).coerceIn(0.85f, 1.15f)
-                else -> 1f
-            }
+            val drift = drift(player.currentPosition, expected, durationMs)
+            val speed = speedFor(drift) ?: run { player.seekTo(Math.floorMod(expected + 60, durationMs)); 1f }
             if (player.playbackParameters.speed != speed) player.playbackParameters = PlaybackParameters(speed)
         }
+
+        /** How far [position] is ahead of [expected] on a loop of [durationMs] (negative: behind). */
+        fun drift(position: Long, expected: Long, durationMs: Long): Long {
+            var d = position - expected
+            if (d > durationMs / 2) d -= durationMs
+            if (d < -durationMs / 2) d += durationMs
+            return d
+        }
+
+        /**
+         * The speed that pulls [drift] back to the shared clock within ~0.4 s (a loop wrap or a late
+         * frame can't add up between two places), or null when it is too far off: seek instead.
+         */
+        fun speedFor(drift: Long): Float? = when {
+            kotlin.math.abs(drift) > 400 -> null
+            kotlin.math.abs(drift) > 12 -> (1f - drift / 400f).coerceIn(0.7f, 1.3f)
+            else -> 1f
+        }
+
+        /** How often a playing place is steered to the shared clock. */
+        const val STEER_MS = 150L
     }
 }
