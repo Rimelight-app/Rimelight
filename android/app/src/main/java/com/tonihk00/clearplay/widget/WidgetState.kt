@@ -1,0 +1,210 @@
+package com.tonihk00.clearplay.widget
+
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import com.tonihk00.clearplay.data.api.Album
+import com.tonihk00.clearplay.data.api.Song
+import com.tonihk00.clearplay.player.SavedPlayback
+import com.tonihk00.clearplay.player.toSong
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/**
+ * What the home-screen widget shows, as the player service last left it: written on a song change
+ * and on play/pause only ([WidgetUpdater]), never on position ticks. With [song] null the queue was
+ * emptied. Read by the widget, also after a restart with the app never opened.
+ */
+@Serializable
+data class WidgetSnapshot(
+    /** QueueStore.keyOf the account it belongs to. */
+    val server: String,
+    val song: Song? = null,
+    val next: Song? = null,
+    /** Play was asked for (playWhenReady): buffering doesn't count as a pause. */
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    /** This phone's clock when it was written. */
+    val savedAt: Long = 0,
+)
+
+/** filesDir/widget.json: written whole next to it and renamed over it (QueueStore's pattern). */
+class WidgetStore(private val file: File) {
+    private val lock = Any()
+
+    fun save(s: WidgetSnapshot) = synchronized(lock) {
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(json.encodeToString(WidgetSnapshot.serializer(), s))
+            if (!tmp.renameTo(file)) {
+                file.delete()
+                tmp.renameTo(file)
+            }
+        }
+        Unit
+    }
+
+    fun load(): WidgetSnapshot? = synchronized(lock) {
+        runCatching { json.decodeFromString(WidgetSnapshot.serializer(), file.readText()) }.getOrNull()
+    }
+
+    fun clear() = synchronized(lock) { file.delete(); Unit }
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
+    }
+}
+
+/** Which of the widget's faces to show. */
+sealed interface WidgetView {
+    /** Nobody signed in: the logo, "Open Rimelight to sign in", an Open button, no controls. */
+    data object SignedOut : WidgetView
+
+    /** Nothing saved (fresh install, cleared queue): the logo, "Tap play for recently played". */
+    data object NothingYet : WidgetView
+
+    data class Song(
+        val song: com.tonihk00.clearplay.data.api.Song,
+        val next: com.tonihk00.clearplay.data.api.Song?,
+        val playing: Boolean,
+        val positionMs: Long,
+        val durationMs: Long,
+        /** Hidden offline, with music on this phone (Session.Local) and for phone songs. */
+        val showHeart: Boolean,
+        val liked: Boolean,
+        /** Next / previous do something (a queue is loaded or saved). */
+        val canSkip: Boolean = true,
+    ) : WidgetView
+}
+
+/** The widget's rules, apart from Glance (unit-tested). */
+object WidgetRules {
+    enum class Account { SignedOut, Server, PhoneOnly }
+
+    /**
+     * [account] and its [key] (QueueStore.keyOf); [snapshot] the service's last word; [saved] the
+     * saved queue (QueueStore), used when there is no snapshot yet (e.g. updated from 1.6.3);
+     * [serviceRunning]: the player service is up (after a restart nothing plays, whatever was saved).
+     */
+    fun view(
+        account: Account,
+        key: String?,
+        snapshot: WidgetSnapshot?,
+        saved: SavedPlayback?,
+        online: Boolean,
+        serviceRunning: Boolean,
+        edited: (Song) -> Song = { it },
+    ): WidgetView {
+        if (account == Account.SignedOut || key == null) return WidgetView.SignedOut
+        val snap = snapshot?.takeIf { it.server == key }
+        val song: Song
+        val next: Song?
+        val playing: Boolean
+        val position: Long
+        val duration: Long
+        when {
+            snap != null && snap.song == null -> return WidgetView.NothingYet
+            snap?.song != null -> {
+                song = snap.song; next = snap.next
+                playing = snap.playing && serviceRunning
+                position = snap.positionMs
+                duration = snap.durationMs.takeIf { it > 0 } ?: snap.song.duration * 1000L
+            }
+            saved != null && saved.server == key && saved.index in saved.songs.indices -> {
+                song = saved.songs[saved.index]; next = saved.songs.getOrNull(saved.index + 1)
+                playing = false
+                position = saved.positionMs
+                duration = song.duration * 1000L
+            }
+            else -> return WidgetView.NothingYet
+        }
+        val shown = edited(song)
+        return WidgetView.Song(
+            song = shown, next = next, playing = playing,
+            positionMs = position.coerceIn(0, duration.coerceAtLeast(0)), durationMs = duration,
+            showHeart = online && account == Account.Server && !song.isLocal,
+            liked = shown.isStarred,
+        )
+    }
+
+    /** The snapshot of [p] now (main thread). */
+    fun snapshot(p: Player, server: String, now: Long): WidgetSnapshot {
+        val item = p.currentMediaItem
+        val nextIndex = p.nextMediaItemIndex
+        return WidgetSnapshot(
+            server = server,
+            song = item?.toSong(),
+            next = if (nextIndex != C.INDEX_UNSET) p.getMediaItemAt(nextIndex).toSong() else null,
+            playing = item != null && p.playWhenReady,
+            positionMs = p.currentPosition.coerceAtLeast(0),
+            durationMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0,
+            savedAt = now,
+        )
+    }
+}
+
+/**
+ * Next to QueueWatcher in the player service: tells the widget about a song change or a play /
+ * pause, and nothing else (no position ticks, no queue edits, no buffering). [changed] saves the
+ * snapshot and redraws the widgets; it is called once per such event.
+ */
+class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Player.Listener {
+    private var songId: String? = player.currentMediaItem?.mediaId
+    private var playing: Boolean = player.currentMediaItem != null && player.playWhenReady
+
+    /** How many updates this listener asked for (tests). */
+    var updates = 0
+        private set
+
+    override fun onEvents(p: Player, events: Player.Events) {
+        val id = p.currentMediaItem?.mediaId
+        val play = id != null && p.playWhenReady
+        if (id == songId && play == playing) return
+        songId = id
+        playing = play
+        updates++
+        changed(p)
+    }
+}
+
+/**
+ * Nothing saved, play pressed: what was played most recently on the server. Subsonic has no
+ * "recently played songs" call (Navidrome 0.64.2's OpenSubsonic extensions add none either), so the
+ * recently played albums (getAlbumList2 type=recent, filled by plays from any app), newest first,
+ * each album's songs in order, at most [MAX] songs, starting at the first. Empty when the server
+ * has nothing played yet or doesn't answer: the caller then shuffles the library.
+ */
+object RecentQueue {
+    const val MAX = 100
+    /** Albums asked for (more than enough for [MAX] songs on most libraries). */
+    const val ALBUMS = 25
+
+    suspend fun songs(recentAlbums: suspend (Int) -> List<Album>, albumSongs: suspend (String) -> List<Song>): List<Song> {
+        val albums = try {
+            recentAlbums(ALBUMS)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val out = ArrayList<Song>()
+        val seen = HashSet<String>()
+        for (a in albums) {
+            if (out.size >= MAX) break
+            val list = try {
+                albumSongs(a.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            for (s in list) {
+                if (out.size >= MAX) break
+                if (seen.add(s.id)) out += s
+            }
+        }
+        return out
+    }
+}

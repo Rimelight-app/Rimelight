@@ -336,6 +336,14 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     }
     // "Couldn't play …" and other playback messages from the player service.
     LaunchedEffect(toast) { app.playbackMessages.collect { toast.show(it) } }
+    // The home-screen widget's cover or title: the full player, once the player knows its song.
+    LaunchedEffect(Unit) {
+        app.openPlayerRequests.collect {
+            app.openPlayerRequests.resetReplayCache()
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { player.state.first { it.current != null } }
+                ?.let { fullOpen = true }
+        }
+    }
     LaunchedEffect(shortcutActions) {
         app.shortcutRequests.collect { action ->
             app.shortcutRequests.resetReplayCache()

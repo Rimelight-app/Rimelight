@@ -23,6 +23,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +91,9 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
 
     /** Shortcut actions from MainActivity, waiting for the UI (replayed once to a late collector). */
     val shortcutRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 4)
+
+    /** The home-screen widget's cover or title was tapped: open the full player (replayed once to a late collector). */
+    val openPlayerRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
     val edits = SongEdits()
 
@@ -225,6 +230,14 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             }
         }
         player = PlayerConnection(this, appScope, { client }, queueFiller, queueStore)
+        // The home-screen widget: signing in or out, going offline (the heart) and likes made in the app.
+        appScope.launch {
+            kotlinx.coroutines.flow.merge(
+                session.map { (it as? Session.Active)?.client?.server?.let { c -> com.tonihk00.clearplay.player.QueueStore.keyOf(c) } ?: it.toString() }.distinctUntilChanged().drop(1).map { },
+                connection.online.drop(1).map { },
+                edits.edits.drop(1).map { },
+            ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp) }
+        }
         handoff = com.tonihk00.clearplay.player.Handoff(
             appScope,
             client = { client },

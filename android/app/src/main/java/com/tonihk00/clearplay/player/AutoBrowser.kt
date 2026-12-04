@@ -107,7 +107,7 @@ class AutoBrowser(
     }
 
     private fun browsable(id: AutoId): Boolean = when (id) {
-        AutoId.Message, AutoId.Resume, AutoId.Shuffle, is AutoId.ShuffleAlbum, is AutoId.Song -> false
+        AutoId.Message, AutoId.Resume, AutoId.Shuffle, AutoId.RecentQueue, is AutoId.ShuffleAlbum, is AutoId.Song -> false
         else -> true
     }
 

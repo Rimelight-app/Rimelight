@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget, small size: the dark fade at the bottom of the cover. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#00000000" android:centerColor="#8C000000" android:endColor="#D1000000" />
+</shape>

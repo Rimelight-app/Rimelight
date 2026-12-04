@@ -100,5 +100,39 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+        <!-- Home-screen widget in three sizes (one widget: resizing switches the layout). -->
+        <receiver
+            android:name=".widget.RimelightWidgetSmall"
+            android:exported="false"
+            android:label="Rimelight">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_small" />
+        </receiver>
+        <receiver
+            android:name=".widget.RimelightWidgetWide"
+            android:exported="false"
+            android:label="Rimelight">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_wide" />
+        </receiver>
+        <receiver
+            android:name=".widget.RimelightWidgetLarge"
+            android:exported="false"
+            android:label="Rimelight">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_large" />
+        </receiver>
     </application>
 </manifest>

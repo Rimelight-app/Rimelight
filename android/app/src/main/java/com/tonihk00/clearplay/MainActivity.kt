@@ -34,6 +34,10 @@ class MainActivity : ComponentActivity() {
 
     private fun shortcut(intent: Intent?) {
         val action = intent?.action ?: return
+        if (action == com.tonihk00.clearplay.widget.WidgetActions.ACTION_OPEN_PLAYER) {
+            ClearPlayApp.instance.openPlayerRequests.tryEmit(Unit)
+            return
+        }
         if (action !in Shortcuts.ACTIONS) return
         val app = ClearPlayApp.instance
         app.shortcuts.used(action)

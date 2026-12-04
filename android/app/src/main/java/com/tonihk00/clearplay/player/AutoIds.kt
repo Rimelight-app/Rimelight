@@ -29,6 +29,8 @@ sealed interface AutoId {
     data object Favourites : AutoId
     data object Resume : AutoId
     data object Shuffle : AutoId
+    /** The home-screen widget's play with nothing saved: recently played albums' songs (widget/RecentQueue). */
+    data object RecentQueue : AutoId
     /** Home rows: Recently added / Recently played / Most played (getAlbumList2 types). */
     data class AlbumList(val type: String) : AutoId
     data class Artist(val id: String) : AutoId
@@ -71,6 +73,7 @@ object AutoIds {
         AutoId.Favourites -> "fav"
         AutoId.Resume -> "resume"
         AutoId.Shuffle -> "shuffle"
+        AutoId.RecentQueue -> "recent-queue"
         is AutoId.AlbumList -> join("list", id.type)
         is AutoId.Artist -> join("artist", id.id)
         is AutoId.Album -> join("album", id.id)
@@ -93,6 +96,7 @@ object AutoIds {
             "fav" -> AutoId.Favourites.takeIf { args.isEmpty() }
             "resume" -> AutoId.Resume.takeIf { args.isEmpty() }
             "shuffle" -> AutoId.Shuffle.takeIf { args.isEmpty() }
+            "recent-queue" -> AutoId.RecentQueue.takeIf { args.isEmpty() }
             "tab" -> one()?.let { k -> AutoId.TabKind.entries.firstOrNull { it.key == k } }?.let { AutoId.Tab(it) }
             "lib" -> if (args.size == 1) {
                 when (one()) { "albums" -> AutoId.LibAlbums; "artists" -> AutoId.LibArtists; else -> null }

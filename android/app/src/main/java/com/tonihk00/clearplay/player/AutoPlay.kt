@@ -18,6 +18,8 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
  *   `shuffle-album/…`: the album shuffled;
  * - `shuffle`: shuffle library (QueueFiller.startingSongs, as the app's button);
  * - `resume`: the saved queue (Resumption);
+ * - `recent-queue` (the home-screen widget with nothing saved): the songs of the recently played
+ *   albums (widget/RecentQueue); offline or nothing played yet, shuffle library;
  * - anything else: a song id, played alone.
  * Items are built as the app builds them ([AutoSource.items]); items that already carry a stream
  * URL (the app's own controller) pass through. Playing anything but shuffle library ends it.
@@ -64,9 +66,19 @@ class AutoPlay(
             AutoId.Shuffle -> libraryOf(where)?.let { QueueFiller.startingSongs(it) }?.takeIf { it.isNotEmpty() }
                 ?.let { Plan(it, 0, shuffle = false, endless = true) }
             AutoId.Resume -> resume()?.let { Plan(emptyList(), it.startIndex, prebuilt = it) }
+            AutoId.RecentQueue -> recentQueue(where) ?: plan(AutoIds.encode(AutoId.Shuffle))
             null -> songById(id, where)?.let { Plan(listOf(it), 0) }
             else -> null
         }
+    }
+
+    /** The recently played albums' songs from the server, or null (offline, nothing played yet). */
+    private suspend fun recentQueue(where: AutoSource.Where): Plan? {
+        val lib = (where as? AutoSource.Where.Online)?.library ?: return null
+        val songs = kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS * 2) {
+            com.tonihk00.clearplay.widget.RecentQueue.songs({ n -> lib.albumList("recent", n) }, { id -> lib.album(id).song })
+        }
+        return songs?.takeIf { it.isNotEmpty() }?.let { Plan(it, 0) }
     }
 
     private suspend fun songIn(id: AutoId.Song, where: AutoSource.Where): Plan? {

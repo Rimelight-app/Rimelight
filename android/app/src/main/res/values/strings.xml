@@ -3,4 +3,5 @@
     <string name="app_name">Rimelight</string>
     <string name="downloads_channel">Downloads</string>
     <string name="downloads_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="widget_description">What\'s playing, with play, skip and like</string>
 </resources>

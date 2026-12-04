@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview, small size: the cover fills it, title and play at the bottom. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_cover_full">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="76dp"
+        android:layout_gravity="bottom" android:background="@drawable/widget_preview_fade" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start" android:layout_marginStart="12dp" android:layout_marginEnd="62dp"
+        android:layout_marginBottom="20dp" android:text="Song title" android:textColor="#FFFFFFFF"
+        android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <ImageView android:layout_width="46dp" android:layout_height="46dp" android:layout_gravity="bottom|end"
+        android:layout_margin="8dp" android:background="@drawable/widget_play_bg" android:padding="13dp"
+        android:src="@drawable/ic_play_filled" android:tint="#FF0B0B0E" android:contentDescription="@null" />
+</FrameLayout>

@@ -1,0 +1,574 @@
+package com.tonihk00.clearplay.widget
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.updateAll
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.media3.common.HeartRating
+import androidx.media3.common.MediaItem
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import coil3.SingletonImageLoader
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.tonihk00.clearplay.ClearPlayApp
+import com.tonihk00.clearplay.MainActivity
+import com.tonihk00.clearplay.R
+import com.tonihk00.clearplay.Session
+import com.tonihk00.clearplay.player.AutoId
+import com.tonihk00.clearplay.player.AutoIds
+import com.tonihk00.clearplay.player.PlaybackService
+import com.tonihk00.clearplay.player.QueueStore
+import com.tonihk00.clearplay.ui.components.blurOnce
+import com.tonihk00.clearplay.ui.components.coverRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** What the widget draws: the face ([WidgetView]), the cover (≤ 256 px) and the backdrop's colour. */
+data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint: Int? = null)
+
+/**
+ * The widget's data, built in the app's process from the service's snapshot (or the saved queue),
+ * the signed-in account and the cover cache. [refresh] runs on a song change or a play/pause
+ * (WidgetUpdater), after a widget button, and when someone signs in or out; nothing else.
+ */
+object WidgetRepo {
+    private val _model = MutableStateFlow<WidgetModel?>(null)
+    val model: StateFlow<WidgetModel?> = _model
+    private val lock = Mutex()
+
+    fun store(context: Context) = WidgetStore(context.filesDir.resolve("widget.json"))
+
+    /** Redraw every placed widget (no work at all when none is placed). */
+    fun request(context: Context) {
+        val app = context.applicationContext as? ClearPlayApp ?: return
+        app.appScope.launch(Dispatchers.Default) { runCatching { refresh(app) } }
+    }
+
+    suspend fun refresh(context: Context) {
+        val ids = runCatching { GlanceAppWidgetManager(context).getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
+        if (ids.isEmpty()) return
+        lock.withLock { _model.value = build(context) }
+        RimelightWidget().updateAll(context)
+    }
+
+    /** Builds the model now (also used when Glance asks first, e.g. after a restart). */
+    suspend fun build(context: Context): WidgetModel {
+        val app = context.applicationContext as ClearPlayApp
+        val session = withTimeoutOrNull(5_000) { app.session.first { it !is Session.Loading } } ?: app.session.value
+        val (account, key) = when (session) {
+            is Session.Active -> WidgetRules.Account.Server to QueueStore.keyOf(session.client.server)
+            Session.Local -> WidgetRules.Account.PhoneOnly to QueueStore.LOCAL
+            else -> WidgetRules.Account.SignedOut to null
+        }
+        val (snap, saved) = withContext(Dispatchers.IO) { store(app).load() to app.queueStore.load() }
+        val view = WidgetRules.view(
+            account, key, snap, saved,
+            online = app.connection.online.value,
+            serviceRunning = app.servicePlayer != null,
+            edited = { app.edits.apply(it) },
+        )
+        if (view !is WidgetView.Song) return WidgetModel(view)
+        val cover = loadCover(app, view.song)
+        return WidgetModel(view, cover, cover?.let(::backdropColour))
+    }
+
+    fun ensure(context: Context): suspend () -> Unit = { if (_model.value == null) lock.withLock { if (_model.value == null) _model.value = build(context) } }
+
+    /** Through the app's cover cache (Coil: memory, disk, then the server), at most 256 px. */
+    private suspend fun loadCover(app: ClearPlayApp, song: com.tonihk00.clearplay.data.api.Song): Bitmap? = runCatching {
+        val art = (if (app.client != null) song else app.withOfflineCover(song)).coverArt ?: return null
+        val req = coverRequest(app, app.client, art, 300)
+            ?.newBuilder()?.allowHardware(false)?.build() ?: return null
+        val bmp = (SingletonImageLoader.get(app).execute(req) as? SuccessResult)?.image?.toBitmap() ?: return null
+        val side = maxOf(bmp.width, bmp.height)
+        if (side <= 256) bmp.copy(Bitmap.Config.ARGB_8888, false)
+        else Bitmap.createScaledBitmap(bmp, bmp.width * 256 / side, bmp.height * 256 / side, true)
+    }.getOrNull()
+
+    /** The colour the app's backdrop shows for this cover: the average of the cover blurred once (Backdrop.kt). */
+    fun backdropColour(cover: Bitmap): Int {
+        val b = blurOnce(cover)
+        val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        var r = 0L; var g = 0L; var bl = 0L
+        for (c in px) { r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; bl += c and 0xFF }
+        val n = px.size
+        return android.graphics.Color.rgb((r / n).toInt(), (g / n).toInt(), (bl / n).toInt())
+    }
+
+    /** Tests: a model as if [refresh] had built it. */
+    @androidx.annotation.VisibleForTesting
+    fun setForTests(m: WidgetModel?) { _model.value = m }
+}
+
+/** One widget in three sizes (Small 2×2, Wide 4×1, Large 4×2): resizing switches between them. */
+class RimelightWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        WidgetRepo.ensure(context)()
+        provideContent {
+            val m by WidgetRepo.model.collectAsState()
+            WidgetContent(m ?: WidgetModel(WidgetView.NothingYet))
+        }
+    }
+}
+
+/** The three home-screen entries (each with its own picker preview), all the same widget. */
+class RimelightWidgetSmall : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
+class RimelightWidgetWide : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
+class RimelightWidgetLarge : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
+
+enum class WidgetSize { Small, Wide, Large }
+
+/** Which layout a widget of [size] gets: low ones (one row) are Wide, wide ones Large, the rest Small. */
+fun widgetSizeOf(size: DpSize): WidgetSize = when {
+    size.height < 100.dp -> WidgetSize.Wide
+    size.width >= 250.dp && size.width >= size.height * 1.3f -> WidgetSize.Large
+    else -> WidgetSize.Small
+}
+
+private val White = ColorProvider(Color.White)
+private val Soft = ColorProvider(Color.White.copy(alpha = 0.72f))
+private val Faint = ColorProvider(Color.White.copy(alpha = 0.5f))
+private val Radius = 22.dp
+
+@Composable
+fun WidgetContent(m: WidgetModel) {
+    val size = LocalSize.current
+    val kind = widgetSizeOf(size)
+    when (val v = m.view) {
+        is WidgetView.Song -> when (kind) {
+            WidgetSize.Small -> SmallSong(m, v)
+            WidgetSize.Wide -> WideSong(m, v)
+            WidgetSize.Large -> LargeSong(m, v)
+        }
+        WidgetView.NothingYet -> Placeholder(kind, signedOut = false)
+        WidgetView.SignedOut -> Placeholder(kind, signedOut = true)
+    }
+}
+
+// ------------------------------------------------------------------------------------------- actions
+
+object WidgetActions {
+    val Command = ActionParameters.Key<String>("cmd")
+    const val TOGGLE = "toggle"
+    const val NEXT = "next"
+    const val PREVIOUS = "previous"
+    const val HEART = "heart"
+
+    /** MainActivity: open on the full player. */
+    const val ACTION_OPEN_PLAYER = "com.tonihk00.clearplay.action.OPEN_PLAYER"
+
+    fun run(cmd: String): Action = actionRunCallback<WidgetActionCallback>(actionParametersOf(Command to cmd))
+
+    fun openPlayer(context: Context): Action = actionStartActivity(
+        Intent(context, MainActivity::class.java).setAction(ACTION_OPEN_PLAYER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    )
+
+    fun openApp(context: Context): Action = actionStartActivity(
+        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
+/**
+ * A widget button (a user's tap, so the app may start its foreground service from the background).
+ * Goes through a MediaController to PlaybackService, which works whether or not the app or its
+ * service is running: play on an empty player is Media3's playback resumption (the saved queue,
+ * like the Resume shortcut and a Bluetooth play); with nothing saved, the recently played queue.
+ */
+class WidgetActionCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val cmd = parameters[WidgetActions.Command] ?: return
+        val app = context.applicationContext as ClearPlayApp
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val c = withContext(Dispatchers.Main) { MediaController.Builder(context, token).buildAsync().await() }
+        try {
+            withContext(Dispatchers.Main) {
+                when (cmd) {
+                    WidgetActions.TOGGLE -> when {
+                        c.mediaItemCount > 0 -> if (c.playWhenReady) c.pause() else c.play()
+                        hasSaved(app) -> c.play()
+                        else -> {
+                            c.setMediaItem(MediaItem.Builder().setMediaId(AutoIds.encode(AutoId.RecentQueue)).build())
+                            c.prepare()
+                            c.play()
+                        }
+                    }
+                    WidgetActions.NEXT, WidgetActions.PREVIOUS -> {
+                        val next = cmd == WidgetActions.NEXT
+                        if (c.mediaItemCount > 0) {
+                            if (next) c.seekToNext() else c.seekToPrevious()
+                        } else if (hasSaved(app)) {
+                            // Nothing loaded (after a restart): load the saved queue, paused, then skip.
+                            c.setMediaItem(MediaItem.Builder().setMediaId(AutoIds.encode(AutoId.Resume)).build())
+                            c.prepare()
+                            withTimeoutOrNull(8_000) { while (c.mediaItemCount == 0) kotlinx.coroutines.delay(50) }
+                            if (c.mediaItemCount > 0) { if (next) c.seekToNext() else c.seekToPrevious() }
+                        }
+                    }
+                    WidgetActions.HEART -> {
+                        val m = WidgetRepo.model.value?.view as? WidgetView.Song
+                        if (c.mediaItemCount > 0 && m != null && m.showHeart) c.setRating(HeartRating(!m.liked)).await()
+                    }
+                }
+            }
+            // Keep the connection until the service has taken the request (it starts in the
+            // foreground once playing), at most a few seconds.
+            withTimeoutOrNull(6_000) {
+                while (true) {
+                    val settled = withContext(Dispatchers.Main) {
+                        when (cmd) {
+                            WidgetActions.TOGGLE -> c.mediaItemCount > 0 && (c.isPlaying || !c.playWhenReady || c.playerError != null)
+                            else -> true
+                        }
+                    }
+                    if (settled) break
+                    kotlinx.coroutines.delay(100)
+                }
+            }
+            if (cmd == WidgetActions.HEART) WidgetRepo.refresh(app)
+        } finally {
+            withContext(Dispatchers.Main) { c.release() }
+        }
+    }
+
+    private suspend fun hasSaved(app: ClearPlayApp): Boolean {
+        val session = withTimeoutOrNull(5_000) { app.session.first { it !is Session.Loading } } ?: return false
+        val key = when (session) {
+            is Session.Active -> QueueStore.keyOf(session.client.server)
+            Session.Local -> QueueStore.LOCAL
+            else -> return false
+        }
+        return withContext(Dispatchers.IO) { app.queueStore.load() }?.server == key
+    }
+}
+
+// ------------------------------------------------------------------------------------------- drawing
+
+/** The card's tint: from the backdrop's colour at ~55 % in the top-left corner to near-black at ~82 %. */
+private fun cardBitmap(tint: Int?, wPx: Int, hPx: Int, radiusPx: Float, roundCorners: Boolean): Bitmap {
+    val bmp = Bitmap.createBitmap(wPx.coerceAtLeast(2), hPx.coerceAtLeast(2), Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val from = (tint ?: android.graphics.Color.rgb(40, 40, 52)) and 0x00FFFFFF or (0x8C shl 24)
+    val to = android.graphics.Color.argb(0xD1, 11, 11, 14)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), from, to, Shader.TileMode.CLAMP) }
+    val r = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
+    if (roundCorners) {
+        c.drawRoundRect(r, radiusPx, radiusPx, p)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = android.graphics.Color.argb(36, 255, 255, 255) }
+        r.inset(0.5f, 0.5f)
+        c.drawRoundRect(r, radiusPx, radiusPx, stroke)
+    } else {
+        c.drawRect(r, p)
+    }
+    return bmp
+}
+
+/** Android 12+ clips with cornerRadius; older ones get the corners (and the border) drawn into the card. */
+private val clips = Build.VERSION.SDK_INT >= 31
+
+@Composable
+private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val size = LocalSize.current
+    val d = ctx.resources.displayMetrics.density
+    // Smooth gradient: a small bitmap stretched on Android 12+; at half size with the corners drawn in below.
+    val card = if (clips) cardBitmap(m?.tint, 48, 24, 0f, false)
+    else cardBitmap(m?.tint, (size.width.value * d / 2).toInt(), (size.height.value * d / 2).toInt(), Radius.value * d / 2, true)
+    Box(
+        GlanceModifier.fillMaxSize()
+            .then(if (clips) GlanceModifier.cornerRadius(Radius) else GlanceModifier)
+            .background(ImageProvider(card), ContentScale.FillBounds)
+            .then(if (onClick != null) GlanceModifier.clickable(onClick) else GlanceModifier),
+    ) {
+        if (clips) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
+        content()
+    }
+}
+
+@Composable
+private fun CoverImage(m: WidgetModel, side: Dp, radius: Dp, onClick: Action) {
+    val mod = GlanceModifier.size(side).then(if (clips) GlanceModifier.cornerRadius(radius) else GlanceModifier).clickable(onClick)
+    if (m.cover != null) {
+        Image(ImageProvider(if (clips) m.cover else rounded(m.cover, radius.value / side.value)), "Cover", mod, contentScale = ContentScale.Crop)
+    } else {
+        // The app's placeholder: the disc on the cover card colour.
+        Box(mod.background(ColorProvider(Color(0xFF1E1E24))), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(R.drawable.ic_disc_3), null, GlanceModifier.size(side * 0.36f), colorFilter = ColorFilter.tint(Faint))
+        }
+    }
+}
+
+/** A square crop of [src] with round corners ([frac] of its side), for Android before 12. */
+private fun rounded(src: Bitmap, frac: Float): Bitmap {
+    val s = minOf(src.width, src.height)
+    val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setTranslate(-(src.width - s) / 2f, -(src.height - s) / 2f) })
+        }
+    }
+    c.drawRoundRect(RectF(0f, 0f, s.toFloat(), s.toFloat()), s * frac, s * frac, p)
+    return out
+}
+
+@Composable
+private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
+    Box(
+        GlanceModifier.size(side).background(ImageProvider(R.drawable.widget_play_bg), ContentScale.FillBounds)
+            .clickable(WidgetActions.run(WidgetActions.TOGGLE))
+            .semantics { contentDescription = if (playing) "Pause" else "Play" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            ImageProvider(if (playing) R.drawable.ic_pause_filled else R.drawable.ic_play_filled), null,
+            GlanceModifier.size(side * 0.42f), colorFilter = ColorFilter.tint(ColorProvider(Color(0xFF0B0B0E).copy(alpha = if (enabled) 1f else 0.5f))),
+        )
+    }
+}
+
+@Composable
+private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp, enabled: Boolean = true) {
+    Box(
+        GlanceModifier.size(side)
+            .then(if (enabled && cmd != null) GlanceModifier.clickable(WidgetActions.run(cmd)) else GlanceModifier)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(ImageProvider(icon), null, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(if (enabled) White else ColorProvider(Color.White.copy(alpha = 0.3f))))
+    }
+}
+
+@Composable
+private fun Controls(v: WidgetView.Song?, play: Dp, small: Dp, dim: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(R.drawable.ic_skip_back_filled, "Previous", WidgetActions.PREVIOUS, small, enabled = !dim)
+        Spacer(GlanceModifier.width(4.dp))
+        PlayButton(v?.playing == true, play)
+        Spacer(GlanceModifier.width(4.dp))
+        IconButton(R.drawable.ic_skip_forward_filled, "Next", WidgetActions.NEXT, small, enabled = !dim)
+        if (v != null && v.showHeart) {
+            Spacer(GlanceModifier.width(2.dp))
+            IconButton(if (v.liked) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (v.liked) "Unlike" else "Like", WidgetActions.HEART, small)
+        }
+    }
+}
+
+private fun style(size: TextUnit, color: ColorProvider = White, bold: Boolean = false) =
+    TextStyle(color = color, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+
+@Composable
+private fun SmallSong(m: WidgetModel, v: WidgetView.Song) {
+    val ctx = LocalContext.current
+    val open = WidgetActions.openPlayer(ctx)
+    Box(GlanceModifier.fillMaxSize().then(if (clips) GlanceModifier.cornerRadius(Radius) else GlanceModifier).background(ColorProvider(Color(0xFF14141A)))) {
+        // The cover fills the widget.
+        if (m.cover != null) {
+            Image(ImageProvider(if (clips) m.cover else rounded(m.cover, Radius.value / LocalSize.current.width.value)), "Cover",
+                GlanceModifier.fillMaxSize().clickable(open), contentScale = ContentScale.Crop)
+        } else {
+            Card(m, open) {
+                Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Image(ImageProvider(R.drawable.ic_disc_3), null, GlanceModifier.size(40.dp), colorFilter = ColorFilter.tint(Faint))
+                }
+            }
+        }
+        // A dark fade at the bottom with the title and the round play button.
+        Column(GlanceModifier.fillMaxSize()) {
+            Spacer(GlanceModifier.defaultWeight())
+            Box(GlanceModifier.fillMaxWidth().height(76.dp).background(ImageProvider(R.drawable.widget_fade), ContentScale.FillBounds)) {
+                Row(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(v.song.title, GlanceModifier.defaultWeight().padding(bottom = 12.dp).clickable(open), style = style(14.sp, bold = true), maxLines = 1)
+                    PlayButton(v.playing, 46.dp)
+                }
+            }
+        }
+        if (clips) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
+    }
+}
+
+@Composable
+private fun WideSong(m: WidgetModel, v: WidgetView.Song) {
+    val ctx = LocalContext.current
+    val open = WidgetActions.openPlayer(ctx)
+    val h = LocalSize.current.height
+    Card(m, null) {
+        Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverImage(m, minOf(62.dp, h - 14.dp), 14.dp, open)
+            Column(GlanceModifier.defaultWeight().padding(start = 10.dp, end = 4.dp).clickable(open)) {
+                Text(v.song.title, style = style(15.sp, bold = true), maxLines = 1)
+                Text(v.song.artist.orEmpty(), style = style(13.sp, Soft), maxLines = 1)
+            }
+            Controls(v, 44.dp, 36.dp)
+        }
+    }
+}
+
+@Composable
+private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
+    val ctx = LocalContext.current
+    val open = WidgetActions.openPlayer(ctx)
+    val size = LocalSize.current
+    val upNext = v.next != null
+    val coverSide = minOf(150.dp, size.height - 24.dp - (if (upNext) 22.dp else 0.dp), size.width * 0.45f)
+    Card(m, null) {
+        Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
+            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(m, coverSide, 16.dp, open)
+                Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 12.dp)) {
+                    Column(GlanceModifier.fillMaxWidth().clickable(open)) {
+                        Text(v.song.title, style = style(16.sp, bold = true), maxLines = 1)
+                        Text(v.song.artist.orEmpty(), style = style(13.sp, Soft), maxLines = 1)
+                        Text(v.song.album.orEmpty(), style = style(12.sp, Faint), maxLines = 1)
+                    }
+                    Spacer(GlanceModifier.defaultWeight())
+                    val frac = if (v.durationMs > 0) (v.positionMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
+                    LinearProgressIndicator(frac, GlanceModifier.fillMaxWidth().height(3.dp), color = White, backgroundColor = ColorProvider(Color.White.copy(alpha = 0.22f)))
+                    Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
+                        Text(time(v.positionMs), style = style(11.sp, Faint))
+                        Spacer(GlanceModifier.defaultWeight())
+                        Text(time(v.durationMs), style = style(11.sp, Faint))
+                    }
+                    Spacer(GlanceModifier.height(2.dp))
+                    Controls(v, 44.dp, 36.dp)
+                }
+            }
+            if (upNext) {
+                Text("Up next: ${v.next?.title.orEmpty()}", GlanceModifier.padding(top = 6.dp, start = 2.dp).clickable(open), style = style(12.sp, Faint), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** "1:05", "12:40", "1:02:03". */
+fun time(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+@Composable
+private fun LogoTile(side: Dp) {
+    Box(
+        GlanceModifier.size(side).then(if (clips) GlanceModifier.cornerRadius(side * 0.22f) else GlanceModifier).background(ColorProvider(Color(0xFF2A2A31))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(ImageProvider(R.drawable.ic_logo_monochrome), "Rimelight", GlanceModifier.size(side * 1.15f), colorFilter = ColorFilter.tint(White))
+    }
+}
+
+@Composable
+private fun OpenButton() {
+    val ctx = LocalContext.current
+    Box(
+        GlanceModifier.height(36.dp).width(84.dp).background(ImageProvider(R.drawable.widget_pill_bg), ContentScale.FillBounds)
+            .clickable(WidgetActions.openApp(ctx)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Open", style = style(14.sp, ColorProvider(Color(0xFF0B0B0E)), bold = true))
+    }
+}
+
+/** Nothing saved yet, or signed out: the logo on a dark grey tile. */
+@Composable
+private fun Placeholder(kind: WidgetSize, signedOut: Boolean) {
+    val ctx = LocalContext.current
+    val line = if (signedOut) "Open Rimelight to sign in" else "Tap play for recently played"
+    Card(null, if (signedOut) WidgetActions.openApp(ctx) else null) {
+        when (kind) {
+            WidgetSize.Small -> Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
+                LogoTile(48.dp)
+                Spacer(GlanceModifier.defaultWeight())
+                Text("Rimelight", style = style(15.sp, bold = true), maxLines = 1)
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(line, GlanceModifier.defaultWeight(), style = style(12.sp, Soft), maxLines = 2)
+                    if (signedOut) Spacer(GlanceModifier.width(0.dp)) else PlayButton(false, 44.dp)
+                }
+            }
+            WidgetSize.Wide -> Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LogoTile(minOf(62.dp, LocalSize.current.height - 14.dp))
+                Column(GlanceModifier.defaultWeight().padding(start = 10.dp, end = 4.dp)) {
+                    Text("Rimelight", style = style(15.sp, bold = true), maxLines = 1)
+                    Text(line, style = style(13.sp, Soft), maxLines = 1)
+                }
+                if (signedOut) OpenButton() else Controls(null, 44.dp, 36.dp, dim = true)
+            }
+            WidgetSize.Large -> Row(GlanceModifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                LogoTile(minOf(110.dp, LocalSize.current.height - 24.dp))
+                Column(GlanceModifier.defaultWeight().padding(start = 14.dp)) {
+                    Text("Rimelight", style = style(16.sp, bold = true), maxLines = 1)
+                    Text(line, style = style(13.sp, Soft), maxLines = 2)
+                    Spacer(GlanceModifier.height(10.dp))
+                    if (signedOut) OpenButton() else Controls(null, 44.dp, 36.dp, dim = true)
+                }
+            }
+        }
+    }
+}

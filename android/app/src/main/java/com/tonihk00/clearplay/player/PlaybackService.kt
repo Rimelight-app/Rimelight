@@ -61,6 +61,20 @@ class PlaybackService : MediaLibraryService() {
     /** What a play request from the car (or another app) means. */
     private lateinit var autoPlay: AutoPlay
 
+    /** Screen on while playing: the widget's progress line gets the position once (no ticking). */
+    private var screenOn: android.content.BroadcastReceiver? = null
+
+    /** The widget's snapshot (main thread), written and drawn off it. */
+    private fun widgetChanged(p: Player, playing: Boolean? = null) {
+        val app = ClearPlayApp.instance
+        var snap = com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis())
+        if (playing != null) snap = snap.copy(playing = playing)
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.tonihk00.clearplay.widget.WidgetRepo.store(app).save(snap)
+            com.tonihk00.clearplay.widget.WidgetRepo.refresh(app)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val http = OkHttpClient.Builder().build()
@@ -132,6 +146,13 @@ class PlaybackService : MediaLibraryService() {
             handoff = { app.handoff },
             onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
+        // The home-screen widget: a song change or a play/pause, nothing else (widget/WidgetState.kt).
+        player.addListener(com.tonihk00.clearplay.widget.WidgetUpdater(player) { widgetChanged(it) })
+        screenOn = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (player.isPlaying) widgetChanged(player)
+            }
+        }.also { androidx.core.content.ContextCompat.registerReceiver(this, it, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
         // Android Auto's queue title (album, playlist, Shuffle library, …).
         QueueTitleKeeper(player, scope, app.queueFiller.endless)
         app.servicePlayer = player
@@ -250,11 +271,19 @@ class PlaybackService : MediaLibraryService() {
             // Last chance to keep the queue: written synchronously, and sent to the server if
             // "Continue on other devices" is on.
             watcher?.saveBlocking()
+            // The widget: nothing plays once the service is gone.
+            if (p.currentMediaItem != null) runCatching {
+                com.tonihk00.clearplay.widget.WidgetRepo.store(app).save(
+                    com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()).copy(playing = false),
+                )
+            }
             app.handoff.saveNow(QueueHandoff.SaveEvent.quit)
             app.queueFiller.detach(p)
             app.similarFiller.detach(p)
         }
         app.servicePlayer = null
+        screenOn?.let { runCatching { unregisterReceiver(it) } }
+        com.tonihk00.clearplay.widget.WidgetRepo.request(app)
         AutoAccess.clear()
         bitPerfect?.clear()
         scrobbler.release()
@@ -374,6 +403,27 @@ class PlaybackService : MediaLibraryService() {
          * The app's own queue (every item has its stream URL): as Media3 does it, through
          * onAddMediaItems. Otherwise (Android Auto, a song id) [AutoPlay] builds the whole queue.
          */
+        /** The home-screen widget's heart (own app only): like or unlike the current song, as the app does. */
+        override fun onSetRating(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            rating: androidx.media3.common.Rating,
+        ): ListenableFuture<androidx.media3.session.SessionResult> {
+            val app = ClearPlayApp.instance
+            val heart = rating as? androidx.media3.common.HeartRating
+            val item = session.player.currentMediaItem
+            val client = app.client
+            if (controller.packageName != packageName || heart == null || !heart.isRated || item == null || client == null || !app.connection.online.value) {
+                return Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED))
+            }
+            return scope.future {
+                val song = item.toSong()
+                if (song.isLocal) return@future androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED)
+                if (app.edits.apply(song).isStarred != heart.isHeart) app.edits.toggleStar(client, song)
+                androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS)
+            }
+        }
+
         override fun onSetMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
