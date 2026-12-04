@@ -121,8 +121,10 @@ class LiveCovers(
             .addInterceptor { chain ->
                 val r = chain.request()
                 requests++
-                Log.i(TAG, "request ${r.url.host}${r.url.encodedPath.take(80)}")
-                chain.proceed(r)
+                val response = chain.proceed(r)
+                // The size it brings (Content-Length; -1 when the server doesn't say): data per album.
+                Log.i(TAG, "request ${r.url.host}${r.url.encodedPath.take(80)} ${response.body?.contentLength() ?: -1} B")
+                response
             }
             .build()
     }
