@@ -100,6 +100,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+        <!-- Live covers' service for local test builds (-PcpLiveCoverUrl); empty: the desktop's service. -->
+        <meta-data
+            android:name="com.tonihk00.clearplay.LIVE_COVER_SERVICE"
+            android:value="${liveCoverUrl}" />
         <!-- Home-screen widget in three sizes (one widget: resizing switches the layout). -->
         <receiver
             android:name=".widget.RimelightWidgetSmall"

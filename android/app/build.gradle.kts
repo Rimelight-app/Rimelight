@@ -19,6 +19,9 @@ android {
         // Local testing only: -PcpAppLabel="Rimelight debug" names a test build differently from the
         // real app on the phone and in the car. Unset in CI (the label stays @string/app_name).
         manifestPlaceholders["appLabel"] = (project.findProperty("cpAppLabel") as String?) ?: "@string/app_name"
+        // Local testing only: -PcpLiveCoverUrl=http://127.0.0.1:PORT points live covers at the test
+        // rig's fake service. Unset in CI (the desktop's service).
+        manifestPlaceholders["liveCoverUrl"] = (project.findProperty("cpLiveCoverUrl") as String?) ?: ""
     }
 
     signingConfigs {
@@ -106,6 +109,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
+    // Live album covers (HLS streams), 1.6.4.
+    implementation(libs.media3.exoplayer.hls)
     // Home-screen widget, 1.6.4.
     implementation(libs.glance.appwidget)
 

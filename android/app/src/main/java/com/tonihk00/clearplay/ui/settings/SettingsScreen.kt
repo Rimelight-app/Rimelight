@@ -42,6 +42,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.Settings
+import com.tonihk00.clearplay.data.LiveCoverSettings
+import com.tonihk00.clearplay.ui.components.summary
 import com.tonihk00.clearplay.data.StreamFormat
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.player.PlayerConnection
@@ -98,6 +105,8 @@ interface SettingsActions {
     fun setSleep(minutes: Int?, endOfSong: Boolean) {}
     fun phoneMusic(on: Boolean) {}
     fun scanLibrary() {}
+    /** Settings → Live covers (its own page). */
+    fun openLiveCovers() {}
 }
 
 private val Bitrates = listOf(0, 320, 256, 192, 128, 96)
@@ -251,6 +260,8 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             ChoiceRow(R.drawable.ic_palette, "Background", Backdrop.entries, s.backdrop, { it.label }) { b -> actions.update { it.copy(backdrop = b) } }
             Divider()
             SwitchRow(R.drawable.ic_sparkles, "Live glass blur", "Frosted mini player and tab bar. Turn off on slower phones.", s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
+            Divider()
+            ActionRow(R.drawable.ic_film, "Live covers", s.liveCovers.summary()) { actions.openLiveCovers() }
         }
 
         // Storage ---------------------------------------------------------------
@@ -285,6 +296,79 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             if (it) actions.signOut()
             confirmSignOut = false
         }
+    }
+}
+
+/** The bottom line of Settings → Live covers. */
+const val LIVE_COVERS_NOTE =
+    "Live covers come from an online service, which gets the album and artist name. Slower phones can turn them off here."
+
+const val LIVE_GRID_NOTE = "Higher numbers use more battery, and slower phones may stutter."
+
+/**
+ * Settings → Live covers: a switch per place (no master switch: all off is off), how many play
+ * at once in the Albums grid (only while that is on), and mobile data.
+ */
+@Composable
+fun LiveCoversScreen(settings: LiveCoverSettings, update: ((LiveCoverSettings) -> LiveCoverSettings) -> Unit, bottomPadding: Dp, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Live covers", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Group("Where they play", "Albums with an animated cover play it here, like Rimelight on the computer.") {
+                SwitchRow(R.drawable.ic_disc_3, "Album page", "The cover of the album you opened", settings.albumPage) { v -> update { it.copy(albumPage = v) } }
+                Divider()
+                SwitchRow(R.drawable.ic_music, "Now playing bar", "The small cover in the mini player", settings.nowPlayingBar) { v -> update { it.copy(nowPlayingBar = v) } }
+                Divider()
+                SwitchRow(R.drawable.ic_audio_lines, "Full player", "The big cover while a song plays", settings.fullPlayer) { v -> update { it.copy(fullPlayer = v) } }
+                Divider()
+                SwitchRow(R.drawable.ic_library, "Albums grid", "Library → Albums", settings.albumsGrid) { v -> update { it.copy(albumsGrid = v) } }
+                if (settings.albumsGrid) {
+                    Divider()
+                    CountRow(settings.gridCount) { n -> update { it.copy(gridCount = n) } }
+                }
+            }
+            Group("Data", null) {
+                SwitchRow(R.drawable.ic_signal, "Use mobile data", "Off: on mobile data or a metered Wi-Fi, covers stay still.", settings.mobileData) { v -> update { it.copy(mobileData = v) } }
+            }
+            Text(LIVE_COVERS_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+/** "Playing at once in the grid": − n + (1–8), and one help line. */
+@Composable
+private fun CountRow(count: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CpIcon(R.drawable.ic_sliders_horizontal, size = 20.dp, tint = Cp.TextSoft)
+            Text("Playing at once in the grid", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
+            StepButton("−", "Fewer", count > LiveCoverSettings.MIN_GRID) { onChange(count - 1) }
+            Text(
+                count.toString(),
+                Modifier.width(32.dp).semantics { contentDescription = "$count at once" }.testTag("liveGridCount"),
+                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+            )
+            StepButton("+", "More", count < LiveCoverSettings.MAX_GRID) { onChange(count + 1) }
+        }
+        Text(LIVE_GRID_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 34.dp, top = 6.dp))
+    }
+}
+
+@Composable
+private fun StepButton(text: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(Cp.GlassFillStrong).border(1.dp, Cp.GlassStroke, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }
+            .then(if (enabled) Modifier else Modifier.alpha(0.4f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, color = Cp.TextStrong)
     }
 }
 

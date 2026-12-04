@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.library
 
+import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -99,17 +103,35 @@ fun DetailHeader(
     albumId: String? = null,
     /** A playlist's name: the queue's title in Android Auto. */
     queue: String? = null,
+    /** An album page: its live cover (Settings → Live covers → Album page). */
+    live: com.tonihk00.clearplay.live.LiveCoverRules.Query? = null,
 ) {
     val actions = LocalActions.current
     Column(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Switched off: nothing of the live cover at all (not even watching the position).
+        val liveOn = live?.takeIf { com.tonihk00.clearplay.ui.components.LocalLiveSettings.current.albumPage }
+        var onScreen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+        val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
         Cover(
             coverArt,
-            Modifier.size(232.dp),
+            Modifier.size(232.dp).then(
+                if (liveOn != null) Modifier.onGloballyPositioned { c ->
+                    val b = c.boundsInWindow()
+                    onScreen = b.height >= c.size.height * 0.3f && b.width > 0f
+                } else Modifier,
+            ),
             if (roundCover) CircleShape else Cp.BigCoverShape,
             sizePx = 600,
+            overlay = {
+                // Plays while on screen and nothing covers the page.
+                if (liveOn != null) LiveCoverLayer(
+                    com.tonihk00.clearplay.live.LivePlace.AlbumPage, liveOn,
+                    if (onScreen && !scene.pageCovered) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
+                )
+            },
         )
         Spacer(Modifier.height(22.dp))
         SectionLabel(label)
@@ -200,6 +222,7 @@ fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
                 listOfNotNull(a.year?.toString(), a.genre, com.tonihk00.clearplay.ui.components.countOf(a.songCount, "song"), formatLongDuration(a.duration)),
                 a.song, a.artist, a.artistId?.let { { actions.openArtist(it) } },
                 albumId = a.id,
+                live = androidx.compose.runtime.remember(a) { com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(a) },
             )
         }
         songCard(a.song, playingId, actions, numbered = true)

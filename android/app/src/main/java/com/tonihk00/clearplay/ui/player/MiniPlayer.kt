@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +58,15 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     ) {
         Column {
             Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(song.coverArt, Modifier.size(46.dp), RoundedCornerShape(12.dp), 150)
+                val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
+                Cover(song.coverArt, Modifier.size(46.dp), RoundedCornerShape(12.dp), 150, overlay = {
+                    // Paused while the mini player is hidden (full player open, keyboard up).
+                    LiveCoverLayer(
+                        com.tonihk00.clearplay.live.LivePlace.NowPlayingBar,
+                        remember(raw) { com.tonihk00.clearplay.live.LiveCoverRules.forSong(raw) },
+                        if (scene.barShown) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
+                    )
+                })
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -97,6 +97,19 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
 
     val edits = SongEdits()
 
+    /** Live album covers: created when a place that is switched on first shows an album; closed when all are off. */
+    @Volatile private var live: com.tonihk00.clearplay.live.LiveCovers? = null
+
+    fun liveCovers(): com.tonihk00.clearplay.live.LiveCovers =
+        live ?: synchronized(this) { live ?: com.tonihk00.clearplay.live.LiveCovers(this).also { live = it } }
+
+    fun liveCoversOrNull() = live
+
+    fun closeLiveCovers() {
+        val l = synchronized(this) { live.also { live = null } } ?: return
+        l.close()
+    }
+
     lateinit var phone: PhoneMusic
         private set
 

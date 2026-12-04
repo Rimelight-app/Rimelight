@@ -27,6 +27,9 @@ data class Song(
     val contentType: String? = null,
     /** Server the song came from; kept with downloads so covers resolve offline. */
     val server: String? = null,
+    /** OpenSubsonic: the album artists of the song's album, and their display string. Live covers. */
+    val albumArtists: List<ArtistRef> = emptyList(),
+    val displayAlbumArtist: String? = null,
 ) : com.tonihk00.clearplay.player.QueueHandoff.HasId {
     val isStarred get() = starred != null
 
@@ -51,7 +54,13 @@ data class Album(
     val genre: String? = null,
     val starred: String? = null,
     val song: List<Song> = emptyList(),
+    /** OpenSubsonic: each album artist (Navidrome joins them as "A • B" in [artist]). Live covers. */
+    val artists: List<ArtistRef> = emptyList(),
 )
+
+/** OpenSubsonic's artist reference on albums and songs (id and name). */
+@Serializable
+data class ArtistRef(val id: String? = null, val name: String? = null)
 
 @Serializable
 data class Artist(

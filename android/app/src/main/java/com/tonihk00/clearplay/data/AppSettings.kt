@@ -61,6 +61,8 @@ data class Settings(
     val syncQueue: Boolean = false,
     /** Keep playing similar music: when the last song in the queue starts, similar songs are added (off by default, like the desktop). */
     val similarMusic: Boolean = false,
+    /** Live album covers, per place (Settings → Live covers). No master switch: all off = off. */
+    val liveCovers: LiveCoverSettings = LiveCoverSettings(),
 ) {
     /**
      * Whether something in the app would change the samples. Bit-perfect output is only honest
@@ -68,6 +70,26 @@ data class Settings(
      * be added here and stay off while bit-perfect is on.
      */
     fun alteringSamples(): Boolean = false
+}
+
+/** Settings → Live covers: where animated covers play, how many in the grid, and on mobile data. */
+data class LiveCoverSettings(
+    val albumPage: Boolean = true,
+    val nowPlayingBar: Boolean = true,
+    val fullPlayer: Boolean = true,
+    val albumsGrid: Boolean = false,
+    /** "Playing at once in the grid", 1–8. */
+    val gridCount: Int = 4,
+    /** Off: on a metered network (mobile data, a metered Wi-Fi) only still covers, nothing requested. */
+    val mobileData: Boolean = false,
+) {
+    val anyOn get() = albumPage || nowPlayingBar || fullPlayer || albumsGrid
+
+    companion object {
+        val Off = LiveCoverSettings(albumPage = false, nowPlayingBar = false, fullPlayer = false, albumsGrid = false)
+        const val MIN_GRID = 1
+        const val MAX_GRID = 8
+    }
 }
 
 /** User settings in DataStore, exposed as a StateFlow so the player service can read them synchronously. */
@@ -94,6 +116,12 @@ class AppSettings(
         val bitPerfect = booleanPreferencesKey("bit_perfect")
         val syncQueue = booleanPreferencesKey("sync_queue")
         val similarMusic = booleanPreferencesKey("similar_music")
+        val liveAlbum = booleanPreferencesKey("live_cover_album")
+        val liveBar = booleanPreferencesKey("live_cover_bar")
+        val liveFull = booleanPreferencesKey("live_cover_full")
+        val liveGrid = booleanPreferencesKey("live_cover_grid")
+        val liveGridCount = intPreferencesKey("live_cover_grid_count")
+        val liveMobile = booleanPreferencesKey("live_cover_mobile_data")
         val handled = stringPreferencesKey("handled_changed")
     }
 
@@ -111,6 +139,14 @@ class AppSettings(
         bitPerfect = p[K.bitPerfect] ?: false,
         syncQueue = p[K.syncQueue] ?: false,
         similarMusic = p[K.similarMusic] ?: false,
+        liveCovers = LiveCoverSettings(
+            albumPage = p[K.liveAlbum] ?: true,
+            nowPlayingBar = p[K.liveBar] ?: true,
+            fullPlayer = p[K.liveFull] ?: true,
+            albumsGrid = p[K.liveGrid] ?: false,
+            gridCount = (p[K.liveGridCount] ?: 4).coerceIn(LiveCoverSettings.MIN_GRID, LiveCoverSettings.MAX_GRID),
+            mobileData = p[K.liveMobile] ?: false,
+        ),
     )
 
     val state: StateFlow<Settings> = context.settingsStore.data.map(::read).stateIn(scope, SharingStarted.Eagerly, Settings(liveBlur = blurDefault))
@@ -135,6 +171,12 @@ class AppSettings(
             p[K.bitPerfect] = s.bitPerfect
             p[K.syncQueue] = s.syncQueue
             p[K.similarMusic] = s.similarMusic
+            p[K.liveAlbum] = s.liveCovers.albumPage
+            p[K.liveBar] = s.liveCovers.nowPlayingBar
+            p[K.liveFull] = s.liveCovers.fullPlayer
+            p[K.liveGrid] = s.liveCovers.albumsGrid
+            p[K.liveGridCount] = s.liveCovers.gridCount.coerceIn(LiveCoverSettings.MIN_GRID, LiveCoverSettings.MAX_GRID)
+            p[K.liveMobile] = s.liveCovers.mobileData
         }
     }
 

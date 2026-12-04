@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -165,7 +166,7 @@ fun FullPlayer(
                 label = "panel",
             ) { p ->
                 when (p) {
-                    Panel.None -> CoverAndTitle(song, streamCap) {
+                    Panel.None -> CoverAndTitle(song, streamCap, coverShown = panel == Panel.None) {
                         SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo)
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
@@ -265,7 +266,7 @@ fun rememberPullToDismiss(onDismiss: () -> Unit): PullToDismiss {
  * height is split one third above, two thirds below, so nothing floats apart on tall phones.
  */
 @Composable
-private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, controls: @Composable () -> Unit) {
+private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, controls: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = minOf(maxWidth - 56.dp, maxHeight - 330.dp).coerceAtLeast(160.dp)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -275,6 +276,14 @@ private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, controls: @
                 Modifier.size(side).shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
                 Cp.BigCoverShape,
                 sizePx = 600,
+                overlay = {
+                    // Paused while lyrics or the queue cover the cover.
+                    LiveCoverLayer(
+                        com.tonihk00.clearplay.live.LivePlace.FullPlayer,
+                        androidx.compose.runtime.remember(song.id, song.album) { com.tonihk00.clearplay.live.LiveCoverRules.forSong(song) },
+                        if (coverShown) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
+                    )
+                },
             )
             Spacer(Modifier.height(22.dp))
             Column(Modifier.padding(horizontal = 24.dp)) {

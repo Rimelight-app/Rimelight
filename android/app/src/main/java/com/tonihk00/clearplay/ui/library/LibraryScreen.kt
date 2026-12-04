@@ -356,6 +356,9 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
     }
     if (failed) return OfflineState(onDownloads)
     if (albums.isEmpty() && end) return EmptyState(R.drawable.ic_disc_3, "No albums yet")
+    // Live covers in the grid (Settings → Live covers → Albums grid); null, and nothing at all, when off.
+    val gridLive = com.tonihk00.clearplay.ui.components.rememberGridLive(grid) { albums }
+    androidx.compose.runtime.CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalGridLive provides gridLive) {
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp),
         state = grid,
@@ -370,6 +373,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
             }
         }
         if (loading && !paged.fromDisk) item(span = { GridItemSpan(maxLineSpan) }) { LoadBox<Unit>(com.tonihk00.clearplay.ui.Load.Loading) {} }
+    }
     }
 }
 

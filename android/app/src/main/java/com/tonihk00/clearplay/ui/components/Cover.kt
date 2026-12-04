@@ -79,6 +79,8 @@ fun Cover(
     shape: Shape = Cp.CoverShape,
     sizePx: Int = 300,
     outline: Boolean = true,
+    /** Drawn over the cover, inside its clip and under its outline (a live cover). */
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
 ) {
     val client = LocalClient.current
     val fake = LocalFakeCovers.current
@@ -109,10 +111,17 @@ fun Cover(
                 CpIcon(R.drawable.ic_disc_3, size = 28.dp, tint = Cp.TextFaint)
             }
         }
+        overlay()
     }
 }
 
 @Composable
-fun SquareCover(coverArt: String?, modifier: Modifier = Modifier, shape: Shape = Cp.Shape, sizePx: Int = 300) {
-    Cover(coverArt, modifier.fillMaxWidth().aspectRatio(1f), shape, sizePx)
+fun SquareCover(
+    coverArt: String?,
+    modifier: Modifier = Modifier,
+    shape: Shape = Cp.Shape,
+    sizePx: Int = 300,
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    Cover(coverArt, modifier.fillMaxWidth().aspectRatio(1f), shape, sizePx, overlay = overlay)
 }

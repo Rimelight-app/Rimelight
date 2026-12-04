@@ -132,7 +132,15 @@ fun AlbumCard(
             .padding(4.dp),
     ) {
         Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-            SquareCover(album.coverArt, shape = Cp.Shape)
+            // The Albums grid only (LocalGridLive is set there): its live tiles.
+            val gridLive = LocalGridLive.current
+            SquareCover(album.coverArt, shape = Cp.Shape, overlay = {
+                if (gridLive != null) LiveCoverLayer(
+                    com.tonihk00.clearplay.live.LivePlace.AlbumsGrid,
+                    androidx.compose.runtime.remember(album) { com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(album) },
+                    gridLive.modeOf(album.id),
+                )
+            })
             if (on) {
                 Box(Modifier.matchParentSize().clip(Cp.Shape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f)).border(2.dp, Cp.TextStrong, Cp.Shape))
             }

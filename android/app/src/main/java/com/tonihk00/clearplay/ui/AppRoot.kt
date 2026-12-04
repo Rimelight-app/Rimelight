@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui
 
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -381,7 +382,16 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     pages.onLibraryTab = { libraryTab = it }
     pages.onLogout = { logoutNow() }
     pages.onAddServer = { addingServer = true }
+    pages.onOpenLiveCovers = { nav.navigate("settings/livecovers") { launchSingleTop = true } }
     pages.covered = fullOpen || sheetHost.showing || addingServer
+    // Live covers: what covers their places now.
+    val liveScene = remember { com.tonihk00.clearplay.ui.components.LiveScene() }
+    liveScene.pageCovered = fullOpen || sheetHost.showing || addingServer
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    liveScene.barShown = !fullOpen && !imeUp
+    // A place switched off lets go of its player at once; all four off: the engine goes too.
+    com.tonihk00.clearplay.ui.components.LiveCoverSwitches(settings.liveCovers, app::liveCoversOrNull, app::closeLiveCovers)
     val streamCap = remember(settings, online) { app.streamBitrate().takeIf { it > 0 }?.let { it to settings.format.param } }
 
     CompositionLocalProvider(
@@ -396,6 +406,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
         LocalConnectionLost provides { app.connection.recheck() },
         com.tonihk00.clearplay.ui.components.LocalSheetHost provides sheetHost,
         com.tonihk00.clearplay.ui.LocalLogInAgain provides { addingServer = true },
+        com.tonihk00.clearplay.ui.components.LocalLiveSettings provides settings.liveCovers,
+        com.tonihk00.clearplay.ui.components.LocalLiveScene provides liveScene,
     ) {
         Box(Modifier.fillMaxSize()) {
             // Everything under the dock is a Haze source, so the bars can blur it. The dock (and
@@ -483,6 +495,7 @@ private class PageArgs {
     var onLibraryTab: (Int) -> Unit = {}
     var onLogout: () -> Unit = {}
     var onAddServer: () -> Unit = {}
+    var onOpenLiveCovers: () -> Unit = {}
     /** The full player, a sheet or the login covers the pages: Back belongs to that, not to a page. */
     var covered by mutableStateOf(false)
 }
@@ -537,7 +550,19 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
         composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
         composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { com.tonihk00.clearplay.ui.components.Page { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }) } }
+        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }) } }
+        composable("settings/livecovers") {
+            com.tonihk00.clearplay.ui.components.Page {
+                val app = ClearPlayApp.instance
+                val s by app.settings.state.collectAsState()
+                val scope = rememberCoroutineScope()
+                com.tonihk00.clearplay.ui.settings.LiveCoversScreen(
+                    s.liveCovers,
+                    { change -> scope.launch { app.settings.update { it.copy(liveCovers = change(it.liveCovers)) } } },
+                    p.bottom,
+                ) { safe.back() }
+            }
+        }
         composable("album/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
             com.tonihk00.clearplay.ui.components.Page {
                 AlbumScreen(dec(it.arguments?.getString("id")), p.bottom, p.playingId) { safe.back() }
@@ -720,7 +745,7 @@ internal fun DockPreview(state: PlayerState, selectedIndex: Int) {
 
 /** Settings page wired to the app: servers (with latency), settings, downloads, caches. */
 @Composable
-private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit) {
+private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -774,10 +799,13 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
                 scope.launch { app.settings.update(change) }
             }
             override fun removeAllDownloads() = app.downloads.removeAll()
+            override fun openLiveCovers() = onLiveCovers()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
                 app.libraryCache.clearAll()
+                // Found live-cover streams and their cached video (the desktop clears them here too).
+                app.liveCoversOrNull()?.clear() ?: com.tonihk00.clearplay.live.LiveCovers.clearDisk(app)
                 imageBytes = 0L
             }
             override fun setSleep(minutes: Int?, endOfSong: Boolean) = app.player.setSleepTimer(minutes, endOfSong)
