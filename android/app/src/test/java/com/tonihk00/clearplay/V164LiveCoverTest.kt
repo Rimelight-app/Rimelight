@@ -8,9 +8,12 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.live.LiveCoverRules
 import com.tonihk00.clearplay.live.LiveCoverRules.Tile
 import com.tonihk00.clearplay.live.LiveCovers
+import com.tonihk00.clearplay.live.LivePlace
 import com.tonihk00.clearplay.ui.components.summary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -206,6 +209,63 @@ class V164LiveCoverTest {
         assertEquals("Kanye West", s.displayAlbumArtist)
         val a = SubsonicClient.json.decodeFromString(Album.serializer(), """{"id":"al","name":"X","artist":"A • B","artists":[{"id":"1","name":"A"},{"id":"2","name":"B"}]}""")
         assertEquals(listOf("A", "B"), a.artists.map { it.name })
+    }
+
+    /** A clip player standing at [pos] (2 s loop), playing or not. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private class ClipPlayer(var pos: Long, var playing: Boolean = true) : androidx.media3.common.SimpleBasePlayer(android.os.Looper.getMainLooper()) {
+        fun invalidateStateForTest() = invalidateState()
+        override fun handleRelease(): com.google.common.util.concurrent.ListenableFuture<*> = com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): com.google.common.util.concurrent.ListenableFuture<*> {
+            playing = playWhenReady
+            return com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        }
+        override fun getState(): State = State.Builder()
+            .setAvailableCommands(androidx.media3.common.Player.Commands.Builder().addAllCommands().build())
+            .setPlaylist(listOf(MediaItemData.Builder("clip").setDurationUs(2_000_000).build()))
+            .setPlaybackState(if (playing) androidx.media3.common.Player.STATE_READY else androidx.media3.common.Player.STATE_IDLE)
+            .setPlayWhenReady(playing, androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setContentPositionMs(pos)
+            .build()
+    }
+
+    @Test fun aPlaceJoiningAStreamFollowsThePlaceAlreadyInStep() {
+        val made = ArrayDeque(listOf(ClipPlayer(1_500), ClipPlayer(300)))
+        val e = LiveCovers(
+            RuntimeEnvironment.getApplication(), service = "http://fake", fetch = { null },
+            playerFactory = { _, _ -> made.removeFirst() }, watch = false, isMetered = { false },
+        )
+        val u = "http://fake/clip.m3u8"
+        val page = e.acquire(LivePlace.AlbumPage, u)
+        val bar = e.acquire(LivePlace.NowPlayingBar, u)
+        // The album page isn't in step yet: nobody to follow (both follow the stream's clock).
+        assertNull(e.leaderPosition(bar, 2_000))
+        // Once it is, the bar follows the album page's frame (their stalls at segment and loop
+        // boundaries are the same, so they stay on the same frame).
+        page.steady = true
+        assertEquals(1_500L, e.leaderPosition(bar, 2_000))
+        // The album page itself never follows itself: it leads (the clock).
+        assertNull(e.leaderPosition(page, 2_000))
+        // Paused or released, it is no longer followed.
+        (page.player as ClipPlayer).playing = false
+        (page.player as ClipPlayer).invalidateStateForTest()
+        assertNull(e.leaderPosition(bar, 2_000))
+        (page.player as ClipPlayer).playing = true
+        (page.player as ClipPlayer).invalidateStateForTest()
+        e.release(page, park = false)
+        assertNull(e.leaderPosition(bar, 2_000))
+    }
+
+    @Test fun aPlaceThatStartsMoreThanAFrameOffSeeks() {
+        // Joining a place already playing (album page next to the now playing bar): 3 frames off is a seek,
+        // not a catch-up by speed that would show the two out of step for ~0.4 s.
+        assertTrue(LiveCovers.seekOnStart(100))
+        assertTrue(LiveCovers.seekOnStart(-100))
+        assertTrue(LiveCovers.seekOnStart(35))
+        assertFalse(LiveCovers.seekOnStart(34))
+        assertFalse(LiveCovers.seekOnStart(0))
+        // Once moving, the same drift is steered by speed.
+        assertNotNull(LiveCovers.speedFor(100))
     }
 
     @Test fun driftIsPulledBackWithinAFewSteps() {

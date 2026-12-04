@@ -60,7 +60,31 @@ enum class LiveMode {
 }
 
 /** One place's video: a muted, looping, video-only player on a stream. */
-class LiveVideo(val place: LivePlace, val url: String, val player: Player)
+class LiveVideo(val place: LivePlace, val url: String, val player: Player) {
+    /** In step since it last started playing in its place (main thread). */
+    var steady = false
+
+    /** The last frame sent to the screen: its time in the clip (µs) and when it was shown (System.nanoTime). */
+    @Volatile private var frameUs = -1L
+    @Volatile private var frameAtNs = 0L
+
+    fun frameShown(presentationTimeUs: Long, releaseTimeNs: Long) {
+        frameUs = presentationTimeUs
+        frameAtNs = releaseTimeNs
+    }
+
+    /**
+     * Where the picture on screen is in the clip now: the last frame shown plus the time since. A
+     * bigger variant can be shown later than the player's position says (slower decoding), so places
+     * are kept in step on what they show, not on the position.
+     */
+    fun shownPosition(durationMs: Long, nowNs: Long = System.nanoTime()): Long {
+        val us = frameUs
+        if (us < 0 || durationMs <= 0) return player.currentPosition
+        val since = ((nowNs - frameAtNs) / 1_000_000).coerceIn(0, 1_000)
+        return Math.floorMod(us / 1_000 + since, durationMs)
+    }
+}
 
 /**
  * Live album covers for the whole app, created the first time a place that is switched on shows
@@ -257,8 +281,25 @@ class LiveCovers(
         parked.remove(place to url)?.let { it.job.cancel(); return it.video }
         players++
         Log.i(TAG, "player + ${place.name} (now $players)")
-        return LiveVideo(place, url, factory(place, url))
+        return LiveVideo(place, url, factory(place, url)).also { v ->
+            (v.player as? ExoPlayer)?.setVideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, _, _ -> v.frameShown(presentationTimeUs, releaseTimeNs) }
+            byUrl.getOrPut(url) { mutableListOf() }.add(v)
+        }
     }
+
+    /** Every live video by stream, oldest first (main thread). */
+    private val byUrl = HashMap<String, MutableList<LiveVideo>>()
+
+    /**
+     * The frame on screen in the place [v] should follow, or null when [v] leads its stream. A place
+     * joining a stream that another place already plays in step follows that place: both stall at the
+     * same points of the clip (segment and loop boundaries), so following each other keeps them on the
+     * same frame where following the wall clock would show each stall as a short step apart. The place
+     * that leads keeps its normal speed and follows the stream's clock only by seeking when far off.
+     */
+    fun leaderPosition(v: LiveVideo, durationMs: Long): Long? =
+        byUrl[v.url]?.firstOrNull { it !== v && it.steady && it.player.isPlaying && it.player.playbackState == Player.STATE_READY }
+            ?.shownPosition(durationMs)
 
     /** Released now ([park] false), or kept paused for [PARK_MS] first. */
     fun release(v: LiveVideo, park: Boolean) {
@@ -298,6 +339,7 @@ class LiveCovers(
     }
 
     private fun destroy(v: LiveVideo) {
+        byUrl[v.url]?.let { it.remove(v); if (it.isEmpty()) byUrl.remove(v.url) }
         runCatching { v.player.clearVideoSurface() }
         v.player.release()
         players--
@@ -379,11 +421,23 @@ class LiveCovers(
             ai.metaData?.getString("com.tonihk00.clearplay.LIVE_COVER_SERVICE")?.takeIf { it.startsWith("http") }
         }.getOrNull() ?: LiveCoverRules.DEFAULT_SERVICE
 
-        /** Keep a player in step with its stream's clock: seek when far off, else a slightly faster or slower speed. */
-        fun steer(player: Player, expected: Long, durationMs: Long) {
+        /**
+         * Keep a player in step: [position] (what it shows) to [expected]; seek when far off, else a
+         * slightly faster or slower speed. [byClock]: [expected] is the stream's clock (the leading
+         * place), which is only followed by seeking. [starting]: the first steer after this place started moving, which seeks as
+         * soon as it is more than a frame off (else it would be visibly out of step while it catches up).
+         */
+        fun steer(player: Player, position: Long, expected: Long, durationMs: Long, starting: Boolean = false, byClock: Boolean = false) {
             if (durationMs <= 0 || !player.isPlaying) return
-            val drift = drift(player.currentPosition, expected, durationMs)
-            val speed = speedFor(drift) ?: run { player.seekTo(Math.floorMod(expected + 60, durationMs)); 1f }
+            val drift = drift(position, expected, durationMs)
+            val far = if (starting) seekOnStart(drift) else speedFor(drift) == null
+            if (byClock && !far) {
+                // The leading place: normal speed (its followers copy its stalls; a speed change would not be copied).
+                if (player.playbackParameters.speed != 1f) player.playbackParameters = PlaybackParameters(1f)
+                return
+            }
+            // A seek moves the player by the gap measured on screen (+60 ms for the seek itself).
+            val speed = if (far) run { player.seekTo(Math.floorMod(player.currentPosition - drift + 60, durationMs)); 1f } else speedFor(drift) ?: 1f
             if (player.playbackParameters.speed != speed) player.playbackParameters = PlaybackParameters(speed)
         }
 
@@ -404,6 +458,11 @@ class LiveCovers(
             kotlin.math.abs(drift) > 12 -> (1f - drift / 400f).coerceIn(0.7f, 1.3f)
             else -> 1f
         }
+
+        /** A place that starts moving more than one frame (30 fps) off its clock seeks instead of catching up. */
+        fun seekOnStart(drift: Long): Boolean = kotlin.math.abs(drift) > FRAME_MS
+
+        const val FRAME_MS = 34L
 
         /** How often a playing place is steered to the shared clock. */
         const val STEER_MS = 150L

@@ -19,6 +19,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -122,7 +123,6 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
     var video by remember { mutableStateOf<LiveVideo?>(null) }
     var shown by remember { mutableStateOf(false) }
     var size by remember { mutableStateOf(VideoSize.UNKNOWN) }
-    var moving by remember { mutableStateOf(false) }
     // The grid lets a tile go at once; the other places keep their player ~2 s after leaving.
     val park = place != LivePlace.AlbumsGrid
     val target = url.takeIf { !failed }
@@ -152,23 +152,31 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
         val l = object : Player.Listener {
             override fun onRenderedFirstFrame() { shown = true }
             override fun onVideoSizeChanged(videoSize: VideoSize) { size = videoSize }
-            override fun onIsPlayingChanged(isPlaying: Boolean) { moving = isPlaying }
             // Any error: the still cover, no message.
             override fun onPlayerError(error: PlaybackException) { failed = true }
         }
         v.player.addListener(l)
         size = v.player.videoSize
-        moving = v.player.isPlaying
         onDispose { v.player.removeListener(l) }
     }
     // In step with every other place showing this stream (only while its video moves).
-    if (effective == LiveMode.Play && moving) LaunchedEffect(v) {
+    val debuggable = LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    // Keyed on the video only: buffering after a seek must not restart this (and seek again).
+    if (effective == LiveMode.Play) LaunchedEffect(v) {
+        v.steady = false
         while (true) {
             val p = v.player
-            if (p.playbackState == Player.STATE_READY && p.duration > 0) {
-                LiveCovers.steer(p, engine.expectedPosition(v.url, p.duration), p.duration)
+            if (p.isPlaying && p.playbackState == Player.STATE_READY && p.duration > 0) {
+                val lead = engine.leaderPosition(v, p.duration)
+                // Debug builds: how far this place's picture is from the one it follows (the emulator checks read it).
+                if (lead != null && debuggable) android.util.Log.d("RimelightLiveDrift", "${v.place} drift ${LiveCovers.drift(v.shownPosition(p.duration), lead, p.duration)}")
+                LiveCovers.steer(
+                    p, v.shownPosition(p.duration), lead ?: engine.expectedPosition(v.url, p.duration), p.duration,
+                    starting = !v.steady, byClock = lead == null,
+                )
+                v.steady = true
             }
-            delay(LiveCovers.STEER_MS)
+            delay(if (v.steady) LiveCovers.STEER_MS else 30)
         }
     }
     AndroidView(
