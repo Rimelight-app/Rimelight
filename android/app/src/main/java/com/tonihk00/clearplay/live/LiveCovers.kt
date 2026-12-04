@@ -378,7 +378,8 @@ class LiveCovers(
         powerReceiver?.let { runCatching { context.unregisterReceiver(it) } }
         netCallback = null
         powerReceiver = null
-        mediaCacheOrNull?.let { runCatching { it.release() } }
+        // The video cache closes its files off the main thread; a new engine waits for it (CACHE_LOCK).
+        mediaCacheOrNull?.let { cache -> Thread({ synchronized(CACHE_LOCK) { runCatching { cache.release() } } }, "RimelightLiveCache").start() }
         mediaCacheOrNull = null
         scope.coroutineContext[Job]?.cancel()
     }
@@ -414,8 +415,9 @@ class LiveCovers(
 
     /** The clip's playlists and segments, kept so a loop doesn't download it again (64 MB, LRU). */
     private val mediaCache: SimpleCache by lazy {
-        SimpleCache(File(context.cacheDir, "live-cover-media"), LeastRecentlyUsedCacheEvictor(64L * 1024 * 1024), StandaloneDatabaseProvider(context))
-            .also { mediaCacheOrNull = it }
+        synchronized(CACHE_LOCK) {
+            SimpleCache(File(context.cacheDir, "live-cover-media"), LeastRecentlyUsedCacheEvictor(64L * 1024 * 1024), StandaloneDatabaseProvider(context))
+        }.also { mediaCacheOrNull = it }
     }
 
     private fun exoPlayer(place: LivePlace, url: String): Player {
@@ -460,6 +462,9 @@ class LiveCovers(
 
     companion object {
         const val TAG = "RimelightLive"
+
+        /** One video cache folder: a closing engine's cache is released before a new one opens it. */
+        private val CACHE_LOCK = Any()
 
         /** Clear cache without the engine (no place on): the found streams and the cached video. */
         fun clearDisk(context: Context) {
