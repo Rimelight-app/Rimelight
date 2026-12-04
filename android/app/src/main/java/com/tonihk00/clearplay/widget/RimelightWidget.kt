@@ -246,9 +246,11 @@ object WidgetActions {
 class WidgetActionCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val cmd = parameters[WidgetActions.Command] ?: return
+        // Glance runs this from its BroadcastReceiver, whose context may not bind to a service
+        // (ReceiverCallNotAllowedException): the controller uses the application context.
         val app = context.applicationContext as ClearPlayApp
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val c = withContext(Dispatchers.Main) { MediaController.Builder(context, token).buildAsync().await() }
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val c = withContext(Dispatchers.Main) { MediaController.Builder(app, token).buildAsync().await() }
         try {
             withContext(Dispatchers.Main) {
                 when (cmd) {
