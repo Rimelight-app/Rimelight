@@ -5,9 +5,15 @@
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
+        <!-- Rimelight's home-screen widgets (WidgetHostActivity). -->
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
     </queries>
 
     <application android:label="Rimelight autotest">
         <activity android:name=".AutoTestActivity" android:exported="true" />
+        <!-- 1.6.4: hosts Rimelight's three widget sizes like a launcher (after `cmd appwidget grantbind`). -->
+        <activity android:name=".WidgetHostActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>
