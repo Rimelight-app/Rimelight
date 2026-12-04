@@ -8,13 +8,11 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.PowerManager
-import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -59,31 +57,33 @@ enum class LiveMode {
     Play,
 }
 
-/** One place's video: a muted, looping, video-only player on a stream. */
-class LiveVideo(val place: LivePlace, val url: String, val player: Player) {
-    /** In step since it last started playing in its place (main thread). */
-    var steady = false
+/**
+ * One stream's player, shared by every place that shows it, like the desktop's shared cover player:
+ * one download, one decoder, and every place on the same frame. ExoPlayer draws into one surface:
+ * the biggest place showing the stream gets it ([output]); the others copy that picture at each
+ * new frame (LiveCoverView).
+ */
+class LiveStream(val url: String, val player: Player, place: LivePlace) {
+    /** The biggest place it was made or asked for (which variant it plays). */
+    var place = place
+        internal set
+    /** The places holding it (on screen or kept ~2 s after they left). */
+    internal val holders = ArrayList<LiveVideo>()
+    /** The view the player draws into now (the others copy it). */
+    var output: LiveCoverView? = null
+        internal set
+}
 
-    /** The last frame sent to the screen: its time in the clip (µs) and when it was shown (System.nanoTime). */
-    @Volatile private var frameUs = -1L
-    @Volatile private var frameAtNs = 0L
-
-    fun frameShown(presentationTimeUs: Long, releaseTimeNs: Long) {
-        frameUs = presentationTimeUs
-        frameAtNs = releaseTimeNs
-    }
-
-    /**
-     * Where the picture on screen is in the clip now: the last frame shown plus the time since. A
-     * bigger variant can be shown later than the player's position says (slower decoding), so places
-     * are kept in step on what they show, not on the position.
-     */
-    fun shownPosition(durationMs: Long, nowNs: Long = System.nanoTime()): Long {
-        val us = frameUs
-        if (us < 0 || durationMs <= 0) return player.currentPosition
-        val since = ((nowNs - frameAtNs) / 1_000_000).coerceIn(0, 1_000)
-        return Math.floorMod(us / 1_000 + since, durationMs)
-    }
+/** One place's hold on a stream: it plays while any place holding it plays. */
+class LiveVideo(val place: LivePlace, val stream: LiveStream) {
+    val url: String get() = stream.url
+    val player: Player get() = stream.player
+    /** Moving in its place (not held while the grid scrolls, not covered, not kept after leaving). */
+    var playing = false
+        internal set
+    /** Its view on screen, if any. */
+    var view: LiveCoverView? = null
+        internal set
 }
 
 /**
@@ -92,9 +92,10 @@ class LiveVideo(val place: LivePlace, val url: String, val player: Player) {
  *
  * - Lookups copy the desktop: each artist name in order until one has a stream; found streams are
  *   kept on disk (cacheDir, cleared by Settings → Clear cache), "none" only in memory.
- * - Players: one per place (Media3 ExoPlayer, HLS, video renderer only: no audio track, no audio
- *   focus, never in the music's MediaSession). Places showing the same stream keep in step with a
- *   clock per stream: each plays at (now − start) mod duration and corrects drift over 100 ms.
+ * - Players: one per stream, shared by the places that show it (Media3 ExoPlayer, HLS, video
+ *   renderer only: no audio track, no audio focus, never in the music's MediaSession). It runs
+ *   while one of them plays and pauses otherwise; the last place to let go destroys it ~2 s later.
+ *   Every place shows the same decoded frame, so they are in step without any correction.
  * - Nothing is requested on a metered network unless "Use mobile data" is on, nor in battery saver.
  */
 @OptIn(UnstableApi::class)
@@ -276,34 +277,83 @@ class LiveCovers(
 
     // ------------------------------------------------------------------------------- players
 
-    /** A player for [place] on [url]: the one it left a moment ago, or a new one. */
+    /** Every stream with a player, by URL (main thread). */
+    private val streams = HashMap<String, LiveStream>()
+
+    /** [place]'s hold on [url]: the one it left a moment ago, or a new one (on the stream's player, made if needed). */
     fun acquire(place: LivePlace, url: String): LiveVideo {
         parked.remove(place to url)?.let { it.job.cancel(); return it.video }
-        players++
-        Log.i(TAG, "player + ${place.name} (now $players)")
-        return LiveVideo(place, url, factory(place, url)).also { v ->
-            (v.player as? ExoPlayer)?.setVideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, _, _ -> v.frameShown(presentationTimeUs, releaseTimeNs) }
-            byUrl.getOrPut(url) { mutableListOf() }.add(v)
+        val s = streams[url] ?: run {
+            players++
+            Log.i(TAG, "player + ${place.name} (now $players)")
+            LiveStream(url, factory(place, url), place).also { streams[url] = it }
+        }
+        if (big(place) && !big(s.place)) {
+            // The album page or full player joins a stream a small place started: up to their size.
+            s.place = place
+            (s.player as? ExoPlayer)?.let { p -> p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setForceLowestBitrate(false).setMaxVideoSize(1080, 1080).build() }
+        }
+        return LiveVideo(place, s).also {
+            s.holders += it
+            Log.i(TAG, "show + ${place.name} (${s.holders.size} on this player)")
         }
     }
 
-    /** Every live video by stream, oldest first (main thread). */
-    private val byUrl = HashMap<String, MutableList<LiveVideo>>()
+    private fun big(place: LivePlace) = place == LivePlace.AlbumPage || place == LivePlace.FullPlayer
+
+    /** [v]'s place plays (true) or holds its frame (false); the stream runs while any of its places plays. */
+    fun setPlaying(v: LiveVideo, playing: Boolean) {
+        v.playing = playing
+        refresh(v.stream)
+    }
+
+    private fun refresh(s: LiveStream) {
+        if (s.holders.any { it.playing }) s.player.play() else s.player.pause()
+        route(s)
+    }
+
+    /** [view] shows [v] now. */
+    fun attach(v: LiveVideo, view: LiveCoverView) {
+        if (view.video === v && v.view === view) return
+        detach(view)
+        v.view?.let { detach(it) }
+        view.video = v
+        v.view = view
+        view.onSizeChange = { route(v.stream) }
+        if (v.stream.holders.contains(v)) route(v.stream)
+    }
+
+    /** [view] left the screen. */
+    fun detach(view: LiveCoverView) {
+        val v = view.video ?: return
+        view.video = null
+        view.onSizeChange = null
+        if (v.view === view) v.view = null
+        val s = v.stream
+        if (s.output === view) { view.stopDrawing(s.player); s.output = null }
+        if (s.holders.isNotEmpty()) route(s)
+    }
 
     /**
-     * The frame on screen in the place [v] should follow, or null when [v] leads its stream. A place
-     * joining a stream that another place already plays in step follows that place: both stall at the
-     * same points of the clip (segment and loop boundaries), so following each other keeps them on the
-     * same frame where following the wall clock would show each stall as a short step apart. The place
-     * that leads keeps its normal speed and follows the stream's clock only by seeking when far off.
+     * Which view the player draws into: the biggest view of a playing place (else the biggest
+     * view); every other view of the stream copies it at each new frame.
      */
-    fun leaderPosition(v: LiveVideo, durationMs: Long): Long? =
-        byUrl[v.url]?.firstOrNull { it !== v && it.steady && it.player.isPlaying && it.player.playbackState == Player.STATE_READY }
-            ?.shownPosition(durationMs)
+    private fun route(s: LiveStream) {
+        val views = s.holders.mapNotNull { h -> h.view?.let { h to it } }
+        val best = (views.filter { it.first.playing }.ifEmpty { views }).maxByOrNull { it.second.area }?.second
+        if (best !== s.output) {
+            s.output?.stopDrawing(s.player)
+            s.output = best
+            best?.startDrawing(s.player)
+        }
+        val copies = views.map { it.second }.filter { it !== best }
+        best?.onFrame = if (copies.isEmpty()) null else ({ copies.forEach { it.copyFrom(best) } })
+        if (best != null) copies.forEach { it.copyFrom(best) }
+    }
 
     /** Released now ([park] false), or kept paused for [PARK_MS] first. */
     fun release(v: LiveVideo, park: Boolean) {
-        v.player.pause()
+        setPlaying(v, false)
         if (!park || !_allowed.value) {
             destroy(v)
             return
@@ -339,21 +389,22 @@ class LiveCovers(
     }
 
     private fun destroy(v: LiveVideo) {
-        byUrl[v.url]?.let { it.remove(v); if (it.isEmpty()) byUrl.remove(v.url) }
-        runCatching { v.player.clearVideoSurface() }
-        v.player.release()
+        val s = v.stream
+        v.view?.let { detach(it) }
+        if (!s.holders.remove(v)) return
+        Log.i(TAG, "show - ${v.place.name} (${s.holders.size} on this player)")
+        if (s.holders.isNotEmpty()) {
+            refresh(s)
+            return
+        }
+        streams.remove(s.url)
+        s.output?.stopDrawing(s.player)
+        s.output = null
+        runCatching { s.player.clearVideoSurface() }
+        s.player.release()
         players--
-        Log.i(TAG, "player - ${v.place.name} (now $players)")
+        Log.i(TAG, "player - ${s.place.name} (now $players)")
     }
-
-    /** Start of each stream's shared clock (elapsedRealtime): every place plays (now − start) mod duration. */
-    private val clocks = HashMap<String, Long>()
-
-    fun clockStart(url: String, now: Long = SystemClock.elapsedRealtime()): Long = clocks.getOrPut(url) { now }
-
-    /** Where a player of [url] should be now, for a clip of [durationMs]. */
-    fun expectedPosition(url: String, durationMs: Long, now: Long = SystemClock.elapsedRealtime()): Long =
-        if (durationMs <= 0) 0 else Math.floorMod(now - clockStart(url, now), durationMs)
 
     // ------------------------------------------------------------------------------- ExoPlayer
 
@@ -420,51 +471,5 @@ class LiveCovers(
             val ai = context.packageManager.getApplicationInfo(context.packageName, android.content.pm.PackageManager.GET_META_DATA)
             ai.metaData?.getString("com.tonihk00.clearplay.LIVE_COVER_SERVICE")?.takeIf { it.startsWith("http") }
         }.getOrNull() ?: LiveCoverRules.DEFAULT_SERVICE
-
-        /**
-         * Keep a player in step: [position] (what it shows) to [expected]; seek when far off, else a
-         * slightly faster or slower speed. [byClock]: [expected] is the stream's clock (the leading
-         * place), which is only followed by seeking. [starting]: the first steer after this place started moving, which seeks as
-         * soon as it is more than a frame off (else it would be visibly out of step while it catches up).
-         */
-        fun steer(player: Player, position: Long, expected: Long, durationMs: Long, starting: Boolean = false, byClock: Boolean = false) {
-            if (durationMs <= 0 || !player.isPlaying) return
-            val drift = drift(position, expected, durationMs)
-            val far = if (starting) seekOnStart(drift) else speedFor(drift) == null
-            if (byClock && !far) {
-                // The leading place: normal speed (its followers copy its stalls; a speed change would not be copied).
-                if (player.playbackParameters.speed != 1f) player.playbackParameters = PlaybackParameters(1f)
-                return
-            }
-            // A seek moves the player by the gap measured on screen (+60 ms for the seek itself).
-            val speed = if (far) run { player.seekTo(Math.floorMod(player.currentPosition - drift + 60, durationMs)); 1f } else speedFor(drift) ?: 1f
-            if (player.playbackParameters.speed != speed) player.playbackParameters = PlaybackParameters(speed)
-        }
-
-        /** How far [position] is ahead of [expected] on a loop of [durationMs] (negative: behind). */
-        fun drift(position: Long, expected: Long, durationMs: Long): Long {
-            var d = position - expected
-            if (d > durationMs / 2) d -= durationMs
-            if (d < -durationMs / 2) d += durationMs
-            return d
-        }
-
-        /**
-         * The speed that pulls [drift] back to the shared clock within ~0.4 s (a loop wrap or a late
-         * frame can't add up between two places), or null when it is too far off: seek instead.
-         */
-        fun speedFor(drift: Long): Float? = when {
-            kotlin.math.abs(drift) > 400 -> null
-            kotlin.math.abs(drift) > 12 -> (1f - drift / 400f).coerceIn(0.7f, 1.3f)
-            else -> 1f
-        }
-
-        /** A place that starts moving more than one frame (30 fps) off its clock seeks instead of catching up. */
-        fun seekOnStart(drift: Long): Boolean = kotlin.math.abs(drift) > FRAME_MS
-
-        const val FRAME_MS = 34L
-
-        /** How often a playing place is steered to the shared clock. */
-        const val STEER_MS = 150L
     }
 }

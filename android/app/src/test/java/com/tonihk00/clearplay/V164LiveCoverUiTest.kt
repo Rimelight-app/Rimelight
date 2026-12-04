@@ -16,7 +16,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -314,6 +316,34 @@ class V164LiveCoverUiTest {
         val gone = first.filter { it.released }
         assertTrue("the first tiles scrolled out and were released", gone.isNotEmpty())
         until("new visible tiles play") { live(LivePlace.AlbumsGrid).let { n -> n.size in 1..4 && n.all { it.playWhenReady } } }
+    }
+
+    @Test fun theAlbumPageAndTheBarOnTheSameAlbumShareOnePlayer() {
+        settings.value = LiveCoverSettings()
+        val same = LiveCoverRules.Query("Shared album", listOf("Artist"))
+        var barOn by mutableStateOf(true)
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = true) {
+                CompositionLocalProvider(
+                    LocalLiveSettings provides settings.value, LocalLiveCovers provides engineFactory, LocalLiveScene provides scene,
+                ) {
+                    Column {
+                        Cover("page", Modifier.size(200.dp), overlay = { LiveCoverLayer(LivePlace.AlbumPage, same, LiveMode.Play) })
+                        if (barOn) Cover("bar", Modifier.size(48.dp), overlay = { LiveCoverLayer(LivePlace.NowPlayingBar, same, LiveMode.Play) })
+                    }
+                }
+            }
+        }
+        until("the album plays") { made.any { !it.released && it.playWhenReady } }
+        idle(300)
+        // One lookup, one player (one download and one decoder) for both places: always the same frame.
+        assertEquals(1, made.size)
+        assertEquals(1, asked.size)
+        // The bar leaves: the album page keeps the same player, playing.
+        barOn = false
+        idle(LiveCovers.PARK_MS + 500)
+        assertEquals(1, made.size)
+        assertTrue(made.single().let { !it.released && it.playWhenReady })
     }
 
     @Test fun gridSwitchOffIsNothingAtAll() {

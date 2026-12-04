@@ -1,7 +1,5 @@
 package com.tonihk00.clearplay.ui.components
 
-import android.graphics.Matrix
-import android.view.TextureView
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -18,8 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,6 +28,7 @@ import com.tonihk00.clearplay.live.LiveCoverRules
 import com.tonihk00.clearplay.live.LiveCovers
 import com.tonihk00.clearplay.live.LiveMode
 import com.tonihk00.clearplay.live.LivePlace
+import com.tonihk00.clearplay.live.LiveCoverView
 import com.tonihk00.clearplay.live.LiveVideo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -121,7 +118,6 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
     }
 
     var video by remember { mutableStateOf<LiveVideo?>(null) }
-    var shown by remember { mutableStateOf(false) }
     var size by remember { mutableStateOf(VideoSize.UNKNOWN) }
     // The grid lets a tile go at once; the other places keep their player ~2 s after leaving.
     val park = place != LivePlace.AlbumsGrid
@@ -131,17 +127,16 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
         if (target == null || effective == LiveMode.Off) {
             if (current != null) {
                 video = null
-                shown = false
                 engine.release(current, park = park && !hardOff)
             }
             return@LaunchedEffect
         }
         val v = if (current != null && current.url == target) current else {
             current?.let { engine.release(it, park = false) }
-            shown = false
             engine.acquire(place, target).also { video = it }
         }
-        if (effective == LiveMode.Play) v.player.play() else v.player.pause()
+        // The stream's player runs while any place showing it plays (one player per stream).
+        engine.setPlaying(v, effective == LiveMode.Play)
     }
     val latest by rememberUpdatedState(video)
     DisposableEffect(engine) {
@@ -150,7 +145,6 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
     val v = video ?: return
     DisposableEffect(v) {
         val l = object : Player.Listener {
-            override fun onRenderedFirstFrame() { shown = true }
             override fun onVideoSizeChanged(videoSize: VideoSize) { size = videoSize }
             // Any error: the still cover, no message.
             override fun onPlayerError(error: PlaybackException) { failed = true }
@@ -159,54 +153,16 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
         size = v.player.videoSize
         onDispose { v.player.removeListener(l) }
     }
-    // In step with every other place showing this stream (only while its video moves).
-    val debuggable = LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-    // Keyed on the video only: buffering after a seek must not restart this (and seek again).
-    if (effective == LiveMode.Play) LaunchedEffect(v) {
-        v.steady = false
-        while (true) {
-            val p = v.player
-            if (p.isPlaying && p.playbackState == Player.STATE_READY && p.duration > 0) {
-                val lead = engine.leaderPosition(v, p.duration)
-                // Debug builds: how far this place's picture is from the one it follows (the emulator checks read it).
-                if (lead != null && debuggable) android.util.Log.d("RimelightLiveDrift", "${v.place} drift ${LiveCovers.drift(v.shownPosition(p.duration), lead, p.duration)}")
-                LiveCovers.steer(
-                    p, v.shownPosition(p.duration), lead ?: engine.expectedPosition(v.url, p.duration), p.duration,
-                    starting = !v.steady, byClock = lead == null,
-                )
-                v.steady = true
-            }
-            delay(if (v.steady) LiveCovers.STEER_MS else 30)
-        }
-    }
+    // Every place showing this stream shows the same frame: one draws it, the others copy it.
     AndroidView(
-        factory = { ctx ->
-            TextureView(ctx).apply {
-                isOpaque = false
-                addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> centreCrop(view as TextureView) }
-            }
+        factory = { ctx -> LiveCoverView(ctx) },
+        modifier = Modifier.matchParentSize(),
+        update = { view ->
+            view.videoSize = size
+            engine.attach(v, view)
         },
-        modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (shown) 1f else 0f },
-        update = { tv ->
-            v.player.setVideoTextureView(tv)
-            tv.tag = size
-            centreCrop(tv)
-        },
-        onRelease = { tv -> v.player.clearVideoTextureView(tv) },
+        onRelease = { view -> engine.detach(view) },
     )
-}
-
-/** Fills the cover like the still one (ContentScale.Crop) whatever the clip's shape. */
-private fun centreCrop(tv: TextureView) {
-    val s = tv.tag as? VideoSize ?: return
-    val w = tv.width.toFloat()
-    val h = tv.height.toFloat()
-    if (s.width <= 0 || s.height <= 0 || w <= 0f || h <= 0f) return
-    val video = s.width * s.pixelWidthHeightRatio / s.height
-    val view = w / h
-    val m = Matrix()
-    if (video > view) m.setScale(video / view, 1f, w / 2, h / 2) else m.setScale(1f, view / video, w / 2, h / 2)
-    tv.setTransform(m)
 }
 
 /**

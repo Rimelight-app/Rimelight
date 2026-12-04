@@ -13,7 +13,6 @@ import com.tonihk00.clearplay.ui.components.summary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -211,78 +210,100 @@ class V164LiveCoverTest {
         assertEquals(listOf("A", "B"), a.artists.map { it.name })
     }
 
-    /** A clip player standing at [pos] (2 s loop), playing or not. */
+    /** A clip player: playing or not, released or not. */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private class ClipPlayer(var pos: Long, var playing: Boolean = true) : androidx.media3.common.SimpleBasePlayer(android.os.Looper.getMainLooper()) {
-        fun invalidateStateForTest() = invalidateState()
-        override fun handleRelease(): com.google.common.util.concurrent.ListenableFuture<*> = com.google.common.util.concurrent.Futures.immediateVoidFuture()
+    private class ClipPlayer : androidx.media3.common.SimpleBasePlayer(android.os.Looper.getMainLooper()) {
+        var playing = false
+        var released = false
+        override fun handleRelease(): com.google.common.util.concurrent.ListenableFuture<*> { released = true; return com.google.common.util.concurrent.Futures.immediateVoidFuture() }
         override fun handleSetPlayWhenReady(playWhenReady: Boolean): com.google.common.util.concurrent.ListenableFuture<*> {
             playing = playWhenReady
             return com.google.common.util.concurrent.Futures.immediateVoidFuture()
         }
+        override fun handleSetVideoOutput(videoOutput: Any): com.google.common.util.concurrent.ListenableFuture<*> = com.google.common.util.concurrent.Futures.immediateVoidFuture()
+        override fun handleClearVideoOutput(videoOutput: Any?): com.google.common.util.concurrent.ListenableFuture<*> = com.google.common.util.concurrent.Futures.immediateVoidFuture()
         override fun getState(): State = State.Builder()
             .setAvailableCommands(androidx.media3.common.Player.Commands.Builder().addAllCommands().build())
             .setPlaylist(listOf(MediaItemData.Builder("clip").setDurationUs(2_000_000).build()))
-            .setPlaybackState(if (playing) androidx.media3.common.Player.STATE_READY else androidx.media3.common.Player.STATE_IDLE)
+            .setPlaybackState(androidx.media3.common.Player.STATE_READY)
             .setPlayWhenReady(playing, androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setContentPositionMs(pos)
             .build()
     }
 
-    @Test fun aPlaceJoiningAStreamFollowsThePlaceAlreadyInStep() {
-        val made = ArrayDeque(listOf(ClipPlayer(1_500), ClipPlayer(300)))
-        val e = LiveCovers(
-            RuntimeEnvironment.getApplication(), service = "http://fake", fetch = { null },
-            playerFactory = { _, _ -> made.removeFirst() }, watch = false, isMetered = { false },
-        )
-        val u = "http://fake/clip.m3u8"
+    private val made = ArrayList<ClipPlayer>()
+    private fun engine() = LiveCovers(
+        RuntimeEnvironment.getApplication(), service = "http://fake", fetch = { null },
+        playerFactory = { _, _ -> ClipPlayer().also { made += it } }, watch = false, isMetered = { false },
+    )
+    private val u = "http://fake/clip.m3u8"
+
+    @Test fun placesShowingTheSameStreamShareOnePlayer() {
+        // Like the desktop: one player (one download, one decoder) per stream, so every place is on its frame.
+        val e = engine()
         val page = e.acquire(LivePlace.AlbumPage, u)
         val bar = e.acquire(LivePlace.NowPlayingBar, u)
-        // The album page isn't in step yet: nobody to follow (both follow the stream's clock).
-        assertNull(e.leaderPosition(bar, 2_000))
-        // Once it is, the bar follows the album page's frame (their stalls at segment and loop
-        // boundaries are the same, so they stay on the same frame).
-        page.steady = true
-        assertEquals(1_500L, e.leaderPosition(bar, 2_000))
-        // The album page itself never follows itself: it leads (the clock).
-        assertNull(e.leaderPosition(page, 2_000))
-        // Paused or released, it is no longer followed.
-        (page.player as ClipPlayer).playing = false
-        (page.player as ClipPlayer).invalidateStateForTest()
-        assertNull(e.leaderPosition(bar, 2_000))
-        (page.player as ClipPlayer).playing = true
-        (page.player as ClipPlayer).invalidateStateForTest()
+        assertEquals(1, made.size)
+        assertEquals(1, e.players)
+        assertTrue(page.player === bar.player)
+        // It runs while any of its places plays.
+        e.setPlaying(page, true)
+        e.setPlaying(bar, true)
+        assertTrue(made[0].playing)
+        e.setPlaying(page, false)
+        assertTrue("the bar still plays it", made[0].playing)
+        e.setPlaying(bar, false)
+        assertFalse(made[0].playing)
+        // The last place to let go destroys it; another stream gets its own player.
+        e.setPlaying(bar, true)
         e.release(page, park = false)
-        assertNull(e.leaderPosition(bar, 2_000))
+        assertFalse(made[0].released)
+        assertTrue(made[0].playing)
+        val other = e.acquire(LivePlace.AlbumsGrid, "http://fake/other.m3u8")
+        assertEquals(2, made.size)
+        e.release(bar, park = false)
+        assertTrue(made[0].released)
+        e.release(other, park = false)
+        assertEquals(0, e.players)
     }
 
-    @Test fun aPlaceThatStartsMoreThanAFrameOffSeeks() {
-        // Joining a place already playing (album page next to the now playing bar): 3 frames off is a seek,
-        // not a catch-up by speed that would show the two out of step for ~0.4 s.
-        assertTrue(LiveCovers.seekOnStart(100))
-        assertTrue(LiveCovers.seekOnStart(-100))
-        assertTrue(LiveCovers.seekOnStart(35))
-        assertFalse(LiveCovers.seekOnStart(34))
-        assertFalse(LiveCovers.seekOnStart(0))
-        // Once moving, the same drift is steered by speed.
-        assertNotNull(LiveCovers.speedFor(100))
+    @Test fun aPlaceThatLeftKeepsTheStreamTwoSecondsThenLetsGo() {
+        val e = engine()
+        val page = e.acquire(LivePlace.AlbumPage, u)
+        e.setPlaying(page, true)
+        e.release(page, park = true)
+        assertFalse("kept, paused", made[0].released || made[0].playing)
+        // Back within 2 s: the same player, not a new one (the clip doesn't restart).
+        assertTrue(e.acquire(LivePlace.AlbumPage, u) === page)
+        assertEquals(1, made.size)
+        e.release(page, park = true)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(LiveCovers.PARK_MS + 100, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertTrue(made[0].released)
+        assertEquals(0, e.players)
     }
 
-    @Test fun driftIsPulledBackWithinAFewSteps() {
-        // On a 2 s loop, 1 990 ms vs 10 ms expected is 20 ms behind across the wrap, not 1 980 ahead.
-        assertEquals(-20L, LiveCovers.drift(1_990, 10, 2_000))
-        assertEquals(20L, LiveCovers.drift(10, 1_990, 2_000))
-        assertEquals(1f, LiveCovers.speedFor(10))
-        assertNull(LiveCovers.speedFor(500))
-        // A place 100 ms ahead, steered every STEER_MS at speedFor: under one frame (33 ms) within 0.6 s, no overshoot.
-        var d = 100.0
-        var t = 0L
-        while (t < 600) {
-            val speed = LiveCovers.speedFor(d.toLong()) ?: error("no seek expected")
-            d += (speed - 1f) * LiveCovers.STEER_MS
-            assertTrue("overshoot to $d", d >= -1.0)
-            t += LiveCovers.STEER_MS
-        }
-        assertTrue("still $d ms off after 0.6 s", d < 33.0)
+    @Test fun theBiggestPlayingPlaceDrawsAndTheOthersCopyIt() {
+        val e = engine()
+        val ctx = RuntimeEnvironment.getApplication()
+        val page = e.acquire(LivePlace.AlbumPage, u)
+        val bar = e.acquire(LivePlace.NowPlayingBar, u)
+        val pageView = com.tonihk00.clearplay.live.LiveCoverView(ctx).apply { layout(0, 0, 580, 580) }
+        val barView = com.tonihk00.clearplay.live.LiveCoverView(ctx).apply { layout(0, 0, 120, 120) }
+        e.attach(page, pageView)
+        e.attach(bar, barView)
+        e.setPlaying(page, true)
+        e.setPlaying(bar, true)
+        assertTrue("the album page's view gets the picture", page.stream.output === pageView)
+        // Covered (holding): a playing place draws.
+        e.setPlaying(page, false)
+        assertTrue(page.stream.output === barView)
+        e.setPlaying(page, true)
+        assertTrue(page.stream.output === pageView)
+        // The album page leaves the screen: the bar draws.
+        e.detach(pageView)
+        assertTrue(page.stream.output === barView)
+        e.release(page, park = false)
+        e.release(bar, park = false)
+        assertNull(bar.stream.output)
+        assertTrue(made.single().released)
     }
 }
