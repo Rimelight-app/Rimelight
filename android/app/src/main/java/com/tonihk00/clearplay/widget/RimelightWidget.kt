@@ -64,6 +64,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -271,11 +272,19 @@ class WidgetActionCallback : ActionCallback {
                         if (c.mediaItemCount > 0) {
                             if (next) c.seekToNext() else c.seekToPrevious()
                         } else if (hasSaved(app)) {
-                            // Nothing loaded (after a restart): load the saved queue, paused, then skip.
-                            c.setMediaItem(MediaItem.Builder().setMediaId(AutoIds.encode(AutoId.Resume)).build())
+                            // Nothing loaded (after a restart): load the saved queue, paused, then skip. The
+                            // controller shows the requested item at once; wait until the session has replaced
+                            // it with the saved queue (else the skip lands on that one-item placeholder).
+                            val resumeId = AutoIds.encode(AutoId.Resume)
+                            c.setMediaItem(MediaItem.Builder().setMediaId(resumeId).build())
                             c.prepare()
-                            withTimeoutOrNull(8_000) { while (c.mediaItemCount == 0) kotlinx.coroutines.delay(50) }
-                            if (c.mediaItemCount > 0) { if (next) c.seekToNext() else c.seekToPrevious() }
+                            withTimeoutOrNull(8_000) {
+                                while (c.mediaItemCount == 0 || c.currentMediaItem?.mediaId == resumeId) kotlinx.coroutines.delay(50)
+                            }
+                            val command = if (next) Player.COMMAND_SEEK_TO_NEXT else Player.COMMAND_SEEK_TO_PREVIOUS
+                            if (c.currentMediaItem?.mediaId != resumeId && c.isCommandAvailable(command)) {
+                                if (next) c.seekToNext() else c.seekToPrevious()
+                            }
                         }
                     }
                     WidgetActions.HEART -> {
