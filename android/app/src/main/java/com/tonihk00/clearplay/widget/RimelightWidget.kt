@@ -190,12 +190,20 @@ class RimelightWidgetLarge : GlanceAppWidgetReceiver() { override val glanceAppW
 
 enum class WidgetSize { Small, Wide, Large }
 
-/** Which layout a widget of [size] gets: low ones (one row) are Wide, wide ones Large, the rest Small. */
+/**
+ * Which layout a widget of [size] gets: low ones (one row) are Wide, wide ones Large, the rest Small.
+ * Large needs [LARGE_MIN_HEIGHT] for its text, progress line, buttons and "Up next": a wide widget
+ * lower than that is Wide (launchers with tall cells make a 4×1 widget ~156 dp high).
+ */
 fun widgetSizeOf(size: DpSize): WidgetSize = when {
     size.height < 100.dp -> WidgetSize.Wide
+    size.width >= 250.dp && size.height < LARGE_MIN_HEIGHT -> WidgetSize.Wide
     size.width >= 250.dp && size.width >= size.height * 1.3f -> WidgetSize.Large
     else -> WidgetSize.Small
 }
+
+/** Padding 24 + title, artist, album ~55 + progress and times ~21 + buttons 46 + "Up next" 22, with room. */
+val LARGE_MIN_HEIGHT = 180.dp
 
 private val White = ColorProvider(Color.White)
 private val Soft = ColorProvider(Color.White.copy(alpha = 0.72f))

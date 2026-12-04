@@ -73,7 +73,7 @@ class V164WidgetTest {
 
     private val small = DpSize(150.dp, 150.dp)
     private val wide = DpSize(320.dp, 80.dp)
-    private val large = DpSize(320.dp, 170.dp)
+    private val large = DpSize(320.dp, 190.dp)   // a 4×2 widget; Large needs LARGE_MIN_HEIGHT (180 dp)
 
     private fun face(size: DpSize, model: WidgetModel, check: GlanceAppWidgetUnitTest.() -> Unit) = runGlanceAppWidgetUnitTest {
         setAppWidgetSize(size)
@@ -101,7 +101,12 @@ class V164WidgetTest {
         assertEquals(WidgetSize.Small, widgetSizeOf(DpSize(166.dp, 230.dp)))
         assertEquals(WidgetSize.Wide, widgetSizeOf(DpSize(348.dp, 92.dp)))
         assertEquals(WidgetSize.Large, widgetSizeOf(DpSize(348.dp, 230.dp)))
-        assertEquals(WidgetSize.Large, widgetSizeOf(DpSize(560.dp, 160.dp)))
+        // A 4×1 widget on a launcher with tall cells (the owner's Trebuchet: 416 × 156 dp) is Wide: the
+        // Large layout's buttons were cut off at that height.
+        assertEquals(WidgetSize.Wide, widgetSizeOf(DpSize(416.dp, 156.dp)))
+        assertEquals(WidgetSize.Wide, widgetSizeOf(DpSize(560.dp, 160.dp)))
+        assertEquals(WidgetSize.Large, widgetSizeOf(DpSize(416.dp, 313.dp)))
+        assertEquals(WidgetSize.Large, widgetSizeOf(DpSize(560.dp, 180.dp)))
     }
 
     @Test fun smallPlayingAndPaused() {
