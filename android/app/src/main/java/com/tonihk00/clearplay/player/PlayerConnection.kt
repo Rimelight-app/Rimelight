@@ -196,12 +196,13 @@ class PlayerConnection(
     /**
      * Resume: plays what is loaded, or, with an empty player (after Android killed the app), the
      * queue the service saved, at its song and position, with its shuffle/repeat/shuffle-library
-     * modes. Returns false when there is nothing to resume.
+     * modes. Returns false when there is nothing to resume. [play] false: only loads it, paused
+     * (the home-screen widget opening the full player after the app was killed).
      */
-    fun resume(): Boolean {
+    fun resume(play: Boolean = true): Boolean {
         val c = controller ?: return false
         if (c.mediaItemCount > 0) {
-            if (!c.isPlaying) togglePlay()
+            if (play && !c.isPlaying) togglePlay()
             return true
         }
         val saved = store?.load()?.takeIf { it.server == serverKey() } ?: return false
@@ -212,7 +213,7 @@ class PlayerConnection(
         (context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)?.similarFiller?.restore(saved.similarFor)
         c.setMediaItems(list, saved.index.coerceIn(0, list.size - 1), saved.positionMs)
         c.prepare()
-        c.play()
+        if (play) c.play()
         return true
     }
 

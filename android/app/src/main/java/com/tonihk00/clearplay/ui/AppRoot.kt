@@ -341,8 +341,13 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     LaunchedEffect(Unit) {
         app.openPlayerRequests.collect {
             app.openPlayerRequests.resetReplayCache()
-            kotlinx.coroutines.withTimeoutOrNull(5_000) { player.state.first { it.current != null } }
-                ?.let { fullOpen = true }
+            // With the app killed nothing is loaded yet: the saved queue, paused (as Resume does).
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                while (player.state.value.current == null) {
+                    player.resume(play = false)
+                    if (player.state.value.current == null) kotlinx.coroutines.delay(300)
+                }
+            }?.let { fullOpen = true }
         }
     }
     LaunchedEffect(shortcutActions) {
