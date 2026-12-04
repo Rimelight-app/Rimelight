@@ -235,21 +235,19 @@ fun Modifier.liveGlass(
 ): Modifier =
     this.clip(shape)
         .then(if (haze == null && opaque) Modifier.background(Cp.Base) else Modifier)
-        .then(
-            if (haze != null) {
-                Modifier.hazeBlur(
-                    if (belowFullPlayer) dev.chrisbanes.haze.HazeInput.Sources(haze, selection = BelowFullPlayer) else dev.chrisbanes.haze.HazeInput.Sources(haze),
-                    dev.chrisbanes.haze.blur.HazeBlurStyle {
-                        blurRadius(28.dp)
-                        backgroundColor(Cp.Base)
-                        noiseFactor(0f)
-                    },
-                )
-            } else {
-                Modifier
-            },
-        )
+        .then(if (haze != null) Modifier.appBlur(haze, belowFullPlayer) else Modifier)
         .then(if (dim > 0f) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
         .background(if (haze != null) Color(20, 20, 28).copy(alpha = 0.35f) else Color(20, 20, 28).copy(alpha = 0.72f))
         .background(if (haze != null) Cp.GlassFill else Cp.GlassFillStrong)
         .border(1.dp, Cp.GlassStroke, shape)
+
+/** The app's one live blur style (bars, sheets, the About window): what lies behind, blurred by Haze. */
+fun Modifier.appBlur(haze: dev.chrisbanes.haze.HazeState, belowFullPlayer: Boolean = false): Modifier =
+    this.hazeBlur(
+        if (belowFullPlayer) dev.chrisbanes.haze.HazeInput.Sources(haze, selection = BelowFullPlayer) else dev.chrisbanes.haze.HazeInput.Sources(haze),
+        dev.chrisbanes.haze.blur.HazeBlurStyle {
+            blurRadius(28.dp)
+            backgroundColor(Cp.Base)
+            noiseFactor(0f)
+        },
+    )

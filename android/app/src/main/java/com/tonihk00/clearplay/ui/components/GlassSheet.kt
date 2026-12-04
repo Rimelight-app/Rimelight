@@ -162,7 +162,7 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
         BackHandler { close() }
     } else {
         val onBack by rememberUpdatedState({ close() })
-        val handler = remember { SheetBackHandler { onBack() } }
+        val handler = remember { OverlayBackHandler { onBack() } }
         DisposableEffect(dispatcher, handler) {
             dispatcher.addHandler(handler, androidx.navigationevent.NavigationEventDispatcher.PRIORITY_OVERLAY)
             onDispose { handler.remove() }
@@ -232,8 +232,8 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
     }
 }
 
-/** The sheet's Back (button, key and gesture), registered with overlay priority (GlassSheetLayout). */
-private class SheetBackHandler(private val back: () -> Unit) :
+/** An overlay's Back (button, key and gesture), registered with overlay priority (sheets, the About window). */
+internal class OverlayBackHandler(private val back: () -> Unit) :
     androidx.navigationevent.NavigationEventHandler<androidx.navigationevent.NavigationEventInfo>(
         androidx.navigationevent.NavigationEventInfo.None, true,
     ) {
