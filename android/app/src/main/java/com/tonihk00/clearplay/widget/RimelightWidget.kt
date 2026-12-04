@@ -269,27 +269,17 @@ class WidgetActionCallback : ActionCallback {
                     }
                     WidgetActions.NEXT, WidgetActions.PREVIOUS -> {
                         val next = cmd == WidgetActions.NEXT
-                        if (c.mediaItemCount > 0) {
+                        val command = if (next) Player.COMMAND_SEEK_TO_NEXT else Player.COMMAND_SEEK_TO_PREVIOUS
+                        if (loadSaved(c, app) && c.isCommandAvailable(command)) {
                             if (next) c.seekToNext() else c.seekToPrevious()
-                        } else if (hasSaved(app)) {
-                            // Nothing loaded (after a restart): load the saved queue, paused, then skip. The
-                            // controller shows the requested item at once; wait until the session has replaced
-                            // it with the saved queue (else the skip lands on that one-item placeholder).
-                            val resumeId = AutoIds.encode(AutoId.Resume)
-                            c.setMediaItem(MediaItem.Builder().setMediaId(resumeId).build())
-                            c.prepare()
-                            withTimeoutOrNull(8_000) {
-                                while (c.mediaItemCount == 0 || c.currentMediaItem?.mediaId == resumeId) kotlinx.coroutines.delay(50)
-                            }
-                            val command = if (next) Player.COMMAND_SEEK_TO_NEXT else Player.COMMAND_SEEK_TO_PREVIOUS
-                            if (c.currentMediaItem?.mediaId != resumeId && c.isCommandAvailable(command)) {
-                                if (next) c.seekToNext() else c.seekToPrevious()
-                            }
                         }
                     }
-                    WidgetActions.HEART -> {
-                        val m = WidgetRepo.model.value?.view as? WidgetView.Song
-                        if (c.mediaItemCount > 0 && m != null && m.showHeart) c.setRating(HeartRating(!m.liked)).await()
+                    WidgetActions.HEART -> if (loadSaved(c, app)) {
+                        // In a process that just started, wait for the server check and build the like state
+                        // as the widget shows it.
+                        withTimeoutOrNull(5_000) { app.connection.online.first { it } }
+                        val m = WidgetRepo.build(app).view as? WidgetView.Song
+                        if (m != null && m.showHeart) c.setRating(HeartRating(!m.liked)).await()
                     }
                 }
             }
@@ -311,6 +301,24 @@ class WidgetActionCallback : ActionCallback {
         } finally {
             withContext(Dispatchers.Main) { c.release() }
         }
+    }
+
+    /**
+     * True when the player has a queue: the one playing, or (nothing loaded, after a restart or with
+     * the app killed) the saved queue, loaded paused. The controller shows the requested item at
+     * once; this waits until the session has replaced it with the saved queue, else a skip would
+     * land on that one-item placeholder.
+     */
+    private suspend fun loadSaved(c: MediaController, app: ClearPlayApp): Boolean {
+        if (c.mediaItemCount > 0) return true
+        if (!hasSaved(app)) return false
+        val resumeId = AutoIds.encode(AutoId.Resume)
+        c.setMediaItem(MediaItem.Builder().setMediaId(resumeId).build())
+        c.prepare()
+        withTimeoutOrNull(8_000) {
+            while (c.mediaItemCount == 0 || c.currentMediaItem?.mediaId == resumeId) kotlinx.coroutines.delay(50)
+        }
+        return c.mediaItemCount > 0 && c.currentMediaItem?.mediaId != resumeId
     }
 
     private suspend fun hasSaved(app: ClearPlayApp): Boolean {
