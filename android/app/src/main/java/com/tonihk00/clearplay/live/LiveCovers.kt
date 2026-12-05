@@ -216,13 +216,27 @@ class LiveCovers(
         Unit
     }
 
+    /** Bumped by [clear]: every place showing a live cover looks its album up again. */
+    private val _cleared = MutableStateFlow(0)
+    val cleared: StateFlow<Int> = _cleared
+
     /** Settings → Clear cache: found streams, this session's answers and the cached video. */
     fun clear() {
+        _cleared.value++
         found.clear()
         lookups.clear()
         answers.clear()
         runCatching { diskFile.delete() }
-        mediaCacheOrNull?.let { c -> scope.launch(Dispatchers.IO) { runCatching { c.keys.toList().forEach(c::removeResource) } } }
+        val open = mediaCacheOrNull
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                if (open != null) open.keys.toList().forEach(open::removeResource)
+                // Not opened since the app started: delete the cached video on disk without opening it.
+                else synchronized(CACHE_LOCK) {
+                    if (mediaCacheOrNull == null) SimpleCache.delete(File(context.cacheDir, "live-cover-media"), StandaloneDatabaseProvider(context))
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------- conditions
@@ -411,13 +425,14 @@ class LiveCovers(
 
     // ------------------------------------------------------------------------------- ExoPlayer
 
-    private var mediaCacheOrNull: SimpleCache? = null
+    @Volatile private var mediaCacheOrNull: SimpleCache? = null
 
     /** The clip's playlists and segments, kept so a loop doesn't download it again (64 MB, LRU). */
     private val mediaCache: SimpleCache by lazy {
         synchronized(CACHE_LOCK) {
             SimpleCache(File(context.cacheDir, "live-cover-media"), LeastRecentlyUsedCacheEvictor(64L * 1024 * 1024), StandaloneDatabaseProvider(context))
-        }.also { mediaCacheOrNull = it }
+                .also { mediaCacheOrNull = it }
+        }
     }
 
     private fun exoPlayer(place: LivePlace, url: String): Player {

@@ -138,8 +138,24 @@ class V164LiveCoverTest {
         assertEquals("http://fake/lod.m3u8", e2.find(q))
         assertEquals(listOf(url("Don Toliver", "Life of a DON")), asked2)
         // Clear cache forgets found streams.
+        val before = e2.cleared.value
         e2.clear()
         assertNull(e2.known(fromSong))
+        // Every place showing a live cover looks its album up again (LiveCover keys on it).
+        assertEquals(before + 1, e2.cleared.value)
+    }
+
+    @Test fun clearDeletesCachedVideoEvenWhenNoLiveCoverPlayedThisSession() {
+        val app = RuntimeEnvironment.getApplication()
+        // Segments left on disk by an earlier session (the video cache is not open in this one).
+        val dir = java.io.File(app.cacheDir, "live-cover-media")
+        androidx.media3.datasource.cache.SimpleCache(dir, androidx.media3.datasource.cache.NoOpCacheEvictor(),
+            androidx.media3.database.StandaloneDatabaseProvider(app)).release()
+        java.io.File(dir, "segment.v3.exo").writeText("cached video")
+        engine(emptyMap(), ArrayList()).clear()
+        val end = System.currentTimeMillis() + 5_000
+        while (dir.exists() && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertFalse("cached video still on disk after Clear", dir.exists())
     }
 
     @Test fun serviceDownMeansStillCoversAndNoCrash() = runBlocking {

@@ -110,10 +110,12 @@ private fun BoxScope.LiveCoverOn(place: LivePlace, query: LiveCoverRules.Query, 
     val hardOff = !allowed || !started
     val effective = if (hardOff) LiveMode.Off else mode
 
-    var url by remember(query.key) { mutableStateOf(engine.known(query)) }
+    // After Settings → Clear, every place asks again (so places showing one album agree).
+    val cleared by engine.cleared.collectAsState()
+    var url by remember(query.key, cleared) { mutableStateOf(engine.known(query)) }
     var failed by remember(url) { mutableStateOf(false) }
     // Looked up only when the place would play (not while the grid scrolls, not covered).
-    LaunchedEffect(query.key, effective == LiveMode.Play) {
+    LaunchedEffect(query.key, effective == LiveMode.Play, cleared) {
         if (effective == LiveMode.Play && url == null && !engine.knownMissing(query)) url = engine.find(query)
     }
 
