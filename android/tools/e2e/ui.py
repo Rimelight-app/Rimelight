@@ -146,11 +146,16 @@ def media_state(package):
     if i < 0:
         return None
     block = out[i:i + 4000]
-    m = re.search(r"state=PlaybackState \{state=(\w+)\(\d+\), position=(\d+), buffered position=\d+, speed=([\d.]+), updated=(\d+).*?active item id=(-?\d+)", block, re.S)
-    d = re.search(r"metadata: size=\d+, description=(.*?), ", block)
+    # Android 10+: "state=PLAYING(3)", "metadata: size=…"; Android 8/9: "state=3", "metadata:size=…".
+    m = re.search(r"state=PlaybackState \{state=(\w+)(?:\(\d+\))?, position=(\d+), buffered position=\d+, speed=([\d.]+), updated=(\d+).*?active item id=(-?\d+)", block, re.S)
+    d = re.search(r"metadata: ?size=\d+, description=(.*?), ", block)
     if not m:
         return None
     state, pos, speed, updated, item = m.group(1), int(m.group(2)), float(m.group(3)), int(m.group(4)), int(m.group(5))
+    names = {"0": "NONE", "1": "STOPPED", "2": "PAUSED", "3": "PLAYING", "4": "FAST_FORWARDING", "5": "REWINDING",
+             "6": "BUFFERING", "7": "ERROR", "8": "CONNECTING", "9": "SKIPPING_TO_PREVIOUS", "10": "SKIPPING_TO_NEXT",
+             "11": "SKIPPING_TO_QUEUE_ITEM"}
+    state = names.get(state, state)
     if state == "PLAYING":
         now = int(float(shell("cat /proc/uptime").split()[0]) * 1000)
         # dumpsys "updated" is elapsedRealtime; /proc/uptime is close to it on the emulator.
