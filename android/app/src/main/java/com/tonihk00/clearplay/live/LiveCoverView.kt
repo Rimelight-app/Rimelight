@@ -73,6 +73,10 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         if (width <= 0 || height <= 0 || !source.texture.isAvailable || !source.hasPicture) return
         val bmp = copy.bitmapFor(width, height, source.videoSize)
         source.texture.getBitmap(bmp)
+        // Before Android 10, getBitmap(Bitmap) writes the pixels without telling the renderer, which then
+        // keeps drawing the first upload of this bitmap (the copy froze on Android 8). setPixel marks the
+        // pixels changed, so the new frame is uploaded.
+        bmp.setPixel(0, 0, bmp.getPixel(0, 0))
         copy.visibility = View.VISIBLE
         copy.invalidate()
         alpha = 1f
