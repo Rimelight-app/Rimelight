@@ -2,6 +2,18 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.4] - 2026-12-05
+
+### Added
+- Home-screen widget in three sizes: see what's playing and control it from your home screen, even after a restart. With nothing queued, play starts what you played recently.
+- Live album covers: albums with an animated cover play it on the album page, the now-playing bar and the full player, like Rimelight on the computer, and, if you turn it on, in the Albums grid. Settings → Live covers has a switch for each place and how many play at once in the grid. Covers only play while you can see them, on Wi-Fi unless you allow mobile data, and a place that's switched off uses no data or battery.
+
+### Changed
+- The About window has the same frosted glass as the rest of Settings.
+
+### Fixed
+- A bright bar no longer flashes at the edge of the page when opening an album or going back.
+
 ## [1.6.3] - 2026-12-04
 
 ### Added
