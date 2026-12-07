@@ -49,9 +49,16 @@ import kotlinx.coroutines.launch
  * (md5(password + salt)) right away and only the token is stored.
  */
 @Composable
-fun LoginScreen(onLoggedIn: suspend (ServerConfig) -> Unit, initialError: String? = null, onUsePhone: (() -> Unit)? = null) {
-    var url by rememberSaveable { mutableStateOf("") }
-    var user by rememberSaveable { mutableStateOf("") }
+fun LoginScreen(
+    onLoggedIn: suspend (ServerConfig) -> Unit,
+    initialError: String? = null,
+    onUsePhone: (() -> Unit)? = null,
+    /** Pre-filled address and user name (a settings backup restored while signed out); the password is typed. */
+    initialUrl: String = "",
+    initialUser: String = "",
+) {
+    var url by rememberSaveable { mutableStateOf(initialUrl) }
+    var user by rememberSaveable { mutableStateOf(initialUser) }
     var password by rememberSaveable { mutableStateOf("") }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf(initialError) }

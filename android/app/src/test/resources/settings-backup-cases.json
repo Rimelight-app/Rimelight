@@ -1,0 +1,1685 @@
+{
+  "about": "Rimelight settings backup, format v1: cases both apps must pass (Rimelight for Android 1.6.5 first; the desktop copies this file unchanged). Keys are file paths ('shared.streaming.format'). 'defaults' is the starting state of each import case, with 'current' applied on top; 'values' is the whole state after Restore (keys an app doesn't read stay as they were); 'changed' and 'skipped' list file keys (a section that isn't an object counts once, under its own path); an app counts only the keys it reads (see 'keys'). 'device.signedIn': signed in to a server; 'device.bitPerfectAvailable': the bit-perfect switch can be turned on (Android 14+). 'padTo': add a top-level key \"padding\" with a string of spaces so the UTF-8 file is exactly that many bytes. 'appliesTo': only these apps run the case (default both). Error messages and the preview's first line are exact.",
+  "formatVersion": 1,
+  "keys": [
+    {
+      "key": "shared.streaming.wifiMaxBitRate",
+      "values": [
+        0,
+        320,
+        256,
+        192,
+        128,
+        96
+      ],
+      "android": "wifiBitrate",
+      "desktop": "rimelight-settings maxBitRate (string)"
+    },
+    {
+      "key": "shared.streaming.mobileMaxBitRate",
+      "values": [
+        0,
+        320,
+        256,
+        192,
+        128,
+        96
+      ],
+      "android": "mobileBitrate",
+      "desktop": null
+    },
+    {
+      "key": "shared.streaming.format",
+      "values": [
+        "opus",
+        "mp3",
+        "aac"
+      ],
+      "android": "format",
+      "desktop": "rimelight-settings streamFormat"
+    },
+    {
+      "key": "shared.appearance.backdrop",
+      "values": [
+        "vivid",
+        "balanced",
+        "dim",
+        "off"
+      ],
+      "android": "backdrop",
+      "desktop": "rimelight-settings backdrop ('balanced' <-> 'normal')"
+    },
+    {
+      "key": "shared.playback.similarMusic",
+      "values": "bool",
+      "android": "similarMusic",
+      "desktop": "rimelight-settings autoDj"
+    },
+    {
+      "key": "shared.playback.continueOnOtherDevices",
+      "values": "bool",
+      "android": "syncQueue",
+      "desktop": "rimelight-settings syncQueue"
+    },
+    {
+      "key": "shared.scrobbling.enabled",
+      "values": "bool",
+      "android": "scrobble",
+      "desktop": "clearplay_scrobble enabled"
+    },
+    {
+      "key": "shared.liveCovers.albumPage",
+      "values": "bool",
+      "android": "liveCovers.albumPage",
+      "desktop": "artwork.enabled && artwork.screens.album"
+    },
+    {
+      "key": "shared.liveCovers.nowPlayingBar",
+      "values": "bool",
+      "android": "liveCovers.nowPlayingBar",
+      "desktop": "artwork.enabled && artwork.screens.playerBar"
+    },
+    {
+      "key": "shared.liveCovers.fullPlayer",
+      "values": "bool",
+      "android": "liveCovers.fullPlayer",
+      "desktop": "artwork.enabled && artwork.screens.fullscreen"
+    },
+    {
+      "key": "shared.server.url",
+      "values": "http(s) address",
+      "android": "sign-in pre-fill",
+      "desktop": "sign-in pre-fill"
+    },
+    {
+      "key": "shared.server.username",
+      "values": "string",
+      "android": "sign-in pre-fill",
+      "desktop": "sign-in pre-fill"
+    },
+    {
+      "key": "android.downloadMaxBitRate",
+      "values": [
+        0,
+        320,
+        256,
+        192,
+        128,
+        96
+      ],
+      "android": "downloadBitrate",
+      "desktop": null
+    },
+    {
+      "key": "android.downloadWifiOnly",
+      "values": "bool",
+      "android": "downloadWifiOnly",
+      "desktop": null
+    },
+    {
+      "key": "android.liveBlur",
+      "values": "bool",
+      "android": "liveBlur",
+      "desktop": null
+    },
+    {
+      "key": "android.phoneMusic",
+      "values": "bool",
+      "android": "phoneMusic",
+      "desktop": null
+    },
+    {
+      "key": "android.playbackSource",
+      "values": [
+        "auto",
+        "server",
+        "downloads"
+      ],
+      "android": "playbackSource",
+      "desktop": null
+    },
+    {
+      "key": "android.bitPerfect",
+      "values": "bool",
+      "android": "bitPerfect",
+      "desktop": null
+    },
+    {
+      "key": "android.liveCovers.albumsGrid",
+      "values": "bool",
+      "android": "liveCovers.albumsGrid",
+      "desktop": null
+    },
+    {
+      "key": "android.liveCovers.gridCount",
+      "values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "android": "liveCovers.gridCount",
+      "desktop": null
+    },
+    {
+      "key": "android.liveCovers.mobileData",
+      "values": "bool",
+      "android": "liveCovers.mobileData",
+      "desktop": null
+    }
+  ],
+  "neverInFile": {
+    "keysContaining": [
+      "password",
+      "token",
+      "salt",
+      "handledchanged",
+      "queue",
+      "position",
+      "history",
+      "cache",
+      "downloads",
+      "scrobblelog",
+      "pending"
+    ],
+    "valuesContaining": [
+      "t=",
+      "s=",
+      "p="
+    ],
+    "about": "An export, also of a signed-in app, has no key whose lower-case name contains one of these, and no string value containing one of these."
+  },
+  "defaults": {
+    "shared.streaming.wifiMaxBitRate": 0,
+    "shared.streaming.mobileMaxBitRate": 0,
+    "shared.streaming.format": "opus",
+    "shared.appearance.backdrop": "balanced",
+    "shared.playback.similarMusic": false,
+    "shared.playback.continueOnOtherDevices": false,
+    "shared.scrobbling.enabled": true,
+    "shared.liveCovers.albumPage": true,
+    "shared.liveCovers.nowPlayingBar": true,
+    "shared.liveCovers.fullPlayer": true,
+    "android.downloadMaxBitRate": 0,
+    "android.downloadWifiOnly": true,
+    "android.liveBlur": true,
+    "android.phoneMusic": true,
+    "android.playbackSource": "auto",
+    "android.bitPerfect": false,
+    "android.liveCovers.albumsGrid": false,
+    "android.liveCovers.gridCount": 4,
+    "android.liveCovers.mobileData": false
+  },
+  "cases": [
+    {
+      "name": "export: Android, signed in",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 128,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "vivid",
+          "shared.playback.similarMusic": true,
+          "shared.playback.continueOnOtherDevices": true,
+          "shared.scrobbling.enabled": false,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": false,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 192,
+          "android.downloadWifiOnly": false,
+          "android.liveBlur": false,
+          "android.phoneMusic": false,
+          "android.playbackSource": "downloads",
+          "android.bitPerfect": true,
+          "android.liveCovers.albumsGrid": true,
+          "android.liveCovers.gridCount": 6,
+          "android.liveCovers.mobileData": true
+        },
+        "server": {
+          "url": "https://music.example.org/",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectFile": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": 0,
+            "mobileMaxBitRate": 128,
+            "format": "mp3"
+          },
+          "appearance": {
+            "backdrop": "vivid"
+          },
+          "playback": {
+            "similarMusic": true,
+            "continueOnOtherDevices": true
+          },
+          "scrobbling": {
+            "enabled": false
+          },
+          "liveCovers": {
+            "albumPage": true,
+            "nowPlayingBar": false,
+            "fullPlayer": true
+          },
+          "server": {
+            "url": "https://music.example.org",
+            "username": "toni"
+          }
+        },
+        "android": {
+          "downloadMaxBitRate": 192,
+          "downloadWifiOnly": false,
+          "liveBlur": false,
+          "phoneMusic": false,
+          "playbackSource": "downloads",
+          "bitPerfect": true,
+          "liveCovers": {
+            "albumsGrid": true,
+            "gridCount": 6,
+            "mobileData": true
+          }
+        }
+      }
+    },
+    {
+      "name": "export: the address loses any user info, query and fragment",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "server": {
+          "url": "https://toni:secret@music.example.org:4533/nd/?u=toni&t=abc&s=def#x",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org:4533/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: music on this phone (no server) has no server key",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "server": null,
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectAbsent": [
+        "shared.server"
+      ]
+    },
+    {
+      "name": "import: Android file round trip, signed out (pre-fill)",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": 0,
+            "mobileMaxBitRate": 128,
+            "format": "mp3"
+          },
+          "appearance": {
+            "backdrop": "vivid"
+          },
+          "playback": {
+            "similarMusic": true,
+            "continueOnOtherDevices": true
+          },
+          "scrobbling": {
+            "enabled": false
+          },
+          "liveCovers": {
+            "albumPage": true,
+            "nowPlayingBar": false,
+            "fullPlayer": true
+          },
+          "server": {
+            "url": "https://music.example.org",
+            "username": "toni"
+          }
+        },
+        "android": {
+          "downloadMaxBitRate": 192,
+          "downloadWifiOnly": false,
+          "liveBlur": false,
+          "phoneMusic": false,
+          "playbackSource": "downloads",
+          "bitPerfect": true,
+          "liveCovers": {
+            "albumsGrid": true,
+            "gridCount": 6,
+            "mobileData": true
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 128,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "vivid",
+          "shared.playback.similarMusic": true,
+          "shared.playback.continueOnOtherDevices": true,
+          "shared.scrobbling.enabled": false,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": false,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 192,
+          "android.downloadWifiOnly": false,
+          "android.liveBlur": false,
+          "android.phoneMusic": false,
+          "android.playbackSource": "downloads",
+          "android.bitPerfect": true,
+          "android.liveCovers.albumsGrid": true,
+          "android.liveCovers.gridCount": 6,
+          "android.liveCovers.mobileData": true
+        },
+        "changed": [
+          "android.bitPerfect",
+          "android.downloadMaxBitRate",
+          "android.downloadWifiOnly",
+          "android.liveBlur",
+          "android.liveCovers.albumsGrid",
+          "android.liveCovers.gridCount",
+          "android.liveCovers.mobileData",
+          "android.phoneMusic",
+          "android.playbackSource",
+          "shared.appearance.backdrop",
+          "shared.liveCovers.nowPlayingBar",
+          "shared.playback.continueOnOtherDevices",
+          "shared.playback.similarMusic",
+          "shared.scrobbling.enabled",
+          "shared.streaming.format",
+          "shared.streaming.mobileMaxBitRate"
+        ],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org",
+          "username": "toni"
+        },
+        "preview": "Restore settings from Rimelight for Android 1.6.5, 2026-12-07?"
+      }
+    },
+    {
+      "name": "import: a desktop file applies only the shared keys; mobile stays; the desktop section is ignored",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "current": {
+        "shared.streaming.mobileMaxBitRate": 96
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-06T18:30:00Z",
+        "from": {
+          "app": "Rimelight",
+          "version": "0.6.6",
+          "platform": "windows"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": 256,
+            "format": "aac"
+          },
+          "appearance": {
+            "backdrop": "dim"
+          },
+          "playback": {
+            "similarMusic": true,
+            "continueOnOtherDevices": true
+          },
+          "scrobbling": {
+            "enabled": false
+          },
+          "liveCovers": {
+            "albumPage": false,
+            "nowPlayingBar": false,
+            "fullPlayer": true
+          }
+        },
+        "desktop": {
+          "showQuality": true,
+          "lyricsSize": "l",
+          "startPage": "/stats",
+          "visualizer": true,
+          "gapless": true,
+          "bitPerfect": "yes",
+          "downloadMaxBitRate": 999
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 256,
+          "shared.streaming.mobileMaxBitRate": 96,
+          "shared.streaming.format": "aac",
+          "shared.appearance.backdrop": "dim",
+          "shared.playback.similarMusic": true,
+          "shared.playback.continueOnOtherDevices": true,
+          "shared.scrobbling.enabled": false,
+          "shared.liveCovers.albumPage": false,
+          "shared.liveCovers.nowPlayingBar": false,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.appearance.backdrop",
+          "shared.liveCovers.albumPage",
+          "shared.liveCovers.nowPlayingBar",
+          "shared.playback.continueOnOtherDevices",
+          "shared.playback.similarMusic",
+          "shared.scrobbling.enabled",
+          "shared.streaming.format",
+          "shared.streaming.wifiMaxBitRate"
+        ],
+        "skipped": [],
+        "prefill": null,
+        "preview": "Restore settings from Rimelight 0.6.6, 2026-12-06?"
+      }
+    },
+    {
+      "name": "import: partial file (only streaming.format)",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "format": "mp3"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.streaming.format"
+        ],
+        "skipped": [],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: the same values as now change nothing",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "format": "opus",
+            "wifiMaxBitRate": 0
+          },
+          "appearance": {
+            "backdrop": "balanced"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: unknown keys are ignored (not counted)",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "extra": {
+          "a": 1
+        },
+        "shared": {
+          "streaming": {
+            "format": "aac",
+            "crossfade": 3
+          },
+          "lyrics": {
+            "size": "l"
+          }
+        },
+        "android": {
+          "newThing": true,
+          "liveCovers": {
+            "speed": 2
+          }
+        },
+        "desktop": {
+          "x": "y"
+        },
+        "password": "hunter2"
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "aac",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.streaming.format"
+        ],
+        "skipped": [],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: wrong types are skipped and counted, the rest applies",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": "192",
+            "mobileMaxBitRate": 96,
+            "format": 1
+          },
+          "appearance": {
+            "backdrop": 3
+          },
+          "playback": {
+            "similarMusic": "yes",
+            "continueOnOtherDevices": null
+          },
+          "scrobbling": {
+            "enabled": 0
+          },
+          "liveCovers": []
+        },
+        "android": {
+          "downloadWifiOnly": "false",
+          "gridCount": 5,
+          "liveCovers": {
+            "gridCount": "6",
+            "albumsGrid": true
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 96,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": true,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "android.liveCovers.albumsGrid",
+          "shared.streaming.mobileMaxBitRate"
+        ],
+        "skipped": [
+          "shared.streaming.wifiMaxBitRate",
+          "shared.streaming.format",
+          "shared.appearance.backdrop",
+          "shared.playback.similarMusic",
+          "shared.playback.continueOnOtherDevices",
+          "shared.scrobbling.enabled",
+          "shared.liveCovers",
+          "android.downloadWifiOnly",
+          "android.liveCovers.gridCount"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: a whole number written with a fraction is that number",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": 192.0,
+            "mobileMaxBitRate": 128.5
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 192,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.streaming.wifiMaxBitRate"
+        ],
+        "skipped": [
+          "shared.streaming.mobileMaxBitRate"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: bitrate 160 isn't offered: skipped, not clamped",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "wifiMaxBitRate": 160,
+            "format": "mp3"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.streaming.format"
+        ],
+        "skipped": [
+          "shared.streaming.wifiMaxBitRate"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: gridCount 0 is outside 1-8: skipped",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "android": {
+          "liveCovers": {
+            "gridCount": 0
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "android.liveCovers.gridCount"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: gridCount 9 is outside 1-8: skipped",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "android": {
+          "liveCovers": {
+            "gridCount": 9
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "android.liveCovers.gridCount"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: backdrop \"neon\" is skipped",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "appearance": {
+            "backdrop": "neon"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.appearance.backdrop"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: backdrop \"normal\" is the desktop's store name, not a file value: skipped",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "appearance": {
+            "backdrop": "normal"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.appearance.backdrop"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: version 2",
+      "input": {
+        "format": "rimelight-settings",
+        "version": 2,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "format": "mp3"
+          }
+        }
+      },
+      "expect": {
+        "error": "newer-version",
+        "message": "This file was made by a newer Rimelight. Update the app to restore it."
+      }
+    },
+    {
+      "name": "import: format missing",
+      "input": {
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {}
+      },
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: format is another app's",
+      "input": {
+        "format": "clearplay-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        }
+      },
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: version missing",
+      "input": {
+        "format": "rimelight-settings",
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        }
+      },
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: version as a string",
+      "input": {
+        "format": "rimelight-settings",
+        "version": "1",
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        }
+      },
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: version 0",
+      "input": {
+        "format": "rimelight-settings",
+        "version": 0,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        }
+      },
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: a JSON array",
+      "input": [
+        {
+          "format": "rimelight-settings",
+          "version": 1,
+          "exportedAt": "2026-12-07T10:00:00Z",
+          "from": {
+            "app": "Rimelight-Android",
+            "version": "1.6.5",
+            "platform": "android"
+          }
+        }
+      ],
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: not JSON",
+      "inputText": "wifiMaxBitRate=192\n",
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: an empty file",
+      "inputText": "",
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: a 300 KB file (limit 256 KB)",
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "format": "mp3"
+          }
+        }
+      },
+      "padTo": 307200,
+      "expect": {
+        "error": "not-rimelight",
+        "message": "This isn't a Rimelight settings file."
+      }
+    },
+    {
+      "name": "import: a file just under 256 KB is read",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "streaming": {
+            "format": "mp3"
+          }
+        }
+      },
+      "padTo": 262000,
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "shared.streaming.format"
+        ],
+        "skipped": [],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server while signed out: sign-in pre-filled",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "http://192.168.1.20:4533",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "http://192.168.1.20:4533",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server while signed in: ignored (never switches accounts)",
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "http://192.168.1.20:4533",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server address javascript: skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "javascript:alert(1)",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server address file: skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "file:///etc/passwd",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server address ftp: skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "ftp://music.example.org",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: bit-perfect on a phone without the switch (before Android 14): skipped",
+      "appliesTo": [
+        "android"
+      ],
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": false
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "android": {
+          "bitPerfect": true
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "android.bitPerfect"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: bit-perfect on a phone that offers the switch (also without USB bit-perfect): on",
+      "appliesTo": [
+        "android"
+      ],
+      "device": {
+        "signedIn": true,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "android": {
+          "bitPerfect": true
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": true,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [
+          "android.bitPerfect"
+        ],
+        "skipped": [],
+        "prefill": null
+      }
+    }
+  ]
+}

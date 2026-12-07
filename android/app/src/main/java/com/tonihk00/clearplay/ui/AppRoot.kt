@@ -232,6 +232,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     var revealing by remember { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<Song?>(null) }
     var addingServer by remember { mutableStateOf(false) }
+    // A settings backup restored in phone-only mode: sign-in opens with its address and user name.
+    var loginPrefill by remember { mutableStateOf<com.tonihk00.clearplay.data.SettingsBackup.Server?>(null) }
     var dockHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     player.library = { app.library.value }
@@ -390,6 +392,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     pages.onLogout = { logoutNow() }
     pages.onAddServer = { addingServer = true }
     pages.onOpenLiveCovers = { nav.navigate("settings/livecovers") { launchSingleTop = true } }
+    pages.onOpenBackup = { nav.navigate("settings/backup") { launchSingleTop = true } }
+    pages.onSignInPrefill = { loginPrefill = it; addingServer = true }
     pages.covered = fullOpen || sheetHost.showing || addingServer
     // Live covers: what covers their places now.
     val liveScene = remember { com.tonihk00.clearplay.ui.components.LiveScene() }
@@ -470,16 +474,21 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             menuSong?.let { SongMenu(it) { menuSong = null } }
             sheetHost.Overlay()
             if (addingServer) {
-                BackHandler { addingServer = false }
+                BackHandler { addingServer = false; loginPrefill = null }
                 Box(Modifier.fillMaxSize()) {
                     BackdropLayer(null, dim = 0.1f)
-                    LoginScreen(onLoggedIn = { srv ->
-                        player.reset()
-                        client?.let { app.libraryCache.clear(it.server) }
-                        app.servers.saveAndActivate(srv)
-                        addingServer = false
-                    })
-                    BackButton({ addingServer = false })
+                    LoginScreen(
+                        onLoggedIn = { srv ->
+                            player.reset()
+                            client?.let { app.libraryCache.clear(it.server) }
+                            app.servers.saveAndActivate(srv)
+                            addingServer = false
+                            loginPrefill = null
+                        },
+                        initialUrl = loginPrefill?.url.orEmpty(),
+                        initialUser = loginPrefill?.username.orEmpty(),
+                    )
+                    BackButton({ addingServer = false; loginPrefill = null })
                 }
             }
         }
@@ -503,6 +512,8 @@ private class PageArgs {
     var onLogout: () -> Unit = {}
     var onAddServer: () -> Unit = {}
     var onOpenLiveCovers: () -> Unit = {}
+    var onOpenBackup: () -> Unit = {}
+    var onSignInPrefill: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit = {}
     /** The full player, a sheet or the login covers the pages: Back belongs to that, not to a page. */
     var covered by mutableStateOf(false)
 }
@@ -557,7 +568,10 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
         composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
         composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { com.tonihk00.clearplay.ui.components.Page { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }) } }
+        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }) } }
+        composable("settings/backup") {
+            com.tonihk00.clearplay.ui.components.Page { BackupRoute(p.client, p.bottom, { p.onSignInPrefill(it) }) { safe.back() } }
+        }
         composable("settings/livecovers") {
             com.tonihk00.clearplay.ui.components.Page {
                 val app = ClearPlayApp.instance
@@ -752,7 +766,7 @@ internal fun DockPreview(state: PlayerState, selectedIndex: Int) {
 
 /** Settings page wired to the app: servers (with latency), settings, downloads, caches. */
 @Composable
-private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit) {
+private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -807,6 +821,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             }
             override fun removeAllDownloads() = app.downloads.removeAll()
             override fun openLiveCovers() = onLiveCovers()
+            override fun openBackup() = onBackup()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
@@ -863,3 +878,85 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
 
 private val tabRoutes = setOf("library", "search", "stats", "settings")
 private fun isTabSwitch(from: String?, to: String?) = from in tabRoutes && to in tabRoutes
+
+/**
+ * Settings → Back up and restore (1.6.5): the system's file pickers (no storage permission), the
+ * file format in data/SettingsBackup.kt, and the preview before anything is written.
+ */
+@Composable
+private fun BackupRoute(client: SubsonicClient?, bottom: Dp, onSignIn: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit, onBack: () -> Unit) {
+    val app = ClearPlayApp.instance
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toast = com.tonihk00.clearplay.ui.LocalToast.current
+    val backup = com.tonihk00.clearplay.data.SettingsBackup
+    // The file being restored and what it changes (shown in the preview; nothing written yet).
+    var pending by remember { mutableStateOf<Pair<ByteArray, com.tonihk00.clearplay.data.SettingsBackup.Restore>?>(null) }
+    val bitPerfectAvailable = com.tonihk00.clearplay.player.AudioPath.supported
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val server = client?.server?.let { com.tonihk00.clearplay.data.SettingsBackup.Server(it.baseUrl, it.user) }
+            val now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
+            val text = backup.export(app.settings.state.value, server, com.tonihk00.clearplay.BuildConfigInfo.versionName, now)
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }.isSuccess
+            }
+            toast(if (ok) "Settings saved" else "Couldn't save the file")
+        }
+    }
+    val open = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            // At most one byte more than the limit: a bigger file is refused without reading it all.
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)!!.use { readAtMost(it, backup.MAX_BYTES + 1) } }.getOrNull()
+            }
+            if (bytes == null) return@launch toast("Couldn't read the file")
+            when (val r = backup.parse(bytes, app.settings.state.value, signedIn = client != null, bitPerfectAvailable = bitPerfectAvailable)) {
+                is com.tonihk00.clearplay.data.SettingsBackup.Result.Error -> toast(r.message)
+                is com.tonihk00.clearplay.data.SettingsBackup.Result.Ok -> pending = bytes to r.restore
+            }
+        }
+    }
+    com.tonihk00.clearplay.ui.settings.BackupScreen(
+        onSave = { save.launch(backup.fileName(java.time.LocalDate.now().toString())) },
+        // application/json, and anything as a fallback (many file apps call a .json file text/plain or octet-stream).
+        onRestore = { open.launch(arrayOf("application/json", "*/*")) },
+        bottomPadding = bottom,
+        onBack = onBack,
+    )
+    pending?.let { (bytes, restore) ->
+        com.tonihk00.clearplay.ui.settings.RestorePreviewSheet(
+            restore,
+            onRestore = {
+                pending = null
+                scope.launch {
+                    // One update (all or nothing), read again against the settings as they are now.
+                    app.settings.update { now ->
+                        (backup.parse(bytes, now, signedIn = client != null, bitPerfectAvailable = bitPerfectAvailable) as? com.tonihk00.clearplay.data.SettingsBackup.Result.Ok)?.restore?.settings ?: now
+                    }
+                    toast("Settings restored")
+                    if (client == null) restore.prefill?.let(onSignIn)
+                }
+            },
+            onDismiss = { pending = null },
+        )
+    }
+}
+
+/** Up to [max] bytes of [input] (InputStream.readNBytes needs Android 13). */
+private fun readAtMost(input: java.io.InputStream, max: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(8192)
+    while (out.size() < max) {
+        val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}

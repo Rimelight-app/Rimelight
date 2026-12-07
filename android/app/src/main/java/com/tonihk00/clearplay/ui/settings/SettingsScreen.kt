@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -107,6 +109,8 @@ interface SettingsActions {
     fun scanLibrary() {}
     /** Settings → Live covers (its own page). */
     fun openLiveCovers() {}
+    /** Settings → Back up and restore (its own page). */
+    fun openBackup() {}
 }
 
 private val Bitrates = listOf(0, 320, 256, 192, 128, 96)
@@ -274,6 +278,8 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
                 }
                 SmallButton("Clear") { actions.clearImageCache() }
             }
+            Divider()
+            ActionRow(R.drawable.ic_settings, "Back up and restore", "Save your settings to a file") { actions.openBackup() }
         }
 
         // About -----------------------------------------------------------------
@@ -337,6 +343,73 @@ fun LiveCoversScreen(settings: LiveCoverSettings, update: ((LiveCoverSettings) -
             Text(LIVE_COVERS_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
         }
         com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+/** The bottom line of Settings → Back up and restore. */
+const val BACKUP_NOTE = "Passwords aren't saved. A backup from Rimelight on your computer restores the settings both apps share."
+
+/**
+ * Settings → Back up and restore: save the settings to a file (the system's file picker) and
+ * restore them from one, after a preview ([RestorePreviewSheet]). Styled like the Live covers page.
+ */
+@Composable
+fun BackupScreen(onSave: () -> Unit, onRestore: () -> Unit, bottomPadding: Dp, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Back up and restore", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Group("Settings file", "Your settings in one small file, to keep or to set up a new phone.") {
+                ActionRow(R.drawable.ic_download, "Save settings to a file", "Choose where to keep it") { onSave() }
+                Divider()
+                ActionRow(R.drawable.ic_refresh_cw, "Restore from a file", "Shows what will change first") { onRestore() }
+            }
+            Text(BACKUP_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+/**
+ * The restore preview: what the file changes, then Restore / Cancel. Frosted glass in the app's
+ * own window (GlassSheet, like the song menu): nothing is written before Restore.
+ */
+@Composable
+fun RestorePreviewSheet(restore: com.tonihk00.clearplay.data.SettingsBackup.Restore, onRestore: () -> Unit, onDismiss: () -> Unit) {
+    com.tonihk00.clearplay.ui.components.GlassSheet("Restore settings", onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp)) {
+            Text(restore.question, style = MaterialTheme.typography.titleLarge)
+            Text(restore.summary, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 6.dp))
+            if (restore.changes.isNotEmpty()) {
+                Column(Modifier.padding(top = 10.dp).heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    restore.changes.forEach { c ->
+                        Text(
+                            "${c.label}: ${c.from} → ${c.to}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+            restore.prefill?.let { srv ->
+                val who = srv.username.takeIf { it.isNotEmpty() }?.let { " as $it" }.orEmpty()
+                Text(
+                    "Then sign in to ${srv.url.removePrefix("https://").removePrefix("http://")}$who: you type the password.",
+                    style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            restore.skippedLine?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(top = 10.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                SmallButton("Cancel") { onDismiss() }
+                Spacer(Modifier.width(10.dp))
+                SmallButton("Restore") { onRestore() }
+            }
+        }
     }
 }
 
