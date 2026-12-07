@@ -105,6 +105,9 @@ jobs:
       - name: Unit checks (keep the computer awake)
         run: node tools/dev-rig/keep-awake-unit.mjs
 
+      - name: Unit checks (frosted menus, contrast per theme)
+        run: node tools/dev-rig/menus-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 
