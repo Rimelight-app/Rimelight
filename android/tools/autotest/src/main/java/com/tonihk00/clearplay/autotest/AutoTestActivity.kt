@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaControllerCompat
+import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
 import android.widget.TextView
@@ -58,6 +59,8 @@ class Script(private val ctx: Context, private val args: Bundle) {
     /** Every playback state seen (state, error code/message), and metadata ids, since the last reset. */
     private val states = ArrayList<JSONObject>()
     private val errors = ArrayList<String>()
+    /** Queue updates the session sent (the radio scenario waits for one after its request). */
+    @Volatile private var queueUpdates = 0
 
     fun log(step: String, vararg kv: Pair<String, Any?>) {
         val o = JSONObject().put("step", step).put("t", SystemClock.elapsedRealtime())
@@ -121,6 +124,7 @@ class Script(private val ctx: Context, private val args: Bundle) {
         controller = c
         handler.post {
             c.registerCallback(object : MediaControllerCompat.Callback() {
+                override fun onQueueChanged(queue: MutableList<MediaSessionCompat.QueueItem>?) { queueUpdates++ }
                 override fun onPlaybackStateChanged(state: PlaybackStateCompat?) {
                     state ?: return
                     synchronized(states) {
@@ -457,10 +461,12 @@ class Script(private val ctx: Context, private val args: Bundle) {
                 c?.transportControls?.seekTo(dur - lead)
             }
         }
-        // The last song ends: playback stops (or pauses) at the end of the queue.
+        // The last song ends: playback stops (or pauses) at the end of the queue, or goes on past the
+        // album (a queue the app extends, e.g. with similar music).
         val ended = waitFor(15 * 60_000L) {
             val st = controller?.playbackState?.state
-            st == PlaybackStateCompat.STATE_PAUSED || st == PlaybackStateCompat.STATE_STOPPED || st == PlaybackStateCompat.STATE_NONE
+            st == PlaybackStateCompat.STATE_PAUSED || st == PlaybackStateCompat.STATE_STOPPED || st == PlaybackStateCompat.STATE_NONE ||
+                nowPlaying().optString("mediaId").let { it.isNotEmpty() && it !in songs }
         }
         log("gapless-end", "ended" to ended, "now" to nowPlaying(), "errors" to JSONArray(synchronized(states) { errors.toList() }))
     }
@@ -487,8 +493,13 @@ class Script(private val ctx: Context, private val args: Bundle) {
             log("radio-$kind-rows", "id" to item.mediaId, "rows" to JSONArray(rows.take(4).map { describe(it) }), "radioAt" to radioRow)
             if (radioRow < 0) continue
             synchronized(states) { states.clear(); errors.clear() }
+            // This radio's own queue: its title, and a queue sent after the request (an earlier radio's
+            // "Radio: …" queue may still be there).
+            val updates = queueUpdates
             controller?.transportControls?.playFromMediaId(rows[radioRow].mediaId, null)
-            val ok = waitFor(30_000) { controller?.queueTitle?.toString()?.startsWith("Radio: ") == true && (controller?.queue?.size ?: 0) > 0 }
+            val ok = waitFor(30_000) {
+                queueUpdates > updates && controller?.queueTitle?.toString() == "Radio: $name" && (controller?.queue?.size ?: 0) > 0
+            }
             log("radio-$kind", "found" to true, "ok" to ok, "title" to controller?.queueTitle?.toString(), "now" to nowPlaying(),
                 "queue" to JSONArray(controller?.queue.orEmpty().take(10).map { "${it.description.subtitle ?: ""} – ${it.description.title ?: ""}" }),
                 "errors" to JSONArray(synchronized(states) { errors.toList() }))
