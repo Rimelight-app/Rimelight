@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
-const css = fs.readFileSync(path.join(root, 'src/themes.css'), 'utf8')
-const themeTs = fs.readFileSync(
-  path.join(root, 'src/types/themeContext.ts'),
-  'utf8',
-)
+// Windows checks files out with CRLF line endings.
+const read = (p) =>
+  fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n')
+const css = read('src/themes.css')
+const themeTs = read('src/types/themeContext.ts')
 
 let passed = 0
 let failed = 0
