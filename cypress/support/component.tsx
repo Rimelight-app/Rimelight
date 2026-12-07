@@ -29,7 +29,7 @@ import { AuthType } from '@/types/serverConfig'
 import 'cypress-real-events'
 import '@/index.css'
 import '@/themes.css'
-import '@/fonts.css'
+import '@fontsource-variable/inter'
 import '@/i18n'
 
 const queryClient = new QueryClient()
