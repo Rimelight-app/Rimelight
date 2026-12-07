@@ -135,6 +135,8 @@ object WidgetRepo {
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "rimelight-widget").apply { isDaemon = true } }
     private var worker: kotlinx.coroutines.Job? = null
     @Volatile private var drawn = 0L
+    /** The newest request whose work is finished (its cover drawn, or none to get). */
+    @Volatile private var finished = 0L
 
     /** Tests: how a cover is loaded (null: none) and how a model reaches the placed widgets. */
     @androidx.annotation.VisibleForTesting
@@ -178,7 +180,12 @@ object WidgetRepo {
     }
 
     private fun enqueue(app: ClearPlayApp, network: Boolean) {
-        latest.value = Request(app, counter.incrementAndGet(), network)
+        // A redraw cancels the request before it (collectLatest). If that one was still getting its cover
+        // from the server, this one takes the load over: else a redraw without the network (the app
+        // coming to the front) would leave the placeholder disc until the next song.
+        val before = latest.value
+        val carry = before != null && before.network && before.seq > finished
+        latest.value = Request(app, counter.incrementAndGet(), network || carry)
         synchronized(this) {
             if (worker == null) {
                 worker = scope.launch {
@@ -200,11 +207,12 @@ object WidgetRepo {
     private suspend fun handle(app: ClearPlayApp, r: Request) {
         val text = lock.withLock { build(app, network = false) }.copy(seq = r.seq)
         draw(app, text)
-        val v = text.view as? WidgetView.Song ?: return
-        if (text.cover != null || !r.network) return
-        // Cancelled here when a newer request comes (collectLatest).
-        val cover = coverLoader(app, v.song, true) ?: return
-        draw(app, text.copy(cover = cover, tint = backdropColour(cover)))
+        val v = text.view as? WidgetView.Song
+        if (v != null && text.cover == null && r.network) {
+            // Cancelled here when a newer request comes (collectLatest); that one takes the load over.
+            coverLoader(app, v.song, true)?.let { cover -> draw(app, text.copy(cover = cover, tint = backdropColour(cover))) }
+        }
+        finished = maxOf(finished, r.seq)
     }
 
     private val drawLock = Mutex()
@@ -332,6 +340,7 @@ object WidgetRepo {
         runCatching { writer.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS) }
         synchronized(this) { worker?.cancel(); worker = null }
         drawn = 0L
+        finished = 0L
         _model.value = null
         latest.value = null
         coverLoader = { app, song, network -> loadCover(app, song, network) }

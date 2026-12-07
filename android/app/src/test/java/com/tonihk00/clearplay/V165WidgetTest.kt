@@ -290,6 +290,25 @@ class V165WidgetTest {
         return loader
     }
 
+    /**
+     * The app comes to the front (a redraw without the network) while the new song's cover is still
+     * coming from the server: the redraw cancels that load, so it takes it over and the cover is still
+     * drawn when it arrives. Before, the widget kept the placeholder disc until the next song (seen on
+     * the emulator after the slow-cover runs).
+     */
+    @Test fun aRedrawWhileTheCoverLoadsStillGetsIt() {
+        w.gates["al2"] = CompletableDeferred()          // B's cover: slow
+        w.serviceWrites(w.snapshot(b))
+        assertTrue(w.waitUntil(2_000) { w.shownTitle() == b.title })
+        assertEquals(null, w.shown()!!.cover)
+        WidgetRepo.request(w.app)                        // the app to the front: no network of its own
+        w.waitUntil(300) { false }
+        w.gates["al2"]!!.complete(Unit)                  // the cover arrives
+        assertTrue("no cover after the redraw; " + w.diagnose(), w.waitUntil(3_000) { w.shown()?.cover != null })
+        assertEquals(w.colours["al2"], coverColour(w.shown()!!))
+        assertEquals(b.title, w.shownTitle())
+    }
+
     /** A cover already on the phone comes with the title in one draw. */
     @Test fun aCoverOnThePhoneComesWithTheTitle() {
         w.onPhone += "al2"
