@@ -2,6 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Actions } from '@/app/components/actions'
 import { showQueuePill } from '@/app/components/player/queue-pill'
+import {
+  albumRadioSeed,
+  radioAvailable,
+  startRadio,
+  useRadioOnline,
+} from '@/service/radio'
 import { subsonic } from '@/service/subsonic'
 import { useAppPages, useAppStore } from '@/store/app.store'
 import {
@@ -39,6 +45,8 @@ export function AlbumButtons({
   const isAlbumStarred = album.starred !== undefined
 
   const queryClient = useQueryClient()
+  const radioSeed = albumRadioSeed(album)
+  const radioOnline = useRadioOnline()
 
   const starMutation = useMutation({
     mutationFn: subsonic.star.handleStarItem,
@@ -122,6 +130,18 @@ export function AlbumButtons({
       >
         <Actions.QueueIcon />
       </Actions.Button>
+
+      {radioAvailable(radioSeed) && (
+        <Actions.Button
+          tooltip={t('rimelight.radio.start')}
+          aria-label={t('rimelight.radio.start')}
+          disabled={!radioOnline}
+          onClick={() => startRadio(radioSeed)}
+          data-testid="header-start-radio"
+        >
+          <Actions.RadioIcon />
+        </Actions.Button>
+      )}
 
       {onToggleSearch && album.song.length > 1 && (
         <Actions.Button

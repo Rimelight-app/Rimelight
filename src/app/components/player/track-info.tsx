@@ -13,6 +13,8 @@ import { ArtistLine } from '@/app/components/player/artist-line'
 import { SongRating } from '@/app/components/rating/song-rating'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
+import { isUsingLocalLibrary } from '@/service/local-library'
+import { isLocalSongId } from '@/service/queue-sync'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import { usePlayerFullscreen, useSongColor } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
@@ -20,6 +22,7 @@ import { ISong } from '@/types/responses/song'
 import { getAudioQuality } from '@/utils/audioQuality'
 import { getAverageColor } from '@/utils/getAverageColor'
 import { logger } from '@/utils/logger'
+import { builtinStream } from '@/utils/song-stream-rules'
 
 export function TrackInfo({ song }: { song: ISong | undefined }) {
   const { t } = useTranslation()
@@ -147,9 +150,12 @@ function TrackQuality({ song }: { song: ISong }) {
   const { showQuality, maxBitRate, streamFormat } = useRimelightSettings()
   const mpv = useIsMpvSession()
   if (!showQuality) return null
-  const limit = Number(maxBitRate)
+  // Music on this computer: the local server converts ALAC to FLAC.
+  const local = isUsingLocalLibrary() || isLocalSongId(song.id)
   // The mpv engine always streams the original file.
-  const converted = !mpv && limit > 0 && (song.bitRate ?? 0) > limit
+  const converted = mpv
+    ? null
+    : builtinStream(song, { maxBitRate, streamFormat }).converted
 
   return (
     <div
@@ -179,7 +185,9 @@ function TrackQuality({ song }: { song: ISong }) {
         ))}
         {converted && (
           <span className="whitespace-nowrap text-white/70">
-            → {streamFormat.toUpperCase()} {limit} kbps
+            {converted.kbps
+              ? `→ ${converted.format.toUpperCase()} ${converted.kbps} kbps`
+              : `→ Converted to ${local ? 'FLAC' : converted.format.toUpperCase()}`}
           </span>
         )}
       </span>

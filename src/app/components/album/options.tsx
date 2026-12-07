@@ -6,7 +6,12 @@ import {
   DropdownMenuSeparator,
 } from '@/app/components/ui/dropdown-menu'
 import { useOptions } from '@/app/hooks/use-options'
-import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
+import {
+  albumRadioSeed,
+  radioAvailable,
+  radioOnline,
+  startRadio,
+} from '@/service/radio'
 import { useAppStore } from '@/store/app.store'
 import { SingleAlbum } from '@/types/responses/album'
 
@@ -48,7 +53,7 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
     createNewPlaylist(album.name, songIdToAdd)
   }
 
-  const radioSeed = { kind: 'album' as const, id: album.id, name: album.name }
+  const radioSeed = albumRadioSeed(album)
 
   return (
     <>

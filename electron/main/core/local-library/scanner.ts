@@ -24,6 +24,8 @@ export interface LocalTrack {
   sampleRate?: number
   bitDepth?: number
   channels?: number
+  /** As music-metadata reads it, e.g. "ALAC" or "MPEG-4/AAC". */
+  codec?: string
   suffix: string
   hasEmbeddedLyrics: boolean
   replayGain?: {
@@ -142,6 +144,7 @@ export async function readTrack(
     sampleRate: format?.sampleRate,
     bitDepth: format?.bitsPerSample,
     channels: format?.numberOfChannels,
+    codec: format?.codec,
     suffix: ext,
     hasEmbeddedLyrics: Boolean(
       common?.lyrics?.some((l) => l.text || l.syncText?.length),
@@ -154,6 +157,14 @@ export async function readTrack(
     },
     addedAt,
   }
+}
+
+/**
+ * .m4a and .mp4 hold AAC or ALAC. Libraries scanned before the codec was
+ * stored read those files once more, so ALAC can be told apart.
+ */
+export function needsCodec(t: Pick<LocalTrack, 'suffix' | 'codec'>) {
+  return (t.suffix === 'm4a' || t.suffix === 'mp4') && !t.codec
 }
 
 /**
@@ -183,7 +194,10 @@ export async function scanFolders(
         const stat = await fs.stat(file)
         const old = previous.get(file)
         result[i] =
-          old && old.mtime === stat.mtimeMs && old.size === stat.size
+          old &&
+          old.mtime === stat.mtimeMs &&
+          old.size === stat.size &&
+          !needsCodec(old)
             ? { ...old, folder }
             : await readTrack(file, folder, stat, old?.addedAt ?? now)
       } catch {

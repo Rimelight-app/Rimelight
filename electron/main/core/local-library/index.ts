@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { IpcChannels, LocalLibraryState } from '../../../preload/types'
+import { findMpvBinary } from '../mpv/config'
+import { createConverter } from './convert'
 import { Library } from './library'
 import { createLocalServer, LOCAL_USER } from './server'
 
@@ -78,6 +80,7 @@ async function ensureServer() {
       () => {
         rescan()
       },
+      converter().flacFor,
     )
     port = await listen(server, cfg.port || DEFAULT_PORT)
     if (port !== cfg.port) {
@@ -90,6 +93,19 @@ async function ensureServer() {
     username: LOCAL_USER,
     password: cfg.password,
   }
+}
+
+let alac: ReturnType<typeof createConverter> | null = null
+/** ALAC as FLAC for the built-in engine, cached in <userData>/local-cache. */
+function converter() {
+  alac ??= createConverter({
+    dir: path.join(app.getPath('userData'), 'local-cache'),
+    mpv: () => {
+      const bin = findMpvBinary()
+      return bin ? [bin] : null
+    },
+  })
+  return alac
 }
 
 function rescan() {

@@ -6,6 +6,7 @@ import {
   ListPlus,
   Pause,
   Play,
+  Radio,
   Search,
   Shuffle,
 } from 'lucide-react'
@@ -126,6 +127,10 @@ function QueueIcon() {
   return <ListPlus className="size-[18px]" strokeWidth={1.75} />
 }
 
+function RadioIcon() {
+  return <Radio className="size-[18px]" strokeWidth={1.75} />
+}
+
 function SearchIcon() {
   return <Search className="size-[18px]" strokeWidth={1.75} />
 }
@@ -161,6 +166,7 @@ export const Actions = {
   PauseIcon,
   ShuffleIcon,
   QueueIcon,
+  RadioIcon,
   SearchIcon,
   LikeIcon,
   InfoIcon,

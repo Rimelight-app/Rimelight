@@ -105,6 +105,18 @@ jobs:
       - name: Unit checks (keep the computer awake)
         run: node tools/dev-rig/keep-awake-unit.mjs
 
+      - name: Unit checks (frosted menus, contrast per theme)
+        run: node tools/dev-rig/menus-unit.mjs
+
+      - name: Unit checks (.m4a, AAC or ALAC)
+        run: node tools/dev-rig/m4a-unit.mjs
+
+      - name: Unit checks (ALAC under Music on this computer)
+        run: node tools/dev-rig/local-alac-unit.mjs
+
+      - name: Unit checks (Start radio button on album and artist pages)
+        run: node tools/dev-rig/radio-button-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 

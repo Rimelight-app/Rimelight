@@ -647,3 +647,28 @@
     background-color: rgb(255 255 255);
   }
 }
+
+/*
+ * Frosted menus in the other themes: right-click and "…" menus, their
+ * submenus, the menu bar and dropdown lists show the page blurred behind
+ * them, tinted with the theme's own menu colour at 72%.
+ * A theme is frosted only if its menu text keeps 4.5:1 contrast over that
+ * tint on a white and on a black page (tools/dev-rig/menus-unit.mjs checks
+ * every theme against this rule). One Dark (4.15:1 on white) keeps solid
+ * menus. Glass keeps its own menus: at the planned 50% tint its text fell
+ * to 3.3:1 on a white page.
+ * cmdk lists (Ctrl+K, add to playlist) are listboxes too, but they sit inside
+ * a surface that already has the menu colour: leave those alone.
+ */
+@layer base {
+  :root:not(.glass, .one-dark)
+    :is([role="menu"], [role="listbox"]:not([cmdk-list])) {
+    background-color: hsl(var(--popover) / 0.72);
+    backdrop-filter: blur(24px) saturate(150%);
+  }
+  /* Without live blur, a 72% tint is hard to read: fall back to solid-ish. */
+  :root.reduce-effects:not(.glass, .one-dark)
+    :is([role="menu"], [role="listbox"]:not([cmdk-list])) {
+    background-color: hsl(var(--popover) / 0.94);
+  }
+}

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { httpClient } from '@/api/httpClient'
 import { showMessagePill } from '@/app/components/player/queue-pill'
 import i18n from '@/i18n'
@@ -7,7 +8,14 @@ import type { ISong } from '@/types/responses/song'
 import { logger } from '@/utils/logger'
 import { useConnectionStore } from './connection'
 import { isUsingLocalLibrary } from './local-library'
-import { RadioSeed, radioQueue, radioRequest } from './radio-rules'
+import {
+  RadioSeed,
+  radioOnlineNow,
+  radioQueue,
+  radioRequest,
+} from './radio-rules'
+
+export { albumRadioSeed, artistRadioSeed } from './radio-rules'
 
 type SimilarResponse = {
   similarSongs?: { song?: ISong[] }
@@ -21,9 +29,32 @@ export function radioAvailable(seed: RadioSeed) {
 
 /** Usable right now: the server can be reached. */
 export function radioOnline() {
-  return (
-    navigator.onLine !== false && !useConnectionStore.getState().unreachable
+  return radioOnlineNow(
+    navigator.onLine,
+    useConnectionStore.getState().unreachable,
   )
+}
+
+function subscribeOnline(fn: () => void) {
+  window.addEventListener('online', fn)
+  window.addEventListener('offline', fn)
+  return () => {
+    window.removeEventListener('online', fn)
+    window.removeEventListener('offline', fn)
+  }
+}
+
+/**
+ * radioOnline() for a button that stays on screen: it updates when the
+ * server drops or answers again, and when the computer goes on- or offline.
+ */
+export function useRadioOnline() {
+  const unreachable = useConnectionStore((s) => s.unreachable)
+  const browserOnline = useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+  )
+  return radioOnlineNow(browserOnline, unreachable)
 }
 
 /**

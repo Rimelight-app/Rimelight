@@ -44,7 +44,8 @@ t('recent: same songs, same order, same times', () =>
     fullRecent.map((s) => [s.id, s.playedAt, s.title, s.artist, s.coverArt]),
   ),
 )
-t('statsFields keeps 14 fields', () => assert.equal(Object.keys(statsFields(songs[0])).length, 14))
+// 15: bitRate tells ALAC from AAC in .m4a files (src/utils/m4a.ts).
+t('statsFields keeps 15 fields', () => assert.equal(Object.keys(statsFields(songs[0])).length, 15))
 t('a kept song is much smaller', () =>
   assert.ok(JSON.stringify(statsFields(songs[0])).length < JSON.stringify(songs[0]).length / 2),
 )

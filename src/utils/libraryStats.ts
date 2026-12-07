@@ -1,4 +1,5 @@
 import type { ISong } from '@/types/responses/song'
+import { formatLabel, isLossless } from './m4a.ts'
 
 /** The song fields computeStats reads; Stats keeps only these per song. */
 export type StatsSong = Pick<
@@ -13,6 +14,7 @@ export type StatsSong = Pick<
   | 'duration'
   | 'size'
   | 'suffix'
+  | 'bitRate'
   | 'genre'
   | 'year'
   | 'playCount'
@@ -36,6 +38,7 @@ export function statsFields(s: ISong): StatsSong {
     duration: s.duration,
     size: s.size,
     suffix: s.suffix,
+    bitRate: s.bitRate,
     genre: s.genre,
     year: s.year,
     playCount: s.playCount,
@@ -71,18 +74,6 @@ export interface LibraryStats {
   decades: Ranked[]
   recent: (StatsSong & { playedAt: number })[]
 }
-
-const LOSSLESS = new Set([
-  'flac',
-  'alac',
-  'wav',
-  'aiff',
-  'aif',
-  'ape',
-  'wv',
-  'dsf',
-  'dff',
-])
 
 function bump(
   map: Map<string, Ranked>,
@@ -131,9 +122,9 @@ export function computeStats(songs: StatsSong[]): LibraryStats {
     libraryBytes += s.size ?? 0
     if (s.albumId) albums.add(s.albumId)
     if (s.artistId) artists.add(s.artistId)
-    const fmt = (s.suffix ?? '?').toUpperCase()
+    const fmt = formatLabel(s) || '?'
     formats.set(fmt, (formats.get(fmt) ?? 0) + 1)
-    if (LOSSLESS.has((s.suffix ?? '').toLowerCase())) lossless++
+    if (isLossless(s)) lossless++
     if (count === 0) continue
 
     plays += count

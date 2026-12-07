@@ -16,6 +16,24 @@ export type RadioRequest = {
   key: 'similarSongs' | 'similarSongs2'
 }
 
+/** The seed of an album page: its header button and its "…" menu. */
+export function albumRadioSeed(album: { id: string; name: string }): RadioSeed {
+  return { kind: 'album', id: album.id, name: album.name }
+}
+
+/** The seed of an artist page: its header button and its "…" menu. */
+export function artistRadioSeed(artist: {
+  id: string
+  name: string
+}): RadioSeed {
+  return { kind: 'artist', id: artist.id, name: artist.name }
+}
+
+/** Radio can be used now: the browser is online and the server answers. */
+export function radioOnlineNow(browserOnline: boolean, unreachable: unknown) {
+  return browserOnline !== false && !unreachable
+}
+
 /** Songs asked for; the queue keeps refilling after them. */
 export const RADIO_COUNT = 50
 

@@ -2,6 +2,20 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.6.5] - 2026-12-07
+
+### Added
+- **Start radio** button at the top of album and artist pages, next to Shuffle. It is greyed out while the server can't be reached.
+- **ALAC in Music on this computer** plays with the built-in engine: Rimelight converts it to FLAC once (lossless) and keeps it in a cache (up to 1 GB). Needs mpv on Linux (`sudo dnf install mpv`); without it, Rimelight says so. The bit-perfect engine plays ALAC as before.
+
+### Changed
+- Menus are frosted glass now: right-click menus, "…" menus, their submenus, the menu bar and dropdown lists show the page blurred behind them instead of a solid colour, in every theme where their text stays easy to read that way. The Glass and One Dark themes keep their menus as they were. With Reduce effects on, menus stay solid.
+- ALAC files show as ALAC, count as lossless and show Hi-Res where it applies, in the player bar and in Stats.
+
+### Fixed
+- **AAC .m4a files were re-encoded to Opus** with the built-in engine. They now play as they are; only ALAC is converted, and the player bar says so. Rimelight tells ALAC from AAC by its bitrate; if an .m4a still can't play as it is, it is converted and plays on the second try.
+- With the built-in engine, a song that only loaded on the second try stayed paused. It plays now.
+
 ## [0.6.4] - 2026-12-02
 
 ### Added

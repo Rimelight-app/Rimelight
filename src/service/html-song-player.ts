@@ -119,6 +119,9 @@ export class HtmlSongElement extends EventTarget {
     // Chromium fires 'pause' just before 'ended' at the end of a song. Hold
     // it: if the next song takes over, the player never paused.
     if (name === 'pause' && this.slots[i].el.ended) return
+    // It also fires 'pause' right after a source fails to load. That isn't
+    // the user pausing: the error path decides (retry keeps playing).
+    if (name === 'pause' && this.slots[i].el.error) return
     if (name === 'timeupdate') this.maybePreload()
     this.dispatchEvent(new Event(e.type))
   }
@@ -205,6 +208,25 @@ export class HtmlSongElement extends EventTarget {
   }
 
   load() {
+    this.element.load()
+  }
+
+  /**
+   * Load the playing song again after it failed. Its URL may have changed
+   * since (an .m4a that failed as AAC is asked for converted): then the new
+   * URL is loaded, not the one that failed.
+   */
+  reload() {
+    const slot = this.slots[this.active]
+    const song = this.song
+    if (song && slot.songId === song.id) {
+      const url = this.hooks.urlFor(song)
+      if (withoutCacheToken(url) !== withoutCacheToken(slot.url)) {
+        slot.url = url
+        slot.el.src = url
+        return
+      }
+    }
     this.element.load()
   }
 

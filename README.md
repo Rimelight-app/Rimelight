@@ -158,7 +158,7 @@ On first start, enter your server address (for example `http://192.168.1.10:4533
 - **ListenBrainz / Last.fm:** link them in Navidrome (your user → Personal). Rimelight reports plays to Navidrome, which forwards them.
 - **Similar songs and Start radio:** best with a Last.fm API key in Navidrome; without it you get songs of the same genre.
 - **Bitrate cap:** needs transcoding (ffmpeg) enabled in Navidrome.
-- **Music on this computer:** the built-in engine plays what Chromium can decode (MP3, FLAC, Ogg/Opus, AAC/M4A, WAV); ALAC `.m4a` plays only with the bit-perfect engine. The bitrate cap doesn't apply (there's no transcoding). Artist bios, similar-artist data and Start radio need a server.
+- **Music on this computer:** the built-in engine plays what Chromium can decode (MP3, FLAC, Ogg/Opus, AAC/M4A, WAV). ALAC `.m4a` plays with both engines: for the built-in engine, mpv converts it to FLAC once and keeps it in a cache (up to 1 GB), so on Linux it needs mpv (`sudo dnf install mpv`). The bitrate cap doesn't apply (there's no transcoding). Artist bios, similar-artist data and Start radio need a server.
 - **Hi-res:** Rimelight shows your files' real quality. The built-in engine plays through Chromium's audio, which mixes at the system rate. The bit-perfect engine (Settings → Player & Audio → Audio engine) plays each song unchanged, with exclusive access to the device.
 
 ## Is Rimelight for you?
