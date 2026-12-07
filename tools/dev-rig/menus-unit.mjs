@@ -112,7 +112,23 @@ t('Reduce effects: the same themes fall back to 94%', () => {
 t('Glass keeps its own menus (not in the 72% rule)', () =>
   assert.ok(solid.includes('glass')),
 )
-t('Glass menus unchanged: 86% tint', () =>
+// Glass: its own frosted menus, a neutral 35% tint (the owner's choice: the
+// cover's colour shows through; dialogs and
+// other popovers keep the 86% surface).
+const glassMenu = css.match(
+  /\.glass \[role="menu"\],\s*\.glass \[role="listbox"\]:not\(\[cmdk-list\]\) \{([^}]*)\}/,
+)
+t('Glass menus: frosted, neutral 35% tint, blur and 180% saturation', () => {
+  assert.ok(glassMenu, 'no glass menu rule')
+  assert.match(glassMenu[1], /background-color:\s*rgb\(0 0 0 \/ 0\.35\)/)
+  assert.match(glassMenu[1], /backdrop-filter:\s*blur\(var\(--glass-blur\)\) saturate\(180%\)/)
+})
+t('Glass menus with Reduce effects: 94%', () =>
+  assert.match(
+    css,
+    /\.reduce-effects\.glass \[role="menu"\],\s*\.reduce-effects\.glass \[role="listbox"\]:not\(\[cmdk-list\]\) \{\s*background-color:\s*rgb\(20 20 20 \/ 0\.94\);/,
+  ))
+t('Glass dialogs and other popovers keep the 86% surface', () =>
   assert.equal(vars.glass['popover-a'], '0.86'),
 )
 for (const th of themes.filter((x) => x !== 'glass')) {

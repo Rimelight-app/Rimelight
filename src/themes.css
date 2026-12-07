@@ -634,6 +634,26 @@
   .glass [role="alertdialog"] {
     background-color: hsl(240 12% 9% / 0.88);
   }
+  /* Menus (right-click, "…" dropdowns, their submenus, select lists) are
+     frosted: a light neutral tint over the live blur, so the page and the
+     cover's colour show through (a coloured tint would tint them all one
+     colour). More saturation than dialogs keeps the cover colour alive.
+     cmdk lists (Ctrl+K, add to playlist) are listboxes too, but they sit
+     inside a surface that is already frosted: leave those alone. */
+  .glass [role="menu"],
+  .glass [role="listbox"]:not([cmdk-list]) {
+    background-color: rgb(0 0 0 / 0.35);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow:
+      0 20px 50px -12px rgb(0 0 0 / 0.55),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  /* Without live blur, a light tint is hard to read: fall back to solid-ish. */
+  .reduce-effects.glass [role="menu"],
+  .reduce-effects.glass [role="listbox"]:not([cmdk-list]) {
+    background-color: rgb(20 20 20 / 0.94);
+  }
   /* The fullscreen player, once it has slid in: its opaque backdrop hides
      the blur, which still cost a full-window filter on every frame. Kept
      while the sheet moves (its edge shows the page). See fullscreen/page.tsx. */
@@ -655,8 +675,9 @@
  * A theme is frosted only if its menu text keeps 4.5:1 contrast over that
  * tint on a white and on a black page (tools/dev-rig/menus-unit.mjs checks
  * every theme against this rule). One Dark (4.15:1 on white) keeps solid
- * menus. Glass keeps its own menus: at the planned 50% tint its text fell
- * to 3.3:1 on a white page.
+ * menus. Glass has its own frosted menus (in the glass section above): a
+ * neutral 35% tint by the owner's choice. Its page is a darkened cover, so
+ * the text stays above 6:1 there, though on a pure white page it wouldn't.
  * cmdk lists (Ctrl+K, add to playlist) are listboxes too, but they sit inside
  * a surface that already has the menu colour: leave those alone.
  */
