@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.6.5 §2: the Small widget's cover / title tap area: the press highlight follows the card's
+     rounded corners (22 dp, RimelightWidget's Radius). Same colour as the default highlight. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="22dp" />
+            <solid android:color="@android:color/white" />
+        </shape>
+    </item>
+</ripple>

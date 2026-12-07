@@ -515,7 +515,7 @@ private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> U
         GlanceModifier.fillMaxSize()
             .then(if (clips) GlanceModifier.cornerRadius(Radius) else GlanceModifier)
             .background(ImageProvider(card), ContentScale.FillBounds)
-            .then(if (onClick != null) GlanceModifier.clickable(onClick) else GlanceModifier),
+            .then(if (onClick != null) GlanceModifier.clickable(onClick, rippleOverride = R.drawable.widget_ripple_card) else GlanceModifier),
     ) {
         if (clips) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
         content()
@@ -553,7 +553,8 @@ private fun rounded(src: Bitmap, frac: Float): Bitmap {
 private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
     Box(
         GlanceModifier.size(side).background(ImageProvider(R.drawable.widget_play_bg), ContentScale.FillBounds)
-            .clickable(WidgetActions.run(WidgetActions.TOGGLE))
+            .then(if (clips) GlanceModifier.cornerRadius(side / 2) else GlanceModifier)
+            .clickable(WidgetActions.run(WidgetActions.TOGGLE), rippleOverride = R.drawable.widget_ripple_oval)
             .semantics { contentDescription = if (playing) "Pause" else "Play" },
         contentAlignment = Alignment.Center,
     ) {
@@ -568,7 +569,8 @@ private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
 private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp, enabled: Boolean = true) {
     Box(
         GlanceModifier.size(side)
-            .then(if (enabled && cmd != null) GlanceModifier.clickable(WidgetActions.run(cmd)) else GlanceModifier)
+            .then(if (clips) GlanceModifier.cornerRadius(side / 2) else GlanceModifier)
+            .then(if (enabled && cmd != null) GlanceModifier.clickable(WidgetActions.run(cmd), rippleOverride = R.drawable.widget_ripple_oval) else GlanceModifier)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -602,7 +604,7 @@ private fun SmallSong(m: WidgetModel, v: WidgetView.Song) {
         // The cover fills the widget.
         if (m.cover != null) {
             Image(ImageProvider(if (clips) m.cover else rounded(m.cover, Radius.value / LocalSize.current.width.value)), "Cover",
-                GlanceModifier.fillMaxSize().clickable(open), contentScale = ContentScale.Crop)
+                GlanceModifier.fillMaxSize().clickable(open, rippleOverride = R.drawable.widget_ripple_card), contentScale = ContentScale.Crop)
         } else {
             Card(m, open) {
                 Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -615,7 +617,7 @@ private fun SmallSong(m: WidgetModel, v: WidgetView.Song) {
             Spacer(GlanceModifier.defaultWeight())
             Box(GlanceModifier.fillMaxWidth().height(76.dp).background(ImageProvider(R.drawable.widget_fade), ContentScale.FillBounds)) {
                 Row(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(v.song.title, GlanceModifier.defaultWeight().padding(bottom = 12.dp).clickable(open), style = style(14.sp, bold = true), maxLines = 1)
+                    Text(v.song.title, GlanceModifier.defaultWeight().padding(bottom = 12.dp).clickable(open, rippleOverride = R.drawable.widget_ripple_card), style = style(14.sp, bold = true), maxLines = 1)
                     PlayButton(v.playing, 46.dp)
                 }
             }
