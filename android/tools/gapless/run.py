@@ -36,14 +36,17 @@ ALBUMS = {
     "flac24": ("Gapless FLAC 24-96", ["flac24"] * 4),
     "mp3": ("Gapless MP3", ["mp3"] * 4),
     "aac": ("Gapless AAC", ["aac"] * 4),
+    "aacit": ("Gapless AAC iTunes", ["aac"] * 4),
     "opus": ("Gapless Opus", ["opus"] * 4),
     "mixed": ("Gapless Mixed", ["flac16", "flac16", "flac24", "flac24"]),
 }
 # path → (wifi/mobile bitrate, format, download bitrate)
+# (stream cap kbps, format, download cap kbps). The format is the app's StreamFormat name (Opus, Mp3,
+# Aac): anything else falls back to Opus.
 PATHS = {
-    "original": (0, "opus", 0), "slow": (0, "opus", 0),
-    "opus": (192, "opus", 0), "mp3": (192, "mp3", 0), "aac": (192, "aac", 0),
-    "dl-original": (0, "opus", 0), "dl-opus": (0, "opus", 192),
+    "original": (0, "Opus", 0), "slow": (0, "Opus", 0),
+    "opus": (192, "Opus", 0), "mp3": (192, "Mp3", 0), "aac": (192, "Aac", 0),
+    "dl-original": (0, "Opus", 0), "dl-opus": (0, "Opus", 192),
 }
 
 
@@ -208,10 +211,12 @@ def one(out, path, album, lead):
     os.makedirs(d, exist_ok=True)
     print(f"== {name}: {title} ({album_id})", flush=True)
     stop_app()
-    set_prefs(wifi_bitrate=wifi, mobile_bitrate=wifi, format=fmt, download_bitrate=dl, download_wifi_only=False)
+    set_prefs(wifi_bitrate=wifi, mobile_bitrate=wifi, format=fmt, download_bitrate=dl, download_wifi_only=False,
+              similar_music=False, playback_source="Downloads" if path.startswith("dl-") else "Auto")  # else the queue goes on after the album and the end never comes
     if path.startswith("dl-"):
         wipe_downloads()
-        set_prefs(wifi_bitrate=wifi, mobile_bitrate=wifi, format=fmt, download_bitrate=dl, download_wifi_only=False)
+        set_prefs(wifi_bitrate=wifi, mobile_bitrate=wifi, format=fmt, download_bitrate=dl, download_wifi_only=False,
+              similar_music=False, playback_source="Downloads" if path.startswith("dl-") else "Auto")  # else the queue goes on after the album and the end never comes
         download(title, songs)
         stop_app()
     run_as("rm -rf files/pcmtap && mkdir -p files/pcmtap && touch files/pcmtap/on")
@@ -242,7 +247,11 @@ def one(out, path, album, lead):
             "stream_requests": streams, "taps": sorted(f for f in os.listdir(d) if f.endswith(".raw")), "boundaries": rows}
     with open(os.path.join(d, "result.json"), "w") as fh:
         json.dump(info, fh, indent=1)
+    if path.startswith("dl-") and streams:
+        info["warning"] = f"{streams} stream requests: not played from the downloads"
     print(analyse.table(rows, f"{name}: {secs} s, taps {info['taps']}, stream requests {streams}, ended {info['ended']}"), flush=True)
+    if info.get("warning"):
+        print("WARNING " + info["warning"], flush=True)
     return info
 
 
