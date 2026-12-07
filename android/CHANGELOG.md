@@ -2,6 +2,18 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.5] - unreleased
+
+### Added
+- Back up your settings to a file and restore them, on this phone or a new one. A backup from Rimelight on your computer restores the settings both apps share. Passwords are never saved.
+- Android Auto: Start radio from any album or artist.
+
+### Changed
+- Widget buttons now show a round highlight when you press them.
+
+### Fixed
+- Fixed the home-screen widget showing the old song when you started a song in the app and then skipped from the widget.
+
 ## [1.6.4] - 2026-12-05
 
 ### Added
