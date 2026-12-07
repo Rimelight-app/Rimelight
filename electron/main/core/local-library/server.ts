@@ -4,6 +4,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { nativeImage } from 'electron'
 import { parseFile } from 'music-metadata'
+import { ConvertError, isAlacTrack } from './convert'
 import { contentType, Library, LocalAlbum } from './library'
 import { readLyrics } from './lyrics'
 import { hashId, LocalTrack } from './scanner'
@@ -23,6 +24,7 @@ export function createLocalServer(
   library: Library,
   password: () => string,
   rescan: () => void,
+  flacFor: (t: LocalTrack) => Promise<string>,
 ) {
   const coverCache = new Map<string, Buffer>()
 
@@ -701,7 +703,25 @@ export function createLocalServer(
         res.writeHead(404).end()
         return
       }
-      await sendFile(req, res, t)
+      // The built-in engine can't decode ALAC and asks for a format; mpv
+      // asks for raw. Downloads always get the original file.
+      const format = q.get('format')
+      if (name === 'stream' && format && format !== 'raw' && isAlacTrack(t)) {
+        let flac: string
+        try {
+          flac = await flacFor(t)
+        } catch (e) {
+          // 415, with no-mpv or failed: the app shows that ALAC needs mpv.
+          const reason = e instanceof ConvertError ? e.reason : 'failed'
+          res
+            .writeHead(415, { 'Content-Type': 'text/plain' })
+            .end(`alac:${reason}`)
+          return
+        }
+        await sendFile(req, res, flac, 'audio/flac')
+        return
+      }
+      await sendFile(req, res, t.path, contentType(t.suffix))
       return
     }
     if (name === 'getCoverArt') {
@@ -751,16 +771,16 @@ function sendJson(res: http.ServerResponse, body: Json) {
 async function sendFile(
   req: http.IncomingMessage,
   res: http.ServerResponse,
-  t: LocalTrack,
+  file: string,
+  type: string,
 ) {
   let size: number
   try {
-    size = (await fs.stat(t.path)).size
+    size = (await fs.stat(file)).size
   } catch {
     res.writeHead(404).end()
     return
   }
-  const type = contentType(t.suffix)
   const range = req.headers.range?.match(/bytes=(\d*)-(\d*)/)
   if (range && (range[1] || range[2])) {
     let start = range[1] ? Number(range[1]) : size - Number(range[2])
@@ -777,7 +797,7 @@ async function sendFile(
       'Content-Range': `bytes ${start}-${end}/${size}`,
       'Accept-Ranges': 'bytes',
     })
-    createReadStream(t.path, { start, end }).pipe(res)
+    createReadStream(file, { start, end }).pipe(res)
     return
   }
   res.writeHead(200, {
@@ -789,7 +809,7 @@ async function sendFile(
     res.end()
     return
   }
-  createReadStream(t.path).pipe(res)
+  createReadStream(file).pipe(res)
 }
 
 /** Plenty for 2 000 song ids; anything bigger is refused. */

@@ -13,6 +13,8 @@ import { ArtistLine } from '@/app/components/player/artist-line'
 import { SongRating } from '@/app/components/rating/song-rating'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
+import { isUsingLocalLibrary } from '@/service/local-library'
+import { isLocalSongId } from '@/service/queue-sync'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import { usePlayerFullscreen, useSongColor } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
@@ -148,6 +150,8 @@ function TrackQuality({ song }: { song: ISong }) {
   const { showQuality, maxBitRate, streamFormat } = useRimelightSettings()
   const mpv = useIsMpvSession()
   if (!showQuality) return null
+  // Music on this computer: the local server converts ALAC to FLAC.
+  const local = isUsingLocalLibrary() || isLocalSongId(song.id)
   // The mpv engine always streams the original file.
   const converted = mpv
     ? null
@@ -183,7 +187,7 @@ function TrackQuality({ song }: { song: ISong }) {
           <span className="whitespace-nowrap text-white/70">
             {converted.kbps
               ? `→ ${converted.format.toUpperCase()} ${converted.kbps} kbps`
-              : `→ Converted to ${converted.format.toUpperCase()}`}
+              : `→ Converted to ${local ? 'FLAC' : converted.format.toUpperCase()}`}
           </span>
         )}
       </span>

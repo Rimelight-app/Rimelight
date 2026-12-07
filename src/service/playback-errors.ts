@@ -1,7 +1,10 @@
+import { getSongStreamUrl } from '@/api/httpClient'
 import { showMessagePill } from '@/app/components/player/queue-pill'
 import i18n from '@/i18n'
 import { usePlayerStore } from '@/store/player.store'
 import { LoopState } from '@/types/playerContext'
+import type { ISong } from '@/types/responses/song'
+import { isLinux } from '@/utils/desktop'
 import { logger } from '@/utils/logger'
 import { convertM4aOnRetry } from '@/utils/m4a'
 import { markUnreachable, serverAnswers } from './connection'
@@ -30,6 +33,26 @@ const t = (key: string, opts?: Record<string, unknown>) =>
 /** Songs from "Music on this computer" don't depend on the server. */
 function isLocalSong(songId: string) {
   return isUsingLocalLibrary() || isLocalSongId(songId)
+}
+
+/**
+ * A local ALAC song that the local server couldn't convert to FLAC answers
+ * 415 with the reason (local-library/server.ts). The message names mpv.
+ */
+async function alacMessage(song: ISong): Promise<string | null> {
+  if (!isLocalSong(song.id)) return null
+  if (!/^(m4a|mp4)$/i.test(song.suffix ?? '')) return null
+  try {
+    const res = await fetch(getSongStreamUrl(song.id, undefined, 'opus'), {
+      headers: { Range: 'bytes=0-1' },
+    })
+    if (res.status !== 415) return null
+    const reason = await res.text()
+    if (reason === 'alac:no-mpv' && isLinux) return t('alacNeedsMpv')
+    return t('alacConvertFailed', { title: song.title })
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -88,9 +111,13 @@ export async function handleSongError(songId: string, retry: () => void) {
       showMessagePill(t('stoppedInARow', { count: 3 }), { kind: 'error' })
       return
     }
-    showMessagePill(t('couldNotPlay', { title: current.title }), {
+    const alac = await alacMessage(current)
+    showMessagePill(alac ?? t('couldNotPlay', { title: current.title }), {
       kind: 'error',
     })
+    // The user may have moved on while the local server was asked.
+    const after = usePlayerStore.getState().songlist
+    if (after.currentList[after.currentSongIndex]?.id !== songId) return
     if (decision === 'stopAtEnd') {
       actions.stopAtEnd()
       return

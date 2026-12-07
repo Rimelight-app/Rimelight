@@ -1198,6 +1198,8 @@
     },
     "playbackErrors": {
       "couldNotPlay": "Couldn't play {{title}}",
+      "alacNeedsMpv": "Playing ALAC needs mpv (sudo dnf install mpv)",
+      "alacConvertFailed": "Couldn't play {{title}}: mpv couldn't convert this ALAC file",
       "stoppedInARow": "Couldn't play {{count}} songs in a row. Playback stopped.",
       "serverUnreachable": "Can't reach {{server}}",
       "retrying": "Can't reach {{server}}. Retrying…"

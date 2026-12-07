@@ -111,6 +111,9 @@ jobs:
       - name: Unit checks (.m4a, AAC or ALAC)
         run: node tools/dev-rig/m4a-unit.mjs
 
+      - name: Unit checks (ALAC under Music on this computer)
+        run: node tools/dev-rig/local-alac-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 
