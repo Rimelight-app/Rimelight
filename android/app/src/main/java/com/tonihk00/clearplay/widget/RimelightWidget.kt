@@ -31,7 +31,6 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.updateAll
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -86,7 +85,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import androidx.glance.appwidget.compose
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -110,9 +108,12 @@ data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint
  * Requests are numbered and handled one at a time, newest first (an older one still loading its
  * cover is cancelled): the new title is drawn at once, with the new song's cover only if it is
  * already on this phone (memory or disk), else the placeholder disc, never the old song's cover;
- * the cover follows when it has loaded, unless a newer request came. Each redraw is pushed to every
- * placed widget directly (GlanceAppWidget.compose → AppWidgetManager.updateAppWidget), in order,
- * so it doesn't depend on a Glance session (run by WorkManager) being alive or able to start.
+ * the cover follows when it has loaded, unless a newer request came. [model] only ever moves to the
+ * newest request; every placed widget draws it through its own Glance session (the only writer:
+ * a session open recomposes, else [GlanceAppWidget.update] starts one). Not GlanceAppWidget.compose
+ * + updateAppWidget: compose() lays the widget out with a fresh layout configuration where the
+ * session uses the saved one, so the two give different faces the same layout id and the launcher
+ * reapplies one onto the other (an empty card, seen on the emulator while a session was open).
  *
  * 1.6.4's cause (§1): the service launched one coroutine per change, each writing widget.json and
  * then calling refresh(), which held one lock while it loaded the cover over the network
@@ -217,21 +218,21 @@ object WidgetRepo {
         pusher(context, m)
     }
 
-    /** Every placed widget, now, from [model] (no work at all when none is placed). */
+    /** Every placed widget draws [model] through its Glance session (no work at all when none is placed). */
     private suspend fun pushAll(context: Context) {
-        val glance = GlanceAppWidgetManager(context)
-        val ids = runCatching { glance.getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
+        val ids = runCatching { GlanceAppWidgetManager(context).getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
         if (ids.isEmpty()) return
-        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
         val widget = RimelightWidget()
         for (id in ids) {
-            runCatching {
-                val appWidgetId = glance.getAppWidgetId(id)
-                // Bounded: one redraw that never finishes must not hold up the next song's.
-                val views = withTimeoutOrNull(PUSH_TIMEOUT_MS) { widget.compose(context, id, options = mgr.getAppWidgetOptions(appWidgetId)) }
-                    ?: error("redraw took over $PUSH_TIMEOUT_MS ms")
-                mgr.updateAppWidget(appWidgetId, views)
-            }.onFailure { android.util.Log.w("RimelightWidget", "redraw failed", it) }
+            try {
+                // Bounded: one that never returns must not hold up the next song's.
+                withTimeoutOrNull(PUSH_TIMEOUT_MS) { widget.update(context, id) }
+                    ?: android.util.Log.w("RimelightWidget", "redraw took over $PUSH_TIMEOUT_MS ms")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // a newer request: it draws next
+            } catch (e: Exception) {
+                android.util.Log.w("RimelightWidget", "redraw failed", e)
+            }
         }
     }
 

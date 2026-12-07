@@ -8,7 +8,7 @@ the app, go "home" (the fake launcher), wait, tap Next on the Wide widget, touch
 [WATCH] s. Fails when the widget's last title isn't the session's, or it showed the new song and
 then an older one.
 
-Usage: ANDROID_SERIAL=emulator-5554 APP=com.tonihk00.clearplay.debug python3 widget_skip.py <out.jsonl> [quick|smoke|slowcover|playlist|songs|search]
+Usage: ANDROID_SERIAL=emulator-5554 APP=com.tonihk00.clearplay.debug python3 widget_skip.py <out.jsonl> [quick|smoke|fresh|cold|slowcover|playlist|songs|search]
 slowcover: a slow server for covers (the fault proxy, PROXY, delays every getCoverArt by COVER_DELAY_MS,
 default 20000) and the app's cover cache emptied before each run (the app is stopped first), so the
 started album's cover isn't on the phone yet; album, skip at once and after 5 s, playing and paused.
@@ -232,6 +232,14 @@ def files():
 def plan(kind):
     if kind == "smoke":
         return [("album", 0, False, 0), ("album", 5, True, 1)]
+    if kind == "fresh":
+        # The widgets placed again before every run: the skip comes while the Glance sessions the
+        # launcher's first update started are still open (two writers in 1.6.5's first build).
+        return [("album", 0, False, k) for k in range(6)]
+    if kind == "cold":
+        # Same, with the app's process killed first (as after an update): Glance starts it for the
+        # launcher's first update, the run then starts the app.
+        return [("album", 0, False, k) for k in range(6)]
     if kind == "slowcover":
         return [("album", d, paused, k) for k, (d, paused) in enumerate([(0, False), (5, False), (0, True), (5, True)] * 2)]
     p = []
@@ -254,6 +262,12 @@ if __name__ == "__main__":
     with open(out, "a") as f:
         for source, delay, paused, k in plan(kind):
             try:
+                if kind == "cold":
+                    pid = ui.shell(f"pidof {APP}", check=False).strip()
+                    if pid:
+                        ui.shell(f"run-as {APP} kill -9 {pid}", check=False); time.sleep(1)
+                if (kind == "fresh" and k > 0) or kind == "cold":
+                    wid = place_widgets()["Wide"]
                 rec = run(source, delay, paused, k, wid, slow=kind == "slowcover")
                 if kind == "slowcover":
                     rec["cover_delay_ms"] = COVER_DELAY_MS
