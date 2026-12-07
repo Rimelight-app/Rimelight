@@ -2,6 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Actions } from '@/app/components/actions'
 import { useSongList } from '@/app/hooks/use-song-list'
+import {
+  artistRadioSeed,
+  radioAvailable,
+  startRadio,
+  useRadioOnline,
+} from '@/service/radio'
 import { subsonic } from '@/service/subsonic'
 import { useAppPages, useAppStore } from '@/store/app.store'
 import {
@@ -28,6 +34,8 @@ export function ArtistButtons({
   const { setSongList, togglePlayPause, toggleShuffle } = usePlayerActions()
   const { showInfoPanel, toggleShowInfoPanel } = useAppPages()
   const { getArtistAllSongs } = useSongList()
+  const radioSeed = artistRadioSeed(artist)
+  const radioOnline = useRadioOnline()
   const { isArtistActive, isArtistPlaying } = useIsArtistPlaying(artist.id)
   const isShuffleActive = usePlayerStore(
     (state) => state.playerState.isShuffleActive,
@@ -116,6 +124,18 @@ export function ArtistButtons({
       >
         <Actions.ShuffleIcon />
       </Actions.Button>
+
+      {radioAvailable(radioSeed) && (
+        <Actions.Button
+          tooltip={t('rimelight.radio.start')}
+          aria-label={t('rimelight.radio.start')}
+          disabled={!radioOnline}
+          onClick={() => startRadio(radioSeed)}
+          data-testid="header-start-radio"
+        >
+          <Actions.RadioIcon />
+        </Actions.Button>
+      )}
 
       {!hideFavoritesSection && (
         <>

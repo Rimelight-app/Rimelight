@@ -3,7 +3,12 @@ import { DownloadOptionHandler } from '@/app/components/options/download-handler
 import { DropdownMenuGroup } from '@/app/components/ui/dropdown-menu'
 import { useOptions } from '@/app/hooks/use-options'
 import { useSongList } from '@/app/hooks/use-song-list'
-import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
+import {
+  artistRadioSeed,
+  radioAvailable,
+  radioOnline,
+  startRadio,
+} from '@/service/radio'
 import { IArtist } from '@/types/responses/artist'
 import { ISong } from '@/types/responses/song'
 
@@ -34,11 +39,7 @@ export function ArtistOptions({ artist }: ArtistOptionsProps) {
     startDownload(artist.id)
   }
 
-  const radioSeed = {
-    kind: 'artist' as const,
-    id: artist.id,
-    name: artist.name,
-  }
+  const radioSeed = artistRadioSeed(artist)
 
   return (
     <>

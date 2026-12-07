@@ -13,6 +13,7 @@ Developer scripts. None of these are part of the app build.
 | `dev-rig/e2e-engine.mjs` | Engine choice: built-in is the default, choosing mpv asks for a restart, a missing mpv falls back with a message. `xvfb-run -a node tools/dev-rig/e2e-engine.mjs` |
 | `dev-rig/e2e-m4a.mjs` | .m4a with the built-in engine against a fake server and real ffmpeg files: AAC plays as it is, ALAC as Opus, and an ALAC file that looks like AAC plays as Opus on the retry. `xvfb-run -a node tools/dev-rig/e2e-m4a.mjs` |
 | `dev-rig/e2e-local-alac.mjs` | ALAC under "Music on this computer" with the real mpv: conversion to FLAC, seeking, the cache (also after a restart), two ALAC songs in a row with gapless, the message without mpv, the mpv engine. `dbus-run-session -- xvfb-run -a node tools/dev-rig/e2e-local-alac.mjs` |
+| `dev-rig/e2e-radio-button.mjs` | The Start radio button at the top of album and artist pages against a fake server: where it sits, what a click does, disabled while offline. `xvfb-run -a node tools/dev-rig/e2e-radio-button.mjs` |
 | `dev-rig/bitperfect-unit.mjs` | Unit checks: rate choice, output wording, volume mode, ALSA/amixer/pactl parsers. `node tools/dev-rig/bitperfect-unit.mjs` |
 | `fetch-mpv-windows.ps1` | Downloads the pinned official mpv build for Windows into `resources/mpv` (run before `pnpm build:win`; CI does it). |
 | `dev-rig/navidrome.sh` | Starts the rig's Navidrome if it is down. |
