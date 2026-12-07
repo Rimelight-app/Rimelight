@@ -59,6 +59,12 @@ interface AutoSource {
 
     /** Ask the server whether it still answers (Android Auto shows Home and nothing else would notice). */
     fun checkServer() = serverFailed()
+
+    /** Where Start radio gets similar songs: the server while it answers, else null (ClearPlayApp.similarSource). */
+    fun similar(): SimilarSource? = null
+
+    /** A radio started in the car turns on "Keep playing similar music", as the app's does (1.6.5 §4). */
+    suspend fun similarOn() {}
 }
 
 /** The app's own state, as the car sees it. */
@@ -109,6 +115,8 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
         }.distinctUntilChanged().drop(1).map { }
 
     override fun serverFailed() = app.connection.recheck()
+    override fun similar(): SimilarSource? = app.similarSource()
+    override suspend fun similarOn() = app.settings.update { it.copy(similarMusic = true) }
 
     companion object {
         /** How long after the process starts an offline look may still be the start-up (see where()). */

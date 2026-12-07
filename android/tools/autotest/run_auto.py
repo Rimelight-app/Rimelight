@@ -3,7 +3,7 @@
 Usage (from android/):
   ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py <check> [...]
 Checks: full, denied, library [albums artists] (totals, default 5009 2005), covers, recent, offline, signedout, coldstart, error <song id>,
-        queuetitle [album], homewatch [down_at up_at seconds] (needs the fault proxy),
+        queuetitle [album], radio [album artist] (1.6.5: Start radio rows; debug app, reads its settings), homewatch [down_at up_at seconds] (needs the fault proxy),
         raw <scenario> [key=value ...]  (prints the JSON lines only)
 Env: APP (Rimelight package, default com.tonihk00.clearplay.debug), PROXY (fault proxy on the
 host, default http://127.0.0.1:4534). Always targets ANDROID_SERIAL: never a phone by accident.
@@ -228,6 +228,30 @@ def homewatch(down_at="20", up_at="90", seconds="150"):
         print("  home", u["n"], u["t"], u["titles"][:3])
     check("Home refresh: online, then Can't reach, then online again (3 lists, once per change)",
           reach == [False, True, False], reach)
+    return L
+
+
+def similar_music_on():
+    """The app's own setting (its settings file, read through run-as: debug builds only)."""
+    raw = subprocess.run([ADB, "-s", SERIAL, "exec-out", "run-as", APP, "cat", "files/datastore/settings.preferences_pb"],
+                         capture_output=True, timeout=30).stdout
+    i = raw.find(b"similar_music")
+    # The entry's value follows the key: field 2 (Value), whose field 1 is the boolean.
+    return i >= 0 and raw[i + len(b"similar_music"):i + len(b"similar_music") + 4].endswith(b"\x08\x01")
+
+
+def radio(album="Neon Tides", artist="Mira Vale"):
+    """1.6.5 §4: "Start radio" on an album (under Shuffle) and an artist (first row); each plays a
+    "Radio: <name>" queue and turns similar music on. Needs the app signed in and the server reachable."""
+    L = scenario("radio", timeout=240, album=album, artist=artist)
+    ra, rr = step(L, "radio-album-rows"), step(L, "radio-artist-rows")
+    a, r = step(L, "radio-album"), step(L, "radio-artist")
+    rows = [x.get("id", "") for x in ra.get("rows", [])]
+    check("radio: album row under Shuffle", ra.get("radioAt") == 1 and rows[:1] and "shuffle" in rows[0] and rows[1].startswith("radio-album/"), rows)
+    check("radio: album plays a Radio queue", a.get("ok") and a.get("title") == f"Radio: {album}", (a.get("title"), a.get("queue", [])[:3]))
+    check("radio: artist row first", rr.get("radioAt") == 0 and [x.get("id", "") for x in rr.get("rows", [])][:1][0].startswith("radio-artist/"), rr.get("rows", [])[:2])
+    check("radio: artist plays a Radio queue", r.get("ok") and r.get("title") == f"Radio: {artist}", (r.get("title"), r.get("queue", [])[:3]))
+    check("radio: similar music is on", similar_music_on())
     return L
 
 

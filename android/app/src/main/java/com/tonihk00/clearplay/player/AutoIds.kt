@@ -36,6 +36,9 @@ sealed interface AutoId {
     data class Artist(val id: String) : AutoId
     data class Album(val id: String) : AutoId
     data class ShuffleAlbum(val id: String) : AutoId
+    /** Start radio from an album / an artist (1.6.5): songs like it, then Keep playing similar music. */
+    data class RadioAlbum(val id: String) : AutoId
+    data class RadioArtist(val id: String) : AutoId
     data class Playlist(val id: String) : AutoId
     data class DownloadedAlbum(val id: String) : AutoId
 
@@ -78,6 +81,8 @@ object AutoIds {
         is AutoId.Artist -> join("artist", id.id)
         is AutoId.Album -> join("album", id.id)
         is AutoId.ShuffleAlbum -> join("shuffle-album", id.id)
+        is AutoId.RadioAlbum -> join("radio-album", id.id)
+        is AutoId.RadioArtist -> join("radio-artist", id.id)
         is AutoId.Playlist -> join("playlist", id.id)
         is AutoId.DownloadedAlbum -> join("dl-album", id.id)
         is AutoId.Song -> join("song", id.parent, id.parentId, id.songId)
@@ -107,6 +112,8 @@ object AutoIds {
             "artist" -> one()?.let { AutoId.Artist(it) }
             "album" -> one()?.let { AutoId.Album(it) }
             "shuffle-album" -> one()?.let { AutoId.ShuffleAlbum(it) }
+            "radio-album" -> one()?.let { AutoId.RadioAlbum(it) }
+            "radio-artist" -> one()?.let { AutoId.RadioArtist(it) }
             "playlist" -> one()?.let { AutoId.Playlist(it) }
             "dl-album" -> one()?.let { AutoId.DownloadedAlbum(it) }
             "song" -> if (args.size == 3 && args[0] in AutoId.SONG_PARENTS && args[2].isNotEmpty()) AutoId.Song(args[0], args[1], args[2]) else null

@@ -33,7 +33,7 @@ data class AutoNode(
         Artist(true, false, Style.List),
         Playlist(true, false, Style.List),
         Song(false, true, null),
-        /** Playable row that isn't a song: Resume, Shuffle library, Shuffle (album). */
+        /** Playable row that isn't a song: Resume, Shuffle library, Shuffle (album), Start radio. */
         Action(false, true, null),
         /** A message row (Can't reach the server…). */
         Message(false, false, null),
@@ -42,7 +42,7 @@ data class AutoNode(
     enum class Style { List, Grid }
 
     /** Monochrome 24 dp icons (res/drawable) for rows without a cover. */
-    enum class Icon { Home, Library, Playlists, Downloads, Shuffle, Resume, Albums, Artists, Favourites, Recent, Alert, Search, Song }
+    enum class Icon { Home, Library, Playlists, Downloads, Shuffle, Resume, Albums, Artists, Favourites, Recent, Alert, Search, Song, Radio }
 
     val browsable get() = kind.browsable
     val playable get() = kind.playable
@@ -150,12 +150,29 @@ object AutoTree {
             )
         }
 
-    fun artistAlbums(artist: Artist): List<AutoNode> = artist.album.map { albumRow(it) }
+    const val START_RADIO = "Start radio"
 
-    /** An album's songs in order, under a Shuffle row. */
-    fun albumSongs(album: Album, downloaded: Boolean = false): List<AutoNode> = buildList {
+    /**
+     * Start radio is offered for a server's album or artist while the server answers: not offline,
+     * not in Downloads, not for phone music, not with music on this phone only (Radio.available).
+     */
+    fun radioOffered(mode: Mode, id: String): Boolean =
+        Radio.available(online = mode == Mode.Online, remote = PHONE_PREFIXES.none { id.startsWith(it) })
+
+    /** Phone music's song / album / artist ids (PhoneMusic). */
+    private val PHONE_PREFIXES = listOf(Song.LOCAL_PREFIX, "local-album:", "local-artist:")
+
+    /** An artist's albums; with [radio] a "Start radio" row first. */
+    fun artistAlbums(artist: Artist, radio: Boolean = false): List<AutoNode> = buildList {
+        if (radio) add(AutoNode(AutoId.RadioArtist(artist.id), START_RADIO, artist.name, AutoNode.Kind.Action, icon = AutoNode.Icon.Radio))
+        artist.album.forEach { add(albumRow(it)) }
+    }
+
+    /** An album's songs in order, under a Shuffle row (and with [radio], "Start radio" under it). */
+    fun albumSongs(album: Album, downloaded: Boolean = false, radio: Boolean = false): List<AutoNode> = buildList {
         if (album.song.isEmpty()) return@buildList
         add(AutoNode(AutoId.ShuffleAlbum(album.id), "Shuffle", album.name, AutoNode.Kind.Action, icon = AutoNode.Icon.Shuffle))
+        if (radio && !downloaded) add(AutoNode(AutoId.RadioAlbum(album.id), START_RADIO, album.name, AutoNode.Kind.Action, icon = AutoNode.Icon.Radio))
         val parent = if (downloaded) AutoId.PARENT_DOWNLOAD else AutoId.PARENT_ALBUM
         album.song.forEach { add(songRow(it, parent, album.id)) }
     }

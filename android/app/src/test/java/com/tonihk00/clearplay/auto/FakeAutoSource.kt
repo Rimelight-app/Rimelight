@@ -34,6 +34,12 @@ class FakeAutoSource(
     override fun client() = client
     override fun items(songs: List<Song>): List<MediaItem> = queueItems(songs, client, null)
     override fun serverFailed() { serverFailures++ }
+    /** Start radio's songs (1.6.5): FakeServer's getSimilarSongs / getSimilarSongs2, or this. */
+    var similarOverride: com.tonihk00.clearplay.player.SimilarSource? = null
+    override fun similar(): com.tonihk00.clearplay.player.SimilarSource? = similarOverride ?: client
+    /** Times a radio turned "Keep playing similar music" on. */
+    @Volatile var similarTurnedOn = 0
+    override suspend fun similarOn() { similarTurnedOn++ }
 
     fun goOffline() { override = AutoSource.Where.Offline("Demo server", offline) }
     fun signOut() { override = AutoSource.Where.SignedOut; client = null }

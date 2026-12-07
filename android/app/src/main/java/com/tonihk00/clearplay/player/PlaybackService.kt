@@ -160,6 +160,7 @@ class PlaybackService : MediaLibraryService() {
             setShuffle = { player.shuffleModeEnabled = it },
             resume = { Resumption.restore(this, player, forPlayback = true) },
             afterSet = { main.post(it) },
+            similarOn = { autoSource.similarOn() },
         )
         // Songs that can't be played: retry once, then skip with a message; pause when the server
         // can't be reached; stop after 3 in a row or on the last song (PlaybackErrors).

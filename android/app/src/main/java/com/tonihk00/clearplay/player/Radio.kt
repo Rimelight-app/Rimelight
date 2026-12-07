@@ -29,6 +29,26 @@ object Radio {
     fun available(online: Boolean, remote: Boolean, song: Song? = null) = online && remote && song?.isLocal != true
 
     /**
+     * Start radio, the same for the app (a song, album or artist menu) and Android Auto (an album's
+     * or artist's "Start radio" row), like the desktop: the radio's songs ([queue]); then Keep
+     * playing similar music is turned on ([similarOn], the app's setting) and [play] gets the songs
+     * with the queue's title ([title]). Nothing found (or the request failed): false, and nothing
+     * changed (the setting stays, the queue is untouched); the caller says [nothingFound].
+     */
+    suspend fun start(
+        source: SimilarSource,
+        seed: Seed,
+        similarOn: suspend () -> Unit,
+        play: suspend (songs: List<Song>, title: String) -> Unit,
+    ): Boolean {
+        val songs = queue(source, seed)
+        if (songs.isEmpty()) return false
+        similarOn()
+        play(songs, title(seed))
+        return true
+    }
+
+    /**
      * The radio's queue: for a song, the song first, then songs like it (getSimilarSongs); for an
      * album, songs like it (getSimilarSongs with the album's id); for an artist, getSimilarSongs2.
      * Each song once. Empty when nothing came back (or only the seed), or the request failed.

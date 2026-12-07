@@ -20,6 +20,10 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
  * - `resume`: the saved queue (Resumption);
  * - `recent-queue` (the home-screen widget with nothing saved): the songs of the recently played
  *   albums (widget/RecentQueue); offline or nothing played yet, shuffle library;
+ * - `radio-album/…`, `radio-artist/…` (1.6.5): Start radio (Radio.start, as the app does it):
+ *   songs like the album / artist, titled "Radio: <name>", with Keep playing similar music on;
+ *   nothing found, a failure or a timeout is NothingToPlay("No similar music found for …") and
+ *   the queue stays as it was;
  * - anything else: a song id, played alone.
  * Items are built as the app builds them ([AutoSource.items]); items that already carry a stream
  * URL (the app's own controller) pass through. Playing anything but shuffle library ends it.
@@ -37,6 +41,8 @@ class AutoPlay(
     /** Runs after the player took the new items (shuffle library's refill must see the new queue). */
     private val afterSet: (() -> Unit) -> Unit,
     private val random: (Int) -> Int = { n -> (0 until n).random() },
+    /** Turns Keep playing similar music on (the app's setting). */
+    private val similarOn: suspend () -> Unit = {},
 ) {
     /** A play request turned into a queue, and the modes that go with it. */
     data class Plan(
@@ -49,6 +55,8 @@ class AutoPlay(
         val prebuilt: MediaSession.MediaItemsWithStartPosition? = null,
         /** The list's name for the queue title (a playlist, Favourite songs; [QueueTitle]). */
         val queue: String? = null,
+        /** Start radio: Keep playing similar music was turned on for this queue (Radio.start). */
+        val similarMusic: Boolean = false,
     )
 
     /** Couldn't make anything playable of the request. */
@@ -67,9 +75,41 @@ class AutoPlay(
                 ?.let { Plan(it, 0, shuffle = false, endless = true) }
             AutoId.Resume -> resume()?.let { Plan(emptyList(), it.startIndex, prebuilt = it) }
             AutoId.RecentQueue -> recentQueue(where) ?: plan(AutoIds.encode(AutoId.Shuffle))
+            is AutoId.RadioAlbum -> radio(parsed, where)
+            is AutoId.RadioArtist -> radio(parsed, where)
             null -> songById(id, where)?.let { Plan(listOf(it), 0) }
             else -> null
         }
+    }
+
+    /**
+     * Start radio from the car: the seed's name from the list the row was in (cached) or one server
+     * call, then Radio.start (similar music on, the songs as a "Radio: <name>" queue). Anything
+     * short of songs throws NothingToPlay with the app's message, before anything changed.
+     */
+    private suspend fun radio(id: AutoId, where: AutoSource.Where): Plan {
+        val online = where as? AutoSource.Where.Online
+        val lib = online?.library
+        suspend fun name(list: AutoId, load: suspend () -> String): String? = browser.cachedSubtitle(list, id) ?: lib?.let {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS) { load() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+        val seed: Radio.Seed = when (id) {
+            is AutoId.RadioAlbum -> Radio.Seed.OfAlbum(id.id, name(AutoId.Album(id.id)) { lib!!.album(id.id).name } ?: "this album")
+            is AutoId.RadioArtist -> Radio.Seed.OfArtist(id.id, name(AutoId.Artist(id.id)) { lib!!.artist(id.id).name } ?: "this artist")
+            else -> throw NothingToPlay("Couldn't play this")
+        }
+        val src = source.similar().takeIf { online != null } ?: throw NothingToPlay(Radio.nothingFound(seed))
+        var plan: Plan? = null
+        kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS * 2) {
+            Radio.start(src, seed, similarOn) { songs, title -> plan = Plan(songs, 0, queue = title, similarMusic = true) }
+        }
+        return plan ?: throw NothingToPlay(Radio.nothingFound(seed))
     }
 
     /** The recently played albums' songs from the server, or null (offline, nothing played yet). */
@@ -209,6 +249,8 @@ class AutoPlay(
         val songs = when (val id = AutoIds.parse(item.mediaId)) {
             is AutoId.Song -> listOfNotNull(songById(id.songId))
             null -> listOfNotNull(songById(item.mediaId))
+            // A radio is played, never added to a queue.
+            is AutoId.RadioAlbum, is AutoId.RadioArtist -> emptyList()
             else -> plan(item.mediaId)?.takeIf { it.prebuilt == null && !it.endless }?.songs.orEmpty()
         }
         source.items(songs)

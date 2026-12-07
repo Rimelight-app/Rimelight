@@ -107,7 +107,7 @@ class AutoBrowser(
     }
 
     private fun browsable(id: AutoId): Boolean = when (id) {
-        AutoId.Message, AutoId.Resume, AutoId.Shuffle, AutoId.RecentQueue, is AutoId.ShuffleAlbum, is AutoId.Song -> false
+        AutoId.Message, AutoId.Resume, AutoId.Shuffle, AutoId.RecentQueue, is AutoId.ShuffleAlbum, is AutoId.RadioAlbum, is AutoId.RadioArtist, is AutoId.Song -> false
         else -> true
     }
 
@@ -168,6 +168,12 @@ class AutoBrowser(
         }
 
     private fun unreachableText(server: String) = "Can't reach ${server.ifEmpty { "the server" }}. Downloads still work."
+
+    /** The subtitle of row [row] in the cached list [list] (no loading), e.g. a Start radio row's album name. */
+    fun cachedSubtitle(list: AutoId, row: AutoId): String? {
+        val e = cache[AutoIds.encode(list)]?.takeIf { clock() - it.at < CACHE_MS } ?: return null
+        return e.loaded.nodes.firstOrNull { it.id == row }?.subtitle
+    }
 
     /** The list for [id], from the cache when it is younger than 5 minutes. Null: nothing to show for [where]. */
     suspend fun loaded(id: AutoId, where: AutoSource.Where, rootLimit: Int = AutoTree.MAX_TABS): Loaded? {
@@ -245,8 +251,8 @@ class AutoBrowser(
             AutoId.LibAlbums -> az(AutoId.LetterList.Albums, lib).let { (rows, folders) -> Loaded(folders?.let { AutoTree.letterRows(AutoId.LetterList.Albums, it) } ?: rows) }
             AutoId.LibArtists -> az(AutoId.LetterList.Artists, lib).let { (rows, folders) -> Loaded(folders?.let { AutoTree.letterRows(AutoId.LetterList.Artists, it) } ?: rows) }
             is AutoId.Letter -> letter(id, lib)
-            is AutoId.Artist -> Loaded(AutoTree.artistAlbums(call { lib.artist(id.id) }))
-            is AutoId.Album -> call { lib.album(id.id) }.let { Loaded(AutoTree.albumSongs(it), it.song) }
+            is AutoId.Artist -> Loaded(AutoTree.artistAlbums(call { lib.artist(id.id) }, radio = AutoTree.radioOffered(mode, id.id)))
+            is AutoId.Album -> call { lib.album(id.id) }.let { Loaded(AutoTree.albumSongs(it, radio = AutoTree.radioOffered(mode, id.id)), it.song) }
             is AutoId.DownloadedAlbum -> downloadedAlbum(id.id)?.let { Loaded(AutoTree.albumSongs(it, downloaded = true), it.song) } ?: Loaded(emptyList(), emptyList())
             is AutoId.Playlist -> call { lib.playlist(id.id) }.let { Loaded(AutoTree.playlistSongs(it), it.entry, it.name) }
             AutoId.Favourites -> call { lib.starred() }.songs.let { Loaded(AutoTree.favourites(it), it, QueueTitle.FAVOURITES) }
@@ -489,6 +495,7 @@ class AutoBrowser(
         AutoNode.Icon.Alert -> R.drawable.ic_circle_alert
         AutoNode.Icon.Search -> R.drawable.ic_search
         AutoNode.Icon.Song -> R.drawable.ic_music
+        AutoNode.Icon.Radio -> R.drawable.ic_radio
     }
 
     /** android.resource://<package>/drawable/<name> (names read at run time, so resource shrinking can't break them). */

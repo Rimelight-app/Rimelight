@@ -95,8 +95,10 @@ class AutoServiceTest {
         assertTrue("covers through the provider", albums.all { it.mediaMetadata.artworkUri!!.toString().startsWith("content://${app.packageName}.covers/300/") })
         val songs = children("album/al1").value!!
         assertEquals("shuffle-album/al1", songs.first().mediaId)
-        assertEquals("song/album/al1/al1-s3", songs[3].mediaId)
-        assertEquals("Glass Harbour", songs[3].mediaMetadata.title.toString())
+        // 1.6.5 §4: a server album online has "Start radio" under "Shuffle".
+        assertEquals("radio-album/al1", songs[1].mediaId)
+        assertEquals("song/album/al1/al1-s3", songs[4].mediaId)
+        assertEquals("Glass Harbour", songs[4].mediaMetadata.title.toString())
         assertEquals(listOf("Late drive", "Sunday"), titles("tab/playlists"))
     }
 
@@ -111,6 +113,28 @@ class AutoServiceTest {
         assertEquals("al1-s3", browser.currentMediaItem!!.mediaId)
         assertEquals(listOf("al1-s1", "al1-s2", "al1-s3"), (0 until 3).map { browser.getMediaItemAt(it).mediaId })
         assertTrue("covers through the provider", browser.currentMediaItem!!.mediaMetadata.artworkUri.toString().startsWith("content://"))
+    }
+
+    /** 1.6.5 §4: an album's "Start radio" row, played through the session like the car does it. */
+    @Test fun startRadioFromAnAlbumPlaysARadioQueueWithSimilarMusicOn() {
+        run {
+            val rows = children("album/al1").value!!
+            assertEquals("radio-album/al1", rows[1].mediaId)
+            assertEquals("Start radio", rows[1].mediaMetadata.title.toString())
+            assertTrue(rows[1].mediaMetadata.isPlayable == true && rows[1].mediaMetadata.isBrowsable == false)
+            assertTrue(rows[1].mediaMetadata.artworkUri.toString().startsWith("android.resource://"))
+            browser.setMediaItem(MediaItem.Builder().setMediaId("radio-album/al1").build())
+            browser.prepare()
+            val radio = FakeServer.songs.filter { it.albumId != "al1" }.map { it.id }
+            val end = System.currentTimeMillis() + 10_000
+            while ((browser.mediaItemCount != radio.size || browser.playlistMetadata.title == null) && System.currentTimeMillis() < end) {
+                shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS); Thread.sleep(2)
+            }
+            assertEquals(radio, (0 until browser.mediaItemCount).map { browser.getMediaItemAt(it).mediaId })
+            assertEquals("Radio: Neon Tides", browser.playlistMetadata.title.toString())
+            // Through AutoSource.similarOn: in the app, the same settings update as the app's own Start radio.
+            assertEquals("Keep playing similar music turned on", 1, source.similarTurnedOn)
+        }
     }
 
     @Test fun recentRootIsTheSavedSongFromDiskOnly() {

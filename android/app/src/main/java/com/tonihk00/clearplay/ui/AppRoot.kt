@@ -271,11 +271,13 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 val source = app.similarSource() ?: return
                 radioJob?.cancel()
                 radioJob = scope.launch {
-                    // Like the desktop: the radio turns on Keep playing similar music, then plays.
-                    val songs = com.tonihk00.clearplay.player.Radio.queue(source, seed)
-                    if (songs.isEmpty()) { toast.show(com.tonihk00.clearplay.player.Radio.nothingFound(seed)); return@launch }
-                    app.settings.update { it.copy(similarMusic = true) }
-                    player.play(songs, 0, queue = com.tonihk00.clearplay.player.Radio.title(seed))
+                    // Like the desktop: the radio turns on Keep playing similar music, then plays (Radio.start,
+                    // shared with Android Auto's Start radio rows).
+                    val started = com.tonihk00.clearplay.player.Radio.start(
+                        source, seed,
+                        similarOn = { app.settings.update { it.copy(similarMusic = true) } },
+                    ) { songs, title -> player.play(songs, 0, queue = title) }
+                    if (!started) toast.show(com.tonihk00.clearplay.player.Radio.nothingFound(seed))
                 }
             }
             override fun songMenu(song: Song) { menuSong = song }

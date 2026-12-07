@@ -80,6 +80,8 @@ class Script(private val ctx: Context, private val args: Bundle) {
             "homewatch" -> homeWatch()
             "queuetitle" -> queueTitle()
             "now" -> now()
+            "gapless" -> gapless()
+            "radio" -> radio()
             else -> log("unknown-scenario")
         }
         handler.post { browser?.disconnect() }
@@ -433,6 +435,67 @@ class Script(private val ctx: Context, private val args: Bundle) {
     }
 
     /** What plays and the whole queue as a car sees it (artist – title per entry). */
+    /**
+     * 1.6.5 §3: plays one album from song 1 to the end (`album`, `songs` = its song ids in order).
+     * With `lead` (ms, default 0 = play every song through) it seeks to that much before each
+     * song's end, so a boundary is reached quickly; the boundary itself is always played through.
+     */
+    private fun gapless() {
+        connect() ?: return
+        val album = args.getString("album") ?: return log("gapless-error", "error" to "no album")
+        val songs = args.getString("songs").orEmpty().split(',').filter { it.isNotBlank() }
+        val lead = args.getString("lead")?.toLongOrNull() ?: 0L
+        playId("gapless-play", "song/album/$album/${Uri.encode(songs.first())}", songs.first())
+        for ((i, id) in songs.withIndex()) {
+            val current = waitFor(15 * 60_000L) { nowPlaying().optString("mediaId") == id }
+            val c = controller
+            val dur = c?.metadata?.getLong(MediaMetadataCompat.METADATA_KEY_DURATION) ?: 0L
+            log("gapless-song", "i" to i, "id" to id, "current" to current, "duration" to dur, "now" to nowPlaying())
+            if (!current) return
+            if (lead > 0 && dur > lead + 2_000) {
+                Thread.sleep(1_000)
+                c?.transportControls?.seekTo(dur - lead)
+            }
+        }
+        // The last song ends: playback stops (or pauses) at the end of the queue.
+        val ended = waitFor(15 * 60_000L) {
+            val st = controller?.playbackState?.state
+            st == PlaybackStateCompat.STATE_PAUSED || st == PlaybackStateCompat.STATE_STOPPED || st == PlaybackStateCompat.STATE_NONE
+        }
+        log("gapless-end", "ended" to ended, "now" to nowPlaying(), "errors" to JSONArray(synchronized(states) { errors.toList() }))
+    }
+
+    /**
+     * 1.6.5 §4: walks to an album (`album`, a title) and an artist (`artist`, a name) the way Auto
+     * does, plays their "Start radio" rows and logs the queue each one gave.
+     */
+    private fun radio() {
+        connect() ?: return
+        fun find(list: String, title: String?): MediaBrowserCompat.MediaItem? {
+            val rows = children(list).items.orEmpty()
+            rows.firstOrNull { it.description.title?.toString() == title }?.let { return it }
+            // Letter folders (big libraries): look inside the one the title starts with.
+            val letter = title?.firstOrNull()?.uppercaseChar()?.toString()
+            val folder = rows.firstOrNull { isLetter(it) && it.description.title?.toString()?.startsWith(letter ?: "?") == true } ?: return null
+            return children(folder.mediaId!!).items.orEmpty().firstOrNull { it.description.title?.toString() == title }
+        }
+        for ((kind, list, name) in listOf(Triple("album", "lib/albums", args.getString("album")), Triple("artist", "lib/artists", args.getString("artist")))) {
+            val item = find(list, name)
+            if (item == null) { log("radio-$kind", "found" to false, "name" to name); continue }
+            val rows = children(item.mediaId!!).items.orEmpty()
+            val radioRow = rows.indexOfFirst { it.mediaId?.startsWith("radio-") == true }
+            log("radio-$kind-rows", "id" to item.mediaId, "rows" to JSONArray(rows.take(4).map { describe(it) }), "radioAt" to radioRow)
+            if (radioRow < 0) continue
+            synchronized(states) { states.clear(); errors.clear() }
+            controller?.transportControls?.playFromMediaId(rows[radioRow].mediaId, null)
+            val ok = waitFor(30_000) { controller?.queueTitle?.toString()?.startsWith("Radio: ") == true && (controller?.queue?.size ?: 0) > 0 }
+            log("radio-$kind", "found" to true, "ok" to ok, "title" to controller?.queueTitle?.toString(), "now" to nowPlaying(),
+                "queue" to JSONArray(controller?.queue.orEmpty().take(10).map { "${it.description.subtitle ?: ""} – ${it.description.title ?: ""}" }),
+                "errors" to JSONArray(synchronized(states) { errors.toList() }))
+            controller?.transportControls?.pause()
+        }
+    }
+
     private fun now() {
         connect() ?: return
         waitFor(3_000) { controller?.queue?.isNotEmpty() == true }
