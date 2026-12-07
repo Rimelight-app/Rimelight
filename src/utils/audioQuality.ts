@@ -1,16 +1,5 @@
 import { ISong } from '@/types/responses/song'
-
-const LOSSLESS = new Set([
-  'flac',
-  'alac',
-  'wav',
-  'aiff',
-  'aif',
-  'ape',
-  'wv',
-  'dsf',
-  'dff',
-])
+import { formatLabel, isLossless } from '@/utils/m4a'
 
 export interface AudioQuality {
   format: string
@@ -21,8 +10,7 @@ export interface AudioQuality {
 
 /** File quality as reported by the server: format, bit depth, sample rate, bitrate. */
 export function getAudioQuality(song: ISong): AudioQuality {
-  const suffix = (song.suffix ?? '').toLowerCase()
-  const lossless = LOSSLESS.has(suffix)
+  const lossless = isLossless(song)
   const details: string[] = []
 
   if (song.bitDepth) details.push(`${song.bitDepth}-bit`)
@@ -35,5 +23,5 @@ export function getAudioQuality(song: ISong): AudioQuality {
   const hiRes =
     lossless && ((song.bitDepth ?? 0) > 16 || (song.samplingRate ?? 0) > 48000)
 
-  return { format: suffix.toUpperCase() || '—', details, lossless, hiRes }
+  return { format: formatLabel(song) || '—', details, lossless, hiRes }
 }

@@ -1,4 +1,11 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react'
 import { getSongStreamUrl } from '@/api/httpClient'
 import { getProxyURL } from '@/api/podcastClient'
 import { MiniPlayerButton } from '@/app/components/mini-player/button'
@@ -22,6 +29,7 @@ import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { LoopState } from '@/types/playerContext'
 import { hasPiPSupport } from '@/utils/browser'
 import { logger } from '@/utils/logger'
+import { m4aVersion, subscribeM4a } from '@/utils/m4a'
 import { builtinSongUrl } from '@/utils/song-stream-url'
 import { AudioPlayer } from './audio'
 import { HtmlSongAudio } from './html-song-audio'
@@ -92,9 +100,13 @@ export function Player() {
 
   const songBitRate = song?.bitRate ?? 0
   const songSuffix = song?.suffix ?? ''
+  // An .m4a that failed as the original is asked for converted on the retry
+  // (utils/m4a.ts): a new URL for the same song.
+  const m4aRetry = useSyncExternalStore(subscribeM4a, m4aVersion)
 
   // Depends on primitives only: liking or rating the playing song replaces
   // its object in the queue, and a new URL here would restart the track.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: m4aRetry re-reads the m4a safety net
   const songStreamUrl = useMemo(() => {
     if (!songId) return ''
     if (mpv) return getSongStreamUrl(songId, '0', 'raw')
@@ -111,6 +123,7 @@ export function Player() {
     maxBitRate,
     streamFormat,
     mpv,
+    m4aRetry,
   ])
 
   const getAudioRef = useCallback(() => {

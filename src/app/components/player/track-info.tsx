@@ -20,6 +20,7 @@ import { ISong } from '@/types/responses/song'
 import { getAudioQuality } from '@/utils/audioQuality'
 import { getAverageColor } from '@/utils/getAverageColor'
 import { logger } from '@/utils/logger'
+import { builtinStream } from '@/utils/song-stream-rules'
 
 export function TrackInfo({ song }: { song: ISong | undefined }) {
   const { t } = useTranslation()
@@ -147,9 +148,10 @@ function TrackQuality({ song }: { song: ISong }) {
   const { showQuality, maxBitRate, streamFormat } = useRimelightSettings()
   const mpv = useIsMpvSession()
   if (!showQuality) return null
-  const limit = Number(maxBitRate)
   // The mpv engine always streams the original file.
-  const converted = !mpv && limit > 0 && (song.bitRate ?? 0) > limit
+  const converted = mpv
+    ? null
+    : builtinStream(song, { maxBitRate, streamFormat }).converted
 
   return (
     <div
@@ -179,7 +181,9 @@ function TrackQuality({ song }: { song: ISong }) {
         ))}
         {converted && (
           <span className="whitespace-nowrap text-white/70">
-            → {streamFormat.toUpperCase()} {limit} kbps
+            {converted.kbps
+              ? `→ ${converted.format.toUpperCase()} ${converted.kbps} kbps`
+              : `→ Converted to ${converted.format.toUpperCase()}`}
           </span>
         )}
       </span>

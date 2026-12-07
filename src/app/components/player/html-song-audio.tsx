@@ -152,7 +152,7 @@ export function HtmlSongAudio({
     handlePlaybackError(failed.id, () => {
       // load() pauses a playing element (and the store with it).
       const wasPlaying = usePlayerStore.getState().playerState.isPlaying
-      element.load()
+      element.reload()
       if (wasPlaying) {
         usePlayerStore.getState().actions.setPlayingState(true)
         element.play().catch(() => undefined)

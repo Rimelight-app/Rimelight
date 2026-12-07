@@ -3,6 +3,7 @@ import i18n from '@/i18n'
 import { usePlayerStore } from '@/store/player.store'
 import { LoopState } from '@/types/playerContext'
 import { logger } from '@/utils/logger'
+import { convertM4aOnRetry } from '@/utils/m4a'
 import { markUnreachable, serverAnswers } from './connection'
 import { isUsingLocalLibrary } from './local-library'
 import { isLocalSongId } from './queue-sync'
@@ -67,6 +68,11 @@ export async function handleSongError(songId: string, retry: () => void) {
         return
       case 'retry':
         retried.add(songId)
+        // An .m4a played as the original (AAC) that fails may be ALAC:
+        // the retry asks the server to convert it (built-in engine).
+        if (convertM4aOnRetry(current)) {
+          logger.info('[playback] m4a: converting on retry', { songId })
+        }
         retry()
         return
       default:
