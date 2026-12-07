@@ -146,12 +146,16 @@ object WidgetRules {
 }
 
 /**
- * Next to QueueWatcher in the player service: tells the widget about a song change or a play /
- * pause, and nothing else (no position ticks, no queue edits, no buffering). [changed] saves the
- * snapshot and redraws the widgets; it is called once per such event.
+ * Next to QueueWatcher in the player service: tells the widget about every change of the current
+ * song, whatever caused it (the app, the widget, the notification, Bluetooth, the car, a song
+ * ending, a refill, a queue edit, Continue, Resume), of the song after it (the Large size's "Up
+ * next") and of play / pause; nothing else (no position ticks, no buffering). [changed] writes the
+ * snapshot and redraws the widgets (WidgetRepo.post); it is called once per such event.
  */
 class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Player.Listener {
     private var songId: String? = player.currentMediaItem?.mediaId
+    private var index: Int = player.currentMediaItemIndex
+    private var nextId: String? = nextIdOf(player)
     private var playing: Boolean = player.currentMediaItem != null && player.playWhenReady
 
     /** How many updates this listener asked for (tests). */
@@ -160,13 +164,20 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
 
     override fun onEvents(p: Player, events: Player.Events) {
         val id = p.currentMediaItem?.mediaId
+        val at = p.currentMediaItemIndex
+        val next = nextIdOf(p)
         val play = id != null && p.playWhenReady
-        if (id == songId && play == playing) return
+        // The same song further on in the queue (it's there twice) is a change too.
+        if (id == songId && at == index && next == nextId && play == playing) return
         songId = id
+        index = at
+        nextId = next
         playing = play
         updates++
         changed(p)
     }
+
+    private fun nextIdOf(p: Player): String? = p.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let { p.getMediaItemAt(it).mediaId }
 }
 
 /**

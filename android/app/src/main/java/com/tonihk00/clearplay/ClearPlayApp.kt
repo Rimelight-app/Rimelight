@@ -249,7 +249,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                 session.map { (it as? Session.Active)?.client?.server?.let { c -> com.tonihk00.clearplay.player.QueueStore.keyOf(c) } ?: it.toString() }.distinctUntilChanged().drop(1).map { },
                 connection.online.drop(1).map { },
                 edits.edits.drop(1).map { },
-            ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp) }
+            ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp, network = true) }
         }
         handoff = com.tonihk00.clearplay.player.Handoff(
             appScope,

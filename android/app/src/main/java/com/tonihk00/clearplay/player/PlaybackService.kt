@@ -64,15 +64,12 @@ class PlaybackService : MediaLibraryService() {
     /** Screen on while playing: the widget's progress line gets the position once (no ticking). */
     private var screenOn: android.content.BroadcastReceiver? = null
 
-    /** The widget's snapshot (main thread), written and drawn off it. */
-    private fun widgetChanged(p: Player, playing: Boolean? = null) {
+    /** The widget's snapshot, read here (main thread), then written and drawn in order (WidgetRepo.post). */
+    private fun widgetChanged(p: Player) {
         val app = ClearPlayApp.instance
-        var snap = com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis())
-        if (playing != null) snap = snap.copy(playing = playing)
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            com.tonihk00.clearplay.widget.WidgetRepo.store(app).save(snap)
-            com.tonihk00.clearplay.widget.WidgetRepo.refresh(app)
-        }
+        com.tonihk00.clearplay.widget.WidgetRepo.post(
+            app, com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()),
+        )
     }
 
     override fun onCreate() {
@@ -230,6 +227,8 @@ class PlaybackService : MediaLibraryService() {
             .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .build()
         auto.session = session
+        // The widget, once, as the service starts (what is saved; nothing from the network).
+        com.tonihk00.clearplay.widget.WidgetRepo.request(app)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -273,8 +272,10 @@ class PlaybackService : MediaLibraryService() {
             watcher?.saveBlocking()
             // The widget: nothing plays once the service is gone.
             if (p.currentMediaItem != null) runCatching {
-                com.tonihk00.clearplay.widget.WidgetRepo.store(app).save(
+                com.tonihk00.clearplay.widget.WidgetRepo.post(
+                    app,
                     com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()).copy(playing = false),
+                    sync = true,
                 )
             }
             app.handoff.saveNow(QueueHandoff.SaveEvent.quit)

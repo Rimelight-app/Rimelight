@@ -29,7 +29,7 @@ class WidgetHostActivity : Activity() {
         super.onCreate(savedInstanceState)
         val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: "com.tonihk00.clearplay.debug"
         val light = intent.getStringExtra("bg") == "light"
-        host = AppWidgetHost(this, HOST_ID)
+        host = LoggingHost(this, HOST_ID)
         // A fresh start every time: the widgets of the last run are deleted.
         host.deleteHost()
         val mgr = AppWidgetManager.getInstance(this)
@@ -85,6 +85,26 @@ class WidgetHostActivity : Activity() {
     override fun onStop() {
         host.stopListening()
         super.onStop()
+    }
+
+    /**
+     * Logs every redraw the app sends (1.6.5 §1): "draw id=<id> t=<elapsedRealtime> texts=a|b|c", read
+     * after the new views are laid out. A redraw is the only way a widget's text can change.
+     */
+    private class LoggingHost(context: android.content.Context, id: Int) : AppWidgetHost(context, id) {
+        override fun onCreateView(context: android.content.Context, appWidgetId: Int, appWidget: android.appwidget.AppWidgetProviderInfo?): android.appwidget.AppWidgetHostView =
+            object : android.appwidget.AppWidgetHostView(context) {
+                override fun updateAppWidget(remoteViews: android.widget.RemoteViews?) {
+                    super.updateAppWidget(remoteViews)
+                    post { Log.i(TAG, "draw id=$appWidgetId t=${android.os.SystemClock.elapsedRealtime()} texts=${texts(this).joinToString("|")}") }
+                }
+            }
+
+        private fun texts(v: android.view.View): List<String> = when (v) {
+            is TextView -> listOfNotNull(v.text?.toString()?.takeIf { it.isNotBlank() })
+            is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+            else -> emptyList()
+        }
     }
 
     companion object {

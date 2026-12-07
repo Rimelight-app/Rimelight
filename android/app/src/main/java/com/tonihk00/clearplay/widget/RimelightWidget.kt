@@ -85,6 +85,8 @@ import com.tonihk00.clearplay.ui.components.coverRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import androidx.glance.appwidget.compose
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -93,36 +95,158 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** What the widget draws: the face ([WidgetView]), the cover (≤ 256 px) and the backdrop's colour. */
-data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint: Int? = null)
+/**
+ * What the widget draws: the face ([WidgetView]), the cover (≤ 256 px) and the backdrop's colour.
+ * [seq] is the request it was built for ([WidgetRepo]): a render older than the newest drawn is dropped.
+ */
+data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint: Int? = null, val seq: Long = 0)
 
 /**
- * The widget's data, built in the app's process from the service's snapshot (or the saved queue),
- * the signed-in account and the cover cache. [refresh] runs on a song change or a play/pause
- * (WidgetUpdater), after a widget button, and when someone signs in or out; nothing else.
+ * The widget's one update path (1.6.5). The player service writes what it plays ([post]: on every
+ * change of the current song, whatever caused it, and on play/pause; the file is written before
+ * the redraw is asked for); sign-in/out, online/offline, likes, the app coming to the front or
+ * going to the back and the service starting ask for a redraw of what is saved ([request]).
+ *
+ * Requests are numbered and handled one at a time, newest first (an older one still loading its
+ * cover is cancelled): the new title is drawn at once, with the new song's cover only if it is
+ * already on this phone (memory or disk), else the placeholder disc, never the old song's cover;
+ * the cover follows when it has loaded, unless a newer request came. Each redraw is pushed to every
+ * placed widget directly (GlanceAppWidget.compose → AppWidgetManager.updateAppWidget), in order,
+ * so it doesn't depend on a Glance session (run by WorkManager) being alive or able to start.
+ *
+ * 1.6.4's cause (§1): the service launched one coroutine per change, each writing widget.json and
+ * then calling refresh(), which held one lock while it loaded the cover over the network
+ * (WidgetRepo.refresh → build → loadCover); a skip right after a song started in the app (a new
+ * album: its widget-size cover not on the phone yet) waited behind that load, so the widget kept
+ * the old song until the cover came (slow or never on a slow connection), and nothing redrew it
+ * when the app was opened or closed. The writes themselves could also land out of order.
  */
 object WidgetRepo {
     private val _model = MutableStateFlow<WidgetModel?>(null)
     val model: StateFlow<WidgetModel?> = _model
     private val lock = Mutex()
+    private val counter = java.util.concurrent.atomic.AtomicLong(0)
+    private class Request(val app: ClearPlayApp, val seq: Long, val network: Boolean)
+    /** The worker's own scope: not tied to one Application object's scope. */
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val latest = MutableStateFlow<Request?>(null)
+    /** Writes widget.json in order, off the caller's thread; a request follows each write. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "rimelight-widget").apply { isDaemon = true } }
+    private var worker: kotlinx.coroutines.Job? = null
+    @Volatile private var drawn = 0L
+
+    /** Tests: how a cover is loaded (null: none) and how a model reaches the placed widgets. */
+    @androidx.annotation.VisibleForTesting
+    var coverLoader: suspend (ClearPlayApp, com.tonihk00.clearplay.data.api.Song, Boolean) -> Bitmap? = { app, song, network -> loadCover(app, song, network) }
+    @androidx.annotation.VisibleForTesting
+    var pusher: suspend (Context, WidgetModel) -> Unit = { ctx, _ -> pushAll(ctx) }
 
     fun store(context: Context) = WidgetStore(context.filesDir.resolve("widget.json"))
 
-    /** Redraw every placed widget (no work at all when none is placed). */
-    fun request(context: Context) {
+    /**
+     * The player service's state now ([snapshot], read on its main thread): written to disk, then
+     * drawn. [sync]: written before this returns (the service is being destroyed).
+     */
+    fun post(context: Context, snapshot: WidgetSnapshot, sync: Boolean = false) {
         val app = context.applicationContext as? ClearPlayApp ?: return
-        app.appScope.launch(Dispatchers.Default) { runCatching { refresh(app) } }
+        if (sync) {
+            // After every write already asked for, and done before this returns.
+            runCatching {
+                writer.submit {
+                    store(app).save(snapshot)
+                    enqueue(app, network = false)
+                }.get(2, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            return
+        }
+        writer.execute {
+            store(app).save(snapshot)
+            enqueue(app, network = true)
+        }
     }
 
-    suspend fun refresh(context: Context) {
-        val ids = runCatching { GlanceAppWidgetManager(context).getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
+    /**
+     * Redraw every placed widget from what is saved (no new state). [network]: the cover may come
+     * from the server (sign-in, back online, a like); otherwise only from this phone (the safety net:
+     * the app to the front or the back, the service starting).
+     */
+    fun request(context: Context, network: Boolean = false) {
+        val app = context.applicationContext as? ClearPlayApp ?: return
+        // After the writes already asked for, so it never draws a state older than theirs.
+        writer.execute { enqueue(app, network) }
+    }
+
+    private fun enqueue(app: ClearPlayApp, network: Boolean) {
+        latest.value = Request(app, counter.incrementAndGet(), network)
+        synchronized(this) {
+            if (worker == null) {
+                worker = scope.launch {
+                    latest.collectLatest { r ->
+                        if (r == null) return@collectLatest
+                        try {
+                            handle(r.app, r)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            android.util.Log.w("RimelightWidget", "widget update failed", e)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun handle(app: ClearPlayApp, r: Request) {
+        val text = lock.withLock { build(app, network = false) }.copy(seq = r.seq)
+        draw(app, text)
+        val v = text.view as? WidgetView.Song ?: return
+        if (text.cover != null || !r.network) return
+        // Cancelled here when a newer request comes (collectLatest).
+        val cover = coverLoader(app, v.song, true) ?: return
+        draw(app, text.copy(cover = cover, tint = backdropColour(cover)))
+    }
+
+    private val drawLock = Mutex()
+    private const val PUSH_TIMEOUT_MS = 10_000L
+
+    /** Draws [m] unless something newer was drawn already (one draw at a time, in order). */
+    private suspend fun draw(context: Context, m: WidgetModel) = drawLock.withLock {
+        if (m.seq < drawn) return@withLock
+        drawn = m.seq
+        _model.value = m
+        pusher(context, m)
+    }
+
+    /** Every placed widget, now, from [model] (no work at all when none is placed). */
+    private suspend fun pushAll(context: Context) {
+        val glance = GlanceAppWidgetManager(context)
+        val ids = runCatching { glance.getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
         if (ids.isEmpty()) return
-        lock.withLock { _model.value = build(context) }
-        RimelightWidget().updateAll(context)
+        val mgr = android.appwidget.AppWidgetManager.getInstance(context)
+        val widget = RimelightWidget()
+        for (id in ids) {
+            runCatching {
+                val appWidgetId = glance.getAppWidgetId(id)
+                // Bounded: one redraw that never finishes must not hold up the next song's.
+                val views = withTimeoutOrNull(PUSH_TIMEOUT_MS) { widget.compose(context, id, options = mgr.getAppWidgetOptions(appWidgetId)) }
+                    ?: error("redraw took over $PUSH_TIMEOUT_MS ms")
+                mgr.updateAppWidget(appWidgetId, views)
+            }.onFailure { android.util.Log.w("RimelightWidget", "redraw failed", it) }
+        }
     }
 
-    /** Builds the model now (also used when Glance asks first, e.g. after a restart). */
-    suspend fun build(context: Context): WidgetModel {
+    /** Redraws now from what is saved, and waits for it (tests, the heart button). */
+    suspend fun refresh(context: Context) {
+        val app = context.applicationContext as ClearPlayApp
+        val m = lock.withLock { build(app, network = false) }.copy(seq = counter.incrementAndGet())
+        draw(app, m)
+    }
+
+    /**
+     * Builds the model now from widget.json (or the saved queue), the signed-in account and the
+     * cover: with [network] false only a cover already on this phone (Coil's memory and disk).
+     */
+    suspend fun build(context: Context, network: Boolean = true): WidgetModel {
         val app = context.applicationContext as ClearPlayApp
         val session = withTimeoutOrNull(5_000) { app.session.first { it !is Session.Loading } } ?: app.session.value
         val (account, key) = when (session) {
@@ -138,17 +262,19 @@ object WidgetRepo {
             edited = { app.edits.apply(it) },
         )
         if (view !is WidgetView.Song) return WidgetModel(view)
-        val cover = loadCover(app, view.song)
+        val cover = coverLoader(app, view.song, network)
         return WidgetModel(view, cover, cover?.let(::backdropColour))
     }
 
-    fun ensure(context: Context): suspend () -> Unit = { if (_model.value == null) lock.withLock { if (_model.value == null) _model.value = build(context) } }
+    fun ensure(context: Context): suspend () -> Unit = { if (_model.value == null) lock.withLock { if (_model.value == null) _model.value = build(context, network = false) } }
 
-    /** Through the app's cover cache (Coil: memory, disk, then the server), at most 256 px. */
-    private suspend fun loadCover(app: ClearPlayApp, song: com.tonihk00.clearplay.data.api.Song): Bitmap? = runCatching {
+    /** Through the app's cover cache (Coil: memory, disk, then with [network] the server), at most 256 px. */
+    private suspend fun loadCover(app: ClearPlayApp, song: com.tonihk00.clearplay.data.api.Song, network: Boolean): Bitmap? = runCatching {
         val art = (if (app.client != null) song else app.withOfflineCover(song)).coverArt ?: return null
         val req = coverRequest(app, app.client, art, 300)
-            ?.newBuilder()?.allowHardware(false)?.build() ?: return null
+            ?.newBuilder()?.allowHardware(false)
+            ?.apply { if (!network) networkCachePolicy(coil3.request.CachePolicy.DISABLED) }
+            ?.build() ?: return null
         val bmp = (SingletonImageLoader.get(app).execute(req) as? SuccessResult)?.image?.toBitmap() ?: return null
         val side = maxOf(bmp.width, bmp.height)
         if (side <= 256) bmp.copy(Bitmap.Config.ARGB_8888, false)
@@ -168,6 +294,19 @@ object WidgetRepo {
     /** Tests: a model as if [refresh] had built it. */
     @androidx.annotation.VisibleForTesting
     fun setForTests(m: WidgetModel?) { _model.value = m }
+
+    /** Tests: forget what was drawn (each test starts from nothing). */
+    @androidx.annotation.VisibleForTesting
+    fun resetForTests() {
+        // Writes and requests an earlier test's app still had queued, then its worker.
+        runCatching { writer.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+        synchronized(this) { worker?.cancel(); worker = null }
+        drawn = 0L
+        _model.value = null
+        latest.value = null
+        coverLoader = { app, song, network -> loadCover(app, song, network) }
+        pusher = { ctx, _ -> pushAll(ctx) }
+    }
 }
 
 /** One widget in three sizes (Small 2×2, Wide 4×1, Large 4×2): resizing switches between them. */
@@ -305,7 +444,7 @@ class WidgetActionCallback : ActionCallback {
                     kotlinx.coroutines.delay(100)
                 }
             }
-            if (cmd == WidgetActions.HEART) WidgetRepo.refresh(app)
+            if (cmd == WidgetActions.HEART) WidgetRepo.request(app)
         } finally {
             withContext(Dispatchers.Main) { c.release() }
         }
