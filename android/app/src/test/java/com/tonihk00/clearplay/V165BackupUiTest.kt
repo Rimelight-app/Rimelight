@@ -54,12 +54,17 @@ class V165BackupUiTest {
         })
     }.let { blurOnce(it).asImageBitmap() }
 
+    /** The composition's view: the sheet is drawn in this window (GlassSheet), so it's captured from it. */
+    private var hostView: android.view.View? = null
+
     private fun show(content: @Composable () -> Unit) {
         val blur = backdrop()
         rule.setContent {
             ClearPlayTheme(reduceMotion = true) {
                 CompositionLocalProvider(LocalActions provides NoActions) {
                     Box(Modifier.fillMaxSize()) {
+                        val v = androidx.compose.ui.platform.LocalView.current
+                        androidx.compose.runtime.SideEffect { hostView = v }
                         BackdropLayer(blur)
                         content()
                     }
@@ -126,7 +131,10 @@ class V165BackupUiTest {
         rule.onNodeWithText("3 settings will change.").assertExists()
         rule.onNodeWithText("2 settings in the file couldn't be used.").assertExists()
         r.changes.forEach { rule.onNodeWithText("${it.label}: ${it.from} → ${it.to}").assertExists() }
-        rule.onRoot().captureRoboImage("build/screens/15c-restore-preview.png")
+        // Not onRoot(): Roborazzi takes the sheet's dialog semantics (for TalkBack) for a Dialog window
+        // and looks for one; the sheet is in the app's own window, so that window is captured.
+        rule.waitForIdle()
+        hostView!!.rootView.captureRoboImage("build/screens/15c-restore-preview.png")
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
         assertEquals(1, dismissed)

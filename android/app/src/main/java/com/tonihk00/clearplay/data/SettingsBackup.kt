@@ -185,7 +185,7 @@ object SettingsBackup {
         if (bytes.size > MAX_BYTES) return notRimelight()
         val text = runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull()
             ?: return notRimelight()
-        val root = runCatching { Json.parseToJsonElement(text.removePrefix("﻿")) }.getOrNull() as? JsonObject
+        val root = runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) }.getOrNull() as? JsonObject
             ?: return notRimelight()
         if (str(root["format"]) != FORMAT) return notRimelight()
         val version = (root["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: return notRimelight()
