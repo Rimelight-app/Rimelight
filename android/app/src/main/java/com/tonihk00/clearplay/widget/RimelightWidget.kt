@@ -276,11 +276,40 @@ object WidgetRepo {
             ?.newBuilder()?.allowHardware(false)
             ?.apply { if (!network) networkCachePolicy(coil3.request.CachePolicy.DISABLED) }
             ?.build() ?: return null
-        val bmp = (SingletonImageLoader.get(app).execute(req) as? SuccessResult)?.image?.toBitmap() ?: return null
+        val loader = SingletonImageLoader.get(app)
+        val bmp = when {
+            // A server cover, only if it's on this phone: read Coil's caches directly. Coil's own
+            // network-disabled request still makes an "only if cached" OkHttp call, which waits behind
+            // OkHttp's limit of 5 calls per server, so covers loading slowly elsewhere in the app held up
+            // the widget's new title by seconds (1.6.5 §1, seen with slow covers on the emulator).
+            !network && (req.data as? String)?.startsWith("http") == true -> cachedCover(loader, req)
+            else -> (loader.execute(req) as? SuccessResult)?.image?.toBitmap()
+        } ?: return null
         val side = maxOf(bmp.width, bmp.height)
         if (side <= 256) bmp.copy(Bitmap.Config.ARGB_8888, false)
         else Bitmap.createScaledBitmap(bmp, bmp.width * 256 / side, bmp.height * 256 / side, true)
     }.getOrNull()
+
+    /** [req]'s cover from Coil's memory cache, else its disk cache (decoded here, ≤ 512 px), or null. No network call. */
+    private suspend fun cachedCover(loader: coil3.ImageLoader, req: coil3.request.ImageRequest): Bitmap? {
+        req.memoryCacheKey?.let { k ->
+            loader.memoryCache?.get(coil3.memory.MemoryCache.Key(k))?.image?.toBitmap()?.let { b ->
+                return if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+            }
+        }
+        val key = req.diskCacheKey ?: return null
+        val cache = loader.diskCache ?: return null
+        return withContext(Dispatchers.IO) {
+            cache.openSnapshot(key)?.use { snap ->
+                val path = snap.data.toFile().path
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 512) sample *= 2
+                android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        }
+    }
 
     /** The colour the app's backdrop shows for this cover: the average of the cover blurred once (Backdrop.kt). */
     fun backdropColour(cover: Bitmap): Int {

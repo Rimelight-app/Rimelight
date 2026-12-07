@@ -16,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
+import com.tonihk00.clearplay.ui.components.coverRequest
 import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -69,7 +70,20 @@ internal object WidgetWorld {
 
     /** Covers by art id: a gate per cover (null: arrives at once) and which are "on the phone" already. */
     val gates = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
-    val onPhone: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    val onPhone: MutableSet<String> = PhoneCovers()
+
+    /**
+     * Covers on the phone are in the image loader's memory cache, as after Coil loaded them (the widget
+     * reads Coil's caches directly for a cover it may not fetch: WidgetRepo.cachedCover).
+     */
+    private class PhoneCovers(private val set: MutableSet<String> = ConcurrentHashMap.newKeySet()) : MutableSet<String> by set {
+        override fun add(element: String): Boolean {
+            val req = coverRequest(app, app.client, element, 300) ?: error("no cover request for $element")
+            val bmp = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(colours[element] ?: 0xFF777777.toInt()) }
+            SingletonImageLoader.get(app).memoryCache!![coil3.memory.MemoryCache.Key(req.memoryCacheKey!!)] = coil3.memory.MemoryCache.Value(bmp.asImage())
+            return set.add(element)
+        }
+    }
     val asked = CopyOnWriteArrayList<String>()
     val colours = mapOf("al1" to 0xFF2050C0.toInt(), "al2" to 0xFFC03020.toInt(), "al3" to 0xFF20A040.toInt(), "al4" to 0xFF909020.toInt())
 
@@ -233,6 +247,47 @@ class V165WidgetTest {
         assertEquals(b.title, w.shownTitle())
         assertEquals(w.colours["al2"], coverColour(w.shown()!!))
         assertTrue(draws.none { titleOf(it) == b.title && coverColour(it) == w.colours["al1"] })
+    }
+
+    /**
+     * A slow server for covers elsewhere in the app (seen on the emulator: the album page's covers
+     * delayed 20 s): every image request through the loader hangs, as an OkHttp call does behind
+     * OkHttp's limit of 5 calls per server. The widget looks for a cover on the phone WITHOUT a
+     * request (Coil's caches directly), so the new title is drawn at once. With Coil's own
+     * network-disabled request (1.6.5's first build) the title waited for that queue.
+     */
+    @Test fun aBusyServerNeverHoldsUpTheTitle() {
+        hangingLoader()
+        w.serviceWrites(w.snapshot(b))
+        val ok = w.waitUntil(2_000) { w.shownTitle() == b.title }
+        assertTrue("the widget shows ${w.shownTitle()} 2 s after the change, not ${b.title}; " + w.diagnose(), ok)
+        assertEquals(null, w.shown()!!.cover)
+    }
+
+    /** Same, with the cover in Coil's disk cache (not in memory): it comes with the title, read from the file. */
+    @Test fun aCoverInTheDiskCacheComesWithTheTitleWithoutARequest() {
+        val loader = hangingLoader()
+        val key = coverRequest(w.app, w.app.client, b.coverArt!!, 300)!!.diskCacheKey!!
+        val png = java.io.ByteArrayOutputStream().also { out ->
+            android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(w.colours["al2"]!!) }
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        }.toByteArray()
+        loader.diskCache!!.openEditor(key)!!.apply { loader.diskCache!!.fileSystem.write(data) { write(png) }; commit() }
+        w.serviceWrites(w.snapshot(b))
+        val ok = w.waitUntil(2_000) { w.shownTitle() == b.title }
+        assertTrue("the widget shows ${w.shownTitle()} 2 s after the change, not ${b.title}; " + w.diagnose(), ok)
+        assertEquals(w.colours["al2"], coverColour(w.shown()!!))
+    }
+
+    /** An image loader whose every request hangs (a server that doesn't answer), with a disk cache. */
+    private fun hangingLoader(): coil3.ImageLoader {
+        val loader = coil3.ImageLoader.Builder(w.app)
+            .components { add(coil3.intercept.Interceptor { _ -> kotlinx.coroutines.awaitCancellation() }) }
+            .diskCache { coil3.disk.DiskCache.Builder().directory(with(okio.Path.Companion) { w.app.cacheDir.resolve("v165-covers-${System.nanoTime()}").toOkioPath() }).build() }
+            .build()
+        @OptIn(coil3.annotation.DelicateCoilApi::class)
+        SingletonImageLoader.setUnsafe(loader)
+        return loader
     }
 
     /** A cover already on the phone comes with the title in one draw. */
