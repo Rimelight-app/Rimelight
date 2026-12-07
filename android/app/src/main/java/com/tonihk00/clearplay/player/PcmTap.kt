@@ -28,7 +28,8 @@ class PcmTapProvider private constructor(inner: AudioOutputProvider, private val
 
     private class Tap(out: AudioOutput, file: File) : ForwardingAudioOutput(out) {
         private val stream = FileOutputStream(file)
-        private var left = 64L shl 20
+        // 512 MiB: a whole 4-minute album at 96 kHz in float (the gapless harness, tools/gapless).
+        private var left = 512L shl 20
 
         override fun write(buffer: java.nio.ByteBuffer, encodedAccessUnitCount: Int, presentationTimeUs: Long): Boolean {
             val start = buffer.position()
