@@ -258,6 +258,27 @@ t('user name over 200 characters: skipped, no pre-fill without an address', () =
   assert.equal(r2.restore.prefill, null)
 })
 
+// ---- the Settings pages' address check (also used by restore) ----
+const http = await import(pathToFileURL(path.join(root, 'src/utils/http-url.ts')).href)
+t('address fields: http and https only (LRCLIB, live cover service, podcast service)', () => {
+  for (const ok of ['https://lrclib.net', 'http://192.168.1.20:8080/x', 'https://[::1]:3000', 'HTTPS://Example.org/a?b=c'])
+    assert.equal(http.isHttpUrl(ok), true, ok)
+  for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'ftp://x.org', 'data:text/html,x', 'not a url', '', 'http//x', 'mailto:a@b.c', 42, null])
+    assert.equal(http.isHttpUrl(bad), false, String(bad))
+  const s = http.httpUrlSchema
+  assert.equal(s.safeParse('javascript:alert(1)').error.issues[0].message, 'login.form.validations.protocol')
+  assert.equal(s.safeParse('not a url').error.issues[0].message, 'login.form.validations.url')
+  assert.equal(s.safeParse('https://lrclib.net').success, true)
+  assert.equal(b.isSettingsUrl, http.isHttpUrl, 'restore uses the pages\' own check')
+})
+t('the three pages use the check and save only an address it accepts', () => {
+  for (const f of ['privacy/services/lrclib.tsx', 'privacy/services/animated-covers.tsx', 'content/podcast.tsx']) {
+    const src = fs.readFileSync(path.join(root, 'src/app/components/settings/pages', f), 'utf8')
+    assert.ok(src.includes('httpUrlSchema'), `${f}: schema`)
+    assert.ok(/!== undefined && isHttpUrl\(/.test(src), `${f}: saves only accepted addresses`)
+  }
+})
+
 // ---- the module's lists match the app ----
 t('LANGUAGES = the langCodes of src/i18n/languages.ts', () => {
   const src = fs.readFileSync(path.join(root, 'src/i18n/languages.ts'), 'utf8')

@@ -19,7 +19,7 @@
  * followed or run). All mapping between the file and the app lives here;
  * settings-backup-stores.ts only reads and writes the stores.
  */
-import { z } from 'zod'
+import { isHttpUrl } from '../utils/http-url.ts'
 
 export const FORMAT = 'rimelight-settings'
 export const VERSION = 1
@@ -455,18 +455,8 @@ function isUriHost(h: string): boolean {
 
 // ---------------------------------------------------------------- reading
 
-const settingsUrl = z.string().url()
-
-/** The Settings page's check (zod's url()), and http(s) only. */
-export function isSettingsUrl(v: unknown): v is string {
-  if (!settingsUrl.safeParse(v).success) return false
-  try {
-    const p = new URL(v as string).protocol
-    return p === 'http:' || p === 'https:'
-  } catch {
-    return false
-  }
-}
+/** The Settings pages' own address check (http: and https: only). */
+export const isSettingsUrl = isHttpUrl
 
 const isWhole = (v: number) =>
   Number.isFinite(v) && Math.floor(v) === v && Math.abs(v) < 1e9

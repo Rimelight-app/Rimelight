@@ -13,14 +13,12 @@ import {
 import { Input } from '@/app/components/ui/input'
 import { Switch } from '@/app/components/ui/switch'
 import { useLrcLibSettings } from '@/store/player.store'
+import { httpUrlSchema, isHttpUrl } from '@/utils/http-url'
 
 const { DISABLE_LRCLIB } = window
 
 const formSchema = z.object({
-  customUrl: z
-    .string()
-    .url({ message: 'login.form.validations.url' })
-    .optional(),
+  customUrl: httpUrlSchema.optional(),
 })
 
 type FormSchemaType = z.infer<typeof formSchema>
@@ -49,7 +47,8 @@ export function LrcLib() {
   })
 
   const debounce = useDebouncedCallback((data: Partial<FormSchemaType>) => {
-    if (data.customUrl !== undefined) {
+    // Only an address the check accepts is kept (http: or https:).
+    if (data.customUrl !== undefined && isHttpUrl(data.customUrl)) {
       setCustomUrl(data.customUrl)
     }
   }, 500)
@@ -97,6 +96,14 @@ export function LrcLib() {
             info={t('settings.privacy.services.lrclib.customUrl.example')}
           >
             {t('settings.privacy.services.lrclib.customUrl.label')}
+            {errors.customUrl?.message && (
+              <span
+                className="block text-destructive text-xs mt-1"
+                data-testid="lrclib-url-error"
+              >
+                {t(errors.customUrl.message)}
+              </span>
+            )}
           </ContentItemTitle>
           <ContentItemForm>
             <Input
