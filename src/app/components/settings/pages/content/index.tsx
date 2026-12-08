@@ -1,3 +1,4 @@
+import { BackupContent } from './backup'
 import { CachesContent } from './caches'
 import { FeatureContent } from './features'
 import { HomeContent } from './home'
@@ -12,6 +13,7 @@ export function Content() {
       <FeatureContent />
       <PodcastContent />
       <CachesContent />
+      <BackupContent />
     </div>
   )
 }

@@ -87,14 +87,12 @@ export const BACKUP_LABELS: Record<
   },
   'desktop.equalizer.enabled': { label: 'rimelight.sound.eq', value: 'onOff' },
   'desktop.equalizer.preset': {
-    label: 'rimelight.sound.eq',
-    group: 'rimelight.sound.group',
+    label: 'settings.backup.labels.eqPreset',
     value: { prefix: 'rimelight.sound.presets' },
   },
   'desktop.equalizer.preamp': { label: 'rimelight.sound.preamp', value: 'db' },
   'desktop.equalizer.gains': {
-    label: 'rimelight.sound.eq',
-    group: 'rimelight.sound.group',
+    label: 'settings.backup.labels.eqBands',
     value: 'gains',
   },
   'desktop.sound.mono': { label: 'rimelight.sound.mono.label', value: 'onOff' },
