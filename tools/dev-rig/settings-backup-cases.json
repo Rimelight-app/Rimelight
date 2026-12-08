@@ -3444,6 +3444,92 @@
         "skipped": [],
         "prefill": null
       }
+    },
+    {
+      "name": "import: version 1.0 is version 1",
+      "appliesTo": [
+        "desktop"
+      ],
+      "device": {
+        "signedIn": true
+      },
+      "inputText": "{\"format\":\"rimelight-settings\",\"version\":1.0,\"exportedAt\":\"2026-12-07T10:00:00Z\",\"from\":{\"app\":\"Rimelight-Android\",\"version\":\"1.6.5\",\"platform\":\"android\"},\"shared\":{\"streaming\":{\"format\":\"mp3\"}}}",
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "mp3",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "changed": [
+          "shared.streaming.format"
+        ],
+        "skipped": [],
+        "prefill": null
+      }
     }
   ]
 }
