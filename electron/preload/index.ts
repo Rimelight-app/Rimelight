@@ -109,6 +109,10 @@ const api: IRimelightAPI = {
       ipcRenderer.removeListener(IpcChannels.OpenAbout, listener)
     }
   },
+  settingsBackup: {
+    save: (text) => ipcRenderer.invoke(IpcChannels.SettingsBackupSave, text),
+    open: () => ipcRenderer.invoke(IpcChannels.SettingsBackupOpen),
+  },
   localLibrary: {
     state: () => ipcRenderer.invoke(IpcChannels.LocalLibraryState),
     addFolder: () => ipcRenderer.invoke(IpcChannels.LocalLibraryAddFolder),
