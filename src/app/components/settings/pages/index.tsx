@@ -1,5 +1,6 @@
 import { SettingsOptions } from '@/app/components/settings/options'
 import { useAppSettings } from '@/store/app.store'
+import { About } from './about'
 import { Accounts } from './accounts'
 import { Appearance } from './appearance'
 import { Audio } from './audio'
@@ -18,10 +19,12 @@ const pages: Record<SettingsOptions, JSX.Element> = {
   accounts: <Accounts />,
   desktop: <Desktop />,
   privacy: <Privacy />,
+  about: <About />,
 }
 
 export function Pages() {
   const { currentPage } = useAppSettings()
 
-  return pages[currentPage]
+  // An id this version doesn't know (e.g. from a newer build): the first page.
+  return pages[currentPage] ?? pages.appearance
 }

@@ -559,6 +559,13 @@ export const useAppDesktopActions = () =>
 export const useAppActions = () => useAppStore((state) => state.actions)
 export const useAppUpdate = () => useAppStore((state) => state.update)
 export const useAppSettings = () => useAppStore((state) => state.settings)
+
+/** The user menu's and the app menu's About: Settings, at the About page. */
+export function openSettingsAbout() {
+  const { settings } = useAppStore.getState()
+  settings.setCurrentPage('about')
+  settings.setOpenDialog(true)
+}
 export const useAppArtistsViewType = () =>
   useAppStore((state) => {
     const { artistsPageViewType, setArtistsPageViewType } = state.pages

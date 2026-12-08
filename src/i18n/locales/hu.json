@@ -606,11 +606,8 @@
     }
   },
   "about": {
-    "client": "Kliens",
     "server": "Szerver",
     "version": "Verzió",
-    "type": "Típus",
-    "apiVersion": "API verzió",
     "toasts": {
       "copy": "Link kimásolva a vágólapra!"
     }
@@ -628,7 +625,8 @@
       "content": "Tartalom",
       "accounts": "Fiókok",
       "desktop": "Asztali applikáció",
-      "privacy": "Adatvédelem és biztonság"
+      "privacy": "Adatvédelem és biztonság",
+      "about": "Névjegy"
     },
     "appearance": {
       "general": {

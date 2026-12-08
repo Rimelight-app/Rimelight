@@ -586,11 +586,8 @@
     }
   },
   "about": {
-    "client": "İstemci",
     "server": "Sunucu",
     "version": "Sürüm",
-    "type": "Tip",
-    "apiVersion": "API Sürümü",
     "toasts": {
       "copy": "Bağlantı panoya kopyalandı!"
     }
@@ -608,7 +605,8 @@
       "content": "İçerik",
       "accounts": "Hesaplar",
       "desktop": "Masaüstü Uygulaması",
-      "privacy": "Gizlilik ve Güvenlik"
+      "privacy": "Gizlilik ve Güvenlik",
+      "about": "Hakkında"
     },
     "appearance": {
       "general": {

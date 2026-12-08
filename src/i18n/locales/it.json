@@ -615,12 +615,9 @@
   },
   "about": {
     "version": "Versione",
-    "type": "Tipo",
-    "apiVersion": "Versione API",
     "toasts": {
       "copy": "Link copiato dalla clipboard!"
     },
-    "client": "Client",
     "server": "Server"
   },
   "mobile": {
@@ -636,7 +633,8 @@
       "content": "Contenuto",
       "accounts": "Account",
       "desktop": "Applicazione desktop",
-      "privacy": "Sicurezza e Privacy"
+      "privacy": "Sicurezza e Privacy",
+      "about": "Più informazioni"
     },
     "appearance": {
       "general": {

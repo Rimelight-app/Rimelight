@@ -584,11 +584,8 @@
     }
   },
   "about": {
-    "client": "Asiakas",
     "server": "Palvelin",
     "version": "Versio",
-    "type": "Tyyppi",
-    "apiVersion": "API-versio",
     "toasts": {
       "copy": "Linkki kopioitu leikepöydälle!"
     }
@@ -606,7 +603,8 @@
       "content": "Sisältö",
       "accounts": "Tilit",
       "desktop": "Työpöytäsovellus",
-      "privacy": "Yksityisyys ja turvallisuus"
+      "privacy": "Yksityisyys ja turvallisuus",
+      "about": "Tietoja"
     },
     "appearance": {
       "general": {

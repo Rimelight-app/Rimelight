@@ -99,12 +99,9 @@
   "about": {
     "version": "버전",
     "server": "서버",
-    "type": "유형",
-    "apiVersion": "API 버전",
     "toasts": {
       "copy": "링크가 클립보드에 복사되었습니다!"
-    },
-    "client": "클라이언트"
+    }
   },
   "table": {
     "pagination": {
@@ -347,7 +344,8 @@
       "content": "내용",
       "appearance": "외관",
       "accounts": "계정",
-      "desktop": "데스크톱 앱"
+      "desktop": "데스크톱 앱",
+      "about": "앱 정보"
     },
     "privacy": {
       "services": {

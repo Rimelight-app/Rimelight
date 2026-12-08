@@ -601,13 +601,10 @@
     }
   },
   "about": {
-    "apiVersion": "Wersja API",
     "toasts": {
       "copy": "Link skopiowany do schowka!"
     },
-    "client": "Klient",
     "version": "Wersja",
-    "type": "Typ",
     "server": "Serwer"
   },
   "mobile": {
@@ -622,7 +619,8 @@
       "privacy": "Prywatność & Bezpieczeństwo",
       "language": "Język",
       "accounts": "Konta",
-      "desktop": "Aplikacja na komputer"
+      "desktop": "Aplikacja na komputer",
+      "about": "O programie"
     },
     "audio": {
       "replayGain": {

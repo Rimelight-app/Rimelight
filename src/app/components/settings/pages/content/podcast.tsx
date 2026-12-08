@@ -20,10 +20,11 @@ import { Input } from '@/app/components/ui/input'
 import { Switch } from '@/app/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useAppPodcasts } from '@/store/app.store'
+import { httpUrlSchema, isHttpUrl } from '@/utils/http-url'
 
 const podcastSchema = z
   .object({
-    serviceUrl: z.string().url({ message: 'login.form.validations.url' }),
+    serviceUrl: httpUrlSchema,
     customUser: z.string().optional(),
     customUrl: z
       .string()
@@ -81,7 +82,9 @@ export function PodcastContent() {
 
   const debounce = useDebouncedCallback((data: Partial<PodcastSchemaType>) => {
     if (data.active !== undefined) setActive(data.active)
-    if (data.serviceUrl !== undefined) setServiceUrl(data.serviceUrl)
+    // Only an address the check accepts is kept (http: or https:).
+    if (data.serviceUrl !== undefined && isHttpUrl(data.serviceUrl))
+      setServiceUrl(data.serviceUrl)
     if (data.useDefaultUser !== undefined)
       setUseDefaultUser(data.useDefaultUser)
     if (data.customUser !== undefined) setCustomUser(data.customUser)
@@ -122,7 +125,9 @@ export function PodcastContent() {
             <ContentItemTitle>
               {t('settings.content.podcast.service.url')}
               {errors.serviceUrl?.message && (
-                <ErrorMessage>{t(errors.serviceUrl.message)}</ErrorMessage>
+                <ErrorMessage data-testid="podcast-url-error">
+                  {t(errors.serviceUrl.message)}
+                </ErrorMessage>
               )}
             </ContentItemTitle>
             <ContentItemForm>

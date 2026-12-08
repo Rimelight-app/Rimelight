@@ -157,6 +157,7 @@ for (const page of [
   'content',
   'desktop',
   'privacy',
+  'about',
 ]) {
   await visit(`settings: ${page}`, async () => {
     await win.evaluate((p) => {

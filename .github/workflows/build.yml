@@ -117,6 +117,12 @@ jobs:
       - name: Unit checks (Start radio button on album and artist pages)
         run: node tools/dev-rig/radio-button-unit.mjs
 
+      - name: Unit checks (Settings → About, debug info)
+        run: node tools/dev-rig/about-unit.mjs
+
+      - name: Unit checks (settings backup, shared cases with Android)
+        run: node tools/dev-rig/settings-backup-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 

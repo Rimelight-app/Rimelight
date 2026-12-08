@@ -13,9 +13,10 @@ import {
 import { Input } from '@/app/components/ui/input'
 import { Switch } from '@/app/components/ui/switch'
 import { useAppAnimatedCovers } from '@/store/app.store'
+import { httpUrlSchema, isHttpUrl } from '@/utils/http-url'
 
 const formSchema = z.object({
-  baseUrl: z.string().url({ message: 'login.form.validations.url' }).optional(),
+  baseUrl: httpUrlSchema.optional(),
 })
 
 type FormSchemaType = z.infer<typeof formSchema>
@@ -45,7 +46,8 @@ export function AnimatedCoversSettings() {
   })
 
   const debounce = useDebouncedCallback((data: Partial<FormSchemaType>) => {
-    if (data.baseUrl !== undefined) {
+    // Only an address the check accepts is kept (http: or https:).
+    if (data.baseUrl !== undefined && isHttpUrl(data.baseUrl)) {
       setBaseUrl(data.baseUrl)
     }
   }, 500)
@@ -91,6 +93,14 @@ export function AnimatedCoversSettings() {
             )}
           >
             {t('settings.privacy.services.animatedCover.customUrl.label')}
+            {errors.baseUrl?.message && (
+              <span
+                className="block text-destructive text-xs mt-1"
+                data-testid="live-covers-url-error"
+              >
+                {t(errors.baseUrl.message)}
+              </span>
+            )}
           </ContentItemTitle>
           <ContentItemForm>
             <Input

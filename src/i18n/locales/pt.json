@@ -271,7 +271,8 @@
       "audio": "Reprodutor & Áudio",
       "content": "Conteúdo",
       "accounts": "Contas",
-      "desktop": "Aplicação para o computador"
+      "desktop": "Aplicação para o computador",
+      "about": "Sobre"
     },
     "appearance": {
       "colors": {
@@ -778,11 +779,8 @@
     }
   },
   "about": {
-    "client": "Cliente",
     "server": "Servidor",
     "version": "Versão",
-    "type": "Tipo",
-    "apiVersion": "Versão da API",
     "toasts": {
       "copy": "Ligação copiada para a área de transferência!"
     }

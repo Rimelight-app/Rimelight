@@ -1,0 +1,371 @@
+// Settings → About (0.6.7): the entry is last, after Privacy & Security; the
+// page shows the version, server (or Offline), licence and engine; Copy debug
+// info; the user menu's About and the app menu's About open it; and the glass
+// check: every card on About has the same computed style as the cards on
+// Privacy & Security, nothing on the page is opaque but the buttons and the
+// icon, text contrast over a bright cover >= 4.5:1. Screenshots over a bright,
+// a dark and a busy cover, Reduce effects off and on, Glass and One Dark,
+// next to the same shots of Privacy & Security.
+// Usage (from tools/dev-rig): perf/xrun.sh node e2e-about.mjs [shots dir]
+//   OLD_APP=<0.6.6 build dir>: first runs 0.6.6 on the same profile with
+//   Settings left on Privacy & Security, then opens it with this build.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execSync } from 'node:child_process'
+import { PNG } from 'pngjs'
+import { findAlbum, launch, RIG, repo, sleep } from './perf/lib.mjs'
+
+const shots = process.argv[2] || path.join(RIG, 'shots', 'about')
+fs.mkdirSync(shots, { recursive: true })
+const userData = path.join(RIG, 'userdata-about')
+const version = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version
+
+let passed = 0
+let failed = 0
+async function t(name, fn) {
+  try {
+    await fn()
+    passed++
+    console.log(`PASS  ${name}`)
+  } catch (e) {
+    failed++
+    console.log(`FAIL  ${name}: ${String(e.message ?? e).split('\n').slice(0, 3).join(' ')}`)
+    process.exitCode = 1
+  }
+}
+const assert = (ok, msg) => {
+  if (!ok) throw new Error(msg)
+}
+
+// ---- covers (served for every getCoverArt request) ----
+function png(w, h, pixel) {
+  const p = new PNG({ width: w, height: h })
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const [r, g, b] = pixel(x, y)
+      const i = (y * w + x) * 4
+      p.data[i] = r
+      p.data[i + 1] = g
+      p.data[i + 2] = b
+      p.data[i + 3] = 255
+    }
+  return PNG.sync.write(p)
+}
+const palette = [[255, 255, 255], [0, 0, 0], [255, 40, 40], [255, 220, 0], [0, 160, 255], [0, 200, 90], [255, 0, 200]]
+const covers = {
+  bright: png(300, 300, () => [246, 245, 240]),
+  dark: png(300, 300, () => [14, 14, 20]),
+  busy: png(300, 300, (x, y) => palette[(Math.floor(x / 23) * 7 + Math.floor(y / 17) * 3) % palette.length]),
+}
+let cover = 'bright'
+
+// ---- 0.6.6 first (optional) ----
+fs.rmSync(userData, { recursive: true, force: true })
+if (process.env.OLD_APP) {
+  const old = await launch({ userData, appDir: process.env.OLD_APP })
+  await old.win.evaluate(() => {
+    const st = window.__cp.app.getState().settings
+    st.setCurrentPage('privacy')
+    st.setOpenDialog(true)
+  })
+  await sleep(1500)
+  await old.close()
+}
+
+const s = await launch({ userData })
+const { app, win } = s
+await win.route(/\/rest\/getCoverArt/, (route) =>
+  route.fulfill({ status: 200, contentType: 'image/png', body: covers[cover] }),
+)
+// External links: record instead of opening a browser.
+await app.evaluate(({ shell }) => {
+  globalThis.__opened = []
+  shell.openExternal = async (url) => {
+    globalThis.__opened.push(url)
+  }
+})
+
+const dialog = win.locator('[role="dialog"].cp-settings-dialog')
+async function openSettings(page) {
+  await win.evaluate((p) => {
+    const st = window.__cp.app.getState().settings
+    st.setCurrentPage(p)
+    st.setOpenDialog(true)
+  }, page)
+  await sleep(900)
+}
+async function closeSettings() {
+  await win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))
+  await sleep(600)
+}
+const sidebarLabels = () =>
+  dialog.locator('[data-sidebar="menu-button"]').evaluateAll((els) => els.map((e) => e.textContent.trim()))
+const currentPage = () => win.evaluate(() => window.__cp.app.getState().settings.currentPage)
+const isOpen = () => win.evaluate(() => window.__cp.app.getState().settings.openDialog)
+
+async function playWithCover(name) {
+  cover = name
+  // A different album each time, so the backdrop loads the cover again.
+  const album = await findAlbum({ bright: 'Cold Harbour', dark: 'Neon Tides', busy: 'Paper Lanterns' }[name])
+  await win.evaluate((h) => {
+    window.location.hash = h
+  }, `/library/albums/${album.id}`)
+  await sleep(2000)
+  await win.getByRole('button', { name: /^(Play all|Pause)$/ }).first().click()
+  await sleep(1500)
+  await win.evaluate(() => window.__cp.player.getState().actions.setPlayingState(false))
+  await sleep(2500) // backdrop cross-fade
+}
+
+// ---- the entry and the page ----
+if (process.env.OLD_APP) {
+  await t('a 0.6.6 profile (Settings left on Privacy & Security) opens Settings and About', async () => {
+    await openSettings('privacy')
+    assert(await dialog.isVisible(), 'Settings did not open')
+    await dialog.locator('[data-sidebar="menu-button"]', { hasText: 'About' }).click()
+    await sleep(800)
+    assert(await win.locator('[data-testid="about-page"]').isVisible(), 'About page missing')
+    await closeSettings()
+  })
+}
+
+await playWithCover('dark')
+await openSettings('appearance')
+
+await t('About is the last entry, right after Privacy & Security', async () => {
+  const labels = await sidebarLabels()
+  assert(labels.at(-1) === 'About', `last is ${labels.at(-1)} (${labels.join(', ')})`)
+  assert(labels.at(-2) === 'Privacy & Security', `before it: ${labels.at(-2)}`)
+})
+
+await t('clicking About shows the page, its name large at the top', async () => {
+  await dialog.locator('[data-sidebar="menu-button"]', { hasText: 'About' }).click()
+  await sleep(800)
+  assert((await currentPage()) === 'about', 'page not about')
+  const h2 = await dialog.locator('header h2').textContent()
+  assert(h2 === 'About', `heading ${h2}`)
+})
+
+const text = (id) => win.locator(`[data-testid="${id}"]`).textContent()
+await t('version', async () => assert((await text('about-version')) === `Version ${version}`, await text('about-version')))
+await t('server line (rig)', async () => {
+  await sleep(1500)
+  const v = await text('about-server')
+  assert(/^Navidrome 0\.64\.2 \(\w+\) · API 1\.16\.1$/.test(v), v)
+})
+await t('licence line from LICENSE.txt', async () => {
+  const v = await text('about-licence')
+  assert(v === 'MIT licence · Copyright (c) 2026 Victor Alves', v)
+})
+await t('engine: built-in (this session)', async () => assert((await text('about-engine')) === 'Built-in', await text('about-engine')))
+
+await t('View on GitHub opens the repo through the safe external path', async () => {
+  await win.locator('[data-testid="about-github"]').click()
+  await sleep(800)
+  const opened = await app.evaluate(() => globalThis.__opened)
+  assert(opened.at(-1) === 'https://github.com/Rimelight-app/Rimelight', JSON.stringify(opened))
+})
+
+let debugText = ''
+await t('Copy debug info: the text on the clipboard, "Copied" for 2 s', async () => {
+  await app.evaluate(({ clipboard }) => clipboard.writeText(''))
+  await win.locator('[data-testid="about-copy"]').click()
+  await sleep(300)
+  assert((await text('about-copy')) === 'Copied', await text('about-copy'))
+  debugText = await app.evaluate(({ clipboard }) => clipboard.readText())
+  const lines = debugText.split('\n')
+  assert(lines[0] === `Rimelight ${version}`, lines[0])
+  assert(/^Electron \S+ · Chromium \S+ · Node \S+$/.test(lines[1]), lines[1])
+  assert(lines[2].startsWith(`OS: Linux x64 `), lines[2])
+  assert(lines[3] === 'Engine: built-in', lines[3])
+  assert(/^Server: Navidrome 0\.64\.2 \(\w+\) \(API 1\.16\.1\)$/.test(lines[4]), lines[4])
+  for (const secret of ['admin', 'test1234', '127.0.0.1', '4533', os.hostname(), os.homedir(), RIG])
+    assert(!debugText.includes(secret), `contains ${secret}`)
+  await sleep(2100)
+  assert((await text('about-copy')) === 'Copy debug info', 'label did not come back')
+})
+fs.writeFileSync(path.join(shots, 'debug-info.txt'), `${debugText}\n`)
+
+// ---- glass check ----
+const cardStyles = (scope) =>
+  win.evaluate((sel) => {
+    const cards = [...document.querySelectorAll(`${sel} .glass-panel`)]
+    return cards.map((c) => {
+      const cs = getComputedStyle(c)
+      return {
+        cls: c.className,
+        bg: cs.backgroundColor,
+        border: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`,
+        radius: cs.borderTopLeftRadius,
+        shadow: cs.boxShadow,
+        blur: cs.backdropFilter,
+      }
+    })
+  }, scope)
+const opaque = () =>
+  win.evaluate(() => {
+    const out = []
+    for (const el of document.querySelectorAll('[data-testid="about-page"], [data-testid="about-page"] *')) {
+      if (el.closest('a, button, svg')) continue
+      const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/)
+      const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []
+      const alpha = parts.length === 4 ? Number(parts[3]) : 1
+      if (m && alpha >= 1 && parts.slice(0, 3).some(() => true) && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)')
+        out.push(`${el.tagName}.${el.className}`)
+    }
+    return out
+  })
+
+async function glassCheck(label) {
+  await openSettings('privacy')
+  const ref = await cardStyles('[role="dialog"]')
+  await openSettings('about')
+  const mine = await cardStyles('[data-testid="about-page"]')
+  assert(ref.length > 0 && mine.length === 2, `cards: privacy ${ref.length}, about ${mine.length}`)
+  for (const c of mine) {
+    const r = ref[0]
+    for (const k of ['cls', 'bg', 'border', 'radius', 'shadow', 'blur'])
+      assert(c[k] === r[k], `${label}: ${k} differs: about "${c[k]}" vs privacy "${r[k]}"`)
+  }
+  const o = await opaque()
+  assert(o.length === 0, `${label}: opaque: ${o.join(', ')}`)
+}
+
+// Contrast: each text's colour (composited) against the pixels behind it,
+// taken from a shot with the text made transparent.
+async function contrast() {
+  const boxes = await win.evaluate(() => {
+    const els = [...document.querySelectorAll('[data-testid="about-page"] :is(h3, p, span)')].filter(
+      (e) => e.childElementCount === 0 && e.textContent.trim() && !e.closest('a, button'),
+    )
+    return els.map((e) => {
+      const r = e.getBoundingClientRect()
+      return { text: e.textContent.trim().slice(0, 40), color: getComputedStyle(e).color, x: r.x, y: r.y, w: r.width, h: r.height }
+    })
+  })
+  await win.addStyleTag({ content: '[data-testid="about-page"] :is(h3,p,span){color:transparent!important}' })
+  await sleep(300)
+  const img = PNG.sync.read(await win.screenshot())
+  await win.evaluate(() => document.querySelectorAll('style').forEach((s) => s.textContent.includes('color:transparent!important') && s.remove()))
+  const dpr = img.width / (await win.evaluate(() => window.innerWidth))
+  const lum = ([r, g, b]) => {
+    const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+  }
+  const res = []
+  for (const b of boxes) {
+    let worst = Infinity
+    const [cr, cg, cb, ca = 1] = b.color.match(/[\d.]+/g).map(Number)
+    for (let y = Math.floor(b.y * dpr); y < (b.y + b.h) * dpr; y += 2)
+      for (let x = Math.floor(b.x * dpr); x < (b.x + b.w) * dpr; x += 2) {
+        const i = (y * img.width + x) * 4
+        const bg = [img.data[i], img.data[i + 1], img.data[i + 2]]
+        const fg = [cr * ca + bg[0] * (1 - ca), cg * ca + bg[1] * (1 - ca), cb * ca + bg[2] * (1 - ca)]
+        const [l1, l2] = [lum(fg), lum(bg)].sort((a, c) => c - a)
+        worst = Math.min(worst, (l1 + 0.05) / (l2 + 0.05))
+      }
+    res.push({ text: b.text, ratio: Math.round(worst * 100) / 100 })
+  }
+  return res
+}
+
+async function shotPair(name) {
+  for (const page of ['about', 'privacy']) {
+    await openSettings(page)
+    await win.mouse.move(2, 400)
+    await sleep(500)
+    await win.screenshot({ path: path.join(shots, `${name}-${page}.png`) })
+  }
+}
+
+const setTheme = (th) => win.evaluate((x) => window.__cp.theme.getState().setTheme(x), th)
+const setReduce = (on) => win.evaluate((x) => window.__cp.effects.getState().setReduceEffects(x), on)
+const contrastReport = []
+
+for (const theme of process.env.SKIP_GLASS ? [] : ['glass', 'one-dark']) {
+  await setTheme(theme)
+  for (const c of ['bright', 'dark', 'busy']) {
+    await closeSettings()
+    await playWithCover(c)
+    for (const reduce of [false, true]) {
+      await setReduce(reduce)
+      await sleep(500)
+      const label = `${theme}-${c}-${reduce ? 'reduced' : 'effects'}`
+      await t(`glass check: ${label}`, () => glassCheck(label))
+      await shotPair(label)
+      if (c === 'bright') {
+        await openSettings('about')
+        const r = await contrast()
+        contrastReport.push({ label, r })
+        await t(`contrast over the bright cover >= 4.5:1: ${label}`, async () => {
+          const low = r.filter((x) => x.ratio < 4.5)
+          assert(low.length === 0, low.map((x) => `${x.text} ${x.ratio}`).join('; '))
+        })
+      }
+    }
+  }
+}
+await setTheme('glass')
+await setReduce(false)
+fs.writeFileSync(path.join(shots, 'contrast.json'), JSON.stringify(contrastReport, null, 1))
+
+// ---- the two menus ----
+await t("the user menu's About opens Settings → About", async () => {
+  await openSettings('privacy')
+  await closeSettings()
+  await win.locator('.user-dropdown-trigger').click()
+  await sleep(500)
+  await win.getByRole('menuitem', { name: 'About' }).click()
+  await sleep(900)
+  assert((await isOpen()) && (await currentPage()) === 'about', `${await isOpen()} ${await currentPage()}`)
+  assert(await win.locator('[data-testid="about-page"]').isVisible(), 'page not shown')
+})
+
+await t("the app menu's About (main process) opens Settings → About", async () => {
+  await openSettings('privacy')
+  await closeSettings()
+  // The menu item (macOS menu bar) runs openAboutInApp(): it sends this.
+  await app.evaluate(({ webContents }) => {
+    for (const wc of webContents.getAllWebContents()) wc.send('open-about')
+  })
+  await sleep(900)
+  assert((await isOpen()) && (await currentPage()) === 'about', `${await isOpen()} ${await currentPage()}`)
+})
+
+// ---- offline ----
+// (with the server stopped the app logs its failed requests: expected)
+const errorsBeforeOffline = s.errors.length
+await t('server: "Offline" with the rig stopped', async () => {
+  await closeSettings()
+  execSync('pkill -x navidrome || true', { stdio: 'ignore' })
+  await sleep(1000)
+  await openSettings('about')
+  let v = ''
+  for (let i = 0; i < 20 && v !== 'Offline'; i++) {
+    await sleep(500)
+    v = await text('about-server')
+  }
+  assert(v === 'Offline', v)
+  await win.mouse.move(2, 400)
+  await win.screenshot({ path: path.join(shots, 'offline-about.png') })
+  await win.locator('[data-testid="about-copy"]').click()
+  await sleep(300)
+  const d = await app.evaluate(({ clipboard }) => clipboard.readText())
+  assert(d.split('\n').at(-1) === 'Server: offline', d)
+})
+execSync(path.join(repo, 'tools/dev-rig/navidrome.sh'), { stdio: 'ignore' })
+await openSettings('about')
+await sleep(1500)
+await win.mouse.move(2, 400)
+await win.screenshot({ path: path.join(shots, 'online-about.png') })
+
+await t('no page errors (besides the failed requests while offline)', async () => {
+  const bad = [
+    ...s.errors.slice(0, errorsBeforeOffline),
+    ...s.errors.slice(errorsBeforeOffline).filter((e) => !/Failed to fetch|ERR_CONNECTION_REFUSED/.test(e)),
+  ]
+  assert(bad.length === 0, bad.join(' | '))
+})
+await s.close()
+console.log(`\n${passed} passed, ${failed} failed`)

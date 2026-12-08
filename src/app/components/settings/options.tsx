@@ -3,6 +3,7 @@ import {
   FileText,
   Globe,
   Headphones,
+  Info,
   LaptopIcon,
   Paintbrush,
   Server,
@@ -28,6 +29,7 @@ export type SettingsOptions =
   | 'accounts'
   | 'desktop'
   | 'privacy'
+  | 'about'
 
 interface OptionsData {
   id: SettingsOptions
@@ -44,6 +46,8 @@ const options: OptionsData[] = [
   { id: 'content', icon: FileText },
   ...(isDesktop() ? [desktopOption] : []),
   { id: 'privacy', icon: EarthLock },
+  // Last, after Privacy & Security (0.6.7).
+  { id: 'about', icon: Info },
 ]
 
 export function SettingsOptions() {

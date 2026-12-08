@@ -606,11 +606,21 @@
     }
   },
   "about": {
-    "client": "Client",
     "server": "Server",
     "version": "Version",
-    "type": "Type",
-    "apiVersion": "API Version",
+    "tagline": "A Navidrome client focused on sound quality.",
+    "details": "Details",
+    "licence": "Licence",
+    "offline": "Offline",
+    "engine": {
+      "label": "Playback engine",
+      "builtin": "Built-in",
+      "mpv": "Bit-perfect (mpv {{version}})",
+      "mpvNoVersion": "Bit-perfect (mpv)"
+    },
+    "github": "View on GitHub",
+    "copyDebug": "Copy debug info",
+    "copied": "Copied",
     "toasts": {
       "copy": "Link copied to clipboard!"
     }
@@ -621,6 +631,33 @@
   },
   "settings": {
     "label": "Settings",
+    "backup": {
+      "group": "Back up and restore",
+      "description": "Your settings in one small file, to keep or to set up another computer.",
+      "save": "Save settings to a file",
+      "saveButton": "Save",
+      "restore": "Restore from a file",
+      "restoreButton": "Restore",
+      "note": "Passwords aren't saved. A backup from Rimelight on your phone restores the settings both apps share.",
+      "on": "On",
+      "off": "Off",
+      "labels": {
+        "eqPreset": "Equalizer preset",
+        "eqBands": "Equalizer bands"
+      },
+      "preview": {
+        "title": "Restore settings",
+        "restore": "Restore",
+        "cancel": "Cancel"
+      },
+      "toasts": {
+        "saved": "Settings saved",
+        "saveFailed": "Couldn't save the file",
+        "readFailed": "Couldn't read the file",
+        "restored": "Settings restored",
+        "restoreFailed": "Couldn't restore the settings. Nothing was changed."
+      }
+    },
     "options": {
       "appearance": "Appearance",
       "language": "Language",
@@ -629,7 +666,8 @@
       "accounts": "Accounts",
       "desktop": "Desktop Application",
       "privacy": "Privacy & Security",
-      "servers": "Servers"
+      "servers": "Servers",
+      "about": "About"
     },
     "appearance": {
       "general": {

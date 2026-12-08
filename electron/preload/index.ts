@@ -101,6 +101,18 @@ const api: IRimelightAPI = {
   onUpdateDownloaded: (callback) => {
     ipcRenderer.on(IpcChannels.UpdateDownloaded, (_, info) => callback(info))
   },
+  appVersions: () => ipcRenderer.invoke(IpcChannels.AppVersions),
+  onOpenAbout: (func) => {
+    const listener = () => func()
+    ipcRenderer.on(IpcChannels.OpenAbout, listener)
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.OpenAbout, listener)
+    }
+  },
+  settingsBackup: {
+    save: (text) => ipcRenderer.invoke(IpcChannels.SettingsBackupSave, text),
+    open: () => ipcRenderer.invoke(IpcChannels.SettingsBackupOpen),
+  },
   localLibrary: {
     state: () => ipcRenderer.invoke(IpcChannels.LocalLibraryState),
     addFolder: () => ipcRenderer.invoke(IpcChannels.LocalLibraryAddFolder),

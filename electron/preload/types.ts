@@ -60,6 +60,14 @@ export enum IpcChannels {
   FinishPlayback = 'finish-playback',
   PlaybackFinished = 'playback-finished',
   SaveQueueNow = 'save-queue-now',
+  /** Settings → About: Electron, Chromium, Node and OS versions (read-only). */
+  AppVersions = 'app-versions',
+  /** Main → renderer: open Settings → About (the app menu's About). */
+  OpenAbout = 'open-about',
+  /** Settings backup: the renderer's JSON text in; main asks where and writes it. */
+  SettingsBackupSave = 'settings-backup-save',
+  /** Settings backup: main asks which file, checks its size, returns its text. */
+  SettingsBackupOpen = 'settings-backup-open',
 }
 
 /** Why the main process asks for the queue to be saved right away. */
@@ -214,6 +222,20 @@ export type LocalLibraryConnection = {
   password: string
 }
 
+export type BackupSaveResult = 'saved' | 'cancelled' | 'error'
+
+export type BackupOpenResult =
+  | { status: 'ok'; text: string }
+  | { status: 'cancelled' | 'too-big' | 'not-text' | 'error' }
+
+/** Versions only the main process can read (Settings → About). */
+export type AppVersions = {
+  electron: string
+  chromium: string
+  node: string
+  os: { type: string; arch: string; release: string }
+}
+
 export type OverlayColors = {
   color: string
   symbol: string
@@ -275,6 +297,16 @@ export interface IRimelightAPI {
   onUpdateError: (callback: (error: string) => void) => void
   onDownloadProgress: (callback: (progress: ProgressInfo) => void) => void
   onUpdateDownloaded: (callback: (info: UpdateDownloadedEvent) => void) => void
+  /** Settings → About: versions the renderer can't read itself. */
+  appVersions: () => Promise<AppVersions>
+  /** The app menu's About: open Settings → About. Returns an unsubscribe. */
+  onOpenAbout: (func: () => void) => () => void
+  settingsBackup: {
+    /** Asks where to keep the file and writes the text there. */
+    save: (text: string) => Promise<BackupSaveResult>
+    /** Asks which file to open; at most 256 KB, UTF-8. */
+    open: () => Promise<BackupOpenResult>
+  }
   localLibrary: {
     state: () => Promise<LocalLibraryState>
     addFolder: () => Promise<LocalLibraryState>

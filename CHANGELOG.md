@@ -2,6 +2,15 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.6.7] - 2026-12-08
+
+### Added
+- Back up your settings to a file and restore them, on this computer or another one. A backup from Rimelight on your phone restores the settings both apps share (streaming quality, background, similar music, Continue, scrobbling, live covers). Passwords are never saved.
+- Settings → About, in the same frosted glass as the rest of Settings: version, your server, the licence, a link to GitHub, and Copy debug info for bug reports, like on the phone.
+
+### Changed
+- About in the user menu now opens Settings → About.
+
 ## [0.6.6] - 2026-12-07
 
 ### Changed

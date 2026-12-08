@@ -490,13 +490,10 @@
   },
   "about": {
     "version": "版本",
-    "type": "类型",
     "toasts": {
       "copy": "链接已经复制到剪贴板！"
     },
-    "client": "客户端",
-    "server": "服务器",
-    "apiVersion": "API 版本"
+    "server": "服务器"
   },
   "dayjs": {
     "relativeTime": {
@@ -543,7 +540,8 @@
       "appearance": "外观",
       "privacy": "隐私和安全",
       "accounts": "账号",
-      "desktop": "桌面应用程序"
+      "desktop": "桌面应用程序",
+      "about": "关于"
     },
     "appearance": {
       "general": {

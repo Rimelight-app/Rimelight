@@ -23,6 +23,7 @@ import {
   useServersStore,
   verifyServer,
 } from '@/store/servers.store'
+import { useServerPrefill } from '@/store/server-prefill.store'
 import { LocalLibrarySettings } from './local-library'
 import { RescanLibrarySettings } from './rescan'
 
@@ -139,13 +140,19 @@ function ServerRow({
   )
 }
 
-function AddServer({ onDone }: { onDone: () => void }) {
+function AddServer({
+  onDone,
+  initial,
+}: {
+  onDone: () => void
+  initial?: { url: string; username: string } | null
+}) {
   const { t } = useTranslation()
   const upsert = useServersStore((s) => s.upsert)
   const [form, setForm] = useState({
     name: '',
-    url: '',
-    username: '',
+    url: initial?.url ?? '',
+    username: initial?.username ?? '',
     password: '',
   })
   const [state, setState] = useState<'idle' | 'checking' | 'failed'>('idle')
@@ -233,7 +240,10 @@ export function ServersSettings() {
   const { t } = useTranslation()
   const { servers, autoSelectFastest, setAutoSelectFastest } = useServersStore()
   const { url, username } = useAppStore((s) => s.data)
-  const [adding, setAdding] = useState(false)
+  // A restored backup's server (no server saved): its add form, pre-filled.
+  const prefill = useServerPrefill((s) => s.prefill)
+  const clearPrefill = useServerPrefill((s) => s.set)
+  const [adding, setAdding] = useState(prefill !== null)
 
   useEffect(() => {
     rememberCurrentServer()
@@ -259,7 +269,13 @@ export function ServersSettings() {
             ))}
           </ul>
           {adding ? (
-            <AddServer onDone={() => setAdding(false)} />
+            <AddServer
+              initial={prefill}
+              onDone={() => {
+                clearPrefill(null)
+                setAdding(false)
+              }}
+            />
           ) : (
             <button
               type="button"

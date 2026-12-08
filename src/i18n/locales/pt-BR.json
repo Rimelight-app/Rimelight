@@ -605,11 +605,8 @@
     }
   },
   "about": {
-    "client": "Cliente",
     "server": "Servidor",
     "version": "Versão",
-    "type": "Tipo",
-    "apiVersion": "Versão da API",
     "toasts": {
       "copy": "Link copiado para a área de transferência!"
     }
@@ -627,7 +624,8 @@
       "content": "Conteúdo",
       "accounts": "Contas",
       "desktop": "Aplicativo para Computador",
-      "privacy": "Privacidade & Segurança"
+      "privacy": "Privacidade & Segurança",
+      "about": "Sobre"
     },
     "appearance": {
       "general": {

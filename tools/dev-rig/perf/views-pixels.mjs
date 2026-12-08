@@ -94,7 +94,7 @@ await shot('side-panel-lyrics')
 await win.evaluate(() => window.__cp.player.getState().actions.closeDrawer())
 await sleep(800)
 
-for (const page of ['appearance', 'audio']) {
+for (const page of ['appearance', 'audio', 'content', 'privacy', 'about']) {
   await win.evaluate((p) => {
     const st = window.__cp.app.getState().settings
     st.setCurrentPage(p)

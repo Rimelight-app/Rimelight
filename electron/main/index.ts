@@ -3,6 +3,8 @@
 import './core/migrate-user-data'
 import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
+import { initAboutIpc } from './core/about'
+import { initSettingsBackupIpc } from './core/settings-backup'
 import { setKeepAwake } from './core/keep-awake'
 import { initLocalLibrary } from './core/local-library'
 import { createAppMenu } from './core/menu'
@@ -29,6 +31,8 @@ if (!instanceLock) {
 } else {
   createAppMenu()
   initLocalLibrary()
+  initAboutIpc()
+  initSettingsBackupIpc()
 
   app.on('second-instance', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return
