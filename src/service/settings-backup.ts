@@ -369,26 +369,88 @@ export function exportBackup(
 /**
  * Only scheme, host, port and path of an http(s) address: never a user name /
  * password in the address, a query (t= s= p= …) or a fragment; no trailing
- * "/". Null when it isn't http(s) or has no host. (As Android's cleanUrl,
- * which reads the address with java.net.URI: the host and port as written.)
+ * "/". Null when it isn't http(s) or has no host.
+ *
+ * As Android's cleanUrl, which reads the address with java.net.URI (RFC 2396
+ * grammar): the scheme in lower case, the host and port as written (an
+ * explicit :443 stays), the path still percent-encoded. An address java.net.URI
+ * refuses (a space, an unescaped "@" in the user name or password, a host with
+ * "_" or non-ASCII letters, a bad %-escape …) or reads without a host is null.
  */
 export function cleanUrl(raw: string): string | null {
-  const m = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)/.exec(raw.trim())
+  const m =
+    /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/s.exec(
+      ktTrim(raw),
+    )
   if (!m) return null
-  const scheme = m[1].toLowerCase()
+  const [, rawScheme, authority, path, query, fragment] = m
+  const scheme = rawScheme.toLowerCase()
   if (scheme !== 'http' && scheme !== 'https') return null
-  const authority = m[2].slice(m[2].lastIndexOf('@') + 1)
-  const hp = /^(\[[0-9A-Fa-f:.]+\]|[^:\s[\]]+)(?::(\d*))?$/.exec(authority)
-  if (!hp || !hp[1]) return null
-  try {
-    new URL(`${scheme}://${authority}`)
-  } catch {
-    return null
+  if (!uriChars(path, PATH_CHARS)) return null
+  if (query !== undefined && !uriChars(query, QUERY_CHARS)) return null
+  if (fragment !== undefined && !uriChars(fragment, QUERY_CHARS)) return null
+  // java.net.URI's server-based authority: [userinfo "@"] host [":" port].
+  // The user info ends at the first "@" (it can't hold one unescaped).
+  let hostPort = authority
+  const at = authority.indexOf('@')
+  if (at >= 0) {
+    if (!uriChars(authority.slice(0, at), USERINFO_CHARS)) return null
+    hostPort = authority.slice(at + 1)
   }
+  const hp = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?$/.exec(hostPort)
+  if (!hp || !isUriHost(hp[1])) return null
   const port = hp[2] ? `:${hp[2]}` : ''
-  if (/\s/.test(m[3])) return null
-  const path = m[3].replace(/\/+$/, '')
-  return `${scheme}://${hp[1]}${port}${path}`
+  return `${scheme}://${hp[1]}${port}${path.replace(/\/+$/, '')}`
+}
+
+/** Kotlin's String.trim(): whitespace and space characters at both ends. */
+function ktTrim(s: string) {
+  return s.replace(/^[\s\p{Zs}]+|[\s\p{Zs}]+$/gu, '')
+}
+
+// java.net.URI's character classes (RFC 2396; its "other" characters, i.e.
+// non-ASCII ones that aren't controls or spaces, are allowed where escapes are).
+const UNRESERVED = "A-Za-z0-9\\-_.!~*'()"
+const USERINFO_CHARS = new RegExp(`^[${UNRESERVED};:&=+$,]$`)
+const PATH_CHARS = new RegExp(`^[${UNRESERVED};:@&=+$,/]$`)
+const QUERY_CHARS = new RegExp(`^[${UNRESERVED};:@&=+$,/?\\[\\]]$`)
+
+function uriChars(s: string, allowed: RegExp) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (c === '%') {
+      if (!/^[0-9A-Fa-f]{2}$/.test(s.slice(i + 1, i + 3))) return false
+      i += 2
+      continue
+    }
+    if (allowed.test(c)) continue
+    const code = s.codePointAt(i) ?? 0
+    // "other": not ASCII, not a control, not a space character
+    if (code > 0x7f && !/[\p{Cc}\p{Z}]/u.test(c)) {
+      if (code > 0xffff) i++
+      continue
+    }
+    return false
+  }
+  return true
+}
+
+/** A host java.net.URI reads as a server host: [IPv6], IPv4 or a host name. */
+function isUriHost(h: string): boolean {
+  // [IPv6], with an optional zone id ("%25eth0")
+  if (h.startsWith('['))
+    return (
+      /^\[[0-9A-Fa-f:.]+(?:%[0-9A-Za-z%._~-]+)?\]$/.test(h) && h.includes(':')
+    )
+  if (!h) return false
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
+  if (v4 && v4.slice(1).every((n) => Number(n) <= 255)) return true
+  // hostname = *( domainlabel "." ) toplabel [ "." ]; labels of letters,
+  // digits and inner "-"; with more than one label the last starts with a letter.
+  const labels = h.replace(/\.$/, '').split('.')
+  if (!labels.every((l) => /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(l)))
+    return false
+  return labels.length === 1 || /^[A-Za-z]/.test(labels[labels.length - 1])
 }
 
 // ---------------------------------------------------------------- reading

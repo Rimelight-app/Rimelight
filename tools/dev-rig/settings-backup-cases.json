@@ -3446,6 +3446,1885 @@
       }
     },
     {
+      "name": "export: server address, upper-case scheme and host: the scheme in lower case, the host as written",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "HTTPS://Music.Example.org/ND/",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://Music.Example.org/ND",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, an explicit default port stays",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music.example.org:443",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org:443",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a non-default port",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "http://music.example.org:4533/",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "http://music.example.org:4533",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a path without a trailing /",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music.example.org/nd",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a path with trailing /s",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music.example.org/nd//",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a percent-encoded path stays encoded",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music.example.org/my%20music/",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org/my%20music",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a user name and password with @ and : (escaped) are dropped",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://to%40ni:p%40ss%3Aw@music.example.org/nd",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, an unescaped @ in the user name or password: no host, skipped",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://to@ni:p@ss:w@music.example.org/nd",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectAbsent": [
+        "shared.server"
+      ]
+    },
+    {
+      "name": "export: server address, an IPv4 address",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "http://192.168.1.20:4533",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "http://192.168.1.20:4533",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, an IPv6 address with a port",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "http://[::1]:4533/nd/",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "http://[::1]:4533/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, a query and a fragment are dropped",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music.example.org/nd?u=toni&t=abc&s=def#frag",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectKeys": {
+        "shared.server.url": "https://music.example.org/nd",
+        "shared.server.username": "toni"
+      }
+    },
+    {
+      "name": "export: server address, spaces: skipped",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https://music example.org",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectAbsent": [
+        "shared.server"
+      ]
+    },
+    {
+      "name": "export: server address, no host: skipped",
+      "export": {
+        "state": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false,
+          "desktop.servers.autoSelectFastest": false,
+          "desktop.interface.startPage": "/",
+          "desktop.interface.lyricsSize": "m",
+          "desktop.interface.showQuality": true,
+          "desktop.interface.visualizer": false,
+          "desktop.appearance.autoFullscreen": false,
+          "desktop.appearance.reduceEffects": false,
+          "desktop.appearance.theme": "glass",
+          "desktop.colors.fullPlayer": false,
+          "desktop.colors.intensity": 0.65,
+          "desktop.colors.fullPlayerBlur": 40,
+          "desktop.language": "en-US",
+          "desktop.output.infoPlacement": "settings",
+          "desktop.equalizer.enabled": false,
+          "desktop.equalizer.preset": "flat",
+          "desktop.equalizer.preamp": 0,
+          "desktop.equalizer.gains": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "desktop.sound.mono": false,
+          "desktop.sound.speed": 1,
+          "desktop.playback.gapless": true,
+          "desktop.replayGain.enabled": false,
+          "desktop.replayGain.mode": "track",
+          "desktop.replayGain.preAmp": 0,
+          "desktop.replayGain.defaultGain": -6,
+          "desktop.lyrics.preferSynced": true,
+          "desktop.home.autoScroll": true,
+          "desktop.home.loop": true,
+          "desktop.sidebar.artists": true,
+          "desktop.sidebar.songs": true,
+          "desktop.sidebar.albums": true,
+          "desktop.sidebar.genres": true,
+          "desktop.sidebar.radios": true,
+          "desktop.sidebar.favorites": true,
+          "desktop.sidebar.playlists": true,
+          "desktop.podcasts.active": false,
+          "desktop.podcasts.useDefaultUser": true,
+          "desktop.storage.keepLyrics": true,
+          "desktop.storage.keepSongs": true,
+          "desktop.system.minimizeToTray": false,
+          "desktop.system.taskbarProgress": true,
+          "desktop.system.keepAwake": true,
+          "desktop.liveCovers.customUrlEnabled": false,
+          "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
+          "desktop.lrclib.enabled": false,
+          "desktop.lrclib.customUrlEnabled": false,
+          "desktop.lrclib.customUrl": "https://lrclib.net"
+        },
+        "server": {
+          "url": "https:///nd",
+          "username": "toni"
+        },
+        "appVersion": "1.6.5",
+        "now": "2026-12-07T10:00:00Z"
+      },
+      "expectAbsent": [
+        "shared.server"
+      ]
+    },
+    {
+      "name": "import: server address, upper-case scheme and host: the scheme in lower case, the host as written",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "HTTPS://Music.Example.org/ND/",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://Music.Example.org/ND",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, an explicit default port stays",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music.example.org:443",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org:443",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a non-default port",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "http://music.example.org:4533/",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "http://music.example.org:4533",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a path without a trailing /",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music.example.org/nd",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org/nd",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a path with trailing /s",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music.example.org/nd//",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org/nd",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a percent-encoded path stays encoded",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music.example.org/my%20music/",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org/my%20music",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a user name and password with @ and : (escaped) are dropped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://to%40ni:p%40ss%3Aw@music.example.org/nd",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org/nd",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, an unescaped @ in the user name or password: no host, skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://to@ni:p@ss:w@music.example.org/nd",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server address, an IPv4 address",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "http://192.168.1.20:4533",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "http://192.168.1.20:4533",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, an IPv6 address with a port",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "http://[::1]:4533/nd/",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "http://[::1]:4533/nd",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, a query and a fragment are dropped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music.example.org/nd?u=toni&t=abc&s=def#frag",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [],
+        "prefill": {
+          "url": "https://music.example.org/nd",
+          "username": "toni"
+        }
+      }
+    },
+    {
+      "name": "import: server address, spaces: skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https://music example.org",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
+      "name": "import: server address, no host: skipped",
+      "device": {
+        "signedIn": false,
+        "bitPerfectAvailable": true
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "exportedAt": "2026-12-07T10:00:00Z",
+        "from": {
+          "app": "Rimelight-Android",
+          "version": "1.6.5",
+          "platform": "android"
+        },
+        "shared": {
+          "server": {
+            "url": "https:///nd",
+            "username": "toni"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "shared.streaming.wifiMaxBitRate": 0,
+          "shared.streaming.mobileMaxBitRate": 0,
+          "shared.streaming.format": "opus",
+          "shared.appearance.backdrop": "balanced",
+          "shared.playback.similarMusic": false,
+          "shared.playback.continueOnOtherDevices": false,
+          "shared.scrobbling.enabled": true,
+          "shared.liveCovers.albumPage": true,
+          "shared.liveCovers.nowPlayingBar": true,
+          "shared.liveCovers.fullPlayer": true,
+          "android.downloadMaxBitRate": 0,
+          "android.downloadWifiOnly": true,
+          "android.liveBlur": true,
+          "android.phoneMusic": true,
+          "android.playbackSource": "auto",
+          "android.bitPerfect": false,
+          "android.liveCovers.albumsGrid": false,
+          "android.liveCovers.gridCount": 4,
+          "android.liveCovers.mobileData": false
+        },
+        "changed": [],
+        "skipped": [
+          "shared.server.url"
+        ],
+        "prefill": null
+      }
+    },
+    {
       "name": "import: version 1.0 is version 1",
       "appliesTo": [
         "desktop"
