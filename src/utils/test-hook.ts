@@ -4,10 +4,12 @@ import { currentMpvElement } from '@/service/mpv-player'
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx, useSleepTimer } from '@/store/audio-fx.store'
 import { useBitPerfect, useMpvRuntime } from '@/store/bitperfect.store'
+import { useEffectsStore } from '@/store/effects.store'
 import { useHandoffStore } from '@/store/handoff.store'
 import { usePlayerStore } from '@/store/player.store'
 import { useRatingsStore } from '@/store/ratings.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
+import { useThemeStore } from '@/store/theme.store'
 import probeUrl from './level-probe-worklet.js?url&no-inline'
 import { resolveOutputDevice } from './output-device'
 
@@ -112,6 +114,8 @@ export function installTestHook() {
       htmlElement: currentHtmlElement,
       settings: useRimelightSettings,
       handoff: useHandoffStore,
+      theme: useThemeStore,
+      effects: useEffectsStore,
       levelProbe: createLevelProbe(),
     },
   })

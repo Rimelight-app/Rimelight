@@ -1,25 +1,32 @@
-import { dialog } from 'electron'
-import os from 'os'
-import { description, productName, version } from '../../../package.json'
+import os from 'node:os'
+import { ipcMain } from 'electron'
+import { type AppVersions, IpcChannels } from '../../preload/types'
 import { mainWindow } from '../window'
 
-export function aboutDialog() {
+/**
+ * Settings → About (0.6.7) replaced the native "About" message box. The
+ * renderer can't read these versions itself; this is a fixed, read-only
+ * answer: no host name, user name, path or anything the renderer passes in.
+ */
+export function appVersions(): AppVersions {
+  return {
+    electron: process.versions.electron ?? '',
+    chromium: process.versions.chrome ?? '',
+    node: process.versions.node ?? '',
+    os: { type: os.type(), arch: os.arch(), release: os.release() },
+  }
+}
+
+export function initAboutIpc() {
+  ipcMain.removeHandler(IpcChannels.AppVersions)
+  ipcMain.handle(IpcChannels.AppVersions, () => appVersions())
+}
+
+/** The app menu's "About Rimelight": Settings → About in the window. */
+export function openAboutInApp() {
   if (!mainWindow || mainWindow.isDestroyed()) return
-
-  const detail = [
-    `${description} \n`,
-    `Version: v${version} \n`,
-    `Electron: ${process.versions.electron}`,
-    `Chrome: ${process.versions.chrome}`,
-    `Node: ${process.versions.node}`,
-    `V8: ${process.versions.v8}`,
-    `OS: ${os.type()} ${os.arch()} ${os.release()}`,
-  ].join('\n')
-
-  dialog.showMessageBoxSync(mainWindow, {
-    title: productName,
-    message: productName,
-    type: 'info',
-    detail,
-  })
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  if (!mainWindow.isVisible()) mainWindow.show()
+  mainWindow.focus()
+  mainWindow.webContents.send(IpcChannels.OpenAbout)
 }

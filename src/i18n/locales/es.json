@@ -525,11 +525,8 @@
     }
   },
   "about": {
-    "client": "Cliente",
     "server": "Servidor",
     "version": "Versión",
-    "type": "Tipo",
-    "apiVersion": "Versión de la API",
     "toasts": {
       "copy": "¡Enlace copiado al portapapeles!"
     }
@@ -645,7 +642,8 @@
       "language": "Idioma",
       "privacy": "Privacidad & Seguridad",
       "accounts": "Cuentas",
-      "desktop": "Aplicación de Escritorio"
+      "desktop": "Aplicación de Escritorio",
+      "about": "Acerca de"
     },
     "appearance": {
       "general": {

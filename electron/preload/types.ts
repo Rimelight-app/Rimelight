@@ -60,6 +60,10 @@ export enum IpcChannels {
   FinishPlayback = 'finish-playback',
   PlaybackFinished = 'playback-finished',
   SaveQueueNow = 'save-queue-now',
+  /** Settings → About: Electron, Chromium, Node and OS versions (read-only). */
+  AppVersions = 'app-versions',
+  /** Main → renderer: open Settings → About (the app menu's About). */
+  OpenAbout = 'open-about',
 }
 
 /** Why the main process asks for the queue to be saved right away. */
@@ -214,6 +218,14 @@ export type LocalLibraryConnection = {
   password: string
 }
 
+/** Versions only the main process can read (Settings → About). */
+export type AppVersions = {
+  electron: string
+  chromium: string
+  node: string
+  os: { type: string; arch: string; release: string }
+}
+
 export type OverlayColors = {
   color: string
   symbol: string
@@ -275,6 +287,10 @@ export interface IRimelightAPI {
   onUpdateError: (callback: (error: string) => void) => void
   onDownloadProgress: (callback: (progress: ProgressInfo) => void) => void
   onUpdateDownloaded: (callback: (info: UpdateDownloadedEvent) => void) => void
+  /** Settings → About: versions the renderer can't read itself. */
+  appVersions: () => Promise<AppVersions>
+  /** The app menu's About: open Settings → About. Returns an unsubscribe. */
+  onOpenAbout: (func: () => void) => () => void
   localLibrary: {
     state: () => Promise<LocalLibraryState>
     addFolder: () => Promise<LocalLibraryState>

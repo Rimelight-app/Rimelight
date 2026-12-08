@@ -470,11 +470,8 @@
     }
   },
   "about": {
-    "client": "Klient",
     "server": "Server",
     "version": "Version",
-    "type": "Typ",
-    "apiVersion": "API version",
     "toasts": {
       "copy": "Länken kopierad till urklipp!"
     }
@@ -489,7 +486,8 @@
       "appearance": "Utseende",
       "language": "Språk",
       "audio": "Spelare & ljud",
-      "content": "Innehåll"
+      "content": "Innehåll",
+      "about": "Om"
     },
     "appearance": {
       "general": {

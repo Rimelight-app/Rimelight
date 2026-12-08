@@ -488,7 +488,8 @@
       "audio": "Lecteur et audio",
       "privacy": "Confidentialité et sécurité",
       "accounts": "Comptes",
-      "desktop": "Application de bureau"
+      "desktop": "Application de bureau",
+      "about": "À propos"
     },
     "appearance": {
       "general": {
@@ -804,9 +805,6 @@
   "about": {
     "server": "Serveur",
     "version": "Version",
-    "client": "Client",
-    "type": "Type",
-    "apiVersion": "Version API",
     "toasts": {
       "copy": "Lien copié dans le presse-papier !"
     }

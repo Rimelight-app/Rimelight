@@ -1,7 +1,7 @@
 import { is, platform } from '@electron-toolkit/utils'
 import { app, Menu, MenuItem, MenuItemConstructorOptions } from 'electron'
 import { repository } from '../../../package.json'
-import { aboutDialog } from './about'
+import { openAboutInApp } from './about'
 import { openExternalIfSafe } from './external'
 
 export function createAppMenu() {
@@ -17,7 +17,7 @@ export function createAppMenu() {
       submenu: [
         {
           label: `About ${app.name}`,
-          click: () => aboutDialog(),
+          click: () => openAboutInApp(),
         },
         { type: 'separator' },
         { role: 'services' },

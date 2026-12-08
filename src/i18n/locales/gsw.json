@@ -602,11 +602,8 @@
     }
   },
   "about": {
-    "client": "Client",
     "server": "Server",
     "version": "Version",
-    "type": "Typ",
-    "apiVersion": "API Version",
     "toasts": {
       "copy": "Link id Zwüscheablag kopiert!"
     }
@@ -624,7 +621,8 @@
       "content": "Inhalt",
       "accounts": "Konte",
       "desktop": "Desktop Applikation",
-      "privacy": "Prvatsphäre & Sicherheit"
+      "privacy": "Prvatsphäre & Sicherheit",
+      "about": "Über"
     },
     "appearance": {
       "general": {

@@ -617,11 +617,8 @@
     }
   },
   "about": {
-    "client": "Klient",
     "server": "Server",
     "version": "Verze",
-    "type": "Typ",
-    "apiVersion": "Verze API",
     "toasts": {
       "copy": "Odkaz byl zkopírován do schránky!"
     }
@@ -639,7 +636,8 @@
       "content": "Obsah",
       "accounts": "Účty",
       "desktop": "Desktopová aplikace",
-      "privacy": "Soukromí a zabezpečení"
+      "privacy": "Soukromí a zabezpečení",
+      "about": "O aplikaci"
     },
     "appearance": {
       "general": {

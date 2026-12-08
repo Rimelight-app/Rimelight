@@ -428,7 +428,8 @@
       "content": "Contenu",
       "privacy": "Confidentialité et sécurité",
       "accounts": "Comptes",
-      "desktop": "Application de bureau"
+      "desktop": "Application de bureau",
+      "about": "À propos"
     },
     "appearance": {
       "general": {
@@ -490,10 +491,7 @@
     }
   },
   "about": {
-    "type": "Type",
-    "apiVersion": "Version API",
     "server": "Serveur",
-    "client": "Client",
     "toasts": {
       "copy": "Lien copié dans le presse-papier!"
     },

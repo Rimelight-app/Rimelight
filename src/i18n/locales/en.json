@@ -606,11 +606,21 @@
     }
   },
   "about": {
-    "client": "Client",
     "server": "Server",
     "version": "Version",
-    "type": "Type",
-    "apiVersion": "API Version",
+    "tagline": "A Navidrome client focused on sound quality.",
+    "details": "Details",
+    "licence": "Licence",
+    "offline": "Offline",
+    "engine": {
+      "label": "Playback engine",
+      "builtin": "Built-in",
+      "mpv": "Bit-perfect (mpv {{version}})",
+      "mpvNoVersion": "Bit-perfect (mpv)"
+    },
+    "github": "View on GitHub",
+    "copyDebug": "Copy debug info",
+    "copied": "Copied",
     "toasts": {
       "copy": "Link copied to clipboard!"
     }
@@ -629,7 +639,8 @@
       "accounts": "Accounts",
       "desktop": "Desktop Application",
       "privacy": "Privacy & Security",
-      "servers": "Servers"
+      "servers": "Servers",
+      "about": "About"
     },
     "appearance": {
       "general": {

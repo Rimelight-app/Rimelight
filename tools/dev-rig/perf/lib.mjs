@@ -62,7 +62,7 @@ export async function findPlaylist(name) {
 // ---------------------------------------------------------------- app
 /**
  * Starts Rimelight. Returns { app, win, cdp, errors, csp, close }.
- * opts: { userData, fresh, engine, size:[w,h], env, args, login }
+ * opts: { userData, fresh, engine, size:[w,h], env, args, login, appDir }
  */
 export async function launch(opts = {}) {
   const engine = opts.engine ?? ENGINE
@@ -77,8 +77,9 @@ export async function launch(opts = {}) {
     path.join(userData, 'store', 'audio-engine.json'),
     JSON.stringify({ engine: engine === 'mpv' ? 'mpv' : 'builtin' }),
   )
+  const dir = opts.appDir ?? appDir
   const args = [
-    appDir,
+    dir,
     '--no-sandbox',
     '--disable-gpu-sandbox',
     `--user-data-dir=${userData}`,
@@ -92,7 +93,7 @@ export async function launch(opts = {}) {
       process.env.ELECTRON_BIN ||
       path.join(repo, 'node_modules/electron/dist/electron'),
     args,
-    cwd: appDir,
+    cwd: dir,
     env: {
       ...process.env,
       RIMELIGHT_E2E: '1',

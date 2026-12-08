@@ -528,11 +528,8 @@
     }
   },
   "about": {
-    "client": "Client",
     "server": "Server",
     "version": "Version",
-    "type": "Typ",
-    "apiVersion": "API-Version",
     "toasts": {
       "copy": "Link in die Zwischenablage kopiert!"
     }
@@ -572,7 +569,8 @@
       "content": "Inhalte",
       "privacy": "Privatsphäre und Sicherheit",
       "accounts": "Konten",
-      "desktop": "Computeranwendung"
+      "desktop": "Computeranwendung",
+      "about": "Über"
     },
     "audio": {
       "replayGain": {
