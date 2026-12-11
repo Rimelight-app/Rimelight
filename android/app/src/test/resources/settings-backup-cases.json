@@ -5326,9 +5326,6 @@
     },
     {
       "name": "import: version 1.0 is version 1",
-      "appliesTo": [
-        "desktop"
-      ],
       "device": {
         "signedIn": true
       },

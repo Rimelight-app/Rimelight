@@ -96,6 +96,25 @@ class SettingsBackupCasesTest {
         assertEquals(cases.count(::appliesToAndroid), ran)
     }
 
+    /** 1.6.6 §1.4: the 26 "server address" cases (13 export, 13 import), counted one by one. */
+    @Test fun everyServerAddressCase() {
+        val cases = doc["cases"]!!.jsonArray.map { it.jsonObject }.filter { it["name"]!!.jsonPrimitive.content.contains("server address,") }
+        val failed = ArrayList<String>()
+        for (case in cases) {
+            assertTrue(appliesToAndroid(case))
+            val name = case["name"]!!.jsonPrimitive.content
+            try {
+                if (case["export"] != null) exportCase(name, case) else importCase(name, case)
+            } catch (e: AssertionError) {
+                failed += "$name: ${e.message}"
+            }
+        }
+        assertEquals(26, cases.size)
+        assertEquals(13, cases.count { it["export"] != null })
+        assertEquals(emptyList<String>(), failed)
+        println("server address cases: ${cases.size} passed")
+    }
+
     private fun exportCase(name: String, case: JsonObject) {
         val e = case["export"]!!.jsonObject
         val state = settingsOf(e["state"]!!.jsonObject)

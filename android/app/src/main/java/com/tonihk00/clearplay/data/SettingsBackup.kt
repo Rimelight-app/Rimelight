@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
@@ -188,7 +187,7 @@ object SettingsBackup {
         val root = runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) }.getOrNull() as? JsonObject
             ?: return notRimelight()
         if (str(root["format"]) != FORMAT) return notRimelight()
-        val version = (root["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: return notRimelight()
+        val version = wholeNumber(root["version"]) ?: return notRimelight()
         if (version < 1) return notRimelight()
         if (version > VERSION) return Result.Error(Result.Kind.Newer, NEWER)
 
@@ -238,6 +237,17 @@ object SettingsBackup {
     }
 
     private fun notRimelight() = Result.Error(Result.Kind.NotRimelight, NOT_RIMELIGHT)
+
+    /**
+     * A JSON number whose value is whole (1 or 1.0; never the string "1"), as JSON.parse reads it
+     * and as [Reader.int] reads the other numbers. "version": 1.0 is version 1 (1.6.6 §1.4: the
+     * desktop 0.6.7 can write it so).
+     */
+    private fun wholeNumber(e: JsonElement?): Int? {
+        val p = (e as? JsonPrimitive)?.takeIf { !it.isString && it !is JsonNull } ?: return null
+        val d = p.content.toDoubleOrNull()?.takeIf { it.isFinite() && it == kotlin.math.floor(it) && kotlin.math.abs(it) < 1e9 } ?: return null
+        return d.toInt()
+    }
 
     private fun appName(app: String?): String? = when (app) {
         null -> null
