@@ -2,6 +2,8 @@ package com.tonihk00.clearplay.data
 
 import com.tonihk00.clearplay.data.api.Lyrics
 import com.tonihk00.clearplay.data.api.LyricsResult
+import com.tonihk00.clearplay.data.api.MusicLibrary
+import com.tonihk00.clearplay.data.api.Song
 
 /**
  * Lyrics of downloaded songs follow the server (1.6.6 §1.6). Before, a download saved its lyrics once
@@ -25,5 +27,26 @@ object LyricsSync {
             null
         }
         is LyricsResult.Failed -> saved.load(id)
+    }
+
+    /**
+     * A download's lyrics (Downloads.download, after the download was asked for): Found → saved,
+     * None → no saved copy, Failed → nothing written. Never throws but cancellation.
+     */
+    suspend fun fill(library: MusicLibrary, songs: List<Song>, saved: LyricsStore) {
+        for (s in songs) {
+            val r = try {
+                library.lyrics(s)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LyricsResult.Failed(e)
+            }
+            when (r) {
+                is LyricsResult.Found -> saved.save(s.id, r.lyrics)
+                LyricsResult.None -> saved.delete(s.id)
+                is LyricsResult.Failed -> Unit
+            }
+        }
     }
 }

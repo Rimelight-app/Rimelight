@@ -110,12 +110,9 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
             DownloadService.sendAddDownload(context, CpDownloadService::class.java, request, false)
         }
         prefetchCovers(client, todo)
-        // Lyrics too, so the lyrics view works offline.
-        scope.launch(Dispatchers.IO) {
-            todo.forEach { s ->
-                if (!lyrics.has(s.id)) (client.lyrics(s) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics?.let { saveLyrics(s.id, it) }
-            }
-        }
+        // Lyrics too, so the lyrics view works offline. After the downloads were asked for: a server
+        // that doesn't answer writes nothing and never holds a download up.
+        scope.launch(Dispatchers.IO) { LyricsSync.fill(client, todo, lyrics) }
     }
 
     /** filesDir/lyrics/<id>.json: the lyrics saved with downloads (kept up to date by [LyricsSync]). */

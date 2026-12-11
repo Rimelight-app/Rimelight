@@ -5,6 +5,7 @@ import com.tonihk00.clearplay.data.LyricsSync
 import com.tonihk00.clearplay.data.api.LyricLine
 import com.tonihk00.clearplay.data.api.Lyrics
 import com.tonihk00.clearplay.data.api.LyricsResult
+import com.tonihk00.clearplay.data.api.MusicLibrary
 import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.Song
 import kotlinx.coroutines.runBlocking
@@ -16,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.lang.reflect.Proxy
 
 /**
  * 1.6.6 §1.6 steps 2–4: a downloaded song's saved lyrics follow the server. Found and different →
@@ -67,5 +69,39 @@ class V166LyricsSyncTest {
         assertEquals(old, s.load("s1"))
         s.delete("s1")
         assertEquals(LyricsResult.None, runBlocking { lib.lyrics(song) })
+    }
+
+    // ------------------------------------------------------------------ step 4: download()
+
+    /** A library that answers only lyrics(), from [answers] (an exception is thrown). */
+    private fun library(answers: Map<String, Any>): MusicLibrary =
+        Proxy.newProxyInstance(MusicLibrary::class.java.classLoader, arrayOf(MusicLibrary::class.java)) { _, m, args ->
+            when (m.name) {
+                "lyrics" -> when (val a = answers[(args!![0] as Song).id]) {
+                    is Throwable -> throw a
+                    else -> a
+                }
+                "isRemote", "getIsRemote" -> true
+                else -> throw UnsupportedOperationException(m.name)
+            }
+        } as MusicLibrary
+
+    @Test fun downloadSavesFoundDeletesNoneAndWritesNothingOnFailure() = runBlocking {
+        val s = store()
+        s.save("gone", old); s.save("kept", old)
+        val songs = listOf(Song("new", "A"), Song("gone", "B"), Song("kept", "C"), Song("boom", "D"))
+        LyricsSync.fill(
+            library(mapOf(
+                "new" to LyricsResult.Found(fixed),
+                "gone" to LyricsResult.None,
+                "kept" to LyricsResult.Failed(java.io.IOException("HTTP 500")),
+                "boom" to IllegalStateException("library bug"),
+            )),
+            songs, s,
+        )
+        assertEquals(fixed, s.load("new"))
+        assertFalse(s.has("gone"))
+        assertEquals(old, s.load("kept"))
+        assertFalse(s.has("boom"))
     }
 }
