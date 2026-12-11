@@ -42,10 +42,7 @@ class PlayerConnection(
     /** The account the saved queue must belong to ([QueueStore.keyOf]). */
     private val serverKey: () -> String = { QueueStore.keyOf(client()) },
     /** Builds the session token (tests swap in a controller that connects later). */
-    private val buildController: suspend () -> MediaController? = {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        runCatching { MediaController.Builder(context, token).buildAsync().await() }.getOrNull()
-    },
+    private val buildController: suspend () -> MediaController? = { connectController(context) },
 ) {
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerState())
@@ -295,4 +292,11 @@ class PlayerConnection(
         controller?.run { stop(); clearMediaItems() }
         filler?.setEndless(false)
     }
+}
+
+/** A controller of PlaybackService's session, or null (SessionToken(Context, ComponentName) is Media3 unstable API). */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private suspend fun connectController(context: Context): MediaController? {
+    val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+    return runCatching { MediaController.Builder(context, token).buildAsync().await() }.getOrNull()
 }

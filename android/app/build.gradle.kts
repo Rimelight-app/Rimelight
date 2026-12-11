@@ -62,6 +62,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // 1.6.6 §4: lint has no errors; a new one fails the build and CI (the Lint step in android.yml).
+    lint {
+        abortOnError = true
+    }
+
     buildFeatures {
         compose = true
     }

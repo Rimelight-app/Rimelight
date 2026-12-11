@@ -34,6 +34,7 @@ import java.util.concurrent.Executors
  * One song's download state for the UI. [transcode] is (kbps, format) when the file was saved
  * converted (Settings → Downloads quality), null when it is the original file.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 data class DownloadState(val state: Int, val percent: Float, val transcode: Pair<Int, String?>? = null) {
     val done get() = state == Download.STATE_COMPLETED
     val active get() = state == Download.STATE_QUEUED || state == Download.STATE_DOWNLOADING || state == Download.STATE_RESTARTING
@@ -45,7 +46,8 @@ data class DownloadState(val state: Int, val percent: Float, val transcode: Pair
  * evicted; playback reads through the same cache, keyed by song id, so a downloaded song
  * plays from storage at any streaming setting and with no network.
  */
-@UnstableApi
+// Uses Media3's DownloadManager (unstable API) inside; callers don't need to opt in.
+@androidx.annotation.OptIn(UnstableApi::class)
 class Downloads(private val context: Context, private val scope: CoroutineScope) {
     private val db = StandaloneDatabaseProvider(context)
     val cache = SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), db)

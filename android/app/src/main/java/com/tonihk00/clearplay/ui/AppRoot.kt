@@ -650,6 +650,10 @@ private fun rememberSafeBack(nav: NavHostController): SafeBack {
 
 @Composable
 private fun BackDuringTransition(nav: NavHostController, safe: SafeBack, p: PageArgs) {
+    // NavController.currentBackStack is @RestrictTo(LIBRARY_GROUP), used on purpose: only the whole
+    // history tells whether a page can be popped (no public equivalent in navigation 2.10).
+    // V166LintGuardTest pins its behaviour.
+    @android.annotation.SuppressLint("RestrictedApi")
     val stack by nav.currentBackStack.collectAsState()
     val top = stack.lastOrNull()
     val canPop = stack.count { it.destination !is androidx.navigation.NavGraph } > 1
@@ -691,6 +695,8 @@ private class TransitionBackHandler(private val back: () -> Unit) :
 @Composable
 private fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerControls, haze: HazeState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     // The active tab is the last tab in the history (an album opened from Search belongs to Search).
+    // currentBackStack is @RestrictTo, used on purpose (see BackDuringTransition).
+    @android.annotation.SuppressLint("RestrictedApi")
     val stack by nav.currentBackStack.collectAsState()
     val selected = stack.lastOrNull { e -> Tab.entries.any { it.route == e.destination.route } }
         ?.let { e -> Tab.entries.first { it.route == e.destination.route } }

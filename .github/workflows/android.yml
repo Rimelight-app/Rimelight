@@ -57,6 +57,10 @@ jobs:
       - name: Unit and screenshot tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      # Lint errors fail the build (app/build.gradle.kts: lint abortOnError).
+      - name: Lint
+        run: ./gradlew --no-daemon lintDebug
+
       # Every release is signed with the same key (repository secrets) so a new
       # APK installs over the previous one; versionCode is the run number, which
       # always grows.

@@ -16,6 +16,7 @@ private const val EXTRA_SONG = "cp.song"
  * strips localConfiguration when items cross from the controller to the session; the
  * service puts it back in onAddMediaItems.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun Song.toMediaItem(client: SubsonicClient?, maxBitRate: Int = 0, format: String? = null): MediaItem {
     val stream = when {
         isLocal -> com.tonihk00.clearplay.data.PhoneMusic.uriOf(id)

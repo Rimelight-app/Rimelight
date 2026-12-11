@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  * True when a song needs float decoding to keep its resolution: FLAC (and other lossless codecs that
  * report their bit depth) above 16 bits. 16-bit and lossy songs decode to 16-bit integers.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 fun needsFloatDecode(pcmEncoding: Int): Boolean = when (pcmEncoding) {
     C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN,
     C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> true
