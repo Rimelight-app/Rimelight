@@ -361,13 +361,21 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
         }
     }
 
-    // Lyrics for the current song: from the server, or the copy saved with a download.
+    // Lyrics for the current song: what the server answers (a downloaded song's saved copy follows
+    // it: LyricsSync), or the copy saved with a download when there is no answer.
     var lyrics by remember { mutableStateOf<LyricsState>(LyricsState.None) }
     val current = state.current
     LaunchedEffect(current?.id, library) {
         if (current == null) { lyrics = LyricsState.None; return@LaunchedEffect }
         lyrics = LyricsState.Loading
-        val l = (library?.lyrics(current) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics ?: app.downloads.savedLyrics(current.id)
+        val lib = library
+        val result = lib?.lyrics(current) ?: com.tonihk00.clearplay.data.api.LyricsResult.Failed(null)
+        val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.tonihk00.clearplay.data.LyricsSync.resolve(
+                result, remote = lib?.isRemote == true, downloaded = app.downloads.states.value[current.id]?.done == true,
+                saved = app.downloads.lyrics, id = current.id,
+            )
+        }
         lyrics = l?.let { LyricsState.Ready(it) } ?: LyricsState.None
     }
     // Warm the big cover as soon as a song starts, so the full player opens without a blink.
