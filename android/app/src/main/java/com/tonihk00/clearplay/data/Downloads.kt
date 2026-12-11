@@ -113,32 +113,30 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         // Lyrics too, so the lyrics view works offline.
         scope.launch(Dispatchers.IO) {
             todo.forEach { s ->
-                val file = lyricsFile(s.id)
-                if (!file.exists()) (client.lyrics(s) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics?.let {
-                    file.writeText(SubsonicClient.json.encodeToString(com.tonihk00.clearplay.data.api.Lyrics.serializer(), it))
-                }
+                if (!lyrics.has(s.id)) (client.lyrics(s) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics?.let { saveLyrics(s.id, it) }
             }
         }
     }
 
-    private val lyricsDir = File(context.filesDir, "lyrics").apply { mkdirs() }
-    private fun lyricsFile(id: String) = File(lyricsDir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+    /** filesDir/lyrics/<id>.json: the lyrics saved with downloads (kept up to date by [LyricsSync]). */
+    val lyrics = LyricsStore(File(context.filesDir, "lyrics").apply { mkdirs() })
 
     /** Lyrics saved with a download, or null. */
-    fun savedLyrics(id: String): com.tonihk00.clearplay.data.api.Lyrics? = runCatching {
-        SubsonicClient.json.decodeFromString(com.tonihk00.clearplay.data.api.Lyrics.serializer(), lyricsFile(id).readText())
-    }.getOrNull()
+    fun savedLyrics(id: String): com.tonihk00.clearplay.data.api.Lyrics? = lyrics.load(id)
+
+    /** Saves a download's lyrics (written whole and renamed; nothing written when they are the same). */
+    fun saveLyrics(id: String, l: com.tonihk00.clearplay.data.api.Lyrics): Boolean = lyrics.save(id, l)
 
     fun remove(ids: Collection<String>) {
         ids.forEach {
             DownloadService.sendRemoveDownload(context, CpDownloadService::class.java, it, false)
-            lyricsFile(it).delete()
+            lyrics.delete(it)
         }
     }
 
     fun removeAll() {
         DownloadService.sendRemoveAllDownloads(context, CpDownloadService::class.java, false)
-        lyricsDir.listFiles()?.forEach { it.delete() }
+        lyrics.deleteAll()
     }
 
     /** Covers in the sizes the app shows, so downloaded albums still have art offline. */
