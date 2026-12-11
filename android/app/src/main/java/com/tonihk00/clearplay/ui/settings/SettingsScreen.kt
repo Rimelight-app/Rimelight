@@ -483,9 +483,10 @@ private fun InfoRow(icon: Int, title: String, value: String) {
     }
 }
 
-/** The desktop's wording (v0.6.3, Settings → Queue). */
+/** The desktop's wording (Settings → Queue; Last.fm or Deezer since Android 1.6.6 / desktop 0.6.8). */
 const val SIMILAR_NOTE =
-    "When the last song in the queue starts, Rimelight adds similar songs (from Navidrome's Last.fm data, or random songs of the same genre when that isn't set up)."
+    "When the last song in the queue starts, Rimelight adds similar songs (from Navidrome's Last.fm or " +
+        "Deezer data, or random songs of the same genre when neither is set up)."
 
 const val CONTINUE_NOTE =
     "Saves your queue and position to Navidrome when the song changes or you pause, so Rimelight on your computer " +
