@@ -150,7 +150,9 @@ class V162UiTest {
         assertEquals(1, closed)
     }
 
-    @Test fun backFromTheQueueStillClosesThePlayerAsBefore() {
+    // 1.6.6 §3: Back from the queue panel closes the queue, not the whole player (it used to close
+    // the player: ui/player/FullPlayer.kt enabled its BackHandler for the lyrics panel only).
+    private fun playerOnQueue() {
         rule.setContent {
             ClearPlayTheme(reduceMotion = true) {
                 CompositionLocalProvider(LocalClient provides FakeServer.client, LocalFakeCovers provides FakeServer::cover, LocalActions provides NoActions) {
@@ -159,7 +161,42 @@ class V162UiTest {
             }
         }
         rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        assertEquals("the queue panel shows", 1, rule.onAllNodesWithText("Clear", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    private fun queueClosedPlayerOpen() {
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        assertEquals("the queue closed", 0, rule.onAllNodesWithText("Clear", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals("the player is still open", 0, closed)
+    }
+
+    @Test fun backFromTheQueueClosesTheQueueThenThePlayer() {
+        playerOnQueue()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        queueClosedPlayerOpen()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        assertEquals("Back again closes the player", 1, closed)
+    }
+
+    @Test fun backGestureFromTheQueueClosesTheQueue() {
+        playerOnQueue()
+        rule.runOnUiThread {
+            val d = rule.activity.onBackPressedDispatcher
+            d.dispatchOnBackStarted(BackEventCompat(10f, 900f, 0f, BackEventCompat.EDGE_LEFT))
+            d.dispatchOnBackProgressed(BackEventCompat(120f, 900f, 0.5f, BackEventCompat.EDGE_LEFT))
+            d.onBackPressed()
+        }
+        queueClosedPlayerOpen()
+        rule.runOnUiThread {
+            val d = rule.activity.onBackPressedDispatcher
+            d.dispatchOnBackStarted(BackEventCompat(10f, 900f, 0f, BackEventCompat.EDGE_LEFT))
+            d.dispatchOnBackProgressed(BackEventCompat(120f, 900f, 0.5f, BackEventCompat.EDGE_LEFT))
+            d.onBackPressed()
+        }
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
         assertEquals(1, closed)

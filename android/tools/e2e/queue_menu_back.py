@@ -1,5 +1,6 @@
-"""Song menu over the full player's queue: Back closes the menu, a second Back the player (1.6.1: the page
-transition handler used to take Back while a page under the player had not settled).
+"""Song menu over the full player's queue: Back closes the menu, a second Back the queue (1.6.6; it used to
+close the whole player), a third Back the player (1.6.1: the page transition handler used to take Back
+while a page under the player had not settled).
 Album page -> Play -> Back -> full player -> Queue -> hold row 2 -> Back.
 Usage: ANDROID_SERIAL=... APP=... python3 queue_menu_back.py [tries]"""
 import sys, time
@@ -26,12 +27,16 @@ for k in range(N):
         w = ui.shell("dumpsys window displays", check=False)
         print("   focus:", [l.strip() for l in w.splitlines() if "mCurrentFocus" in l or "mFocusedApp" in l][:2], flush=True)
     player = "Lyrics" in t and "Sleep timer" in t  # the full player is still there behind it
-    # a second Back must then close the full player
+    # a second Back closes the queue panel (1.6.6), the player stays
+    ui.key("KEYCODE_BACK"); time.sleep(1.5)
+    t1 = ui.texts()
+    queue_closed = "Clear" not in t1 and "Sleep timer" in t1
+    # a third Back must then close the full player
     ui.key("KEYCODE_BACK"); time.sleep(2)
     t2 = ui.texts()
     player_closed = "Sleep timer" not in t2
-    print(f"try {k+1}: opened={opened} back_closed_menu={closed} player_still_open={player} 2nd_back_closed_player={player_closed} behind={t2[:5]}", flush=True)
-    res.append(closed and player and player_closed)
+    print(f"try {k+1}: opened={opened} back_closed_menu={closed} player_still_open={player} 2nd_back_closed_queue={queue_closed} 3rd_back_closed_player={player_closed} behind={t2[:5]}", flush=True)
+    res.append(closed and player and queue_closed and player_closed)
     if "Go to artist" in ui.texts():
         ui.tap_xy(540, 200); time.sleep(1.5)
 print("PASS" if all(res) else "FAIL", sum(res), "of", len(res))
