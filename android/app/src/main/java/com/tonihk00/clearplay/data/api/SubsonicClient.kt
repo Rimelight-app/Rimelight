@@ -406,30 +406,60 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     /**
      * Synced lyrics first (OpenSubsonic getLyricsBySongId, which Navidrome fills from
      * embedded tags and .lrc files), then the legacy getLyrics text, parsed as LRC when it
-     * carries timestamps.
+     * carries timestamps. [LyricsResult.None] only when the server answered that it has none;
+     * [LyricsResult.Failed] for no answer (network, timeout, HTTP error, a body that isn't the
+     * server's JSON, an error status of getLyrics). A server without getLyricsBySongId (an error
+     * status) is asked the legacy way.
      */
-    override suspend fun lyrics(song: Song): Lyrics? {
-        runCatching {
-            val list = call("getLyricsBySongId", "id" to song.id)["lyricsList"]?.jsonObject
-                ?.get("structuredLyrics") as? JsonArray
-            val entries = list?.map { it.jsonObject }.orEmpty()
-            val best = entries.firstOrNull { it["synced"]?.jsonPrimitive?.contentOrNull == "true" } ?: entries.firstOrNull()
-            val lines = (best?.get("line") as? JsonArray)?.map {
-                val o = it.jsonObject
-                LyricLine(o["start"]?.jsonPrimitive?.longOrNull, o["value"]?.jsonPrimitive?.contentOrNull.orEmpty())
-            }.orEmpty()
-            if (lines.isNotEmpty()) {
-                val synced = best?.get("synced")?.jsonPrimitive?.contentOrNull == "true"
-                return Lyrics(if (synced) lines else lines.map { it.copy(timeMs = null) })
-            }
+    override suspend fun lyrics(song: Song): LyricsResult {
+        val structured = try {
+            call("getLyricsBySongId", "id" to song.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SubsonicException) {
+            null // answered, but without OpenSubsonic lyrics: the legacy call decides
+        } catch (e: Exception) {
+            return LyricsResult.Failed(e)
         }
-        val artist = song.artist ?: return null
-        val text = runCatching {
-            call("getLyrics", "artist" to artist, "title" to song.title)["lyrics"]?.jsonObject
-                ?.get("value")?.jsonPrimitive?.contentOrNull
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        if (structured != null) {
+            val found = try {
+                structuredLyrics(structured)
+            } catch (e: Exception) {
+                return LyricsResult.Failed(e) // an answer that isn't what the API describes
+            }
+            if (found != null) return LyricsResult.Found(found)
+        }
+        // No artist: nothing to ask the legacy way. The server's "none" stands only if it answered above.
+        val artist = song.artist ?: return if (structured != null) LyricsResult.None else LyricsResult.Failed(null)
+        val legacy = try {
+            call("getLyrics", "artist" to artist, "title" to song.title)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return LyricsResult.Failed(e)
+        }
+        val text = try {
+            (legacy["lyrics"] as? JsonObject)?.get("value")?.jsonPrimitive?.contentOrNull
+        } catch (e: Exception) {
+            return LyricsResult.Failed(e)
+        }
+        if (text.isNullOrBlank()) return LyricsResult.None
         val lrc = parseLrc(text)
-        return if (lrc.isNotEmpty()) Lyrics(lrc) else Lyrics(text.lines().map { LyricLine(null, it.trim()) })
+        return LyricsResult.Found(if (lrc.isNotEmpty()) Lyrics(lrc) else Lyrics(text.lines().map { LyricLine(null, it.trim()) }))
+    }
+
+    /** getLyricsBySongId's best entry (synced first), or null for "lyricsList":{} / no lines. */
+    private fun structuredLyrics(root: JsonObject): Lyrics? {
+        val list = (root["lyricsList"] as? JsonObject)?.get("structuredLyrics") as? JsonArray
+        val entries = list?.map { it.jsonObject }.orEmpty()
+        val best = entries.firstOrNull { it["synced"]?.jsonPrimitive?.contentOrNull == "true" } ?: entries.firstOrNull()
+        val lines = (best?.get("line") as? JsonArray)?.map {
+            val o = it.jsonObject
+            LyricLine(o["start"]?.jsonPrimitive?.longOrNull, o["value"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        }.orEmpty()
+        if (lines.isEmpty()) return null
+        val synced = best?.get("synced")?.jsonPrimitive?.contentOrNull == "true"
+        return Lyrics(if (synced) lines else lines.map { it.copy(timeMs = null) })
     }
 
     companion object {

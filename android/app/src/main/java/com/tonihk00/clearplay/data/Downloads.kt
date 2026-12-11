@@ -114,7 +114,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         scope.launch(Dispatchers.IO) {
             todo.forEach { s ->
                 val file = lyricsFile(s.id)
-                if (!file.exists()) runCatching { client.lyrics(s) }.getOrNull()?.let {
+                if (!file.exists()) (client.lyrics(s) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics?.let {
                     file.writeText(SubsonicClient.json.encodeToString(com.tonihk00.clearplay.data.api.Lyrics.serializer(), it))
                 }
             }

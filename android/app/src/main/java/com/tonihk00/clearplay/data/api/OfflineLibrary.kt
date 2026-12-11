@@ -98,7 +98,8 @@ class OfflineLibrary(private val all: List<Song>, private val lyricsOf: (String)
     override suspend fun randomSongs(size: Int, genre: String?): List<Song> =
         all.filter { genre == null || it.genre == genre }.shuffled().take(size)
 
-    override suspend fun lyrics(song: Song): Lyrics? = lyricsOf(song.id)
+    /** The copy saved with the download: [LyricsResult.Found], or [LyricsResult.None] without one. */
+    override suspend fun lyrics(song: Song): LyricsResult = lyricsOf(song.id)?.let { LyricsResult.Found(it) } ?: LyricsResult.None
 
     override suspend fun albumsByYear(from: Int, to: Int): List<Album> =
         albums.filter { (it.year ?: 0) in from..to }.sortedBy { it.year }.map { it.copy(song = emptyList()) }

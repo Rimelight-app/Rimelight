@@ -367,7 +367,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     LaunchedEffect(current?.id, library) {
         if (current == null) { lyrics = LyricsState.None; return@LaunchedEffect }
         lyrics = LyricsState.Loading
-        val l = runCatching { library?.lyrics(current) }.getOrNull() ?: app.downloads.savedLyrics(current.id)
+        val l = (library?.lyrics(current) as? com.tonihk00.clearplay.data.api.LyricsResult.Found)?.lyrics ?: app.downloads.savedLyrics(current.id)
         lyrics = l?.let { LyricsState.Ready(it) } ?: LyricsState.None
     }
     // Warm the big cover as soon as a song starts, so the full player opens without a blink.
