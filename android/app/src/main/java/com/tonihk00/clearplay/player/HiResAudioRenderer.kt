@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
@@ -51,6 +52,12 @@ class HiResAudioRenderer(
             mf.setInteger(MediaFormat.KEY_PCM_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
         }
         return mf
+    }
+
+    /** MP3 with a LAME header: the decoder's own 529-sample delay is trimmed too (Mp3Gapless, 1.6.6 §1.3). */
+    override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
+        formatHolder.format?.let { formatHolder.format = Mp3Gapless.adjust(it) }
+        return super.onInputFormatChanged(formatHolder)
     }
 
     override fun canReuseCodec(codecInfo: MediaCodecInfo, oldFormat: Format, newFormat: Format, isExplicitReuse: Boolean): DecoderReuseEvaluation {
