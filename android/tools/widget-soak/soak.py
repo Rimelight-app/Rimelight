@@ -157,9 +157,16 @@ class Soak:
         if c and self.d.find(nodes, "Queue", desc_only=True):
             self.d.tap("app", *c["center"], nodes=nodes)
             time.sleep(1.2)
+            if self.d.top() != self.d.app:
+                # A full player opened from the widget or the notification is a screen of its own:
+                # Close goes back to where it came from (home). The run starts the app afresh.
+                self.d.sh(f"am force-stop {self.d.app}")
+                time.sleep(1)
+                self.open_app()
+                time.sleep(3)
         if self.a.start.startswith("search:"):
             album = self.rng.choice(self.a.start[len("search:"):].split("|"))
-            for _ in range(4):
+            for _ in range(10):
                 nodes = self.d.dump()
                 tab = next((n for n in nodes if n["text"] == "Search" and n["center"][1] > h * 0.85), None)
                 if tab:
@@ -171,16 +178,28 @@ class Soak:
                     self.d.tap("app", *c["center"], nodes=nodes)
                     time.sleep(0.6)
                     nodes = self.d.dump()
-                f = self.d.find(nodes, "Songs, albums, artists")
+                # The field: its hint when empty, else the text field itself (a search left typed in, e.g.
+                # by another tool, keeps its text after Clear while the screen settles).
+                f = self.d.find(nodes, "Songs, albums, artists") or next(
+                    (n for n in nodes if n["cls"].endswith("EditText") and n["pkg"] == self.a.app), None)
                 if f:
+                    if f["text"] and f["text"] != "Songs, albums, artists":
+                        self.d.tap("app", *f["center"], nodes=nodes)
+                        time.sleep(0.4)
+                        self.d.expect("app")
+                        self.d.sh("input keyevent KEYCODE_MOVE_END; input keyevent --longpress " + " ".join(["KEYCODE_DEL"] * 40))
+                        time.sleep(0.6)
+                        nodes = self.d.dump()
                     self.d.tap("app", *f["center"], nodes=nodes)
                     time.sleep(0.6)
                     self.d.expect("app")
                     self.d.sh("input text '" + album.replace(" ", "%s") + "'")
                     time.sleep(2.5)
                     break
-                self.d.key("app", "KEYCODE_BACK")
-                time.sleep(1)
+                # Nothing to use yet: a cold start draws its first screen after a few seconds (Back here
+                # would leave the app from its first screen).
+                self.d.expect("app")
+                time.sleep(1.5)
             else:
                 raise Guard("search field not found")
             nodes = self.d.dump()
