@@ -126,6 +126,19 @@ class V166WidgetLookTest {
         assertFalse(WidgetRules.sameDrawing(a, paused, showsTime = false))
         val shuffled = a.copy(view = (a.view as WidgetView.Song).copy(shuffle = true))
         assertFalse(WidgetRules.sameDrawing(a, shuffled, showsTime = false))
-        assertFalse(WidgetRules.sameDrawing(a, a.copy(cover = cover()), showsTime = false))
+        // Each draw loads the cover into a new Bitmap (a copy or a scaled copy): the same pixels are the same
+        // drawing (rl-normal: every 15 s tick still redrew a widget with the time off); other pixels are not.
+        assertTrue(WidgetRules.sameDrawing(a, moved.copy(cover = cover()), showsTime = false))
+        val other = cover().apply { eraseColor(0xFF2050C0.toInt()) }
+        assertFalse(WidgetRules.sameDrawing(a, a.copy(cover = other), showsTime = false))
+        assertFalse(WidgetRules.sameDrawing(a, a.copy(cover = null), showsTime = false))
+    }
+
+    @Test fun theBlurredCoverIsMadeOncePerCover() {
+        val first = com.tonihk00.clearplay.widget.BlurredCover.of(cover())
+        // The next draw's copy of the same cover: the blur made before.
+        assertTrue(first === com.tonihk00.clearplay.widget.BlurredCover.of(cover()))
+        val other = com.tonihk00.clearplay.widget.BlurredCover.of(cover().apply { eraseColor(0xFF2050C0.toInt()) })
+        assertFalse(first === other)
     }
 }

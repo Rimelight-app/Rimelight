@@ -727,14 +727,16 @@ private fun cardBitmap(tint: Int?, wPx: Int, hPx: Int, radiusPx: Float, roundCor
  * The Blurred cover background (1.6.6 §7): the cover through the app's blurOnce, darkened, ≤ 256 px; made once per
  * song (per cover picture) and only when a widget uses it.
  */
-private object BlurredCover {
+@androidx.annotation.VisibleForTesting
+internal object BlurredCover {
     private var source: Bitmap? = null
     private var made: Bitmap? = null
 
     @Synchronized
     fun of(cover: Bitmap?): Bitmap? {
         if (cover == null) return null
-        if (cover === source) return made
+        // The next draw's copy of the same cover keeps the blur made for it (once per cover).
+        if (WidgetRules.sameCover(cover, source)) return made
         val b = blurOnce(cover, size = 64, radius = 4)
         val out = b.copy(Bitmap.Config.ARGB_8888, true)
         Canvas(out).drawColor(android.graphics.Color.argb(0x73, 0, 0, 0))

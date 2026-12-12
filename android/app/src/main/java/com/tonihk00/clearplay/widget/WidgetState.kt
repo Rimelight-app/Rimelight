@@ -164,8 +164,13 @@ object WidgetRules {
         if (a == null || b == null || showsTime) return a == b
         val va = a.view; val vb = b.view
         val views = if (va is WidgetView.Song && vb is WidgetView.Song) va.copy(positionMs = 0) == vb.copy(positionMs = 0) else va == vb
-        return views && a.cover === b.cover && a.tint == b.tint
+        // Each draw loads the cover into a new Bitmap: the same pixels are the same cover (≤ 256 px).
+        return views && a.tint == b.tint && sameCover(a.cover, b.cover)
     }
+
+    /** Two covers draw the same: the same Bitmap, or the same size and pixels. */
+    fun sameCover(a: android.graphics.Bitmap?, b: android.graphics.Bitmap?): Boolean =
+        a === b || (a != null && b != null && !a.isRecycled && !b.isRecycled && a.sameAs(b))
 
     /** Chronometer base (SystemClock.elapsedRealtime time) for a song at [positionMs] at [elapsedNow]. */
     fun chronometerBase(positionMs: Long, elapsedNow: Long): Long = elapsedNow - positionMs.coerceAtLeast(0)
