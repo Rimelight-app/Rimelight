@@ -49,6 +49,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
 
     /** The queue as last left on this phone (filesDir/queue.json), written by the player service. */
     val queueStore by lazy { com.tonihk00.clearplay.player.QueueStore(filesDir.resolve("queue.json")) }
+    /** Each placed widget's look (1.6.6 §7); not in the settings backup. */
+    val widgetOptions by lazy { com.tonihk00.clearplay.widget.WidgetOptionsStore(filesDir.resolve("widget-options.json")) }
 
     /** Shuffle library's refill, attached to the player service's player. */
     val queueFiller by lazy {
