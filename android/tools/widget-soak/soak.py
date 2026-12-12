@@ -345,7 +345,8 @@ class Soak:
             names = {"Next": "Next", "Next track": "Next", "Previous": "Previous", "Previous track": "Previous", "Play": "Toggle", "Pause": "Toggle"}
             if n["pkg"] == "com.android.systemui" and n["desc"] in names and abs(n["center"][1] - ty) < h * 0.12:
                 card[names[n["desc"]]] = n["center"]
-        return card if len(card) == 3 else None
+        # Next or Previous is left out at the queue's end or start (the card shows only what works).
+        return card if "Toggle" in card else None
 
     def calibrate_card(self):
         """Emulator: the media card's buttons, from a dump while paused (none comes while it plays)."""
@@ -387,7 +388,7 @@ class Soak:
         else:
             self.d.sh("input keyevent KEYCODE_BACK")
             raise Guard("no dump of the shade yet to find the card")
-        b = self.rng.choice(["Next", "Next", "Previous", "Toggle"])
+        b = self.rng.choice([k for k in ["Next", "Next", "Previous", "Toggle"] if k in card])
         if how == "dump":
             self.d.tap("shade", *card[b], nodes=nodes)
         else:
