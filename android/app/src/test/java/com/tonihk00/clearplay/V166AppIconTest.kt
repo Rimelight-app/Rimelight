@@ -145,7 +145,10 @@ class V166AppIconTest {
         var list = emptyList<androidx.core.content.pm.ShortcutInfoCompat>()
         while (System.currentTimeMillis() < end) {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            list = androidx.core.content.pm.ShortcutManagerCompat.getDynamicShortcuts(app)
+            // The shortcuts are published on Dispatchers.IO; Robolectric's ShortcutManager is a plain
+            // HashMap (the real one is a system service), so a read during that write can throw: that
+            // read only means "not published yet" (seen once: ArrayIndexOutOfBounds in valuesToArray).
+            list = runCatching { androidx.core.content.pm.ShortcutManagerCompat.getDynamicShortcuts(app) }.getOrDefault(emptyList())
             if (list.isNotEmpty() && list.all { it.activity?.className?.endsWith(".icon.Ocean") == true }) break
             Thread.sleep(20)
         }
