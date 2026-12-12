@@ -71,6 +71,8 @@ import com.tonihk00.clearplay.ui.theme.Cp
 
 /** Everything the settings page shows; built by the app, faked in screenshot tests. */
 data class SettingsUi(
+    /** The app icon in use (Settings → Appearance → App icon). */
+    val appIcon: com.tonihk00.clearplay.icon.IconPreset = com.tonihk00.clearplay.icon.IconPresets.byId(null),
     val servers: List<ServerConfig> = emptyList(),
     val active: ServerConfig? = null,
     /** Round-trip time per server URL in ms; null while measuring, -1 when unreachable. */
@@ -111,6 +113,8 @@ interface SettingsActions {
     fun openLiveCovers() {}
     /** Settings → Back up and restore (its own page). */
     fun openBackup() {}
+    /** Settings → Appearance → App icon (its own page). */
+    fun openAppIcon() {}
 }
 
 private val Bitrates = listOf(0, 320, 256, 192, 128, 96)
@@ -266,6 +270,10 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             SwitchRow(R.drawable.ic_sparkles, "Live glass blur", "Frosted mini player and tab bar. Turn off on slower phones.", s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
             Divider()
             ActionRow(R.drawable.ic_film, "Live covers", s.liveCovers.summary()) { actions.openLiveCovers() }
+            Divider()
+            ActionRow(R.drawable.ic_smartphone, "App icon", ui.appIcon.name, trailing = {
+                com.tonihk00.clearplay.ui.components.AdaptiveIcon(ui.appIcon.icon, 24.dp)
+            }) { actions.openAppIcon() }
         }
 
         // Storage ---------------------------------------------------------------
@@ -373,6 +381,77 @@ fun BackupScreen(onSave: () -> Unit, onRestore: () -> Unit, bottomPadding: Dp, o
     }
 }
 
+/** The bottom line of Settings → App icon. */
+const val APP_ICON_NOTE = "Shown on your home screen and app drawer. App info and notifications keep the original icon."
+
+/**
+ * Settings → Appearance → App icon (1.6.6 §8/§9): the 25 presets in their five groups, a grid of 64 dp
+ * tiles (5 per row) in each glass panel; the one in use has a ring. A tap asks first (a GlassSheet);
+ * [onPick] switches the launcher entry. Styled like the Live covers page.
+ */
+@Composable
+fun AppIconScreen(current: com.tonihk00.clearplay.icon.IconPreset, onPick: (com.tonihk00.clearplay.icon.IconPreset) -> Unit, bottomPadding: Dp, onBack: () -> Unit) {
+    var asking by remember { mutableStateOf<com.tonihk00.clearplay.icon.IconPreset?>(null) }
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("App icon", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            for (group in com.tonihk00.clearplay.icon.IconPresets.GROUPS) {
+                Group(group, null) {
+                    // A grid of 5 columns; the tiles are 64 dp where a fifth of the panel allows it.
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+                        val cell = maxWidth / 5
+                        val icon = minOf(64.dp, cell - 8.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (row in com.tonihk00.clearplay.icon.IconPresets.ALL.filter { it.group == group }.chunked(5)) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    for (p in row) {
+                                        Box(Modifier.width(cell), contentAlignment = Alignment.TopCenter) {
+                                            com.tonihk00.clearplay.ui.components.IconTile(p.icon, p.name, current = p.id == current.id, size = icon) {
+                                                if (p.id != current.id) asking = p
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(APP_ICON_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+    asking?.let { p -> AppIconSheet(p, onChange = { asking = null; onPick(p) }, onDismiss = { asking = null }) }
+}
+
+/** The question before an icon switch, in the app's glass (never a system dialog). */
+@Composable
+fun AppIconSheet(p: com.tonihk00.clearplay.icon.IconPreset, onChange: () -> Unit, onDismiss: () -> Unit) {
+    com.tonihk00.clearplay.ui.components.GlassSheet("App icon", onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            com.tonihk00.clearplay.ui.components.AdaptiveIcon(p.icon, 96.dp)
+            Text("Use ${p.name}?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 14.dp))
+            Text(
+                "Your home-screen icon may need adding again. With themed icons on, Android shows its own version.",
+                style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                SmallButton("Cancel") { onDismiss() }
+                Spacer(Modifier.width(10.dp))
+                SmallButton("Change") { onChange() }
+            }
+        }
+    }
+}
+
 /**
  * The restore preview: what the file changes, then Restore / Cancel. Frosted glass in the app's
  * own window (GlassSheet, like the song menu): nothing is written before Restore.
@@ -461,7 +540,7 @@ private fun Group(title: String, description: String?, content: @Composable Colu
 private fun Divider() = HorizontalDivider(color = Cp.Border, modifier = Modifier.padding(start = 50.dp))
 
 @Composable
-private fun ActionRow(icon: Int, title: String, subtitle: String?, danger: Boolean = false, onClick: () -> Unit) {
+private fun ActionRow(icon: Int, title: String, subtitle: String?, danger: Boolean = false, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -471,6 +550,7 @@ private fun ActionRow(icon: Int, title: String, subtitle: String?, danger: Boole
             Text(title, style = MaterialTheme.typography.titleMedium, color = if (danger) Cp.Destructive.copy(alpha = 0.95f) else Cp.TextStrong)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (trailing != null) Box(Modifier.padding(start = 10.dp)) { trailing() }
     }
 }
 

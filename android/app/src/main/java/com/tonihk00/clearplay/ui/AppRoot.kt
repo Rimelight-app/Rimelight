@@ -401,6 +401,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     pages.onAddServer = { addingServer = true }
     pages.onOpenLiveCovers = { nav.navigate("settings/livecovers") { launchSingleTop = true } }
     pages.onOpenBackup = { nav.navigate("settings/backup") { launchSingleTop = true } }
+    pages.onOpenAppIcon = { nav.navigate("settings/appicon") { launchSingleTop = true } }
+    pages.toast = toast::show
     pages.onSignInPrefill = { loginPrefill = it; addingServer = true }
     pages.covered = fullOpen || sheetHost.showing || addingServer
     // Live covers: what covers their places now.
@@ -521,6 +523,8 @@ private class PageArgs {
     var onAddServer: () -> Unit = {}
     var onOpenLiveCovers: () -> Unit = {}
     var onOpenBackup: () -> Unit = {}
+    var onOpenAppIcon: () -> Unit = {}
+    var toast: (String) -> Unit = {}
     var onSignInPrefill: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit = {}
     /** The full player, a sheet or the login covers the pages: Back belongs to that, not to a page. */
     var covered by mutableStateOf(false)
@@ -576,7 +580,20 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
         composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
         composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { com.tonihk00.clearplay.ui.components.Page { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }) } }
+        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }) } }
+        composable("settings/appicon") {
+            com.tonihk00.clearplay.ui.components.Page {
+                val app = ClearPlayApp.instance
+                val icon by app.appIcon.collectAsState()
+                val scope = rememberCoroutineScope()
+                com.tonihk00.clearplay.ui.settings.AppIconScreen(icon, { preset ->
+                    scope.launch {
+                        app.switchAppIcon(preset)
+                        p.toast("Icon changed")
+                    }
+                }, p.bottom) { safe.back() }
+            }
+        }
         composable("settings/backup") {
             com.tonihk00.clearplay.ui.components.Page { BackupRoute(p.client, p.bottom, { p.onSignInPrefill(it) }) { safe.back() } }
         }
@@ -780,7 +797,7 @@ internal fun DockPreview(state: PlayerState, selectedIndex: Int) {
 
 /** Settings page wired to the app: servers (with latency), settings, downloads, caches. */
 @Composable
-private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit) {
+private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -790,6 +807,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
     val dlBytes by app.downloads.bytes.collectAsState()
     val phoneSongs by app.phone.songs.collectAsState()
     val online by app.connection.online.collectAsState()
+    val appIcon by app.appIcon.collectAsState()
     var latency by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var scanText by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -836,6 +854,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             override fun removeAllDownloads() = app.downloads.removeAll()
             override fun openLiveCovers() = onLiveCovers()
             override fun openBackup() = onBackup()
+            override fun openAppIcon() = onAppIcon()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
@@ -875,6 +894,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
     }
     SettingsScreen(
         com.tonihk00.clearplay.ui.settings.SettingsUi(
+            appIcon = appIcon,
             servers = servers, active = client?.server, latency = latency, settings = settings,
             downloadCount = dlSongs.size, downloadBytes = dlBytes, imageCacheBytes = imageBytes,
             sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
