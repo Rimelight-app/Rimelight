@@ -34,7 +34,7 @@ class WidgetStore(private val file: File) {
     private val lock = Any()
 
     fun save(s: WidgetSnapshot) = synchronized(lock) {
-        runCatching {
+        val r = runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(json.encodeToString(WidgetSnapshot.serializer(), s))
@@ -43,6 +43,8 @@ class WidgetStore(private val file: File) {
                 tmp.renameTo(file)
             }
         }
+        WidgetTrace.log("widget-json", "song" to WidgetTrace.id(s.song), "next" to WidgetTrace.id(s.next), "playing" to s.playing,
+            "pos" to s.positionMs, "ok" to r.isSuccess)
         Unit
     }
 

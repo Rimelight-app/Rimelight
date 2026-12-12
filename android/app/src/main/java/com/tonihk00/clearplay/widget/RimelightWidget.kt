@@ -408,9 +408,34 @@ class RimelightWidget : GlanceAppWidget() {
 }
 
 /** The three home-screen entries (each with its own picker preview), all the same widget. */
-class RimelightWidgetSmall : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
-class RimelightWidgetWide : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
-class RimelightWidgetLarge : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = RimelightWidget() }
+class RimelightWidgetSmall : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RimelightWidget()
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        traceOptions("small", appWidgetId, newOptions)
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
+}
+class RimelightWidgetWide : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RimelightWidget()
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        traceOptions("wide", appWidgetId, newOptions)
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
+}
+class RimelightWidgetLarge : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RimelightWidget()
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        traceOptions("large", appWidgetId, newOptions)
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
+}
+
+/** A widget was resized (its face follows its size): the trace gets the new size range in dp. */
+private fun traceOptions(receiver: String, id: Int, o: android.os.Bundle) {
+    WidgetTrace.log("options", "receiver" to receiver, "id" to id,
+        "w" to "${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}-${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)}",
+        "h" to "${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)}-${o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)}")
+}
 
 enum class WidgetSize { Small, Wide, Large }
 

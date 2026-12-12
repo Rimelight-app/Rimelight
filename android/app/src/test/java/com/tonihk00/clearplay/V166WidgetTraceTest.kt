@@ -123,4 +123,22 @@ class V166WidgetTraceTest {
         }
         assertEquals("logcat gets the same lines", text.trim().lines(), seen.toList())
     }
+
+    @Test fun everyWidgetJsonWriteAndOptionsChangeIsTraced() {
+        val dir = tmp.newFolder()
+        val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
+        WidgetTrace.logcat = { seen += it }
+        WidgetTrace.init(dir) { true }
+        WidgetStore(java.io.File(tmp.newFolder(), "widget.json")).save(WidgetSnapshot(key, songs[1], songs[2], playing = true, positionMs = 61_000, durationMs = 200_000))
+        val options = android.os.Bundle().apply {
+            putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320); putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 190)
+            putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 360); putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 220)
+        }
+        // Glance's own handling after the trace line needs a real broadcast; only the line is checked here.
+        runCatching { com.tonihk00.clearplay.widget.RimelightWidgetLarge().onAppWidgetOptionsChanged(app, android.appwidget.AppWidgetManager.getInstance(app), 7, options) }
+        WidgetTrace.flush()
+        val text = WidgetTrace.text()
+        assertTrue(text, text.contains(" widget-json song=${songs[1].id} next=${songs[2].id} playing=true pos=61000 ok=true"))
+        assertTrue(text, text.contains(" options receiver=large id=7 w=320-360 h=190-220"))
+    }
 }
