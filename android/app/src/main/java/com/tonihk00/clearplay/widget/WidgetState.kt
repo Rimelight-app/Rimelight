@@ -149,8 +149,10 @@ object WidgetRules {
  * Next to QueueWatcher in the player service: tells the widget about every change of the current
  * song, whatever caused it (the app, the widget, the notification, Bluetooth, the car, a song
  * ending, a refill, a queue edit, Continue, Resume), of the song after it (the Large size's "Up
- * next") and of play / pause; nothing else (no position ticks, no buffering). [changed] writes the
- * snapshot and redraws the widgets (WidgetRepo.post); it is called once per such event.
+ * next"), of play / pause and of a seek (1.6.6 §1.5 b: the Large size's position and progress line
+ * kept the position from before the seek); nothing else (no position ticks, no buffering).
+ * [changed] writes the snapshot and redraws the widgets (WidgetRepo.post); it is called once per
+ * such event.
  */
 class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Player.Listener {
     private var songId: String? = player.currentMediaItem?.mediaId
@@ -162,15 +164,24 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
     var updates = 0
         private set
 
+    /** A seek came in this batch of events (the Large size's position and progress line move). */
+    private var seeked = false
+
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) seeked = true
+    }
+
     override fun onEvents(p: Player, events: Player.Events) {
         val id = p.currentMediaItem?.mediaId
         val at = p.currentMediaItemIndex
         val next = nextIdOf(p)
         val play = id != null && p.playWhenReady
+        val seek = seeked
+        seeked = false
         // The same song further on in the queue (it's there twice) is a change too.
-        val post = !(id == songId && at == index && next == nextId && play == playing)
+        val post = !(id == songId && at == index && next == nextId && play == playing && !seek)
         WidgetTrace.log("player", "song" to (id ?: "-"), "index" to at, "next" to (next ?: "-"), "pwr" to p.playWhenReady,
-            "state" to p.playbackState, "shuffle" to p.shuffleModeEnabled, "posted" to post)
+            "state" to p.playbackState, "shuffle" to p.shuffleModeEnabled, "seek" to seek, "posted" to post)
         if (!post) return
         songId = id
         index = at
