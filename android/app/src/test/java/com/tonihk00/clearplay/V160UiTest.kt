@@ -345,19 +345,27 @@ class V160UiTest {
         controller.destroy()
     }
 
+    /**
+     * The dynamic shortcuts. Shortcuts.publish writes them on Dispatchers.IO and Robolectric's
+     * ShortcutManager is a plain HashMap (the real one is a system service): a read during a write
+     * can throw (seen on CI: NullPointerException in waitFor). Such a read means "not there yet".
+     */
+    private fun dynamic(app: ClearPlayApp) = runCatching { ShortcutManagerCompat.getDynamicShortcuts(app).toList() }.getOrNull()
+
     @Test fun dynamicShortcutsWithTheResumeLabel() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as ClearPlayApp
         val shortcuts = Shortcuts(app, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
         shortcuts.publish(Song(id = "x", title = "Way Bigger"))
-        waitFor { ShortcutManagerCompat.getDynamicShortcuts(app).size == 3 }
-        val list = ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
+        var read: List<androidx.core.content.pm.ShortcutInfoCompat>? = null
+        waitFor { dynamic(app).also { read = it }?.size == 3 }
+        val list = read!!.sortedBy { it.rank }
         assertEquals(listOf("Shuffle library", "Resume · Way Bigger", "Downloads"), list.map { it.shortLabel.toString() })
         assertEquals(listOf(Shortcuts.ACTION_SHUFFLE, Shortcuts.ACTION_RESUME, Shortcuts.ACTION_DOWNLOADS), list.map { it.intent.action })
         assertTrue(list.all { it.intent.component?.packageName == app.packageName })
         // Nothing saved: Resume goes.
         shortcuts.publish(null)
-        waitFor { ShortcutManagerCompat.getDynamicShortcuts(app).size == 2 }
-        assertTrue(ShortcutManagerCompat.getDynamicShortcuts(app).none { it.id == Shortcuts.RESUME })
+        waitFor { dynamic(app).also { read = it }?.size == 2 }
+        assertTrue(read!!.none { it.id == Shortcuts.RESUME })
     }
 
     private suspend fun waitFor(cond: () -> Boolean) {
