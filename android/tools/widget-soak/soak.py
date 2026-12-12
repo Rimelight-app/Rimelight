@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """widget-soak (Rimelight for Android 1.6.6 §1.5): random actions from every source that can change
 what plays, and after each one a check that every placed widget shows the player's current song and
-play state (read from the launcher with uiautomator; the player from `dumpsys media_session`).
+play state (read from the launcher with uiautomator, or from a screenshot while playing: screen.py;
+the player from `dumpsys media_session`).
 
   python3 soak.py place  --serial S --app PKG --label "Rimelight debug" --out DIR
   python3 soak.py run    --serial S --app PKG --out DIR [--actions 1000] [--seed N] [--phone]
@@ -60,6 +61,7 @@ class Soak:
         self.card = None
         self.counts = {}
         self.mismatches = 0
+        self.unverified = 0
         self.log = open(os.path.join(a.out, "actions.jsonl"), "a")
         self.mlog = open(os.path.join(a.out, "mismatches.jsonl"), "a")
         self.debuggable = "DEBUGGABLE" in self.d.sh(f"dumpsys package {a.app} | grep -m1 -E 'flags=\\['")
@@ -108,7 +110,7 @@ class Soak:
             nodes = self.d.dump()
             if self.d.on_page(nodes):
                 return nodes
-        raise Guard("the widget page wasn't found")
+        raise Guard(f"the widget page wasn't found (screen reads {self.d.screen_reads}, last glyph diffs {self.d.screen.last_diffs})")
 
     def open_app(self):
         self.d.start_app()
@@ -197,8 +199,9 @@ class Soak:
                     time.sleep(2.5)
                     break
                 # Nothing to use yet: a cold start draws its first screen after a few seconds (Back here
-                # would leave the app from its first screen).
-                self.d.expect("app")
+                # would leave the app from its first screen). A cold start may not be on top yet.
+                if not self.wait_top(self.d.app, 6):
+                    raise Guard("the app didn't come to the front")
                 time.sleep(1.5)
             else:
                 raise Guard("search field not found")
@@ -417,6 +420,41 @@ class Soak:
         time.sleep(0.6)
         return f"notification {b} ({how})"
 
+    def learn_queue(self, n=30):
+        """Before the run, paused: the screen reader (screen.py) learns the page and each queued
+        song's title line from dumps (1.6.6's Large widget ticks while playing: no dump then).
+        Media keys back to the queue's start, on to its end (up to [n] songs each way), then back
+        to the song it started on."""
+        m = self.d.media()
+        if not m or not m["title"]:
+            return
+
+        def walk(cmd):
+            steps = 0
+            for _ in range(n):
+                self.go_home()  # its dump teaches the reader
+                t = (self.d.media() or {}).get("title")
+                self.d.sh(f"cmd media_session dispatch {cmd}")
+                time.sleep(1.5)
+                if (self.d.media() or {}).get("title") == t:
+                    break  # the queue's start or end
+                steps += 1
+            return steps
+
+        back = walk("previous")
+        fwd = walk("next")
+        self.go_home()
+        for _ in range(max(0, fwd - back)):
+            self.d.sh("cmd media_session dispatch previous")
+            time.sleep(0.8)
+        learned = {k: len(v) for k, v in self.d.screen.titles.items()}
+        variants = {k: len(v) for k, v in self.d.screen.variants.items()}
+        print(f"screen reader: variants {variants}, page glyphs {sorted(self.d.screen.refs)}, titles {learned} "
+              f"(queue: {back} back, {fwd} on), closest two titles differ by {self.d.screen.separation()} %", flush=True)
+        sep = self.d.screen.separation()
+        if sep is not None and sep < 2 * 12.0:
+            sys.exit(f"the screen reader can't tell two titles apart well enough ({sep} %): not starting")
+
     def kill_am(self):
         self.go_home()
         self.d.sh(f"am kill {self.d.app}")
@@ -529,6 +567,9 @@ class Soak:
                 problems.append(f"shows {'Pause' if w['playing'] else 'Play'}")
             if w["title"] is not None and want_title is not None and not self.same_title(w["title"], want_title):
                 problems.append(f"title {w['title']!r}")
+            if w.get("unverified"):
+                # Read from the screen, a title the reader hasn't learned: neither right nor wrong.
+                self.unverified += 1
             if problems:
                 bad[kind] = problems
         if len(ws) != len(self.d.page["hosts"]):
@@ -554,7 +595,8 @@ class Soak:
         m, ws = self.read()
         bad, want = self.wrong(m, ws)
         rec = {"k": k, "t": round(time.time() - self.start, 1), "action": what, "player": m, "want": want,
-               "widgets": {kind: {"title": w["title"], "playing": w["playing"]} for kind, w in ws.items()}}
+               "widgets": {kind: {"title": w["title"], "playing": w["playing"], "how": w.get("how"),
+                                  **({"unverified": True} if w.get("unverified") else {})} for kind, w in ws.items()}}
         if bad:
             t_dev = int(self.d.sh("date +%s%3N").strip() or 0)
             time.sleep(RECHECK_S)
@@ -585,8 +627,19 @@ class Soak:
         self.preflight()
         self.start = time.time()
         self.start_music()  # the run's own queue (--start), whatever played before
+        # The media card's place and the screen reader are learned from dumps, which come only while
+        # paused (1.6.6's Large widget ticks while playing): pause once for both, then play on.
+        was = bool((self.d.media() or {}).get("playing"))
+        self.go_home(verify=False)
+        if was:
+            self.d.sh("cmd media_session dispatch pause")
+            time.sleep(1.5)
         if not self.a.phone:
             self.calibrate_card()
+        self.learn_queue()
+        if was:
+            self.d.sh("cmd media_session dispatch play")
+            time.sleep(1.5)
         sources = self.sources()
         fns = [f for f, w in sources for _ in range(w)]
         done = skipped = 0
@@ -628,6 +681,9 @@ class Soak:
         if self.slow:
             self.slow_covers()
         summary = {"actions": done, "mismatches": self.mismatches, "skipped": skipped, "sources": self.counts,
+                   "screen_reads": self.d.screen_reads, "unverified_titles": self.unverified,
+                   "titles_learned": {k: len(v) for k, v in self.d.screen.titles.items()},
+                   "title_separation_pct": self.d.screen.separation(),
                    "seconds": round(time.time() - self.start), "app": self.d.app, "serial": self.d.serial,
                    "version": re.findall(r"versionName=(\S+)", self.d.sh(f"dumpsys package {self.d.app} | grep -m1 versionName"))}
         with open(os.path.join(self.a.out, "summary.json"), "w") as f:

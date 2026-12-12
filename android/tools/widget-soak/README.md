@@ -16,6 +16,12 @@ python3 soak.py remove --serial emulator-5554 --app com.tonihk00.clearplay.debug
 - `device.py`: adb, uiautomator dumps, the guard (no input unless the expected app or this tool's
   home-screen page is on screen; never a tap on the "Continue" handoff bar outside the Continue
   source), the player's state from `dumpsys media_session`, the widgets read from the launcher.
+- `screen.py`: the widgets read from a screenshot while a song plays. From 1.6.6 the Large widget's
+  time is a Chronometer the launcher ticks every second, so uiautomator never gets the idle screen
+  it waits for. Play state from the round button's glyph (one shape or two bars); the page and the
+  titles from white-glyph masks learned from dumps while paused (`run` first walks the queue paused
+  to learn them, and refuses to start if two titles look too alike). A title it hasn't learned is
+  counted as `unverified_titles` in summary.json, never as a match.
 - `place.py`: the three sizes put on a new, empty page through the launcher's widget picker, and
   taken off again.
 - `soak.py`: the actions and the checks. Outputs `actions.jsonl`, `mismatches.jsonl` (each with

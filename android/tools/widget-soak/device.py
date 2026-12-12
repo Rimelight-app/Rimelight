@@ -18,6 +18,8 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
+from screen import Screen, grab
+
 ADB = os.path.expanduser(os.environ.get("ADB", "~/android-sdk/platform-tools/adb"))
 SYSTEMUI = "com.android.systemui"
 STATE_NAMES = {"0": "NONE", "1": "STOPPED", "2": "PAUSED", "3": "PLAYING", "4": "FAST_FORWARDING", "5": "REWINDING",
@@ -40,6 +42,8 @@ class Dev:
         self.launcher = None
         self.page = None  # the widget page's signature (see remember_page)
         self.size = None
+        self.screen = Screen()  # reads the widgets from screenshots when uiautomator can't (screen.py)
+        self.screen_reads = 0
 
     # ------------------------------------------------------------------ adb
 
@@ -84,12 +88,36 @@ class Dev:
 
     # ------------------------------------------------------------------ the screen
 
+    def grab(self):
+        return grab(ADB, self.serial)
+
+    def _screen_nodes(self):
+        self.screen_reads += 1
+        img = self.grab()
+        nodes = self.screen.nodes(img, self.home_package(), self.app)
+        if not nodes and not self.phone and img is not None and os.environ.get("SOAK_DEBUG_DIR"):
+            # Emulators only (a phone's screen may show the owner's things): the screen the page check refused.
+            import numpy as np
+            np.save(os.path.join(os.environ["SOAK_DEBUG_DIR"], f"refused-{self.screen_reads}.npy"), img[::2, ::2].astype("uint8"))
+        return nodes
+
     def dump(self):
-        """The view tree (in memory only; never saved: on a phone it may show the owner's things)."""
+        """The view tree (in memory only; never saved: on a phone it may show the owner's things).
+
+        On the launcher with this tool's page known: while the test app plays (1.6.6's Large widget
+        ticks its time, so uiautomator gets no idle screen) or when uiautomator says so, the widgets
+        are read from a screenshot (screen.py). Every dump that works there teaches the reader."""
+        home = self.page is not None and self.top() == self.home_package()
+        if home and self.screen.ready() and (self.media() or {}).get("playing"):
+            return self._screen_nodes()
+        before = self.grab() if home else None
+        out = ""
         for _ in range(6):
-            out = self.sh("uiautomator dump /sdcard/rl-soak-ui.xml >/dev/null 2>&1; cat /sdcard/rl-soak-ui.xml; rm -f /sdcard/rl-soak-ui.xml", timeout=30)
+            out = self.sh("uiautomator dump /sdcard/rl-soak-ui.xml 2>&1 | head -c 300; echo; cat /sdcard/rl-soak-ui.xml; rm -f /sdcard/rl-soak-ui.xml", timeout=30)
             if "<hierarchy" in out and "</hierarchy>" in out:
                 break
+            if "could not get idle state" in out and home:
+                return self._screen_nodes() if self.screen.ready() else []
             time.sleep(0.4)
         else:
             return []
@@ -103,6 +131,9 @@ class Dev:
                 "clickable": n.get("clickable") == "true", "checked": n.get("checked") == "true",
                 "checkable": n.get("checkable") == "true",
             })
+        if home and before is not None and self.on_page(nodes):
+            ws = self.widgets(nodes)
+            self.screen.learn(ws, nodes, before, self.grab)
         return nodes
 
     @staticmethod
@@ -229,9 +260,13 @@ class Dev:
             texts = [n["text"] for n in inside if n["text"]]
             descs = [n["desc"] for n in inside if n["desc"]]
             title = next((t for t in texts if not TIME.match(t) and not t.startswith("Up next")), None)
+            unverified = title == "?"  # read from the screen, a title not learned yet
+            if unverified:
+                title = None
             playing = True if "Pause" in descs else False if "Play" in descs else None
             kind = self.page["hosts"].get(tuple(b), "?") if self.page else f"{b}"
-            out[kind] = {"title": title, "playing": playing, "texts": texts, "descs": descs, "bounds": b}
+            out[kind] = {"title": title, "playing": playing, "texts": texts, "descs": descs, "bounds": b,
+                         "how": "screen" if any(n.get("screen") for n in inside) else "dump", "unverified": unverified}
         return out
 
     def remember_page(self, nodes, kinds):
