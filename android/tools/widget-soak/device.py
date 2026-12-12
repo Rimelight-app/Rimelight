@@ -44,6 +44,7 @@ class Dev:
         self.size = None
         self.screen = Screen()  # reads the widgets from screenshots when uiautomator can't (screen.py)
         self.screen_reads = 0
+        self.no_idle = False  # uiautomator said "could not get idle state" on the home screen (1.6.6 on)
 
     # ------------------------------------------------------------------ adb
 
@@ -108,7 +109,7 @@ class Dev:
         ticks its time, so uiautomator gets no idle screen) or when uiautomator says so, the widgets
         are read from a screenshot (screen.py). Every dump that works there teaches the reader."""
         home = self.page is not None and self.top() == self.home_package()
-        if home and self.screen.ready() and (self.media() or {}).get("playing"):
+        if home and self.no_idle and self.screen.ready() and (self.media() or {}).get("playing"):
             return self._screen_nodes()
         before = self.grab() if home else None
         out = ""
@@ -117,6 +118,7 @@ class Dev:
             if "<hierarchy" in out and "</hierarchy>" in out:
                 break
             if "could not get idle state" in out and home:
+                self.no_idle = True
                 return self._screen_nodes() if self.screen.ready() else []
             time.sleep(0.4)
         else:

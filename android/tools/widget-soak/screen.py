@@ -22,7 +22,7 @@ import subprocess
 import numpy as np
 
 WHITE = 170          # white glyphs and text on the tinted card (the card is darkened under them)
-SAME_TEXT = 12.0     # % of differing text pixels still read as the same title
+SAME_TEXT = 8        # text pixels (beyond 1 px of the other's ink) still read as the same title
 SAME_PAGE = 10.0     # % of differing Previous / Next glyph pixels still read as this tool's page
 GLYPH = 70           # a button glyph differs from its disc by at least this much (1.6.6: dark on white)
 
@@ -54,6 +54,28 @@ def differ(a, b):
     return 100.0 * float((a != b).sum()) / ink
 
 
+def dilate(m):
+    """[m] grown by one pixel in every direction."""
+    out = m.copy()
+    out[1:, :] |= m[:-1, :]
+    out[:-1, :] |= m[1:, :]
+    out[:, 1:] |= m[:, :-1]
+    out[:, :-1] |= m[:, 1:]
+    out[1:, 1:] |= m[:-1, :-1]
+    out[:-1, :-1] |= m[1:, 1:]
+    out[1:, :-1] |= m[:-1, 1:]
+    out[:-1, 1:] |= m[1:, :-1]
+    return out
+
+
+def text_differ(a, b):
+    """Text pixels of one mask farther than 1 px from the other's ink, both ways (anti-aliased edges
+    that flip with the card's tint don't count; a stroke that's there in one only does)."""
+    if a is None or b is None or a.shape != b.shape:
+        return 10 ** 6
+    return int((a & ~dilate(b)).sum() + (b & ~dilate(a)).sum())
+
+
 def button_state(img, r):
     """'Pause', 'Play' or None from the round button in [r] (its bounds from a dump)."""
     c = crop(img, r).mean(axis=2)
@@ -82,6 +104,8 @@ class Screen:
     def __init__(self):
         self.variants = {}    # kind: [{"host", "buttons": {desc: b}, "title": b, "ref": mask, "titles": [(t, m)]}]
         self.last_diffs = []  # the last page check's glyph differences (%), for the skip messages
+        self.last_unknown = []  # the last read's titles not learned yet: (kind, variant, mask)
+        self.on_title = None    # called (kind, variant, title, mask) when a title is learned
 
     # summaries
     @property
@@ -97,18 +121,19 @@ class Screen:
         return {k: [t for v in vs for t in v["titles"]] for k, vs in self.variants.items()}
 
     def separation(self):
-        """The smallest difference (%) between two different learned titles in one layout: must stay
-        well above SAME_TEXT, or two titles could be read as each other."""
-        best = None
-        for vs in self.variants.values():
-            for v in vs:
+        """The smallest difference (text pixels) between two different learned titles in one layout:
+        must stay well above SAME_TEXT, or two titles could be read as each other."""
+        best, self.closest = None, None
+        for kind, vs in self.variants.items():
+            for n, v in enumerate(vs):
                 ts = v["titles"]
                 for i in range(len(ts)):
                     for j in range(i + 1, len(ts)):
                         if ts[i][0] != ts[j][0]:
-                            d = differ(ts[i][1], ts[j][1])
-                            best = d if best is None else min(best, d)
-        return None if best is None else round(best, 1)
+                            d = text_differ(ts[i][1], ts[j][1])
+                            if best is None or d < best:
+                                best, self.closest = d, (kind, n, ts[i][0], ts[j][0])
+        return best
 
     def ready(self):
         return bool(self.refs)
@@ -187,8 +212,10 @@ class Screen:
                 if a is None:
                     continue
                 m0, m1 = white(crop(before, v["title"])), white(crop(a, v["title"]))
-                if differ(m0, m1) <= 3.0 and m1.sum():
+                if text_differ(m0, m1) <= 2 and m1.sum():
                     v["titles"].append((w["title"], m1))
+                    if self.on_title:
+                        self.on_title(kind, v, w["title"], m1)
 
     # ------------------------------------------------------------------ reading
 
@@ -210,7 +237,7 @@ class Screen:
         if not v["title"]:
             return None
         m = white(crop(img, v["title"]))
-        best = min(((differ(mask, m), t) for t, mask in v["titles"]), default=(100.0, None))
+        best = min(((text_differ(mask, m), t) for t, mask in v["titles"]), default=(10 ** 6, None))
         return best[1] if best[0] <= SAME_TEXT else None
 
     def on_page(self, img):
@@ -221,6 +248,7 @@ class Screen:
     def nodes(self, img, launcher, app):
         """Dump-like nodes of this tool's page read from [img] ([] when the page isn't showing).
         A title that isn't learned yet is given as the text "?" (unverified)."""
+        self.last_unknown = []
         if img is None or not self.on_page(img):
             return []
         out = []
@@ -243,5 +271,8 @@ class Screen:
                 else:
                     node("", desc, app, "android.widget.FrameLayout", b)
             if v["title"]:
-                node(self._title(v, img) or "?", "", app, "android.widget.TextView", v["title"])
+                t = self._title(v, img)
+                if t is None:
+                    self.last_unknown.append((kind, v, white(crop(img, v["title"]))))
+                node(t or "?", "", app, "android.widget.TextView", v["title"])
         return out

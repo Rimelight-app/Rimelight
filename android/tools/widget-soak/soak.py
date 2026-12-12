@@ -42,6 +42,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device import Dev, Guard  # noqa: E402
+from screen import SAME_TEXT  # noqa: E402
 import place  # noqa: E402
 
 TRACE_TAG = "RimelightWidgetTrace"
@@ -61,7 +62,10 @@ class Soak:
         self.card = None
         self.counts = {}
         self.mismatches = 0
-        self.unverified = 0
+        self.unverified = 0      # screen reads of a title not learned yet (resolved later when possible)
+        self.pending = []        # those reads: {k, kind, v, mask, want}
+        self.resolved = 0
+        self.d.screen.on_title = self.resolve
         self.log = open(os.path.join(a.out, "actions.jsonl"), "a")
         self.mlog = open(os.path.join(a.out, "mismatches.jsonl"), "a")
         self.debuggable = "DEBUGGABLE" in self.d.sh(f"dumpsys package {a.app} | grep -m1 -E 'flags=\\['")
@@ -150,7 +154,7 @@ class Soak:
             return
         self.start_music()
 
-    def start_music(self):
+    def start_music(self, album=None, first=False):
         self.open_app()
         h = self.d.screen_size()[1]
         # Not in the full player (its own screen has no tabs).
@@ -167,7 +171,7 @@ class Soak:
                 self.open_app()
                 time.sleep(3)
         if self.a.start.startswith("search:"):
-            album = self.rng.choice(self.a.start[len("search:"):].split("|"))
+            album = album or self.rng.choice(self.a.start[len("search:"):].split("|"))
             for _ in range(10):
                 nodes = self.d.dump()
                 tab = next((n for n in nodes if n["text"] == "Search" and n["center"][1] > h * 0.85), None)
@@ -212,10 +216,11 @@ class Soak:
             self.d.tap("app", *hit["center"], nodes=nodes)
             time.sleep(2.5)
             nodes = self.d.dump()
-            rows = [n for n in nodes if re.match(r"^Widget [AB]\d$", n["text"]) and n["center"][1] > h * 0.3]
+            rows = sorted([n for n in nodes if re.match(r"^Widget [AB]\d$", n["text"]) and n["center"][1] > h * 0.3],
+                          key=lambda n: n["center"][1])
             if not rows:
                 raise Guard("no song rows on the album page")
-            self.d.tap("app", *self.rng.choice(rows)["center"], nodes=nodes)
+            self.d.tap("app", *(rows[0] if first else self.rng.choice(rows))["center"], nodes=nodes)
             time.sleep(3)
             return
         nodes = self.d.dump()
@@ -420,11 +425,22 @@ class Soak:
         time.sleep(0.6)
         return f"notification {b} ({how})"
 
-    def learn_queue(self, n=30):
+    def learn_albums(self):
+        """--start search:…: each album from its first song, walked paused to its end, so the screen
+        reader knows every title the run can meet (queue edits and Continue use these albums)."""
+        for album in self.a.start[len("search:"):].split("|"):
+            self.start_music(album, first=True)
+            self.go_home(verify=False)
+            self.d.sh("cmd media_session dispatch pause")
+            time.sleep(1.5)
+            self.learn_queue(back=False)
+
+    def learn_queue(self, n=None, back=True):
         """Before the run, paused: the screen reader (screen.py) learns the page and each queued
         song's title line from dumps (1.6.6's Large widget ticks while playing: no dump then).
         Media keys back to the queue's start, on to its end (up to [n] songs each way), then back
         to the song it started on."""
+        n = n or (200 if self.a.phone else 30)
         m = self.d.media()
         if not m or not m["title"]:
             return
@@ -441,7 +457,7 @@ class Soak:
                 steps += 1
             return steps
 
-        back = walk("previous")
+        back = walk("previous") if back else 0
         fwd = walk("next")
         self.go_home()
         for _ in range(max(0, fwd - back)):
@@ -450,10 +466,10 @@ class Soak:
         learned = {k: len(v) for k, v in self.d.screen.titles.items()}
         variants = {k: len(v) for k, v in self.d.screen.variants.items()}
         print(f"screen reader: variants {variants}, page glyphs {sorted(self.d.screen.refs)}, titles {learned} "
-              f"(queue: {back} back, {fwd} on), closest two titles differ by {self.d.screen.separation()} %", flush=True)
+              f"(queue: {back} back, {fwd} on), closest two titles differ by {self.d.screen.separation()} px", flush=True)
         sep = self.d.screen.separation()
-        if sep is not None and sep < 2 * 12.0:
-            sys.exit(f"the screen reader can't tell two titles apart well enough ({sep} %): not starting")
+        if sep is not None and sep < 3 * SAME_TEXT:
+            sys.exit(f"the screen reader can't tell two titles apart well enough ({sep} px: {self.d.screen.closest}): not starting")
 
     def kill_am(self):
         self.go_home()
@@ -567,9 +583,6 @@ class Soak:
                 problems.append(f"shows {'Pause' if w['playing'] else 'Play'}")
             if w["title"] is not None and want_title is not None and not self.same_title(w["title"], want_title):
                 problems.append(f"title {w['title']!r}")
-            if w.get("unverified"):
-                # Read from the screen, a title the reader hasn't learned: neither right nor wrong.
-                self.unverified += 1
             if problems:
                 bad[kind] = problems
         if len(ws) != len(self.d.page["hosts"]):
@@ -590,10 +603,32 @@ class Soak:
         out = self.d.adb("logcat", "-d", "-v", "epoch", "-s", f"{TRACE_TAG}:*", "RimelightWidget:*", check=False)
         return out.splitlines()[-300:]
 
+    def resolve(self, kind, v, title, mask):
+        """The screen reader learned [title] in layout [v] of [kind]: earlier reads of it are judged now."""
+        from screen import text_differ
+        keep = []
+        for p in self.pending:
+            if p["kind"] == kind and p["v"] is v and text_differ(p["mask"], mask) <= SAME_TEXT:
+                self.resolved += 1
+                if not self.same_title(title, p["want"]):
+                    self.mismatches += 1
+                    rec = {"k": p["k"], "action": p["action"], "late": True, "kind": kind, "widget_title": title,
+                           "want": p["want"], "mismatch": {kind: [f"title {title!r} (judged when learned later)"]}}
+                    self.mlog.write(json.dumps(rec) + "\n")
+                    self.mlog.flush()
+                    print(f"  MISMATCH {p['k']} {p['action']}: {kind} showed {title!r}, want {p['want']!r} (judged later)", flush=True)
+            else:
+                keep.append(p)
+        self.pending = keep
+
     def check(self, k, what, t0):
         time.sleep(SETTLE_S)
         m, ws = self.read()
         bad, want = self.wrong(m, ws)
+        for kind, v, mask in self.d.screen.last_unknown:
+            if ws.get(kind, {}).get("unverified"):
+                self.unverified += 1
+                self.pending.append({"k": k, "action": what, "kind": kind, "v": v, "mask": mask, "want": want["title"]})
         rec = {"k": k, "t": round(time.time() - self.start, 1), "action": what, "player": m, "want": want,
                "widgets": {kind: {"title": w["title"], "playing": w["playing"], "how": w.get("how"),
                                   **({"unverified": True} if w.get("unverified") else {})} for kind, w in ws.items()}}
@@ -626,6 +661,8 @@ class Soak:
     def run(self):
         self.preflight()
         self.start = time.time()
+        if self.a.start.startswith("search:"):
+            self.learn_albums()
         self.start_music()  # the run's own queue (--start), whatever played before
         # The media card's place and the screen reader are learned from dumps, which come only while
         # paused (1.6.6's Large widget ticks while playing): pause once for both, then play on.
@@ -681,9 +718,10 @@ class Soak:
         if self.slow:
             self.slow_covers()
         summary = {"actions": done, "mismatches": self.mismatches, "skipped": skipped, "sources": self.counts,
-                   "screen_reads": self.d.screen_reads, "unverified_titles": self.unverified,
+                   "screen_reads": self.d.screen_reads, "unknown_title_reads": self.unverified,
+                   "judged_later": self.resolved, "unverified_titles": len(self.pending),
                    "titles_learned": {k: len(v) for k, v in self.d.screen.titles.items()},
-                   "title_separation_pct": self.d.screen.separation(),
+                   "title_separation_px": self.d.screen.separation(),
                    "seconds": round(time.time() - self.start), "app": self.d.app, "serial": self.d.serial,
                    "version": re.findall(r"versionName=(\S+)", self.d.sh(f"dumpsys package {self.d.app} | grep -m1 versionName"))}
         with open(os.path.join(self.a.out, "summary.json"), "w") as f:
