@@ -432,6 +432,17 @@
         <meta-data
             android:name="com.tonihk00.clearplay.LIVE_COVER_SERVICE"
             android:value="${liveCoverUrl}" />
+        <!-- The widget's placing screen and its "Widget settings" (1.6.6 §9). -->
+        <activity
+            android:name=".widget.WidgetConfigureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="Rimelight widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- Home-screen widget in three sizes (one widget: resizing switches the layout). -->
         <receiver
             android:name=".widget.RimelightWidgetSmall"

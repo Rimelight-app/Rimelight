@@ -13,4 +13,6 @@
     android:widgetCategory="home_screen"
     android:previewImage="@drawable/widget_preview_small"
     android:previewLayout="@layout/widget_preview_small"
-    android:updatePeriodMillis="0" />
+    android:updatePeriodMillis="0"
+    android:configure="com.tonihk00.clearplay.widget.WidgetConfigureActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />
