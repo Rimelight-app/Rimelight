@@ -182,6 +182,22 @@ object WidgetRepo {
         writer.execute { enqueue(app, network) }
     }
 
+    /**
+     * The app's process starts (ClearPlayApp.onCreate, before anything else asks for a redraw). A
+     * process killed while playing left widget.json at "playing" and the placed widgets showing
+     * Pause, and nothing redrew them (1.6.6 §1.5 c, seen with kill -9 on the emulator): saved
+     * paused, then drawn once from what is saved (no network); no redraw when no widget is placed.
+     */
+    fun processStarted(context: Context) {
+        val app = context.applicationContext as? ClearPlayApp ?: return
+        writer.execute {
+            val paused = store(app).pauseAfterProcessDeath()
+            if (!placed(app)) return@execute
+            WidgetTrace.log("process-start-redraw", "was-playing" to paused)
+            enqueue(app, network = false)
+        }
+    }
+
     private fun enqueue(app: ClearPlayApp, network: Boolean) {
         // A redraw cancels the request before it (collectLatest). If that one was still getting its cover
         // from the server, this one takes the load over: else a redraw without the network (the app

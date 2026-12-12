@@ -52,6 +52,18 @@ class WidgetStore(private val file: File) {
 
     fun clear() = synchronized(lock) { file.delete(); Unit }
 
+    /**
+     * The process starts (1.6.6 §1.5 c): nothing can be playing in it yet, so a snapshot that still
+     * says playing (the process was killed while playing: no onDestroy wrote the pause) is saved
+     * paused. Returns true when it was. The caller redraws once from what is saved.
+     */
+    fun pauseAfterProcessDeath(): Boolean = synchronized(lock) {
+        val s = load() ?: return false
+        if (!s.playing) return false
+        save(s.copy(playing = false))
+        true
+    }
+
     private companion object {
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
     }

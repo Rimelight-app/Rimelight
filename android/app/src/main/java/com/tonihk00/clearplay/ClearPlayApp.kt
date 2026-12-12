@@ -245,6 +245,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             }
         }
         player = PlayerConnection(this, appScope, { client }, queueFiller, queueStore)
+        // The home-screen widget: nothing plays yet in this process (1.6.6 §1.5 c).
+        com.tonihk00.clearplay.widget.WidgetRepo.processStarted(this)
         // The home-screen widget: signing in or out, going offline (the heart) and likes made in the app.
         appScope.launch {
             kotlinx.coroutines.flow.merge(
