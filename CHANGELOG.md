@@ -2,6 +2,18 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.6.8] - 2026-12-12
+
+### Added
+- **Website** button in Settings → About, next to View on GitHub. It opens the Rimelight website in your browser.
+- Switching between Lyrics and Queue in the right-hand panel, and between pages in Settings, now fades the new one in, like changing pages in the app.
+
+### Fixed
+- **Lyrics added to a song later now show up.** A song that had no lyrics the first time you played it kept saying "No lyrics found" (or kept its old lyrics) until you cleared the caches. Now Rimelight shows the lyrics it has right away and checks the server in the background: lyrics added or corrected on the server replace them on their own. If the server can't be reached, the lyrics you have stay. Every song's lyrics are read again once after the update.
+- **Dragging a song in the queue past the top or bottom** no longer makes the rest of the queue disappear or the list jump, and the song you drag no longer vanishes. It stops at the first or last place, and in a long queue the list scrolls under it.
+- The icon in Settings → About now looks exactly like the app's icon, in every theme.
+- **Right-hand panel stutters less.** While the Lyrics or Queue panel opens or closes, the carousels on Home no longer re-measure every card on every frame, and the cards on the Albums, Artists and genre pages no longer redraw on every frame. The panel also keeps showing its lyrics or queue while it slides away, instead of going empty first.
+
 ## [0.6.7] - 2026-12-08
 
 ### Added

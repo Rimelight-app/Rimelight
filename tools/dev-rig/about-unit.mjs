@@ -130,4 +130,51 @@ t('main: the versions channel reads no host name, user or path', () => {
   for (const s of ['hostname', 'userInfo', 'homedir', 'getPath', 'process.env', 'cwd']) assert.ok(!src.includes(s), `uses ${s}`)
 })
 
+// ---- 0.6.8: the icon and the Website button ----
+// The shapes of an SVG (rect / circle elements and their attributes), in
+// order, with React's strokeWidth read as stroke-width.
+function shapes(svg) {
+  return [...svg.matchAll(/<(rect|circle)\b([^>]*?)\/?>/g)].map(([, tag, attrs]) => {
+    const a = {}
+    for (const [, k, v] of attrs.matchAll(/([a-zA-Z-]+)="([^"]*)"/g))
+      a[k === 'strokeWidth' ? 'stroke-width' : k] = v
+    return { tag, ...a }
+  })
+}
+const iconSvg = fs.readFileSync(path.join(root, 'build/icon.svg'), 'utf8')
+const logoTsx = fs.readFileSync(path.join(root, 'src/app/components/glass/logo.tsx'), 'utf8')
+const aboutTsx = fs.readFileSync(path.join(root, 'src/app/components/settings/pages/about/index.tsx'), 'utf8')
+t('icon: the logo component draws exactly build/icon.svg (shapes, sizes, colours)', () => {
+  const a = shapes(iconSvg)
+  const b = shapes(logoTsx)
+  assert.equal(a.length, 6)
+  assert.deepEqual(b, a)
+  assert.match(logoTsx, /viewBox="0 0 100 100"/)
+})
+t('icon: fixed colours, nothing that follows the theme', () => {
+  assert.ok(!/currentColor|fill-primary|text-primary|stroke-primary|var\(--/.test(logoTsx), 'theme colour in logo.tsx')
+})
+t('About: shows the logo component (not the old theme-coloured AppIcon), 56 px', () => {
+  assert.match(aboutTsx, /<RimelightLogo[\s\S]*?width=\{56\}[\s\S]*?height=\{56\}/)
+  assert.ok(!/AppIcon/.test(aboutTsx), 'AppIcon still used')
+})
+const appName = fs.readFileSync(path.join(root, 'src/utils/appName.ts'), 'utf8')
+t('Website: the site address, opened like View on GitHub (a link, target _blank)', () => {
+  assert.match(appName, /websiteUrl = 'https:\/\/rimelight-app\.github\.io\/Rimelight\/'/)
+  assert.match(aboutTsx, /href=\{websiteUrl\}\s+target="_blank"\s+rel="noreferrer"\s+data-testid="about-website"/)
+})
+t('Website: same classes as View on GitHub, globe icon, text from en.json', () => {
+  const cls = (id) => aboutTsx.match(new RegExp(`data-testid="${id}"\\s+className="([^"]+)"`))?.[1]
+  assert.ok(cls('about-github'))
+  assert.equal(cls('about-website'), cls('about-github'))
+  assert.match(aboutTsx, /<Globe\b/)
+  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales/en.json'), 'utf8'))
+  assert.equal(en.about.website, 'Website')
+  assert.equal(en.about.github, 'View on GitHub')
+})
+const safeUrl = await import(pathToFileURL(path.join(root, 'electron/main/core/safe-url.ts')).href)
+t('Website: the main process lets the address through to the browser', () => {
+  assert.equal(safeUrl.isSafeExternalUrl('https://rimelight-app.github.io/Rimelight/'), true)
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)

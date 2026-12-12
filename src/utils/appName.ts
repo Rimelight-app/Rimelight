@@ -11,11 +11,15 @@ export const appName = 'Rimelight'
  */
 export const subsonicClient = DESKTOP_APP
 
+/** The app's website (GitHub Pages), opened from Settings → About. */
+export const websiteUrl = 'https://rimelight-app.github.io/Rimelight/'
+
 export function getAppInfo() {
   return {
     name: appName,
     version,
     url: repository.url,
+    websiteUrl,
     releaseUrl: `${repository.url}/releases/latest`,
   }
 }

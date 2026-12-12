@@ -56,8 +56,27 @@ const Carousel = React.forwardRef<
     },
     ref,
   ) => {
+    const resizeTimer = React.useRef<number | undefined>(undefined)
+    React.useEffect(() => () => window.clearTimeout(resizeTimer.current), [])
     const [carouselRef, api] = useEmblaCarousel(
       {
+        // Embla re-measures every slide on every resize step, so while the
+        // right-hand panel slides in or out it ran each frame for every
+        // carousel on Home and made the slide stutter. A carousel still at
+        // its start looks the same without it (its slides size themselves
+        // in CSS): measure once when the resizing stops (0.6.8). One that
+        // has been scrolled keeps measuring at once, so it stays aligned.
+        watchResize: (emblaApi) => {
+          const atStart =
+            emblaApi.selectedScrollSnap() === 0 &&
+            emblaApi.scrollProgress() <= 0.001
+          window.clearTimeout(resizeTimer.current)
+          if (!atStart) return true
+          resizeTimer.current = window.setTimeout(() => {
+            emblaApi.reInit()
+          }, 150)
+          return false
+        },
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
       },

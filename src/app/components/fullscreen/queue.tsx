@@ -1,4 +1,4 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
   PointerEvent as ReactPointerEvent,
   useCallback,
@@ -12,6 +12,7 @@ import {
   usePlayerIsPlaying,
   usePlayerSonglist,
 } from '@/store/player.store'
+import { queueAutoScroll, queueDragPosition } from './queue-drag'
 import { QueueItem } from './queue-item'
 
 const ROW = 64
@@ -58,6 +59,19 @@ export function FullscreenSongQueue() {
     getScrollElement,
     estimateSize: () => ROW,
     overscan: 5,
+    // The dragged row is always drawn, also once the list has scrolled far
+    // from where it started (it used to vanish when dragged to the top or
+    // bottom of a long queue).
+    rangeExtractor: useCallback(
+      (range: Parameters<typeof defaultRangeExtractor>[0]) => {
+        const indexes = defaultRangeExtractor(range)
+        const from = dragRef.current?.from
+        if (from === undefined || from >= range.count || indexes.includes(from))
+          return indexes
+        return [...indexes, from].sort((a, b) => a - b)
+      },
+      [],
+    ),
   })
 
   // Follow the playing song when it changes (not when the queue is
@@ -79,16 +93,20 @@ export function FullscreenSongQueue() {
       const viewport = getScrollElement()
       if (!press || !viewport) return
       press.lastY = clientY
-      const offset =
-        clientY - press.startY + (viewport.scrollTop - press.startScroll)
+      const { offset, to } = queueDragPosition({
+        from: press.from,
+        count,
+        row: ROW,
+        clientY,
+        startY: press.startY,
+        scrollTop: viewport.scrollTop,
+        startScroll: press.startScroll,
+        viewportHeight: viewport.clientHeight,
+      })
       if (!press.active) {
         if (Math.abs(clientY - press.startY) < DRAG_THRESHOLD) return
         press.active = true
       }
-      const to = Math.min(
-        count - 1,
-        Math.max(0, press.from + Math.round(offset / ROW)),
-      )
       setDrag({ from: press.from, to, offset })
     },
     [count, getScrollElement, setDrag],
@@ -106,12 +124,20 @@ export function FullscreenSongQueue() {
     } else if (press.lastY > rect.bottom - EDGE) {
       speed = Math.ceil((press.lastY - (rect.bottom - EDGE)) / 4)
     }
-    if (speed !== 0) {
-      viewport.scrollTop += speed
+    // Never past the songs (the list's own height, not whatever is drawn).
+    const next = queueAutoScroll({
+      scrollTop: viewport.scrollTop,
+      speed,
+      count,
+      row: ROW,
+      viewportHeight: viewport.clientHeight,
+    })
+    if (speed !== 0 && next !== viewport.scrollTop) {
+      viewport.scrollTop = next
       update(press.lastY)
     }
     scrollFrame.current = requestAnimationFrame(autoScroll)
-  }, [getScrollElement, update])
+  }, [count, getScrollElement, update])
 
   const endDrag = useCallback(
     (commit: boolean) => {

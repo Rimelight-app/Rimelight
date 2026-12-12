@@ -619,6 +619,7 @@
       "mpvNoVersion": "Bit-perfect (mpv)"
     },
     "github": "View on GitHub",
+    "website": "Website",
     "copyDebug": "Copy debug info",
     "copied": "Copied",
     "toasts": {
