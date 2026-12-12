@@ -858,7 +858,13 @@ private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp,
         val look = LocalLook.current
         val on = if (look.glyph === White) White else look.glyph
         val off = if (look.glyph === White) ColorProvider(Color.White.copy(alpha = 0.3f)) else ColorProvider(Color(WidgetColours.buttons(look.o, look.accent)!!).copy(alpha = 0.3f))
-        Image(ImageProvider(icon), null, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(if (enabled && !faint) on else off))
+        if (faint && enabled) {
+            // RemoteViews drop a tint colour's alpha (both states drew full white on the launcher): the image's
+            // own alpha makes it faint.
+            Image(ImageProvider(icon), null, 0.3f, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(on))
+        } else {
+            Image(ImageProvider(icon), null, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(if (enabled) on else off))
+        }
     }
 }
 

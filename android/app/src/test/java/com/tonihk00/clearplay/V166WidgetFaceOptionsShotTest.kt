@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,6 +136,26 @@ class V166WidgetFaceOptionsShotTest {
                 assertNotEquals("$name opacity ${o.opacity}", true, same(base, px))
             }
         }
+    }
+
+    /**
+     * Shuffle off is drawn faint, on full white, as a launcher applies the RemoteViews. A tint colour's alpha is
+     * dropped by RemoteViews (seen on rl-normal: both states drew full white), so the faint state is the image's
+     * own alpha.
+     */
+    @Test fun shuffleOffIsFaintOnTheLauncher() {
+        fun icon(shuffle: Boolean): android.widget.ImageView {
+            val size = sizes.getValue("wide")
+            val rv = preview(model(shuffle = shuffle), WidgetOptions(shuffle = true), size)
+            val host = FrameLayout(ctx)
+            host.addView(rv.apply(ctx, host))
+            fun all(v: View): List<View> = listOf(v) + ((v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())
+            val button = all(host).single { it.contentDescription == if (shuffle) "Shuffle on" else "Shuffle off" }
+            return all(button).filterIsInstance<android.widget.ImageView>().single { it.drawable != null }
+        }
+        assertEquals("shuffle on: opaque", 255, icon(true).imageAlpha)
+        val off = icon(false).imageAlpha
+        assertTrue("shuffle off must be faint on the launcher, imageAlpha=$off", off in 60..100)
     }
 
     @Test fun textSizesAndColours() {
