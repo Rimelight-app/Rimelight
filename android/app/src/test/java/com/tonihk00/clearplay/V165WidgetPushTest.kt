@@ -63,11 +63,17 @@ class V165WidgetPushTest {
         return WidgetModel(view, cover, cover?.let { 0xFF203060.toInt() })
     }
 
-    /** One-off compose (as 1.6.5's first build pushed), off the main thread with the main looper idling. */
+    /**
+     * One-off compose (as 1.6.5's first build pushed), off the main thread with the main looper idling,
+     * on ONE background thread. On Dispatchers.Default (until 1.6.6) Glance's recomposition and its
+     * copy of the drawn tree (RemoteViewsRoot.copy) could run on two threads at once: now and then a
+     * ConcurrentModificationException ("the widget didn't compose", and the next Glance test failing
+     * on the uncaught exception), seen in 1.6.6's runs. A Glance session runs on one thread too.
+     */
     private fun compose(m: WidgetModel): RemoteViews {
         WidgetRepo.setForTests(m)
         var views: RemoteViews? = null
-        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { views = RimelightWidget().compose(ctx, size = wide) }
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1)).launch { views = RimelightWidget().compose(ctx, size = wide) }
         val end = System.currentTimeMillis() + 60_000
         while (!job.isCompleted && System.currentTimeMillis() < end) {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
