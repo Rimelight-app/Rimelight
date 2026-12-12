@@ -68,9 +68,11 @@ class V165WidgetPressTest {
     private fun draw(size: DpSize): Drawn {
         WidgetRepo.setForTests(model())
         // Off the main thread, with the main looper idling (Glance's composition posts to it). The app's
-        // own redraws don't compose at the same time (pusher stubbed in setUp).
+        // own redraws don't compose at the same time (pusher stubbed in setUp). On ONE thread, as a Glance
+        // session runs: on the multi-threaded Default pool a recomposition raced Glance's copy of the tree and
+        // the face came out empty ("no Pause in []", 1 run in 6 on e87343e; same fix as V165WidgetPushTest).
         var views: android.widget.RemoteViews? = null
-        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { views = RimelightWidget().compose(ctx, size = size) }
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1)).launch { views = RimelightWidget().compose(ctx, size = size) }
         // Generous: the first composition in a fresh sandbox loads (and instruments) many classes.
         val end = System.currentTimeMillis() + 60_000
         while (!job.isCompleted && System.currentTimeMillis() < end) {
