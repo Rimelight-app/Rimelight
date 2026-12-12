@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,15 +36,26 @@ export function LyricsTab({ compact = false }: { compact?: boolean }) {
 
   const { id, artist, title, duration } = currentSong
 
+  const queryClient = useQueryClient()
+  const queryKey = [queryKeys.song.lyrics, artist, title, duration]
+
   const { data: lyrics, isLoading } = useQuery({
-    queryKey: [queryKeys.song.lyrics, artist, title, duration],
+    queryKey,
     queryFn: () =>
-      subsonic.lyrics.getLyrics({
-        id,
-        artist,
-        title,
-        duration,
-      }),
+      subsonic.lyrics.getLyrics(
+        {
+          id,
+          artist,
+          title,
+          duration,
+        },
+        {
+          // A cached copy is shown at once; if the server's lyrics turn out
+          // different (added or fixed later), show those instead (0.6.8).
+          onUpdate: (fresh) =>
+            queryClient.setQueryData<ILyric | undefined>(queryKey, fresh),
+        },
+      ),
   })
 
   const noLyricsFound = t('fullscreen.noLyrics')

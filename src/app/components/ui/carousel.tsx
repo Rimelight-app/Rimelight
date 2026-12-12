@@ -56,8 +56,84 @@ const Carousel = React.forwardRef<
     },
     ref,
   ) => {
+    const resizeTimer = React.useRef<number | undefined>(undefined)
+    // Last size seen of each element Embla watches (its viewport and slides).
+    const seenSizes = React.useRef(new WeakMap<Element, number>())
+    // Width of the slide track when Embla last measured it.
+    const measuredWidth = React.useRef(0)
+    React.useEffect(() => () => window.clearTimeout(resizeTimer.current), [])
     const [carouselRef, api] = useEmblaCarousel(
       {
+        // Embla re-measures every slide on every resize step, so while the
+        // right-hand panel slides in or out it ran each frame for every
+        // carousel on Home and made the slide stutter. Instead it measures
+        // once when the resizing stops (0.6.8). Meanwhile the slides size
+        // themselves in CSS (they are a share of the track's width), and a
+        // scrolled carousel keeps its place: its position is held as a share
+        // of the track's width too, so it looks the same as before.
+        watchResize: (emblaApi, entries) => {
+          // Embla's observer also reports every element once when it starts
+          // watching (after each re-measure too): not a resize.
+          let changed = false
+          for (const entry of entries) {
+            const size =
+              entry.contentRect.width + entry.contentRect.height * 1e-4
+            if (seenSizes.current.get(entry.target) !== size) {
+              if (seenSizes.current.has(entry.target)) changed = true
+              seenSizes.current.set(entry.target, size)
+            }
+          }
+          if (!changed) return false
+          const pending = resizeTimer.current !== undefined
+          window.clearTimeout(resizeTimer.current)
+          const remeasure = () => {
+            resizeTimer.current = window.setTimeout(() => {
+              resizeTimer.current = undefined
+              emblaApi.reInit()
+            }, 150)
+          }
+          if (pending) {
+            remeasure()
+            return false
+          }
+          // Autoplay waits until the carousel is measured again (the
+          // re-measure starts it again); a turn in between would jump.
+          const autoplay = (
+            emblaApi.plugins() as {
+              autoplay?: { isPlaying: () => boolean; stop: () => void }
+            }
+          ).autoplay
+          if (autoplay?.isPlaying()) autoplay.stop()
+          const atStart =
+            emblaApi.selectedScrollSnap() === 0 &&
+            emblaApi.scrollProgress() <= 0.001
+          if (!atStart) {
+            const track = emblaApi.containerNode()
+            const width = measuredWidth.current
+            const engine = emblaApi.internalEngine()
+            const horizontal = engine.options.axis === 'x'
+            // A running scroll writes the position every frame.
+            const moving = !engine.scrollBody.settled()
+            // Looped slides are moved one by one in pixels: measure at once
+            // then, as before.
+            const shifted = emblaApi
+              .slideNodes()
+              .some(
+                (node) =>
+                  node.style.transform !== '' &&
+                  new DOMMatrixReadOnly(node.style.transform).m41 !== 0,
+              )
+            if (moving || shifted || !width || !horizontal) {
+              resizeTimer.current = undefined
+              return true
+            }
+            const x = new DOMMatrixReadOnly(getComputedStyle(track).transform)
+              .m41
+            track.style.transform = `translate3d(${(x / width) * 100}%,0px,0px)`
+          }
+          remeasure()
+          return false
+        },
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
       },
@@ -113,8 +189,17 @@ const Carousel = React.forwardRef<
       api.on('reInit', onSelect)
       api.on('select', onSelect)
 
+      const measure = () => {
+        measuredWidth.current = api
+          .containerNode()
+          .getBoundingClientRect().width
+      }
+      measure()
+      api.on('reInit', measure)
+
       return () => {
         api?.off('select', onSelect)
+        api?.off('reInit', measure)
       }
     }, [api, onSelect])
 

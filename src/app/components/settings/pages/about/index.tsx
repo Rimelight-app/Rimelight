@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, Globe } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import licenceText from '@/../LICENSE.txt?raw'
-import { AppIcon } from '@/app/components/app-icon'
+import { RimelightLogo } from '@/app/components/glass/logo'
 import {
   Content,
   ContentItem,
@@ -38,7 +38,7 @@ const COPIED_MS = 2000
  */
 export function About() {
   const { t } = useTranslation()
-  const { name, version, url } = getAppInfo()
+  const { name, version, url, websiteUrl } = getAppInfo()
   const [versions, setVersions] = useState<AppVersions | null>(null)
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | null>(null)
@@ -106,7 +106,15 @@ export function About() {
         </Header>
         <Content>
           <div className="flex items-center gap-4">
-            <AppIcon size={56} className="shrink-0" />
+            {/* The app's real icon (build/icon.svg), the same in every theme. */}
+            <RimelightLogo
+              width={56}
+              height={56}
+              className="shrink-0"
+              aria-hidden="true"
+              aria-label={undefined}
+              data-testid="about-icon"
+            />
             <div className="min-w-0 space-y-0.5">
               <p className="text-lg font-semibold leading-tight text-foreground">
                 {name}
@@ -132,6 +140,20 @@ export function About() {
             >
               <img src={githubIcon} alt="" className="size-3.5 invert" />
               {t('about.github')}
+            </a>
+            <a
+              href={websiteUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="about-website"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-[#121216] hover:bg-white"
+            >
+              <Globe
+                className="size-3.5"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              {t('about.website')}
             </a>
             <button
               type="button"

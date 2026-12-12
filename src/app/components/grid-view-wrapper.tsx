@@ -1,6 +1,7 @@
 import { useGrid, useVirtualizer } from '@virtual-grid/react'
 import {
   Fragment,
+  memo,
   ReactNode,
   useCallback,
   useEffect,
@@ -15,6 +16,22 @@ import {
   saveGridClickedItem,
 } from '@/utils/gridTools'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
+
+/**
+ * One card. While the page is resized (the right-hand panel sliding in or
+ * out, the window being dragged) the grid re-renders every frame with new
+ * card sizes; the card itself only needs to re-render when its item changes,
+ * so only the positioned box around it updates (0.6.8).
+ */
+const GridItem = memo(function GridItem<T>({
+  child,
+  render,
+}: {
+  child: T
+  render: (child: T) => ReactNode
+}) {
+  return render(child)
+}) as <T>(props: { child: T; render: (child: T) => ReactNode }) => ReactNode
 
 type GridViewWrapperProps<T> = {
   list: T[]
@@ -216,7 +233,7 @@ export function GridViewWrapper<T>({
 
             return (
               <div key={virtualColumn.key} style={item.style}>
-                {children(child)}
+                <GridItem child={child} render={children} />
               </div>
             )
           })}

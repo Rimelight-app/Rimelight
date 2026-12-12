@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ListMusic, MicVocal, X } from 'lucide-react'
-import { memo } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LyricsTab } from '@/app/components/fullscreen/lyrics'
 import { FullscreenSongQueue } from '@/app/components/fullscreen/queue'
@@ -12,6 +12,8 @@ import {
 import { QueueActions } from './queue-actions'
 
 const MemoLyrics = memo(LyricsTab)
+/** The panel's slide (duration-300 below). */
+const CLOSE_MS = 300
 const MemoQueue = memo(FullscreenSongQueue)
 
 /**
@@ -24,6 +26,33 @@ export function SidePanel() {
   const { lyricsState, setLyricsState } = useLyricsState()
   const { queueState, setQueueState } = useQueueState()
   const open = mainDrawerState && (lyricsState || queueState)
+  const openTab: 'lyrics' | 'queue' | null = open
+    ? lyricsState
+      ? 'lyrics'
+      : 'queue'
+    : null
+
+  // What the panel shows. While it slides out it keeps showing it, instead
+  // of going empty at the first frame of the fade (0.6.8).
+  const [shownTab, setShownTab] = useState(openTab)
+  useEffect(() => {
+    if (openTab) {
+      setShownTab(openTab)
+      return
+    }
+    const timer = window.setTimeout(() => setShownTab(null), CLOSE_MS + 50)
+    return () => window.clearTimeout(timer)
+  }, [openTab])
+  const tabNow = openTab ?? shownTab
+  // Switching Lyrics ↔ Queue while the panel is open fades the new one in,
+  // like a page change (0.6.8). Opening the panel doesn't: it fades itself.
+  const lastTab = useRef(tabNow)
+  const switched = useRef(false)
+  if (tabNow !== lastTab.current) {
+    switched.current = Boolean(lastTab.current && tabNow)
+    lastTab.current = tabNow
+  }
+  const fadeIn = switched.current ? 'cp-page-in' : undefined
 
   const show = (tab: 'lyrics' | 'queue') => {
     setLyricsState(tab === 'lyrics')
@@ -82,13 +111,13 @@ export function SidePanel() {
         </button>
       </div>
       <div className="min-h-0 flex-1 px-2 pb-2">
-        {open && lyricsState && (
-          <div className="h-full px-2">
+        {tabNow === 'lyrics' && (
+          <div key="lyrics" className={clsx('h-full px-2', fadeIn)}>
             <MemoLyrics compact />
           </div>
         )}
-        {open && queueState && (
-          <div className="flex h-full flex-col">
+        {tabNow === 'queue' && (
+          <div key="queue" className={clsx('flex h-full flex-col', fadeIn)}>
             <QueueActions />
             <div className="min-h-0 flex-1">
               <MemoQueue />

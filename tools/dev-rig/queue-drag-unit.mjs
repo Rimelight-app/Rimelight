@@ -1,0 +1,114 @@
+// Queue panel drag (0.6.8): where the dragged row is drawn and where it would
+// land, past the top and bottom of short and long queues
+// (src/app/components/fullscreen/queue-drag.ts). The real drag in the app:
+// tools/dev-rig/e2e-queue-drag.mjs.
+// Usage: node tools/dev-rig/queue-drag-unit.mjs   (Node 22.18+)
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const root = path.resolve(here, '../..')
+const { queueDragPosition, queueAutoScroll } = await import(
+  pathToFileURL(path.join(root, 'src/app/components/fullscreen/queue-drag.ts')).href
+)
+
+let passed = 0
+let failed = 0
+const t = (name, fn) => {
+  try {
+    fn()
+    passed++
+    console.log(`PASS  ${name}`)
+  } catch (e) {
+    failed++
+    console.log(`FAIL  ${name}: ${e.message.split('\n').slice(0, 4).join(' ')}`)
+    process.exitCode = 1
+  }
+}
+
+const ROW = 64
+const VIEW = 658 // the panel's list at 1440×900
+const drag = (o) =>
+  queueDragPosition({ row: ROW, viewportHeight: VIEW, startScroll: 0, scrollTop: 0, startY: 500, ...o })
+// The row's top inside the list.
+const rowTop = (o) => o.from * ROW + drag(o).offset
+
+// ---- short queue (6 songs, fits the panel) ----
+t('short: a normal drag down by two rows lands two places lower', () => {
+  const r = drag({ from: 1, count: 6, clientY: 500 + 2 * ROW })
+  assert.equal(r.to, 3)
+  assert.equal(r.offset, 2 * ROW)
+})
+t('short: far past the bottom → last place, row drawn at the last place', () => {
+  for (const y of [900, 2000, 50_000]) {
+    const o = { from: 2, count: 6, clientY: y }
+    assert.equal(drag(o).to, 5)
+    assert.equal(rowTop(o), 5 * ROW)
+  }
+})
+t('short: far past the top → first place, row drawn at the top', () => {
+  for (const y of [100, -500, -50_000]) {
+    const o = { from: 3, count: 6, clientY: y }
+    assert.equal(drag(o).to, 0)
+    assert.equal(rowTop(o), 0)
+  }
+})
+t('short: the row never reaches below the list (the list never grows)', () => {
+  for (let y = -3000; y < 3000; y += 37) {
+    const o = { from: 2, count: 6, clientY: y }
+    assert.ok(rowTop(o) + ROW <= 6 * ROW, `y ${y}: bottom ${rowTop(o) + ROW}`)
+    assert.ok(rowTop(o) >= 0)
+  }
+})
+
+// ---- long queue (40 songs, scrolls) ----
+t('long: past the bottom edge the row waits at the bottom of what is visible', () => {
+  const o = { from: 9, count: 40, clientY: 5000, scrollTop: 300 }
+  assert.equal(rowTop(o), 300 + VIEW - ROW)
+  // and lands where it is drawn
+  assert.equal(drag(o).to, Math.round((300 + VIEW - ROW) / ROW))
+})
+t('long: past the top edge the row waits at the top of what is visible', () => {
+  const o = { from: 25, count: 40, clientY: -5000, scrollTop: 900, startScroll: 1200 }
+  assert.equal(rowTop(o), 900)
+  assert.equal(drag(o).to, Math.round(900 / ROW))
+})
+t('long: scrolled to the end, past the bottom → last place', () => {
+  const end = 40 * ROW - VIEW
+  const o = { from: 9, count: 40, clientY: 5000, scrollTop: end }
+  assert.equal(drag(o).to, 39)
+  assert.equal(rowTop(o), 39 * ROW)
+})
+t('long: scrolled to the top, past the top → first place', () => {
+  const o = { from: 25, count: 40, clientY: -5000, scrollTop: 0, startScroll: 1200 }
+  assert.equal(drag(o).to, 0)
+  assert.equal(rowTop(o), 0)
+})
+t('long: the row is always inside the visible part, wherever the pointer is', () => {
+  for (const scrollTop of [0, 333, 1000, 40 * ROW - VIEW])
+    for (let y = -4000; y < 4000; y += 53) {
+      const o = { from: 12, count: 40, clientY: y, scrollTop, startScroll: 400 }
+      const top = rowTop(o)
+      assert.ok(top >= scrollTop && top + ROW <= scrollTop + VIEW, `scroll ${scrollTop} y ${y}: top ${top}`)
+    }
+})
+t('one song: nowhere to go', () => {
+  assert.deepEqual(drag({ from: 0, count: 1, clientY: 9000 }), { offset: 0, to: 0 })
+  assert.deepEqual(drag({ from: 0, count: 1, clientY: -9000 }), { offset: 0, to: 0 })
+})
+
+// ---- auto-scroll ----
+t('auto-scroll stops at the end of the songs, not past them', () => {
+  const max = 40 * ROW - VIEW
+  assert.equal(queueAutoScroll({ scrollTop: max - 10, speed: 42, count: 40, row: ROW, viewportHeight: VIEW }), max)
+  assert.equal(queueAutoScroll({ scrollTop: max, speed: 42, count: 40, row: ROW, viewportHeight: VIEW }), max)
+})
+t('auto-scroll stops at the top', () => {
+  assert.equal(queueAutoScroll({ scrollTop: 10, speed: -42, count: 40, row: ROW, viewportHeight: VIEW }), 0)
+})
+t('auto-scroll: a short queue does not scroll at all', () => {
+  assert.equal(queueAutoScroll({ scrollTop: 0, speed: 42, count: 6, row: ROW, viewportHeight: VIEW }), 0)
+})
+
+console.log(`\n${passed} passed, ${failed} failed`)

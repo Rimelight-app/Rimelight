@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/dialog'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
@@ -6,10 +7,34 @@ import {
   SidebarContent,
   SidebarProvider,
 } from '@/app/components/ui/sidebar'
+import { cn } from '@/lib/utils'
 import { useAppSettings } from '@/store/app.store'
 import { SettingsBreadcrumb } from './breadcrumb'
 import { SettingsOptions } from './options'
 import { Pages } from './pages'
+
+/**
+ * The page on the right. Switching pages fades the new one in, like a page
+ * change in the app (0.6.8); opening Settings doesn't (the sheet itself
+ * fades in then).
+ */
+function SettingsPage() {
+  const { currentPage } = useAppSettings()
+  const [opened] = useState(currentPage)
+  const switched = useRef(false)
+  if (currentPage !== opened) switched.current = true
+  return (
+    <div
+      key={currentPage}
+      className={cn(
+        'w-full h-full gap-4 px-6 pb-6 pt-1',
+        switched.current && 'cp-page-in',
+      )}
+    >
+      <Pages />
+    </div>
+  )
+}
 
 export function SettingsDialog() {
   const { t } = useTranslation()
@@ -35,9 +60,7 @@ export function SettingsDialog() {
           <main className="flex flex-1 flex-col overflow-hidden">
             <SettingsBreadcrumb />
             <ScrollArea className="overflow-hidden">
-              <div className="w-full h-full gap-4 px-6 pb-6 pt-1">
-                <Pages />
-              </div>
+              <SettingsPage />
             </ScrollArea>
           </main>
         </SidebarProvider>

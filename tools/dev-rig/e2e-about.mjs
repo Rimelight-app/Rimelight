@@ -1,6 +1,7 @@
 // Settings → About (0.6.7): the entry is last, after Privacy & Security; the
 // page shows the version, server (or Offline), licence and engine; Copy debug
-// info; the user menu's About and the app menu's About open it; and the glass
+// info; Website (0.6.8); the icon is build/icon.svg in every theme (0.6.8);
+// the user menu's About and the app menu's About open it; and the glass
 // check: every card on About has the same computed style as the cards on
 // Privacy & Security, nothing on the page is opaque but the buttons and the
 // icon, text contrast over a bright cover >= 4.5:1. Screenshots over a bright,
@@ -166,6 +167,94 @@ await t('View on GitHub opens the repo through the safe external path', async ()
   const opened = await app.evaluate(() => globalThis.__opened)
   assert(opened.at(-1) === 'https://github.com/Rimelight-app/Rimelight', JSON.stringify(opened))
 })
+
+await t('Website (next to View on GitHub) opens the site through the safe external path', async () => {
+  const order = await win
+    .locator('[data-testid="about-page"] a, [data-testid="about-page"] button')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+  assert(order.indexOf('about-website') === order.indexOf('about-github') + 1, `order ${order.join(', ')}`)
+  assert((await text('about-website')) === 'Website', await text('about-website'))
+  assert((await win.locator('[data-testid="about-website"] svg.lucide-globe').count()) === 1, 'no globe icon')
+  await win.locator('[data-testid="about-website"]').click({ timeout: 3000 })
+  await sleep(800)
+  const opened = await app.evaluate(() => globalThis.__opened)
+  assert(opened.at(-1) === 'https://rimelight-app.github.io/Rimelight/', JSON.stringify(opened))
+})
+
+await t('Website has the same style and size as View on GitHub', async () => {
+  await win.mouse.move(2, 400) // not hovering either
+  await sleep(400)
+  const style = (id) =>
+    win.locator(`[data-testid="${id}"]`).evaluate((el) => {
+      const c = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      const icon = el.querySelector('img, svg').getBoundingClientRect()
+      return {
+        height: r.height,
+        top: Math.round(r.top),
+        icon: [icon.width, icon.height],
+        ...Object.fromEntries(
+          ['backgroundColor', 'color', 'fontSize', 'fontWeight', 'borderRadius', 'paddingLeft', 'paddingRight', 'gap', 'backdropFilter', 'boxShadow'].map((k) => [k, c[k]]),
+        ),
+      }
+    })
+  const a = await style('about-github')
+  const b = await style('about-website')
+  assert(JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} vs ${JSON.stringify(b)}`)
+})
+
+// The icon at the top: the app's real icon (build/icon.svg) in every theme.
+// Draws build/icon.svg itself (as an <img>) over the icon, same place and
+// size, and compares the two screenshots inside the rounded square.
+const iconSvg = fs.readFileSync(path.join(repo, 'build/icon.svg'), 'utf8')
+async function iconDiff() {
+  const icon = win.locator('[data-testid="about-icon"]')
+  const box = await icon.boundingBox({ timeout: 3000 })
+  const clip = { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }
+  const app = PNG.sync.read(await win.screenshot({ clip }))
+  await win.evaluate(([svg, c]) => {
+    const img = document.createElement('img')
+    img.id = '__ref_icon'
+    img.src = `data:image/svg+xml;base64,${btoa(svg)}`
+    Object.assign(img.style, { position: 'fixed', left: `${c.x}px`, top: `${c.y}px`, width: `${c.width}px`, height: `${c.height}px`, zIndex: 2147483647, pointerEvents: 'none' })
+    document.body.appendChild(img)
+  }, [iconSvg, clip])
+  await sleep(200)
+  const ref = PNG.sync.read(await win.screenshot({ clip }))
+  await win.evaluate(() => document.getElementById('__ref_icon')?.remove())
+  // Inside the rounded square only (its corners are transparent and show
+  // whatever is behind them).
+  let max = 0
+  const m = Math.ceil(clip.width * 0.12)
+  for (let y = m; y < clip.height - m; y++)
+    for (let x = m; x < clip.width - m; x++) {
+      const i = (y * clip.width + x) * 4
+      for (let k = 0; k < 3; k++) max = Math.max(max, Math.abs(app.data[i + k] - ref.data[i + k]))
+    }
+  return { max, size: clip.width }
+}
+const themeIds = fs
+  .readFileSync(path.join(repo, 'src/types/themeContext.ts'), 'utf8')
+  .match(/= '[a-z-]+'/g)
+  .map((x) => x.slice(3, -1))
+const iconReport = []
+for (const th of themeIds) {
+  await win.evaluate((x) => window.__cp.theme.getState().setTheme(x), th)
+  await sleep(400)
+  await t(`About icon = build/icon.svg: ${th}`, async () => {
+    const d = await iconDiff()
+    iconReport.push({ theme: th, ...d })
+    if (th === 'glass' || th === 'light' || th === 'one-dark') {
+      const box = await win.locator('[data-testid="about-icon"]').boundingBox()
+      await win.screenshot({ path: path.join(shots, `icon-${th}.png`), clip: { x: box.x - 16, y: box.y - 16, width: 420, height: box.height + 32 } })
+    }
+    assert(d.size === 56, `size ${d.size}`)
+    assert(d.max <= 8, `max channel difference ${d.max}`)
+  })
+}
+await win.evaluate(() => window.__cp.theme.getState().setTheme('glass'))
+await sleep(400)
+fs.writeFileSync(path.join(shots, 'icon.json'), JSON.stringify(iconReport, null, 1))
 
 let debugText = ''
 await t('Copy debug info: the text on the clipboard, "Copied" for 2 s', async () => {
