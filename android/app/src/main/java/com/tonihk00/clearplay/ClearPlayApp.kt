@@ -1,6 +1,7 @@
 package com.tonihk00.clearplay
 
 import android.app.Application
+import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -81,7 +82,25 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     val libraryCache by lazy { com.tonihk00.clearplay.data.LibraryCache(cacheDir.resolve("library")) }
 
     /** Launcher shortcuts (Shuffle library, Resume, Downloads). */
-    val shortcuts by lazy { Shortcuts(this, appScope) }
+    val shortcuts by lazy { Shortcuts(this, appScope) { com.tonihk00.clearplay.icon.AppIcon(this).component(appIcon.value) } }
+
+    /**
+     * The app icon in use (1.6.6 §8). Shown from the copy in the app's own preferences at once, then
+     * read back from PackageManager (the enabled alias wins). Not in the settings backup.
+     */
+    private val iconPrefs by lazy { getSharedPreferences("app_icon", MODE_PRIVATE) }
+    val appIcon: kotlinx.coroutines.flow.MutableStateFlow<com.tonihk00.clearplay.icon.IconPreset> by lazy {
+        kotlinx.coroutines.flow.MutableStateFlow(com.tonihk00.clearplay.icon.IconPresets.byId(iconPrefs.getString("id", null)))
+    }
+
+    /** Switches the launcher entry to [p] (enable new, disable old; playback goes on), then re-publishes the shortcuts. */
+    suspend fun switchAppIcon(p: com.tonihk00.clearplay.icon.IconPreset) {
+        kotlinx.coroutines.withContext(Dispatchers.Default) { com.tonihk00.clearplay.icon.AppIcon(this@ClearPlayApp).switchTo(p) }
+        appIcon.value = p
+        iconPrefs.edit { putString("id", p.id) }
+        com.tonihk00.clearplay.widget.WidgetTrace.log("app-icon", "id" to p.id)
+        shortcuts.republish()
+    }
 
     /**
      * Playback messages from the player service ("Couldn't play …"), shown by the app's toast when
@@ -245,6 +264,13 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             }
         }
         player = PlayerConnection(this, appScope, { client }, queueFiller, queueStore)
+        // The app icon: the enabled alias is the truth (off the main thread, never waited for here).
+        appScope.launch(Dispatchers.Default) {
+            runCatching { com.tonihk00.clearplay.icon.AppIcon(this@ClearPlayApp).current() }.getOrNull()?.let { p ->
+                appIcon.value = p
+                if (iconPrefs.getString("id", null) != p.id) iconPrefs.edit { putString("id", p.id) }
+            }
+        }
         // The home-screen widget: nothing plays yet in this process (1.6.6 §1.5 c).
         com.tonihk00.clearplay.widget.WidgetRepo.processStarted(this)
         // The home-screen widget: signing in or out, going offline (the heart) and likes made in the app.

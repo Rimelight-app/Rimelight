@@ -1,0 +1,226 @@
+{
+ "_doc": "The app icon presets (1.6.6 \u00a78). bg: a colour, or [from, to] for a top-left \u2192 bottom-right gradient. disc: dark (#0B0B0E disc, #F4F4F5 rings and centre), light (#F4F4F5 disc, rings and centre in 'rings'), colour:#RRGGBB (that disc, #0B0B0E rings and centre), or a colour (that disc, rings and centre in 'rings'). Edit here, then run gen.py.",
+ "presets": [
+  {
+   "id": "original",
+   "name": "Original",
+   "group": "Classic",
+   "bg": "#F4F4F5",
+   "disc": "dark",
+   "accent": "#F4F4F5"
+  },
+  {
+   "id": "inverted",
+   "name": "Inverted",
+   "group": "Classic",
+   "bg": "#0B0B0E",
+   "disc": "light",
+   "rings": "#0B0B0E",
+   "accent": "#F4F4F5"
+  },
+  {
+   "id": "amoled",
+   "name": "AMOLED",
+   "group": "Classic",
+   "bg": "#000000",
+   "disc": "#000000",
+   "rings": "#F4F4F5",
+   "accent": "#F4F4F5"
+  },
+  {
+   "id": "blue",
+   "name": "Blue",
+   "group": "Colour",
+   "bg": "#3B82F6",
+   "disc": "dark",
+   "accent": "#3B82F6"
+  },
+  {
+   "id": "red",
+   "name": "Red",
+   "group": "Colour",
+   "bg": "#EF4444",
+   "disc": "dark",
+   "accent": "#EF4444"
+  },
+  {
+   "id": "green",
+   "name": "Green",
+   "group": "Colour",
+   "bg": "#22C55E",
+   "disc": "dark",
+   "accent": "#22C55E"
+  },
+  {
+   "id": "purple",
+   "name": "Purple",
+   "group": "Colour",
+   "bg": "#8B5CF6",
+   "disc": "dark",
+   "accent": "#8B5CF6"
+  },
+  {
+   "id": "orange",
+   "name": "Orange",
+   "group": "Colour",
+   "bg": "#F97316",
+   "disc": "dark",
+   "accent": "#F97316"
+  },
+  {
+   "id": "pink",
+   "name": "Pink",
+   "group": "Colour",
+   "bg": "#EC4899",
+   "disc": "dark",
+   "accent": "#EC4899"
+  },
+  {
+   "id": "blue_light",
+   "name": "Blue light",
+   "group": "Colour, light disc",
+   "bg": "#2563EB",
+   "disc": "light",
+   "rings": "#2563EB",
+   "accent": "#2563EB"
+  },
+  {
+   "id": "red_light",
+   "name": "Red light",
+   "group": "Colour, light disc",
+   "bg": "#DC2626",
+   "disc": "light",
+   "rings": "#DC2626",
+   "accent": "#DC2626"
+  },
+  {
+   "id": "green_light",
+   "name": "Green light",
+   "group": "Colour, light disc",
+   "bg": "#15803D",
+   "disc": "light",
+   "rings": "#15803D",
+   "accent": "#15803D"
+  },
+  {
+   "id": "purple_light",
+   "name": "Purple light",
+   "group": "Colour, light disc",
+   "bg": "#7C3AED",
+   "disc": "light",
+   "rings": "#7C3AED",
+   "accent": "#7C3AED"
+  },
+  {
+   "id": "orange_light",
+   "name": "Orange light",
+   "group": "Colour, light disc",
+   "bg": "#C2410C",
+   "disc": "light",
+   "rings": "#C2410C",
+   "accent": "#C2410C"
+  },
+  {
+   "id": "pink_light",
+   "name": "Pink light",
+   "group": "Colour, light disc",
+   "bg": "#DB2777",
+   "disc": "light",
+   "rings": "#DB2777",
+   "accent": "#DB2777"
+  },
+  {
+   "id": "blue_black",
+   "name": "Blue on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#3B82F6",
+   "accent": "#3B82F6"
+  },
+  {
+   "id": "red_black",
+   "name": "Red on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#EF4444",
+   "accent": "#EF4444"
+  },
+  {
+   "id": "green_black",
+   "name": "Green on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#22C55E",
+   "accent": "#22C55E"
+  },
+  {
+   "id": "purple_black",
+   "name": "Purple on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#8B5CF6",
+   "accent": "#8B5CF6"
+  },
+  {
+   "id": "orange_black",
+   "name": "Orange on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#F97316",
+   "accent": "#F97316"
+  },
+  {
+   "id": "pink_black",
+   "name": "Pink on black",
+   "group": "On black",
+   "bg": "#000000",
+   "disc": "colour:#EC4899",
+   "accent": "#EC4899"
+  },
+  {
+   "id": "sunset",
+   "name": "Sunset",
+   "group": "Gradients",
+   "bg": [
+    "#F97316",
+    "#EC4899"
+   ],
+   "disc": "dark",
+   "accent": "#F97316"
+  },
+  {
+   "id": "ocean",
+   "name": "Ocean",
+   "group": "Gradients",
+   "bg": [
+    "#3B82F6",
+    "#14B8A6"
+   ],
+   "disc": "dark",
+   "accent": "#3B82F6"
+  },
+  {
+   "id": "aurora",
+   "name": "Aurora",
+   "group": "Gradients",
+   "bg": [
+    "#22C55E",
+    "#8B5CF6"
+   ],
+   "disc": "dark",
+   "accent": "#22C55E"
+  },
+  {
+   "id": "night",
+   "name": "Night",
+   "group": "Gradients",
+   "bg": [
+    "#1E3A8A",
+    "#6D28D9"
+   ],
+   "disc": "light",
+   "rings": "#1E3A8A",
+   "accent": "#F4F4F5"
+  }
+ ]
+}

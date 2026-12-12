@@ -15,14 +15,21 @@ import kotlinx.coroutines.launch
  * Bigger") and Downloads. Dynamic, not res/xml/shortcuts.xml: static shortcuts hard-code the
  * package, and debug builds are com.tonihk00.clearplay.debug.
  */
-class Shortcuts(private val context: Context, private val scope: CoroutineScope) {
+class Shortcuts(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    /** The launcher entry they belong to: the app icon's enabled alias (1.6.6 §8); null = the system's pick. */
+    private val activity: () -> android.content.ComponentName? = { null },
+) {
     /** The song Resume's label names; the label changes at most once per song. */
     private var labelled: String? = null
     private var published = false
+    private var last: Song? = null
 
     /** Publishes all three; Resume is disabled while nothing is saved ([resume] null). */
     fun publish(resume: Song?) {
         labelled = resume?.id
+        last = resume
         published = true
         scope.launch(Dispatchers.IO) {
             runCatching {
@@ -44,6 +51,9 @@ class Shortcuts(private val context: Context, private val scope: CoroutineScope)
         }
     }
 
+    /** The app icon changed: the same shortcuts again, for the new launcher entry. */
+    fun republish() = publish(last)
+
     /** The playing song changed: Resume names it (once per song). */
     fun songChanged(song: Song) {
         if (published && song.id == labelled) return
@@ -63,6 +73,7 @@ class Shortcuts(private val context: Context, private val scope: CoroutineScope)
             .setIcon(IconCompat.createWithResource(context, icon))
             .setIntent(Intent(action).setClassName(context.packageName, MainActivity::class.java.name))
             .setRank(rank)
+            .apply { activity()?.let { setActivity(it) } }
             .build()
 
     companion object {
