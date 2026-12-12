@@ -134,10 +134,21 @@ class V166WidgetTraceTest {
             putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320); putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 190)
             putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 360); putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 220)
         }
-        // Glance's own handling after the trace line needs a real broadcast; only the line is checked here.
-        runCatching { com.tonihk00.clearplay.widget.RimelightWidgetLarge().onAppWidgetOptionsChanged(app, android.appwidget.AppWidgetManager.getInstance(app), 7, options) }
-        WidgetTrace.flush()
-        val text = WidgetTrace.text()
+        // As the launcher sends it: a broadcast, so the receiver's goAsync() has its PendingResult (a direct
+        // call has none, and Glance's cleanup then failed on another thread, into a later test).
+        app.sendBroadcast(android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED)
+            .setComponent(android.content.ComponentName(app, com.tonihk00.clearplay.widget.RimelightWidgetLarge::class.java))
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 7)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, options))
+        val end = System.currentTimeMillis() + 5_000
+        var text = ""
+        while (System.currentTimeMillis() < end) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            WidgetTrace.flush()
+            text = WidgetTrace.text()
+            if (text.contains(" options receiver=large")) break
+            Thread.sleep(20)
+        }
         assertTrue(text, text.contains(" widget-json song=${songs[1].id} next=${songs[2].id} playing=true pos=61000 ok=true"))
         assertTrue(text, text.contains(" options receiver=large id=7 w=320-360 h=190-220"))
     }
