@@ -73,6 +73,8 @@ import com.tonihk00.clearplay.ui.theme.Cp
 data class SettingsUi(
     /** The app icon in use (Settings → Appearance → App icon). */
     val appIcon: com.tonihk00.clearplay.icon.IconPreset = com.tonihk00.clearplay.icon.IconPresets.byId(null),
+    /** Rimelight widgets on the home screen (Settings → Appearance → Widget's summary). */
+    val widgetsPlaced: Int = 0,
     val servers: List<ServerConfig> = emptyList(),
     val active: ServerConfig? = null,
     /** Round-trip time per server URL in ms; null while measuring, -1 when unreachable. */
@@ -115,6 +117,8 @@ interface SettingsActions {
     fun openBackup() {}
     /** Settings → Appearance → App icon (its own page). */
     fun openAppIcon() {}
+    /** Settings → Appearance → Widget (its own page). */
+    fun openWidget() {}
 }
 
 private val Bitrates = listOf(0, 320, 256, 192, 128, 96)
@@ -274,6 +278,8 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             ActionRow(R.drawable.ic_smartphone, "App icon", ui.appIcon.name, trailing = {
                 com.tonihk00.clearplay.ui.components.AdaptiveIcon(ui.appIcon.icon, 24.dp)
             }) { actions.openAppIcon() }
+            Divider()
+            ActionRow(R.drawable.ic_layout_panel_top, "Widget", com.tonihk00.clearplay.widget.WidgetPlacement.summary(ui.widgetsPlaced)) { actions.openWidget() }
         }
 
         // Storage ---------------------------------------------------------------
@@ -376,6 +382,167 @@ fun BackupScreen(onSave: () -> Unit, onRestore: () -> Unit, bottomPadding: Dp, o
                 ActionRow(R.drawable.ic_refresh_cw, "Restore from a file", "Shows what will change first") { onRestore() }
             }
             Text(BACKUP_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+/** The bottom line of Settings → Widget. */
+const val WIDGET_NOTE = "Each widget on your home screen has its own look. Long-press a widget to change it there too."
+
+/**
+ * Settings → Appearance → Widget (1.6.6 §9), styled like the Live covers page. None placed: one glass panel
+ * with a preview of the current song and "Add widget" ([canPin]; otherwise how to add one). Placed: one row
+ * per widget, its tiny preview at the start; a tap opens its editor ([onOpen]).
+ */
+@Composable
+fun WidgetScreen(
+    placed: List<com.tonihk00.clearplay.widget.PlacedWidget>,
+    model: com.tonihk00.clearplay.widget.WidgetModel,
+    options: Map<Int, com.tonihk00.clearplay.widget.WidgetOptions>,
+    accent: Int,
+    canPin: Boolean,
+    onAdd: () -> Unit,
+    onOpen: (Int) -> Unit,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Widget", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            if (placed.isEmpty()) {
+                Column(Modifier.fillMaxWidth().glassPanel().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.tonihk00.clearplay.ui.components.GlassPreviewFrame {
+                        com.tonihk00.clearplay.widget.WidgetLivePreview(model, com.tonihk00.clearplay.widget.WidgetOptions(), accent,
+                            androidx.compose.ui.unit.DpSize(320.dp, 190.dp))
+                    }
+                    Text("Add Rimelight to your home screen", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 14.dp))
+                    if (canPin) {
+                        Spacer(Modifier.height(12.dp))
+                        SmallButton("Add widget") { onAdd() }
+                    } else {
+                        Text("Long-press your home screen → Widgets → Rimelight", style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint,
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            } else {
+                Group("On your home screen", null) {
+                    placed.forEachIndexed { i, w ->
+                        if (i > 0) Divider()
+                        Row(
+                            Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(w.id) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // A tiny preview: the widget at its size, scaled to 64 dp wide.
+                            Box(Modifier.width(64.dp).heightIn(max = 64.dp), contentAlignment = Alignment.Center) {
+                                com.tonihk00.clearplay.widget.WidgetLivePreview(model, options[w.id] ?: com.tonihk00.clearplay.widget.WidgetOptions(), accent, w.size)
+                            }
+                            Text(w.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                            CpIcon(R.drawable.ic_chevron_right, size = 18.dp, tint = Cp.TextFaint)
+                        }
+                    }
+                }
+            }
+            Text(WIDGET_NOTE, style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+/**
+ * One widget's editor (1.6.6 §7/§9): the live preview in a glass frame at its real size, then Background,
+ * Show, Controls and Look. Options [widget]'s size doesn't use are hidden. Every change applies at once
+ * ([onChange]); "Reset to default" at the bottom.
+ */
+@Composable
+fun WidgetEditor(
+    widget: com.tonihk00.clearplay.widget.PlacedWidget,
+    model: com.tonihk00.clearplay.widget.WidgetModel,
+    o: com.tonihk00.clearplay.widget.WidgetOptions,
+    accent: Int,
+    onChange: (com.tonihk00.clearplay.widget.WidgetOptions) -> Unit,
+) {
+    val kind = widget.kind
+    val small = kind == com.tonihk00.clearplay.widget.WidgetSize.Small
+    val large = kind == com.tonihk00.clearplay.widget.WidgetSize.Large
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.tonihk00.clearplay.ui.components.GlassPreviewFrame {
+            com.tonihk00.clearplay.widget.WidgetLivePreview(model, o, accent, widget.size)
+        }
+        Group("Background", null) {
+            ChoiceRow(R.drawable.ic_image, "Style", com.tonihk00.clearplay.widget.WidgetBackground.entries, o.background, { it.label }) { b ->
+                val next = o.copy(background = b)
+                onChange(next.copy(opacity = next.opacity.coerceAtLeast(next.minOpacity)))
+            }
+            Divider()
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CpIcon(R.drawable.ic_sliders_horizontal, size = 20.dp, tint = Cp.TextSoft)
+                    Text("Opacity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                    Text("${o.opacity} %", style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint)
+                }
+                com.tonihk00.clearplay.ui.components.GlassSlider(o.opacity, o.minOpacity..100, "Opacity", Modifier.padding(start = 30.dp, top = 4.dp)) { v ->
+                    if (v != o.opacity) onChange(o.copy(opacity = v))
+                }
+            }
+        }
+        Group("Show", null) {
+            if (small) {
+                SwitchRow(R.drawable.ic_music, "Title", "Off: the cover and the play button only", o.title) { v -> onChange(o.copy(title = v)) }
+            } else {
+                SwitchRow(R.drawable.ic_heart, "Heart", null, o.heart) { v -> onChange(o.copy(heart = v)) }
+            }
+            if (large) {
+                Divider()
+                SwitchRow(R.drawable.ic_timer, "Time and progress", null, o.time) { v -> onChange(o.copy(time = v)) }
+                Divider()
+                SwitchRow(R.drawable.ic_list_end, "Up next and album", null, o.upNext) { v -> onChange(o.copy(upNext = v)) }
+            }
+        }
+        Group("Controls", null) {
+            if (!small) {
+                SwitchRow(R.drawable.ic_shuffle, "Shuffle button", null, o.shuffle) { v -> onChange(o.copy(shuffle = v)) }
+                Divider()
+            }
+            ChoiceRow(R.drawable.ic_play_filled, "Play button colour", com.tonihk00.clearplay.widget.WidgetPlayColour.entries, o.playColour, { it.label }) { c -> onChange(o.copy(playColour = c)) }
+            if (!small) {
+                Divider()
+                ChoiceRow(R.drawable.ic_palette, "Button colour", com.tonihk00.clearplay.widget.WidgetButtonColour.entries, o.buttonColour, { it.label }) { c -> onChange(o.copy(buttonColour = c)) }
+            }
+        }
+        Group("Look", null) {
+            ChoiceRow(R.drawable.ic_sliders_horizontal, "Text size", com.tonihk00.clearplay.widget.WidgetTextSize.entries, o.textSize, { it.label }) { t -> onChange(o.copy(textSize = t)) }
+        }
+        Column(Modifier.fillMaxWidth().glassPanel()) {
+            ActionRow(R.drawable.ic_refresh_cw, "Reset to default", null) { onChange(com.tonihk00.clearplay.widget.WidgetOptions()) }
+        }
+    }
+}
+
+/** Settings → Widget → one widget: its editor on the Live covers page's layout. */
+@Composable
+fun WidgetEditorScreen(
+    widget: com.tonihk00.clearplay.widget.PlacedWidget,
+    model: com.tonihk00.clearplay.widget.WidgetModel,
+    o: com.tonihk00.clearplay.widget.WidgetOptions,
+    accent: Int,
+    onChange: (com.tonihk00.clearplay.widget.WidgetOptions) -> Unit,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(widget.label, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            WidgetEditor(widget, model, o, accent, onChange)
         }
         com.tonihk00.clearplay.ui.library.BackButton(onBack)
     }
@@ -629,6 +796,10 @@ private fun <T> ChoiceRow(icon: Int, title: String, options: List<T>, selected: 
         }
     }
 }
+
+/** The placing screen's "Done" (the settings pages' small glass button). */
+@Composable
+fun DoneButton(onClick: () -> Unit) = SmallButton("Done", onClick)
 
 @Composable
 private fun SmallButton(text: String, onClick: () -> Unit) {

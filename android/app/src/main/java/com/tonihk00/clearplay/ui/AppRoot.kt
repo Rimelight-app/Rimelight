@@ -402,6 +402,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     pages.onOpenLiveCovers = { nav.navigate("settings/livecovers") { launchSingleTop = true } }
     pages.onOpenBackup = { nav.navigate("settings/backup") { launchSingleTop = true } }
     pages.onOpenAppIcon = { nav.navigate("settings/appicon") { launchSingleTop = true } }
+    pages.onOpenWidget = { nav.navigate("settings/widget") { launchSingleTop = true } }
+    pages.onOpenWidgetEditor = { id -> nav.navigate("settings/widget/$id") { launchSingleTop = true } }
     pages.toast = toast::show
     pages.onSignInPrefill = { loginPrefill = it; addingServer = true }
     pages.covered = fullOpen || sheetHost.showing || addingServer
@@ -524,6 +526,8 @@ private class PageArgs {
     var onOpenLiveCovers: () -> Unit = {}
     var onOpenBackup: () -> Unit = {}
     var onOpenAppIcon: () -> Unit = {}
+    var onOpenWidget: () -> Unit = {}
+    var onOpenWidgetEditor: (Int) -> Unit = {}
     var toast: (String) -> Unit = {}
     var onSignInPrefill: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit = {}
     /** The full player, a sheet or the login covers the pages: Back belongs to that, not to a page. */
@@ -580,7 +584,7 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
         composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
         composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { com.tonihk00.clearplay.ui.components.Page { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }) } }
+        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
         composable("settings/appicon") {
             com.tonihk00.clearplay.ui.components.Page {
                 val app = ClearPlayApp.instance
@@ -592,6 +596,55 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
                         p.toast("Icon changed")
                     }
                 }, p.bottom) { safe.back() }
+            }
+        }
+        composable("settings/widget") {
+            com.tonihk00.clearplay.ui.components.Page {
+                val app = ClearPlayApp.instance
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val icon by app.appIcon.collectAsState()
+                val options by app.widgetOptions.all.collectAsState()
+                val model by com.tonihk00.clearplay.widget.WidgetRepo.model.collectAsState()
+                var placed by remember { mutableStateOf(com.tonihk00.clearplay.widget.WidgetPlacement.placed(ctx)) }
+                // The list follows the home screen while the page is open (a widget added through "Add widget",
+                // or removed meanwhile): read again every second, nothing else.
+                LaunchedEffect(Unit) {
+                    com.tonihk00.clearplay.widget.WidgetRepo.ensure(ctx)()
+                    while (true) {
+                        kotlinx.coroutines.delay(1_000)
+                        placed = com.tonihk00.clearplay.widget.WidgetPlacement.placed(ctx)
+                    }
+                }
+                com.tonihk00.clearplay.ui.settings.WidgetScreen(
+                    placed, model ?: com.tonihk00.clearplay.widget.WidgetModel(com.tonihk00.clearplay.widget.WidgetView.NothingYet), options, icon.accent.toInt(),
+                    canPin = remember { com.tonihk00.clearplay.widget.WidgetPlacement.canPin(ctx) },
+                    onAdd = { com.tonihk00.clearplay.widget.WidgetPlacement.requestPin(ctx) },
+                    onOpen = { id -> p.onOpenWidgetEditor(id) },
+                    bottomPadding = p.bottom,
+                ) { safe.back() }
+            }
+        }
+        composable("settings/widget/{id}") { entry ->
+            com.tonihk00.clearplay.ui.components.Page {
+                val app = ClearPlayApp.instance
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val id = entry.arguments?.getString("id")?.toIntOrNull() ?: -1
+                val icon by app.appIcon.collectAsState()
+                val options by app.widgetOptions.all.collectAsState()
+                val model by com.tonihk00.clearplay.widget.WidgetRepo.model.collectAsState()
+                val widget = remember(id) { com.tonihk00.clearplay.widget.WidgetPlacement.byId(ctx, id) }
+                LaunchedEffect(Unit) { com.tonihk00.clearplay.widget.WidgetRepo.ensure(ctx)() }
+                if (widget == null) {
+                    // Removed from the home screen meanwhile.
+                    LaunchedEffect(Unit) { safe.back() }
+                } else {
+                    com.tonihk00.clearplay.ui.settings.WidgetEditorScreen(
+                        widget, model ?: com.tonihk00.clearplay.widget.WidgetModel(com.tonihk00.clearplay.widget.WidgetView.NothingYet),
+                        options[id] ?: com.tonihk00.clearplay.widget.WidgetOptions(), icon.accent.toInt(),
+                        onChange = { o -> com.tonihk00.clearplay.widget.WidgetRepo.setOptions(app, id, o) },
+                        bottomPadding = p.bottom,
+                    ) { safe.back() }
+                }
             }
         }
         composable("settings/backup") {
@@ -797,7 +850,7 @@ internal fun DockPreview(state: PlayerState, selectedIndex: Int) {
 
 /** Settings page wired to the app: servers (with latency), settings, downloads, caches. */
 @Composable
-private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit) {
+private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit, onWidget: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -808,6 +861,12 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
     val phoneSongs by app.phone.songs.collectAsState()
     val online by app.connection.online.collectAsState()
     val appIcon by app.appIcon.collectAsState()
+    // Read when Settings shows and each time the app comes back to the front (from the home screen).
+    var widgetsPlaced by remember { mutableStateOf(com.tonihk00.clearplay.widget.WidgetPlacement.placed(context).size) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        widgetsPlaced = com.tonihk00.clearplay.widget.WidgetPlacement.placed(context).size
+        onPauseOrDispose { }
+    }
     var latency by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var scanText by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -855,6 +914,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             override fun openLiveCovers() = onLiveCovers()
             override fun openBackup() = onBackup()
             override fun openAppIcon() = onAppIcon()
+            override fun openWidget() = onWidget()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
@@ -895,6 +955,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
     SettingsScreen(
         com.tonihk00.clearplay.ui.settings.SettingsUi(
             appIcon = appIcon,
+            widgetsPlaced = widgetsPlaced,
             servers = servers, active = client?.server, latency = latency, settings = settings,
             downloadCount = dlSongs.size, downloadBytes = dlBytes, imageCacheBytes = imageBytes,
             sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
