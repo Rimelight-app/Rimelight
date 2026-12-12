@@ -61,8 +61,28 @@ class PlaybackService : MediaLibraryService() {
     /** What a play request from the car (or another app) means. */
     private lateinit var autoPlay: AutoPlay
 
-    /** Screen on while playing: the widget's progress line gets the position once (no ticking). */
+    /** Screen on while playing: the widget's progress line gets the position once; screen off stops [widgetTick]. */
     private var screenOn: android.content.BroadcastReceiver? = null
+
+    /**
+     * The Large widget's progress line, redrawn every [WIDGET_TICK_MS] (1.6.6 §1.5 a) only while
+     * playing with the screen on; a tick with no widget placed does nothing. Its time counts by
+     * itself (a Chronometer), so the redraw is for the line only.
+     */
+    private var widgetTick: kotlinx.coroutines.Job? = null
+
+    private fun widgetTicking(player: Player) {
+        val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        val on = player.isPlaying && interactive
+        if (on == (widgetTick?.isActive == true)) return
+        widgetTick?.cancel()
+        widgetTick = if (on) scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(WIDGET_TICK_MS)
+                if (com.tonihk00.clearplay.widget.WidgetRepo.placed(this@PlaybackService)) widgetChanged(player, "tick")
+            }
+        } else null
+    }
 
     /** The widget's snapshot, read here (main thread), then written and drawn in order (WidgetRepo.post). */
     private fun widgetChanged(p: Player, why: String = "change") {
@@ -147,10 +167,17 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(com.tonihk00.clearplay.widget.WidgetUpdater(player) { widgetChanged(it) })
         screenOn = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                com.tonihk00.clearplay.widget.WidgetTrace.log("screen-on", "playing" to player.isPlaying)
-                if (player.isPlaying) widgetChanged(player, "screen-on")
+                com.tonihk00.clearplay.widget.WidgetTrace.log(if (intent.action == Intent.ACTION_SCREEN_ON) "screen-on" else "screen-off", "playing" to player.isPlaying)
+                if (intent.action == Intent.ACTION_SCREEN_ON && player.isPlaying) widgetChanged(player, "screen-on")
+                widgetTicking(player)
             }
-        }.also { androidx.core.content.ContextCompat.registerReceiver(this, it, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
+        }.also {
+            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+            androidx.core.content.ContextCompat.registerReceiver(this, it, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = widgetTicking(player)
+        })
         // Android Auto's queue title (album, playlist, Shuffle library, …).
         QueueTitleKeeper(player, scope, app.queueFiller.endless)
         app.servicePlayer = player
@@ -288,6 +315,7 @@ class PlaybackService : MediaLibraryService() {
         }
         app.servicePlayer = null
         screenOn?.let { runCatching { unregisterReceiver(it) } }
+        widgetTick?.cancel()
         com.tonihk00.clearplay.widget.WidgetRepo.request(app, why = "service-gone")
         AutoAccess.clear()
         bitPerfect?.clear()
@@ -511,6 +539,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        /** The Large widget's progress line while playing with the screen on (1.6.6 §1.5 a). */
+        const val WIDGET_TICK_MS = 15_000L
+
         /** Tests: what the car's tree reads instead of the app (FakeServer). */
         @androidx.annotation.VisibleForTesting
         var sourceForTests: AutoSource? = null

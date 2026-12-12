@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Large widget's position while playing (1.6.6 §1.5 a): the launcher counts it up itself
+     (RemoteViews.setChronometer), so it never stands still between the app's redraws. The same
+     look as the widget's other small times (11 sp, white at 50%). -->
+<Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_elapsed"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:textSize="11sp" android:textColor="#80FFFFFF" android:maxLines="1"
+    android:importantForAccessibility="no" />

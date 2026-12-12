@@ -131,12 +131,17 @@ class V164WidgetTest {
     @Test fun largePlayingAndPaused() {
         face(large, WidgetModel(songView(playing = true), cover())) {
             has(now.title); has(now.artist!!); has(now.album!!)
-            onNode(hasTextEqualTo("1:01")).assertExists()
+            // 1.6.6 §1.5 a: while playing the time is a Chronometer the launcher counts (RemoteViews,
+            // checked in V166WidgetTimeTest); the total stays text.
             onNode(hasTextEqualTo("3:20")).assertExists()
             has("Up next: ${nextSong.title}")
             button("Previous").assertExists(); button("Pause").assertExists(); button("Next").assertExists(); button("Unlike").assertExists()
         }
-        face(large, WidgetModel(songView(playing = false), null)) { button("Play").assertExists() }
+        face(large, WidgetModel(songView(playing = false), null)) {
+            button("Play").assertExists()
+            onNode(hasTextEqualTo("1:01")).assertExists()
+            onNode(hasTextEqualTo("3:20")).assertExists()
+        }
     }
 
     /** After a restart nothing plays: the last song from disk, paused, with its saved position. */

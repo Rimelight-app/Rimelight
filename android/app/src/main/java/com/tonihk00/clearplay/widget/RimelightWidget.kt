@@ -313,6 +313,7 @@ object WidgetRepo {
             online = app.connection.online.value,
             serviceRunning = app.servicePlayer != null,
             edited = { app.edits.apply(it) },
+            now = System.currentTimeMillis(),
         )
         if (view !is WidgetView.Song) return WidgetModel(view)
         val cover = coverLoader(app, view.song, network)
@@ -749,7 +750,15 @@ private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
                     val frac = if (v.durationMs > 0) (v.positionMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
                     LinearProgressIndicator(frac, GlanceModifier.fillMaxWidth().height(3.dp), color = White, backgroundColor = ColorProvider(Color.White.copy(alpha = 0.22f)))
                     Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text(time(v.positionMs), style = style(11.sp, Faint))
+                        if (v.playing) {
+                            // Counted up by the launcher (1.6.6 §1.5 a): the position before stood still
+                            // at the last play/pause or song change.
+                            val views = android.widget.RemoteViews(ctx.packageName, R.layout.widget_elapsed)
+                            views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(v.positionMs, android.os.SystemClock.elapsedRealtime()), null, true)
+                            androidx.glance.appwidget.AndroidRemoteViews(views)
+                        } else {
+                            Text(time(v.positionMs), style = style(11.sp, Faint))
+                        }
                         Spacer(GlanceModifier.defaultWeight())
                         Text(time(v.durationMs), style = style(11.sp, Faint))
                     }

@@ -108,6 +108,8 @@ object WidgetRules {
         online: Boolean,
         serviceRunning: Boolean,
         edited: (Song) -> Song = { it },
+        /** This phone's clock now (System.currentTimeMillis). */
+        now: Long = 0,
     ): WidgetView {
         if (account == Account.SignedOut || key == null) return WidgetView.SignedOut
         val snap = snapshot?.takeIf { it.server == key }
@@ -133,13 +135,19 @@ object WidgetRules {
             else -> return WidgetView.NothingYet
         }
         val shown = edited(song)
+        // Playing: the position now, not when the snapshot was written (the Large size's progress
+        // line and its counting time, redrawn every 15 s while playing: 1.6.6 §1.5 a).
+        val at = if (playing && snap != null && snap.savedAt > 0 && now >= snap.savedAt) position + (now - snap.savedAt) else position
         return WidgetView.Song(
             song = shown, next = next, playing = playing,
-            positionMs = position.coerceIn(0, duration.coerceAtLeast(0)), durationMs = duration,
+            positionMs = at.coerceIn(0, duration.coerceAtLeast(0)), durationMs = duration,
             showHeart = online && account == Account.Server && !song.isLocal,
             liked = shown.isStarred,
         )
     }
+
+    /** Chronometer base (SystemClock.elapsedRealtime time) for a song at [positionMs] at [elapsedNow]. */
+    fun chronometerBase(positionMs: Long, elapsedNow: Long): Long = elapsedNow - positionMs.coerceAtLeast(0)
 
     /** The snapshot of [p] now (main thread). */
     fun snapshot(p: Player, server: String, now: Long): WidgetSnapshot {
