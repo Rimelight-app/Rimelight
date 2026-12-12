@@ -66,6 +66,13 @@ class Dev:
             self.size = (int(m.group(1)), int(m.group(2)))
         return self.size
 
+    def dims(self, nodes):
+        """The window's width and height as the dump gives them (the app may be in landscape while
+        the launcher stays portrait: `wm size` is the portrait size)."""
+        if nodes:
+            return max(n["bounds"][2] for n in nodes), max(n["bounds"][3] for n in nodes)
+        return self.screen_size()
+
     def home_package(self):
         if self.launcher is None:
             out = self.sh("cmd role get-role-holders android.app.role.HOME").strip()

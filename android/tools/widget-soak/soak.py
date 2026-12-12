@@ -96,10 +96,17 @@ class Soak:
             self.d.sh("input keyevent KEYCODE_BACK")
             time.sleep(0.8)
             nodes = self.d.dump()
-        if not self.d.on_page(nodes):
-            if self.a.phone:
-                # Never swipe through the owner's pages to look for it.
+        if not self.d.on_page(nodes) and self.a.phone:
+            # Never swipe through the owner's pages to look for it; only look again (a widget being
+            # redrawn can leave one dump incomplete).
+            for _ in range(2):
+                time.sleep(1.0)
+                nodes = self.d.dump()
+                if self.d.on_page(nodes):
+                    break
+            else:
                 raise Guard("HOME did not land on the widget page")
+        if not self.d.on_page(nodes):
             nodes = self.find_page()
         return nodes
 
@@ -128,20 +135,25 @@ class Soak:
             nodes = self.d.dump()
             if self.d.find(nodes, "Close", desc_only=True) and self.d.find(nodes, "Queue", desc_only=True):
                 return nodes
-            h = self.d.screen_size()[1]
-            # The mini player: the song's title in the dock (lower part of the screen).
+            w, h = self.d.dims(nodes)
+            # The mini player: a Play/Pause button with Next on the same row, in the lower part of the
+            # window (portrait: the dock above the tabs; landscape: higher up, above the content rows).
+            # Its body is tapped: the title in that row, else left of the buttons.
             m = self.d.media()
             row = None
-            if m and m["title"]:
-                row = next((n for n in nodes if n["text"] and (n["text"] == m["title"] or n["text"].startswith(m["title"] + ","))
-                            and n["center"][1] > h * 0.75), None)
+            for b in sorted((n for n in nodes if n["desc"] in ("Play", "Pause") and n["center"][1] > h * 0.4),
+                            key=lambda n: -n["center"][1]):
+                y = b["center"][1]
+                if not any(n["desc"] == "Next" and abs(n["center"][1] - y) < 60 for n in nodes):
+                    continue
+                texts = [n for n in nodes if n["text"] and abs(n["center"][1] - y) < 80 and n["center"][0] < b["center"][0]]
+                title = next((n for n in texts if m and m["title"] and (n["text"] == m["title"] or n["text"].startswith(m["title"] + ","))), None)
+                row = title or (texts[0] if texts else {"center": (max(40, b["center"][0] - int(w * 0.3)), y)})
+                break
             if row is None:
-                # The mini player's own play button, then its body to the left of it.
-                btn = next((n for n in nodes if n["desc"] in ("Play", "Pause") and n["center"][1] > h * 0.75), None)
-                if btn is not None:
-                    row = {"center": (int(self.d.screen_size()[0] * 0.3), btn["center"][1])}
-            if row is None:
-                raise Guard("no mini player")
+                low = [(n["text"][:24] or n["desc"][:24], n["center"][1]) for n in nodes
+                       if n["pkg"] == self.d.app and (n["text"] or n["desc"]) and n["center"][1] > h * 0.6]
+                raise Guard(f"no mini player ({len(nodes)} nodes, player {m and m['title']!r}, lower part: {low[:8]})")
             self.d.tap("app", *row["center"], nodes=nodes)
             time.sleep(1.5)
         raise Guard("full player didn't open")
@@ -156,9 +168,9 @@ class Soak:
 
     def start_music(self, album=None, first=False):
         self.open_app()
-        h = self.d.screen_size()[1]
         # Not in the full player (its own screen has no tabs).
         nodes = self.d.dump()
+        h = self.d.dims(nodes)[1]
         c = self.d.find(nodes, "Close", desc_only=True)
         if c and self.d.find(nodes, "Queue", desc_only=True):
             self.d.tap("app", *c["center"], nodes=nodes)
@@ -440,7 +452,7 @@ class Soak:
         song's title line from dumps (1.6.6's Large widget ticks while playing: no dump then).
         Media keys back to the queue's start, on to its end (up to [n] songs each way), then back
         to the song it started on."""
-        n = n or (200 if self.a.phone else 30)
+        n = n or self.a.learn or (200 if self.a.phone else 30)
         m = self.d.media()
         if not m or not m["title"]:
             return
@@ -448,7 +460,11 @@ class Soak:
         def walk(cmd):
             steps = 0
             for _ in range(n):
-                self.go_home()  # its dump teaches the reader
+                try:
+                    self.go_home()  # its dump teaches the reader
+                except Guard as e:
+                    print(f"  learning stopped: {e}", flush=True)
+                    break
                 t = (self.d.media() or {}).get("title")
                 self.d.sh(f"cmd media_session dispatch {cmd}")
                 time.sleep(1.5)
@@ -741,6 +757,7 @@ def main():
     p.add_argument("--start", default="shuffle", help="how to start music: shuffle | search:<album>|<album>…")
     p.add_argument("--start-match", default=None, help="regex: a song not matching it starts the run's music again (e.g. after a refill)")
     p.add_argument("--phone", action="store_true")
+    p.add_argument("--learn", type=int, default=None, help="songs the screen reader's learning walk covers each way (default 200 on a phone, 30 else)")
     p.add_argument("--proxy", default=None, help="fault proxy (emulator): slow covers")
     p.add_argument("--cover-delay", type=int, default=8000)
     p.add_argument("--continue-ids", default=None, help="comma-separated song ids for the pretend desktop's queues")
