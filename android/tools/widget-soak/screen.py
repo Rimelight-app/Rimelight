@@ -7,9 +7,10 @@ of quiet it waits for ("ERROR: could not get idle state.") and no dump of the ho
 What the screenshot can't tell by itself is learned from the dumps that do work (paused, the
 Chronometer stopped), on this tool's widget page only:
 - the layout: each widget's frame, its buttons and its title line (bounds from the dump);
-- the page: the white Previous / Next glyphs of the sizes that have them, at their places
-  (the "this tool's page is showing" check: the card behind them is tinted from each cover, so
-  only the white glyphs are compared);
+- the page: the Previous / Next glyphs of the sizes that have them, at their places (the "this
+  tool's page is showing" check: the card behind them is tinted from each cover, so only the glyphs
+  are compared: the pixels far from the button area's own background colour, so that glyphs in a
+  colour (1.6.6's "Button colour: match the app icon") count as well as white ones);
 - the titles: the white text in each size's title line, per song title the dump named.
 While playing, a widget is then read as: play state from the round button's glyph (one shape:
 Play; two bars: Pause; no learning needed), title = the learned title whose text matches (or
@@ -24,6 +25,7 @@ import numpy as np
 WHITE = 170          # white glyphs and text on the tinted card (the card is darkened under them)
 SAME_TEXT = 8        # text pixels (beyond 1 px of the other's ink) still read as the same title
 SAME_PAGE = 10.0     # % of differing Previous / Next glyph pixels still read as this tool's page
+INK = 90             # a page glyph's pixel differs from its button's background by this much (one channel)
 GLYPH = 70           # a button glyph differs from its disc by at least this much (1.6.6: dark on white)
 
 
@@ -44,6 +46,14 @@ def crop(img, r):
 
 def white(a):
     return a.mean(axis=2) > WHITE
+
+
+def ink(a):
+    """A button's glyph in any colour: the pixels far from the area's median (its background)."""
+    if a.size == 0:
+        return np.zeros(a.shape[:2], bool)
+    bg = np.median(a.reshape(-1, 3), axis=0)
+    return np.abs(a - bg).max(axis=2) > INK
 
 
 def differ(a, b):
@@ -160,7 +170,7 @@ class Screen:
 
     @staticmethod
     def _ref(img, buttons):
-        return np.concatenate([white(crop(img, buttons["Previous"])), white(crop(img, buttons["Next"]))], axis=1)
+        return np.concatenate([ink(crop(img, buttons["Previous"])), ink(crop(img, buttons["Next"]))], axis=1)
 
     def learn(self, ws, nodes, before, grab_after):
         """From a dump on this tool's page ([ws] its widgets) and the screenshot taken just before it:
