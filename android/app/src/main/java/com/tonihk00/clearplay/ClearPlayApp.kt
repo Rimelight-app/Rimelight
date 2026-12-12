@@ -101,6 +101,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         appIcon.value = p
         iconPrefs.edit { putString("id", p.id) }
         com.tonihk00.clearplay.widget.WidgetTrace.log("app-icon", "id" to p.id)
+        // Widgets whose buttons match the icon (1.6.6 §7) are redrawn; the others aren't.
+        com.tonihk00.clearplay.widget.WidgetRepo.redrawMatchingIcon(this)
         shortcuts.republish()
     }
 

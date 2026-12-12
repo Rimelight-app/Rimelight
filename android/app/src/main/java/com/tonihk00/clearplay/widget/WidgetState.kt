@@ -27,6 +27,8 @@ data class WidgetSnapshot(
     val durationMs: Long = 0,
     /** This phone's clock when it was written. */
     val savedAt: Long = 0,
+    /** The player's shuffle mode (1.6.6 §7: the widget's shuffle button). */
+    val shuffle: Boolean = false,
 )
 
 /** filesDir/widget.json: written whole next to it and renamed over it (QueueStore's pattern). */
@@ -90,6 +92,8 @@ sealed interface WidgetView {
         val liked: Boolean,
         /** Next / previous do something (a queue is loaded or saved). */
         val canSkip: Boolean = true,
+        /** The player's shuffle mode (the shuffle button's state). */
+        val shuffle: Boolean = false,
     ) : WidgetView
 }
 
@@ -120,6 +124,7 @@ object WidgetRules {
         val playing: Boolean
         val position: Long
         val duration: Long
+        var shuffle = false
         when {
             snap != null && snap.song == null -> return WidgetView.NothingYet
             snap?.song != null -> {
@@ -127,6 +132,7 @@ object WidgetRules {
                 playing = snap.playing && serviceRunning
                 position = snap.positionMs
                 duration = snap.durationMs.takeIf { it > 0 } ?: snap.song.duration * 1000L
+                shuffle = snap.shuffle
             }
             saved != null && saved.server == key && saved.index in saved.songs.indices -> {
                 song = saved.songs[saved.index]; next = saved.songs.getOrNull(saved.index + 1)
@@ -145,7 +151,20 @@ object WidgetRules {
             positionMs = at.coerceIn(0, duration.coerceAtLeast(0)), durationMs = duration,
             showHeart = online && account == Account.Server && !song.isLocal,
             liked = shown.isStarred,
+            shuffle = shuffle,
         )
+    }
+
+    /**
+     * [a] and [b] draw the same widget when [showsTime] is off (1.6.6 §7: the Large size without the time
+     * and the progress line): they differ only in the position or the request number (the 15 s tick), so
+     * the widget isn't drawn again. With the time shown every new model is drawn.
+     */
+    fun sameDrawing(a: WidgetModel?, b: WidgetModel?, showsTime: Boolean): Boolean {
+        if (a == null || b == null || showsTime) return a == b
+        val va = a.view; val vb = b.view
+        val views = if (va is WidgetView.Song && vb is WidgetView.Song) va.copy(positionMs = 0) == vb.copy(positionMs = 0) else va == vb
+        return views && a.cover === b.cover && a.tint == b.tint
     }
 
     /** Chronometer base (SystemClock.elapsedRealtime time) for a song at [positionMs] at [elapsedNow]. */
@@ -163,6 +182,7 @@ object WidgetRules {
             positionMs = p.currentPosition.coerceAtLeast(0),
             durationMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0,
             savedAt = now,
+            shuffle = p.shuffleModeEnabled,
         )
     }
 }
@@ -171,7 +191,7 @@ object WidgetRules {
  * Next to QueueWatcher in the player service: tells the widget about every change of the current
  * song, whatever caused it (the app, the widget, the notification, Bluetooth, the car, a song
  * ending, a refill, a queue edit, Continue, Resume), of the song after it (the Large size's "Up
- * next"), of play / pause and of a seek (1.6.6 §1.5 b: the Large size's position and progress line
+ * next"), of play / pause, of the shuffle mode (1.6.6 §7) and of a seek (1.6.6 §1.5 b: the Large size's position and progress line
  * kept the position from before the seek); nothing else (no position ticks, no buffering).
  * [changed] writes the snapshot and redraws the widgets (WidgetRepo.post); it is called once per
  * such event.
@@ -181,6 +201,7 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
     private var index: Int = player.currentMediaItemIndex
     private var nextId: String? = nextIdOf(player)
     private var playing: Boolean = player.currentMediaItem != null && player.playWhenReady
+    private var shuffle: Boolean = player.shuffleModeEnabled
 
     /** How many updates this listener asked for (tests). */
     var updates = 0
@@ -199,9 +220,11 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
         val next = nextIdOf(p)
         val play = id != null && p.playWhenReady
         val seek = seeked
+        val shuf = p.shuffleModeEnabled
         seeked = false
-        // The same song further on in the queue (it's there twice) is a change too.
-        val post = !(id == songId && at == index && next == nextId && play == playing && !seek)
+        // The same song further on in the queue (it's there twice) is a change too. A shuffle change: the
+        // widget's shuffle button (1.6.6 §7).
+        val post = !(id == songId && at == index && next == nextId && play == playing && !seek && shuf == shuffle)
         WidgetTrace.log("player", "song" to (id ?: "-"), "index" to at, "next" to (next ?: "-"), "pwr" to p.playWhenReady,
             "state" to p.playbackState, "shuffle" to p.shuffleModeEnabled, "seek" to seek, "posted" to post)
         if (!post) return
@@ -209,6 +232,7 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
         index = at
         nextId = next
         playing = play
+        shuffle = shuf
         updates++
         changed(p)
     }

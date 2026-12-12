@@ -12,6 +12,8 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -85,6 +87,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -263,12 +267,28 @@ object WidgetRepo {
             .any { m.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
     }.getOrDefault(false)
 
-    /** Every placed widget draws [model] through its Glance session (no work at all when none is placed). */
+    /** What each widget was last asked to draw (by appWidgetId), for the ones without the time (1.6.6 §7). */
+    private val pushed = java.util.concurrent.ConcurrentHashMap<Int, WidgetModel>()
+
+    /**
+     * Every placed widget draws [model] through its Glance session (no work at all when none is placed).
+     * A widget set not to show the time isn't asked again for a model that only moved the position.
+     */
     private suspend fun pushAll(context: Context) {
-        val ids = runCatching { GlanceAppWidgetManager(context).getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
+        val manager = GlanceAppWidgetManager(context)
+        val ids = runCatching { manager.getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
         if (ids.isEmpty()) return
         val widget = RimelightWidget()
+        val m = _model.value
+        val options = (context.applicationContext as? ClearPlayApp)?.widgetOptions
         for (id in ids) {
+            val appWidgetId = runCatching { manager.getAppWidgetId(id) }.getOrDefault(-1)
+            val time = options?.of(appWidgetId)?.time ?: true
+            if (!time && m != null && WidgetRules.sameDrawing(pushed[appWidgetId], m, showsTime = false)) {
+                WidgetTrace.log("push-same", "id" to id)
+                continue
+            }
+            if (m != null) pushed[appWidgetId] = m
             val t0 = android.os.SystemClock.elapsedRealtime()
             try {
                 // Bounded: one that never returns must not hold up the next song's.
@@ -286,6 +306,30 @@ object WidgetRepo {
                 WidgetTrace.log("push-failed", "id" to id, "error" to e.javaClass.simpleName)
             }
         }
+    }
+
+    /** Tests: how one widget is drawn again (by appWidgetId). */
+    @androidx.annotation.VisibleForTesting
+    var redrawOne: suspend (Context, Int) -> Unit = { ctx, id -> redrawNow(ctx, id) }
+
+    private suspend fun redrawNow(context: Context, appWidgetId: Int) {
+        val id = runCatching { GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) }.getOrNull() ?: return
+        WidgetTrace.log("options-redraw", "id" to appWidgetId)
+        runCatching { withTimeoutOrNull(PUSH_TIMEOUT_MS) { RimelightWidget().update(context, id) } }
+    }
+
+    /** The editor changed one widget's options: saved, and only that widget is drawn again. */
+    fun setOptions(app: ClearPlayApp, appWidgetId: Int, o: WidgetOptions) {
+        if (app.widgetOptions.of(appWidgetId) == o) return
+        app.widgetOptions.set(appWidgetId, o)
+        scope.launch { redrawOne(app, appWidgetId) }
+    }
+
+    /** The app icon changed: the widgets whose colours match it are drawn again, the others aren't. */
+    fun redrawMatchingIcon(app: ClearPlayApp) {
+        val ids = app.widgetOptions.all.value.filterValues { it.matchesIcon }.keys
+        if (ids.isEmpty()) return
+        scope.launch { for (id in ids) redrawOne(app, id) }
     }
 
     /** Redraws now from what is saved, and waits for it (tests, the heart button). */
@@ -390,6 +434,8 @@ object WidgetRepo {
         latest.value = null
         coverLoader = { app, song, network -> loadCover(app, song, network) }
         pusher = { ctx, _ -> pushAll(ctx) }
+        redrawOne = { ctx, id -> redrawNow(ctx, id) }
+        pushed.clear()
     }
 }
 
@@ -400,9 +446,18 @@ class RimelightWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         WidgetTrace.log("session", "id" to id, "model" to (WidgetRepo.model.value?.seq ?: "-"))
         WidgetRepo.ensure(context)()
+        val app = context.applicationContext as ClearPlayApp
+        val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
+        // This widget's options only (1.6.6 §7): another widget's change doesn't recompose this one.
+        val options = app.widgetOptions.flowOf(appWidgetId)
+        // Without the time shown, a model that only moved the position (the 15 s tick) isn't drawn again.
+        val model = combine(WidgetRepo.model, options) { m, o -> m to o }
+            .distinctUntilChanged { a, b -> a.second == b.second && WidgetRules.sameDrawing(a.first, b.first, a.second.time) }
+        val first = WidgetRepo.model.value to app.widgetOptions.of(appWidgetId)
         provideContent {
-            val m by WidgetRepo.model.collectAsState()
-            WidgetContent(m ?: WidgetModel(WidgetView.NothingYet))
+            val mo by model.collectAsState(first)
+            val icon by app.appIcon.collectAsState()
+            WidgetContent(mo.first ?: WidgetModel(WidgetView.NothingYet), mo.second, icon.accent.toInt())
         }
     }
 }
@@ -414,12 +469,20 @@ class RimelightWidgetSmall : GlanceAppWidgetReceiver() {
         traceOptions("small", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        forgetOptions(context, appWidgetIds)
+        super.onDeleted(context, appWidgetIds)
+    }
 }
 class RimelightWidgetWide : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = RimelightWidget()
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
         traceOptions("wide", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        forgetOptions(context, appWidgetIds)
+        super.onDeleted(context, appWidgetIds)
     }
 }
 class RimelightWidgetLarge : GlanceAppWidgetReceiver() {
@@ -428,6 +491,17 @@ class RimelightWidgetLarge : GlanceAppWidgetReceiver() {
         traceOptions("large", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        forgetOptions(context, appWidgetIds)
+        super.onDeleted(context, appWidgetIds)
+    }
+}
+
+/** A widget was removed from the home screen: its options go with it (1.6.6 §7). */
+private fun forgetOptions(context: Context, ids: IntArray) {
+    val app = context.applicationContext as? ClearPlayApp ?: return
+    WidgetTrace.log("options-removed", "ids" to ids.joinToString(","))
+    app.widgetOptions.remove(ids.toList())
 }
 
 /** A widget was resized (its face follows its size): the trace gets the new size range in dp. */
@@ -459,18 +533,31 @@ private val Soft = ColorProvider(Color.White.copy(alpha = 0.72f))
 private val Faint = ColorProvider(Color.White.copy(alpha = 0.5f))
 private val Radius = 22.dp
 
+/** One widget's options and the colours they give (1.6.6 §7); the defaults draw 1.6.5's widget. */
+private class Look(val o: WidgetOptions, val accent: Int, tint: Int?) {
+    val scale = o.textSize.scale
+    val playDisc: Int? = WidgetColours.playDisc(o, tint, accent)
+    val glyph: ColorProvider = WidgetColours.buttons(o, accent)?.let { ColorProvider(Color(it)) } ?: White
+    val fade: Int = WidgetOptions.textFadeAlpha(o)
+}
+
+private val LocalLook = staticCompositionLocalOf { Look(WidgetOptions(), 0xFFF4F4F5.toInt(), null) }
+
+/** [o]: this widget's options; [accent]: the app icon's (for the colours that match it). */
 @Composable
-fun WidgetContent(m: WidgetModel) {
+fun WidgetContent(m: WidgetModel, o: WidgetOptions = WidgetOptions(), accent: Int = 0xFFF4F4F5.toInt()) {
     val size = LocalSize.current
     val kind = widgetSizeOf(size)
-    when (val v = m.view) {
-        is WidgetView.Song -> when (kind) {
-            WidgetSize.Small -> SmallSong(m, v)
-            WidgetSize.Wide -> WideSong(m, v)
-            WidgetSize.Large -> LargeSong(m, v)
+    CompositionLocalProvider(LocalLook provides Look(o, accent, m.tint)) {
+        when (val v = m.view) {
+            is WidgetView.Song -> when (kind) {
+                WidgetSize.Small -> SmallSong(m, v)
+                WidgetSize.Wide -> WideSong(m, v)
+                WidgetSize.Large -> LargeSong(m, v)
+            }
+            WidgetView.NothingYet -> Placeholder(kind, signedOut = false)
+            WidgetView.SignedOut -> Placeholder(kind, signedOut = true)
         }
-        WidgetView.NothingYet -> Placeholder(kind, signedOut = false)
-        WidgetView.SignedOut -> Placeholder(kind, signedOut = true)
     }
 }
 
@@ -482,6 +569,7 @@ object WidgetActions {
     const val NEXT = "next"
     const val PREVIOUS = "previous"
     const val HEART = "heart"
+    const val SHUFFLE = "shuffle"
 
     /** MainActivity: open on the full player. */
     const val ACTION_OPEN_PLAYER = "com.tonihk00.clearplay.action.OPEN_PLAYER"
@@ -531,6 +619,10 @@ class WidgetActionCallback : ActionCallback {
                         if (loadSaved(c, app) && c.isCommandAvailable(command)) {
                             if (next) c.seekToNext() else c.seekToPrevious()
                         }
+                    }
+                    WidgetActions.SHUFFLE -> if (loadSaved(c, app)) {
+                        // The player's own shuffle mode, as the app's shuffle button sets it.
+                        c.shuffleModeEnabled = !c.shuffleModeEnabled
                     }
                     WidgetActions.HEART -> if (loadSaved(c, app)) {
                         // In a process that just started, wait for the server check and build the like state
@@ -592,13 +684,33 @@ class WidgetActionCallback : ActionCallback {
 
 // ------------------------------------------------------------------------------------------- drawing
 
-/** The card's tint: from the backdrop's colour at ~55 % in the top-left corner to near-black at ~82 %. */
-private fun cardBitmap(tint: Int?, wPx: Int, hPx: Int, radiusPx: Float, roundCorners: Boolean): Bitmap {
+/**
+ * The card's tint: from the backdrop's colour at ~55 % in the top-left corner to near-black at ~82 % (1.6.5's,
+ * the default). 1.6.6 §7: [o]'s style and opacity ([blurred]: the Blurred cover's picture, when there is one).
+ */
+private fun cardBitmap(tint: Int?, wPx: Int, hPx: Int, radiusPx: Float, roundCorners: Boolean, o: WidgetOptions = WidgetOptions(), blurred: Bitmap? = null): Bitmap {
     val bmp = Bitmap.createBitmap(wPx.coerceAtLeast(2), hPx.coerceAtLeast(2), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val from = (tint ?: android.graphics.Color.rgb(40, 40, 52)) and 0x00FFFFFF or (0x8C shl 24)
-    val to = android.graphics.Color.argb(0xD1, 11, 11, 14)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), from, to, Shader.TileMode.CLAMP) }
+    val (a0, a1) = WidgetOptions.cardAlphas(o.opacity)
+    if (o.background == WidgetBackground.Transparent) return bmp
+    val (rgb0, rgb1) = when (o.background) {
+        WidgetBackground.Dark -> android.graphics.Color.rgb(30, 30, 38) to android.graphics.Color.rgb(11, 11, 14)
+        WidgetBackground.Black -> android.graphics.Color.BLACK to android.graphics.Color.BLACK
+        else -> (tint ?: android.graphics.Color.rgb(40, 40, 52)) to android.graphics.Color.rgb(11, 11, 14)
+    }
+    val from = rgb0 and 0x00FFFFFF or (a0 shl 24)
+    val to = rgb1 and 0x00FFFFFF or (a1 shl 24)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        if (o.background == WidgetBackground.Blurred && blurred != null) {
+            // The blurred cover, stretched over the card, at the opacity's end alpha.
+            shader = android.graphics.BitmapShader(blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(android.graphics.Matrix().apply { setScale(bmp.width / blurred.width.toFloat(), bmp.height / blurred.height.toFloat()) })
+            }
+            alpha = a1
+        } else {
+            shader = LinearGradient(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), from, to, Shader.TileMode.CLAMP)
+        }
+    }
     val r = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
     if (roundCorners) {
         c.drawRoundRect(r, radiusPx, radiusPx, p)
@@ -611,6 +723,60 @@ private fun cardBitmap(tint: Int?, wPx: Int, hPx: Int, radiusPx: Float, roundCor
     return bmp
 }
 
+/**
+ * The Blurred cover background (1.6.6 §7): the cover through the app's blurOnce, darkened, ≤ 256 px; made once per
+ * song (per cover picture) and only when a widget uses it.
+ */
+private object BlurredCover {
+    private var source: Bitmap? = null
+    private var made: Bitmap? = null
+
+    @Synchronized
+    fun of(cover: Bitmap?): Bitmap? {
+        if (cover == null) return null
+        if (cover === source) return made
+        val b = blurOnce(cover, size = 64, radius = 4)
+        val out = b.copy(Bitmap.Config.ARGB_8888, true)
+        Canvas(out).drawColor(android.graphics.Color.argb(0x73, 0, 0, 0))
+        source = cover
+        made = out
+        return out
+    }
+}
+
+/** A solid round disc of [colour] (the play button in a colour other than 1.6.5's white). */
+private fun disc(colour: Int): Bitmap {
+    val bmp = androidx.core.graphics.createBitmap(96, 96)
+    Canvas(bmp).drawOval(RectF(0f, 0f, 96f, 96f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour })
+    return bmp
+}
+
+/** A soft dark patch behind text ([alpha] 0–255 black, round ends): the text stays readable on any wallpaper. */
+private fun fadeBitmap(alpha: Int): Bitmap {
+    val bmp = androidx.core.graphics.createBitmap(64, 32)
+    Canvas(bmp).drawRoundRect(RectF(0f, 0f, 64f, 32f), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(alpha, 0, 0, 0) })
+    return bmp
+}
+
+/** The text's fade (1.6.6 §7) under [this], when the card is lighter than 1.6.5's; nothing at the default. */
+@Composable
+private fun GlanceModifier.textFade(): GlanceModifier {
+    val a = LocalLook.current.fade
+    return if (a <= 0) this else this.background(ImageProvider(fadeBitmap(a)), ContentScale.FillBounds)
+}
+
+/** The Small size's bottom fade: 1.6.5's drawable at the default, else at the card's alphas. */
+private fun smallFade(o: WidgetOptions): ImageProvider {
+    if (o.opacity == WidgetOptions.DEFAULT_OPACITY) return ImageProvider(R.drawable.widget_fade)
+    val (a0, a1) = WidgetOptions.cardAlphas(if (o.background == WidgetBackground.Transparent) maxOf(o.opacity, WidgetOptions.MIN_OPACITY) else o.opacity)
+    val bmp = androidx.core.graphics.createBitmap(4, 64)
+    val p = Paint().apply {
+        shader = LinearGradient(0f, 0f, 0f, 64f, intArrayOf(0, android.graphics.Color.argb(a0, 0, 0, 0), android.graphics.Color.argb(a1, 0, 0, 0)), null, Shader.TileMode.CLAMP)
+    }
+    Canvas(bmp).drawRect(0f, 0f, 4f, 64f, p)
+    return ImageProvider(bmp)
+}
+
 /** Android 12+ clips with cornerRadius; older ones get the corners (and the border) drawn into the card. */
 private val clips = Build.VERSION.SDK_INT >= 31
 
@@ -619,16 +785,19 @@ private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> U
     val ctx = LocalContext.current
     val size = LocalSize.current
     val d = ctx.resources.displayMetrics.density
+    val o = LocalLook.current.o
+    val blurred = if (o.background == WidgetBackground.Blurred) BlurredCover.of(m?.cover) else null
     // Smooth gradient: a small bitmap stretched on Android 12+; at half size with the corners drawn in below.
-    val card = if (clips) cardBitmap(m?.tint, 48, 24, 0f, false)
-    else cardBitmap(m?.tint, (size.width.value * d / 2).toInt(), (size.height.value * d / 2).toInt(), Radius.value * d / 2, true)
+    val card = if (clips) cardBitmap(m?.tint, 48, 24, 0f, false, o, blurred)
+    else cardBitmap(m?.tint, (size.width.value * d / 2).toInt(), (size.height.value * d / 2).toInt(), Radius.value * d / 2, true, o, blurred)
+    val border = o.background != WidgetBackground.Transparent
     Box(
         GlanceModifier.fillMaxSize()
             .then(if (clips) GlanceModifier.cornerRadius(Radius) else GlanceModifier)
             .background(ImageProvider(card), ContentScale.FillBounds)
             .then(if (onClick != null) GlanceModifier.clickable(onClick, rippleOverride = R.drawable.widget_ripple_card) else GlanceModifier),
     ) {
-        if (clips) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
+        if (clips && border) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
         content()
     }
 }
@@ -662,8 +831,9 @@ private fun rounded(src: Bitmap, frac: Float): Bitmap {
 
 @Composable
 private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
+    val discColour = LocalLook.current.playDisc
     Box(
-        GlanceModifier.size(side).background(ImageProvider(R.drawable.widget_play_bg), ContentScale.FillBounds)
+        GlanceModifier.size(side).background(if (discColour == null) ImageProvider(R.drawable.widget_play_bg) else ImageProvider(disc(discColour)), ContentScale.FillBounds)
             .then(if (clips) GlanceModifier.cornerRadius(side / 2) else GlanceModifier)
             .clickable(WidgetActions.run(WidgetActions.TOGGLE), rippleOverride = R.drawable.widget_ripple_oval)
             .semantics { contentDescription = if (playing) "Pause" else "Play" },
@@ -677,7 +847,7 @@ private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
 }
 
 @Composable
-private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp, enabled: Boolean = true) {
+private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp, enabled: Boolean = true, faint: Boolean = false) {
     Box(
         GlanceModifier.size(side)
             .then(if (clips) GlanceModifier.cornerRadius(side / 2) else GlanceModifier)
@@ -685,21 +855,30 @@ private fun IconButton(icon: Int, label: String, cmd: String?, side: Dp = 38.dp,
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Image(ImageProvider(icon), null, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(if (enabled) White else ColorProvider(Color.White.copy(alpha = 0.3f))))
+        val look = LocalLook.current
+        val on = if (look.glyph === White) White else look.glyph
+        val off = if (look.glyph === White) ColorProvider(Color.White.copy(alpha = 0.3f)) else ColorProvider(Color(WidgetColours.buttons(look.o, look.accent)!!).copy(alpha = 0.3f))
+        Image(ImageProvider(icon), null, GlanceModifier.size(side * 0.52f), colorFilter = ColorFilter.tint(if (enabled && !faint) on else off))
     }
 }
 
 @Composable
-private fun Controls(v: WidgetView.Song?, play: Dp, small: Dp, dim: Boolean = false) {
+private fun Controls(v: WidgetView.Song?, play: Dp, small: Dp, dim: Boolean = false, shuffle: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(R.drawable.ic_skip_back_filled, "Previous", WidgetActions.PREVIOUS, small, enabled = !dim)
         Spacer(GlanceModifier.width(4.dp))
         PlayButton(v?.playing == true, play)
         Spacer(GlanceModifier.width(4.dp))
         IconButton(R.drawable.ic_skip_forward_filled, "Next", WidgetActions.NEXT, small, enabled = !dim)
-        if (v != null && v.showHeart) {
+        val o = LocalLook.current.o
+        if (v != null && v.showHeart && o.heart) {
             Spacer(GlanceModifier.width(2.dp))
             IconButton(if (v.liked) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (v.liked) "Unlike" else "Like", WidgetActions.HEART, small)
+        }
+        if (v != null && shuffle && o.shuffle) {
+            Spacer(GlanceModifier.width(2.dp))
+            // Off: faint, like the app's shuffle button.
+            IconButton(R.drawable.ic_shuffle, if (v.shuffle) "Shuffle on" else "Shuffle off", WidgetActions.SHUFFLE, small, enabled = true, faint = !v.shuffle)
         }
     }
 }
@@ -707,8 +886,17 @@ private fun Controls(v: WidgetView.Song?, play: Dp, small: Dp, dim: Boolean = fa
 private fun style(size: TextUnit, color: ColorProvider = White, bold: Boolean = false) =
     TextStyle(color = color, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
+/** [size] at this widget's text size (1.6.6 §7: 0.9 / 1 / 1.15). */
+@Composable
+private fun sized(size: TextUnit): TextUnit {
+    val k = LocalLook.current.scale
+    return if (k == 1f) size else (size.value * k).sp
+}
+
 @Composable
 private fun SmallSong(m: WidgetModel, v: WidgetView.Song) {
+    val o = LocalLook.current.o
+    if (o.background != WidgetBackground.Cover) return SmallOnCard(m, v)
     val ctx = LocalContext.current
     val open = WidgetActions.openPlayer(ctx)
     Box(GlanceModifier.fillMaxSize().then(if (clips) GlanceModifier.cornerRadius(Radius) else GlanceModifier).background(ColorProvider(Color(0xFF14141A)))) {
@@ -726,14 +914,49 @@ private fun SmallSong(m: WidgetModel, v: WidgetView.Song) {
         // A dark fade at the bottom with the title and the round play button.
         Column(GlanceModifier.fillMaxSize()) {
             Spacer(GlanceModifier.defaultWeight())
-            Box(GlanceModifier.fillMaxWidth().height(76.dp).background(ImageProvider(R.drawable.widget_fade), ContentScale.FillBounds)) {
-                Row(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(v.song.title, GlanceModifier.defaultWeight().padding(bottom = 12.dp).clickable(open, rippleOverride = R.drawable.widget_ripple_card), style = style(14.sp, bold = true), maxLines = 1)
-                    PlayButton(v.playing, 46.dp)
-                }
+            Box(GlanceModifier.fillMaxWidth().height(76.dp).background(smallFade(o), ContentScale.FillBounds)) {
+                SmallBottomRow(v, open)
             }
         }
         if (clips) Box(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_border), ContentScale.FillBounds)) {}
+    }
+}
+
+/** The Small size's title (unless turned off: the play button alone, at the end) and play button. */
+@Composable
+private fun SmallBottomRow(v: WidgetView.Song, open: Action) {
+    val o = LocalLook.current.o
+    Row(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+        if (o.title) {
+            Text(v.song.title, GlanceModifier.defaultWeight().padding(bottom = 12.dp).clickable(open, rippleOverride = R.drawable.widget_ripple_card), style = style(sized(14.sp), bold = true), maxLines = 1)
+        } else {
+            Spacer(GlanceModifier.defaultWeight())
+        }
+        PlayButton(v.playing, 46.dp)
+    }
+}
+
+/**
+ * The Small size on a card (1.6.6 §7: Blurred cover, Dark, Black, Transparent): the cover as a round tile on the
+ * card, the title and the play button below it (Transparent keeps the bottom fade under them).
+ */
+@Composable
+private fun SmallOnCard(m: WidgetModel, v: WidgetView.Song) {
+    val ctx = LocalContext.current
+    val open = WidgetActions.openPlayer(ctx)
+    val o = LocalLook.current.o
+    val size = LocalSize.current
+    val side = minOf(size.width, size.height) - 24.dp - 54.dp
+    Card(m, open) {
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp)) {
+                CoverImage(m, side.coerceAtLeast(32.dp), 14.dp, open)
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Box(GlanceModifier.fillMaxWidth().height(62.dp).then(if (o.background == WidgetBackground.Transparent) GlanceModifier.background(smallFade(o), ContentScale.FillBounds) else GlanceModifier)) {
+                SmallBottomRow(v, open)
+            }
+        }
     }
 }
 
@@ -742,14 +965,17 @@ private fun WideSong(m: WidgetModel, v: WidgetView.Song) {
     val ctx = LocalContext.current
     val open = WidgetActions.openPlayer(ctx)
     val h = LocalSize.current.height
+    val o = LocalLook.current.o
+    // Heart and shuffle both shown: the small buttons a little smaller, so the title keeps its room.
+    val small = if (o.shuffle && o.heart && v.showHeart) 32.dp else 36.dp
     Card(m, null) {
         Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(m, minOf(62.dp, h - 14.dp), 14.dp, open)
-            Column(GlanceModifier.defaultWeight().padding(start = 10.dp, end = 4.dp).clickable(open)) {
-                Text(v.song.title, style = style(15.sp, bold = true), maxLines = 1)
-                Text(v.song.artist.orEmpty(), style = style(13.sp, Soft), maxLines = 1)
+            Column(GlanceModifier.defaultWeight().padding(start = 10.dp, end = 4.dp).clickable(open).textFade()) {
+                Text(v.song.title, style = style(sized(15.sp), bold = true), maxLines = 1)
+                Text(v.song.artist.orEmpty(), style = style(sized(13.sp), Soft), maxLines = 1)
             }
-            Controls(v, 44.dp, 36.dp)
+            Controls(v, 44.dp, small, shuffle = true)
         }
     }
 }
@@ -759,40 +985,47 @@ private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
     val ctx = LocalContext.current
     val open = WidgetActions.openPlayer(ctx)
     val size = LocalSize.current
-    val upNext = v.next != null
+    val o = LocalLook.current.o
+    val upNext = v.next != null && o.upNext
     val coverSide = minOf(150.dp, size.height - 24.dp - (if (upNext) 22.dp else 0.dp), size.width * 0.45f)
     Card(m, null) {
         Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 CoverImage(m, coverSide, 16.dp, open)
                 Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 12.dp)) {
-                    Column(GlanceModifier.fillMaxWidth().clickable(open)) {
-                        Text(v.song.title, style = style(16.sp, bold = true), maxLines = 1)
-                        Text(v.song.artist.orEmpty(), style = style(13.sp, Soft), maxLines = 1)
-                        Text(v.song.album.orEmpty(), style = style(12.sp, Faint), maxLines = 1)
+                    Column(GlanceModifier.fillMaxWidth().clickable(open).textFade()) {
+                        Text(v.song.title, style = style(sized(16.sp), bold = true), maxLines = 1)
+                        Text(v.song.artist.orEmpty(), style = style(sized(13.sp), Soft), maxLines = 1)
+                        if (o.upNext) Text(v.song.album.orEmpty(), style = style(sized(12.sp), Faint), maxLines = 1)
                     }
                     Spacer(GlanceModifier.defaultWeight())
-                    val frac = if (v.durationMs > 0) (v.positionMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
-                    LinearProgressIndicator(frac, GlanceModifier.fillMaxWidth().height(3.dp), color = White, backgroundColor = ColorProvider(Color.White.copy(alpha = 0.22f)))
-                    Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
-                        if (v.playing) {
-                            // Counted up by the launcher (1.6.6 §1.5 a): the position before stood still
-                            // at the last play/pause or song change.
-                            val views = android.widget.RemoteViews(ctx.packageName, R.layout.widget_elapsed)
-                            views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(v.positionMs, android.os.SystemClock.elapsedRealtime()), null, true)
-                            androidx.glance.appwidget.AndroidRemoteViews(views)
-                        } else {
-                            Text(time(v.positionMs), style = style(11.sp, Faint))
+                    if (o.time) {
+                        val frac = if (v.durationMs > 0) (v.positionMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
+                        LinearProgressIndicator(frac, GlanceModifier.fillMaxWidth().height(3.dp), color = White, backgroundColor = ColorProvider(Color.White.copy(alpha = 0.22f)))
+                        Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp).textFade()) {
+                            if (v.playing) {
+                                // Counted up by the launcher (1.6.6 §1.5 a): the position before stood still
+                                // at the last play/pause or song change.
+                                val views = android.widget.RemoteViews(ctx.packageName, R.layout.widget_elapsed)
+                                views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(v.positionMs, android.os.SystemClock.elapsedRealtime()), null, true)
+                                androidx.glance.appwidget.AndroidRemoteViews(views)
+                            } else {
+                                Text(time(v.positionMs), style = style(sized(11.sp), Faint))
+                            }
+                            Spacer(GlanceModifier.defaultWeight())
+                            Text(time(v.durationMs), style = style(sized(11.sp), Faint))
                         }
-                        Spacer(GlanceModifier.defaultWeight())
-                        Text(time(v.durationMs), style = style(11.sp, Faint))
+                        Spacer(GlanceModifier.height(2.dp))
                     }
-                    Spacer(GlanceModifier.height(2.dp))
-                    Controls(v, 44.dp, 36.dp)
+                    // Heart and shuffle both shown: the small buttons share the room left of the cover (at most
+                    // 1.6.5's 36 dp); without shuffle the row is 1.6.5's.
+                    val small = if (o.shuffle && o.heart && v.showHeart)
+                        ((size.width - 24.dp - coverSide - 12.dp - 44.dp - 12.dp) / 4).coerceIn(28.dp, 36.dp) else 36.dp
+                    Controls(v, 44.dp, small, shuffle = true)
                 }
             }
             if (upNext) {
-                Text("Up next: ${v.next?.title.orEmpty()}", GlanceModifier.padding(top = 6.dp, start = 2.dp).clickable(open), style = style(12.sp, Faint), maxLines = 1)
+                Text("Up next: ${v.next?.title.orEmpty()}", GlanceModifier.padding(top = 6.dp, start = 2.dp).clickable(open).textFade(), style = style(sized(12.sp), Faint), maxLines = 1)
             }
         }
     }
