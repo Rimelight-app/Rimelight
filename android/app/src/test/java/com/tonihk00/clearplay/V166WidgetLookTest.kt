@@ -134,6 +134,18 @@ class V166WidgetLookTest {
         assertFalse(WidgetRules.sameDrawing(a, a.copy(cover = null), showsTime = false))
     }
 
+    @Test fun aSessionMissedTheDrawOnlyWhenItDrewSomethingElse() {
+        val a = model()
+        val moved = a.copy(view = (a.view as WidgetView.Song).copy(positionMs = 76_000), seq = 9)
+        assertFalse(WidgetRules.missedDraw(moved, moved, showsTime = true))
+        assertTrue(WidgetRules.missedDraw(a, moved, showsTime = true))
+        // Without the time: a session that skipped a position-only model drew the same thing.
+        assertFalse(WidgetRules.missedDraw(a, moved, showsTime = false))
+        val paused = moved.copy(view = (moved.view as WidgetView.Song).copy(playing = false), seq = 10)
+        assertTrue(WidgetRules.missedDraw(moved, paused, showsTime = false))
+        assertTrue(WidgetRules.missedDraw(null, paused, showsTime = true))
+    }
+
     @Test fun theBlurredCoverIsMadeOncePerCover() {
         val first = com.tonihk00.clearplay.widget.BlurredCover.of(cover())
         // The next draw's copy of the same cover: the blur made before.

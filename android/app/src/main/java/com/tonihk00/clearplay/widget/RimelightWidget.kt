@@ -258,6 +258,50 @@ object WidgetRepo {
         WidgetTrace.log("draw", "seq" to m.seq, "view" to (if (v != null) "song" else m.view.javaClass.simpleName),
             "song" to WidgetTrace.id(v?.song), "playing" to v?.playing, "pos" to v?.positionMs, "cover" to (m.cover != null))
         pusher(context, m)
+        checkDrawn(context, m)
+    }
+
+    /** What each widget's session last composed (by appWidgetId), from the session itself. */
+    private val shown = java.util.concurrent.ConcurrentHashMap<Int, WidgetModel>()
+    private var check: kotlinx.coroutines.Job? = null
+    private const val CHECK_MS = 1_500L
+
+    /** The session of widget [appWidgetId] composed [m] (RimelightWidget.provideGlance). */
+    fun composed(appWidgetId: Int, m: WidgetModel?) {
+        if (m != null) shown[appWidgetId] = m
+    }
+
+    /** Tests: the placed widgets' appWidgetIds. */
+    @androidx.annotation.VisibleForTesting
+    var placedIds: suspend (Context) -> List<Int> = { ctx -> placedAppWidgetIds(ctx) }
+
+    private suspend fun placedAppWidgetIds(context: Context): List<Int> {
+        val manager = GlanceAppWidgetManager(context)
+        val ids = runCatching { manager.getGlanceIds(RimelightWidget::class.java) }.getOrDefault(emptyList())
+        return ids.mapNotNull { id -> runCatching { manager.getAppWidgetId(id) }.getOrNull() }
+    }
+
+    /**
+     * A moment after [m] was pushed: a widget whose session didn't draw it is updated once more. An update
+     * that reaches a session Glance is closing (its idle timeout) is lost, and the widget kept its old face
+     * until the next redraw (1.6.6 soak on rl-normal: Pause shown 10 s after a pause, "Closing session …
+     * events=[]" 50 ms after the update). By now that session is closed: the update starts a new one.
+     * A newer draw cancels this check and makes its own.
+     */
+    private fun checkDrawn(context: Context, m: WidgetModel) = synchronized(this) {
+        check?.cancel()
+        check = scope.launch {
+            kotlinx.coroutines.delay(CHECK_MS)
+            val options = (context.applicationContext as? ClearPlayApp)?.widgetOptions
+            for (id in placedIds(context)) {
+                if (_model.value !== m) return@launch
+                val time = options?.of(id)?.time ?: true
+                if (WidgetRules.missedDraw(shown[id], m, time)) {
+                    WidgetTrace.log("push-again", "id" to id, "shown" to (shown[id]?.seq ?: "-"), "seq" to m.seq)
+                    redrawOne(context, id)
+                }
+            }
+        }
     }
 
     /** A Rimelight widget is on the home screen (any size). */
@@ -422,12 +466,18 @@ object WidgetRepo {
     @androidx.annotation.VisibleForTesting
     fun setForTests(m: WidgetModel?) { _model.value = m }
 
+    /** Tests: what each widget's session composed (appWidgetId to the model's seq). */
+    @androidx.annotation.VisibleForTesting
+    fun shownForTests(): Map<Int, Long> = shown.mapValues { it.value.seq }
+
     /** Tests: forget what was drawn (each test starts from nothing). */
     @androidx.annotation.VisibleForTesting
     fun resetForTests() {
         // Writes and requests an earlier test's app still had queued, then its worker.
         runCatching { writer.submit {}.get(5, java.util.concurrent.TimeUnit.SECONDS) }
-        synchronized(this) { worker?.cancel(); worker = null }
+        synchronized(this) { worker?.cancel(); worker = null; check?.cancel(); check = null }
+        shown.clear()
+        placedIds = { ctx -> placedAppWidgetIds(ctx) }
         drawn = 0L
         finished = 0L
         _model.value = null
@@ -456,6 +506,8 @@ class RimelightWidget : GlanceAppWidget() {
         val first = WidgetRepo.model.value to app.widgetOptions.of(appWidgetId)
         provideContent {
             val mo by model.collectAsState(first)
+            // What this session drew, for WidgetRepo's check that every widget drew the newest model.
+            androidx.compose.runtime.SideEffect { WidgetRepo.composed(appWidgetId, mo.first) }
             val icon by app.appIcon.collectAsState()
             WidgetContent(mo.first ?: WidgetModel(WidgetView.NothingYet), mo.second, icon.accent.toInt())
         }

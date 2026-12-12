@@ -168,6 +168,13 @@ object WidgetRules {
         return views && a.tint == b.tint && sameCover(a.cover, b.cover)
     }
 
+    /**
+     * A widget's session that last composed [shown] didn't draw [newest]: not the same model, nor one that
+     * draws the same (without the time, a model that only moved the position isn't drawn again).
+     */
+    fun missedDraw(shown: WidgetModel?, newest: WidgetModel, showsTime: Boolean): Boolean =
+        shown?.seq != newest.seq && !sameDrawing(shown, newest, showsTime)
+
     /** Two covers draw the same: the same Bitmap, or the same size and pixels. */
     fun sameCover(a: android.graphics.Bitmap?, b: android.graphics.Bitmap?): Boolean =
         a === b || (a != null && b != null && !a.isRecycled && !b.isRecycled && a.sameAs(b))
