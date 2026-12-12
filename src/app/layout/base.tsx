@@ -29,6 +29,12 @@ const MemoPlayer = memo(Player)
 const MemoSongInfoDialog = memo(SongInfoDialog)
 const MemoRemovePlaylistDialog = memo(RemovePlaylistDialog)
 const MemoFullscreenMode = memo(FullscreenMode)
+// Opening or closing the right-hand panel re-renders this layout; these
+// don't depend on it, so they skip that render (0.6.8: a quicker start).
+const MemoMainRoutes = memo(MainRoutes)
+const MemoNavRail = memo(NavRail)
+const MemoQueuePill = memo(QueuePill)
+const MemoAppBackdrop = memo(AppBackdrop)
 
 let startPageApplied = false
 
@@ -58,24 +64,24 @@ export default function BaseLayout() {
   return (
     <div className="h-screen w-screen overflow-hidden">
       <div className={cn(isFullscreen && 'cp-behind-fullscreen')}>
-        <AppBackdrop />
+        <MemoAppBackdrop />
       </div>
       <MainSidebarProvider
         className={cn('bg-transparent', isFullscreen && 'cp-behind-fullscreen')}
       >
         <MemoHeader />
-        <NavRail />
+        <MemoNavRail />
         <MainSidebarInset
           className={cn(
             'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding] duration-300',
             panelOpen && 'pr-[calc(var(--side-panel-width)+24px)]',
           )}
         >
-          <MainRoutes />
+          <MemoMainRoutes />
         </MainSidebarInset>
         <SidePanel />
         <MemoPlayer />
-        <QueuePill />
+        <MemoQueuePill />
       </MainSidebarProvider>
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />

@@ -18,6 +18,7 @@ Developer scripts. None of these are part of the app build.
 | `dev-rig/e2e-lyrics-refresh.mjs` | Lyrics added or changed on the server show without Clear Caches (0.6.8): a rig song with no lyrics, then a synced lyrics tag, then new text, then the server stopped, then a 0.6.7-style empty cache entry. `perf/xrun.sh node e2e-lyrics-refresh.mjs` (from `dev-rig`) |
 | `dev-rig/lyrics-cache-unit.mjs` | The lyrics cache against a fake Navidrome 0.64.2 (no empty entries, v3 key, background check, failures never clear). `node tools/dev-rig/lyrics-cache-unit.mjs` (CI) |
 | `dev-rig/e2e-queue-drag.mjs` | Queue panel: drag past the top and bottom, slow and fast, short and long queues; the list stays and the dragged row stays visible. `perf/xrun.sh node e2e-queue-drag.mjs` (from `dev-rig`) |
+| `dev-rig/e2e-home-carousels.mjs` | Home carousels while the right-hand panel slides: the top carousel and a scrolled row stay exactly in place on every frame, autoplay keeps going, nothing re-measures while Home sits still. `perf/xrun.sh node e2e-home-carousels.mjs` (from `dev-rig`) |
 | `dev-rig/queue-drag-unit.mjs` | Where the dragged queue row is drawn and lands (CI). |
 | `dev-rig/perf/anim-frames.mjs` | Frame timings of the app's animations (right-hand panel over several pages, page change, Settings, fullscreen, menus, song change), before/after with `RIMELIGHT_APP=<other build>`; `PROFILE=cpu4`, `REDUCE=1`. |
 | `fetch-mpv-windows.ps1` | Downloads the pinned official mpv build for Windows into `resources/mpv` (run before `pnpm build:win`; CI does it). |
