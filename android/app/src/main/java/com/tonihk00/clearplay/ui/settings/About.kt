@@ -252,6 +252,15 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Rimelight debug info", text))
                     copied = true
                 }
+                Spacer(Modifier.height(8.dp))
+                // The widget's own log (song ids only): for a widget that showed the wrong song or button.
+                PillButton("Share widget log", primary = false) {
+                    val text = com.tonihk00.clearplay.widget.WidgetTrace.text().ifEmpty { "(empty)" }
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Rimelight widget log")
+                        .putExtra(Intent.EXTRA_TEXT, debugInfo(about, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MANUFACTURER, Build.MODEL) + "\n\n" + text)
+                    runCatching { context.startActivity(Intent.createChooser(send, "Share widget log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
             }
             IconButtonCp(R.drawable.ic_x, "Close", { close() }, Modifier.align(Alignment.TopEnd).padding(6.dp), size = 40.dp, iconSize = 18.dp)
         }

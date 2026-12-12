@@ -168,7 +168,10 @@ class WidgetUpdater(player: Player, private val changed: (Player) -> Unit) : Pla
         val next = nextIdOf(p)
         val play = id != null && p.playWhenReady
         // The same song further on in the queue (it's there twice) is a change too.
-        if (id == songId && at == index && next == nextId && play == playing) return
+        val post = !(id == songId && at == index && next == nextId && play == playing)
+        WidgetTrace.log("player", "song" to (id ?: "-"), "index" to at, "next" to (next ?: "-"), "pwr" to p.playWhenReady,
+            "state" to p.playbackState, "shuffle" to p.shuffleModeEnabled, "posted" to post)
+        if (!post) return
         songId = id
         index = at
         nextId = next

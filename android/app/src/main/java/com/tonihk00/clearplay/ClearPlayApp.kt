@@ -205,6 +205,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.tonihk00.clearplay.widget.WidgetTrace.init(filesDir) { com.tonihk00.clearplay.widget.WidgetRepo.placed(this) }
+        com.tonihk00.clearplay.widget.WidgetTrace.log("process-start")
         servers = ServerStore(this)
         settings = AppSettings(this, appScope, blurDefault = blurDefault())
         session = combine(servers.active, servers.localMode) { s, local ->
@@ -249,7 +251,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                 session.map { (it as? Session.Active)?.client?.server?.let { c -> com.tonihk00.clearplay.player.QueueStore.keyOf(c) } ?: it.toString() }.distinctUntilChanged().drop(1).map { },
                 connection.online.drop(1).map { },
                 edits.edits.drop(1).map { },
-            ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp, network = true) }
+            ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp, network = true, why = "account-online-likes") }
         }
         handoff = com.tonihk00.clearplay.player.Handoff(
             appScope,

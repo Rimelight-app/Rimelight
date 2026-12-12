@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         // Continue on other devices: look at the server's queue (at most once per 30 s).
         ClearPlayApp.instance.handoff.lookOnForeground()
         // The home-screen widget: one redraw of what is saved (no network), a safety net.
-        com.tonihk00.clearplay.widget.WidgetRepo.request(this)
+        com.tonihk00.clearplay.widget.WidgetRepo.request(this, why = "app-front")
     }
 
     override fun onStop() {
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         // Going to the background (not a rotation): save the queue and position right away.
         if (!isChangingConfigurations) {
             ClearPlayApp.instance.handoff.saveNow(QueueHandoff.SaveEvent.lock)
-            com.tonihk00.clearplay.widget.WidgetRepo.request(this)
+            com.tonihk00.clearplay.widget.WidgetRepo.request(this, why = "app-back")
         }
     }
 }

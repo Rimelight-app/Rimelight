@@ -150,8 +150,10 @@ object WidgetRepo {
      * The player service's state now ([snapshot], read on its main thread): written to disk, then
      * drawn. [sync]: written before this returns (the service is being destroyed).
      */
-    fun post(context: Context, snapshot: WidgetSnapshot, sync: Boolean = false) {
+    fun post(context: Context, snapshot: WidgetSnapshot, sync: Boolean = false, why: String = "change") {
         val app = context.applicationContext as? ClearPlayApp ?: return
+        WidgetTrace.log("post", "why" to why, "song" to WidgetTrace.id(snapshot.song), "next" to WidgetTrace.id(snapshot.next),
+            "playing" to snapshot.playing, "pos" to snapshot.positionMs, "sync" to sync)
         if (sync) {
             // After every write already asked for, and done before this returns.
             runCatching {
@@ -173,8 +175,9 @@ object WidgetRepo {
      * from the server (sign-in, back online, a like); otherwise only from this phone (the safety net:
      * the app to the front or the back, the service starting).
      */
-    fun request(context: Context, network: Boolean = false) {
+    fun request(context: Context, network: Boolean = false, why: String = "request") {
         val app = context.applicationContext as? ClearPlayApp ?: return
+        WidgetTrace.log("request", "why" to why, "network" to network)
         // After the writes already asked for, so it never draws a state older than theirs.
         writer.execute { enqueue(app, network) }
     }
@@ -185,7 +188,9 @@ object WidgetRepo {
         // coming to the front) would leave the placeholder disc until the next song.
         val before = latest.value
         val carry = before != null && before.network && before.seq > finished
-        latest.value = Request(app, counter.incrementAndGet(), network || carry)
+        val r = Request(app, counter.incrementAndGet(), network || carry)
+        WidgetTrace.log("queued", "seq" to r.seq, "network" to r.network, "carry" to carry)
+        latest.value = r
         synchronized(this) {
             if (worker == null) {
                 worker = scope.launch {
@@ -193,10 +198,13 @@ object WidgetRepo {
                         if (r == null) return@collectLatest
                         try {
                             handle(r.app, r)
+                            WidgetTrace.log("finished", "seq" to r.seq, "network" to r.network)
                         } catch (e: kotlinx.coroutines.CancellationException) {
+                            WidgetTrace.log("cancelled", "seq" to r.seq)
                             throw e
                         } catch (e: Exception) {
                             android.util.Log.w("RimelightWidget", "widget update failed", e)
+                            WidgetTrace.log("failed", "seq" to r.seq, "error" to e.javaClass.simpleName)
                         }
                     }
                 }
@@ -220,11 +228,24 @@ object WidgetRepo {
 
     /** Draws [m] unless something newer was drawn already (one draw at a time, in order). */
     private suspend fun draw(context: Context, m: WidgetModel) = drawLock.withLock {
-        if (m.seq < drawn) return@withLock
+        val v = m.view as? WidgetView.Song
+        if (m.seq < drawn) {
+            WidgetTrace.log("drop", "seq" to m.seq, "drawn" to drawn)
+            return@withLock
+        }
         drawn = m.seq
         _model.value = m
+        WidgetTrace.log("draw", "seq" to m.seq, "view" to (if (v != null) "song" else m.view.javaClass.simpleName),
+            "song" to WidgetTrace.id(v?.song), "playing" to v?.playing, "pos" to v?.positionMs, "cover" to (m.cover != null))
         pusher(context, m)
     }
+
+    /** A Rimelight widget is on the home screen (any size). */
+    fun placed(context: Context): Boolean = runCatching {
+        val m = android.appwidget.AppWidgetManager.getInstance(context)
+        listOf(RimelightWidgetSmall::class.java, RimelightWidgetWide::class.java, RimelightWidgetLarge::class.java)
+            .any { m.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+    }.getOrDefault(false)
 
     /** Every placed widget draws [model] through its Glance session (no work at all when none is placed). */
     private suspend fun pushAll(context: Context) {
@@ -232,14 +253,21 @@ object WidgetRepo {
         if (ids.isEmpty()) return
         val widget = RimelightWidget()
         for (id in ids) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
             try {
                 // Bounded: one that never returns must not hold up the next song's.
-                withTimeoutOrNull(PUSH_TIMEOUT_MS) { widget.update(context, id) }
-                    ?: android.util.Log.w("RimelightWidget", "redraw took over $PUSH_TIMEOUT_MS ms")
+                if (withTimeoutOrNull(PUSH_TIMEOUT_MS) { widget.update(context, id) } == null) {
+                    android.util.Log.w("RimelightWidget", "redraw took over $PUSH_TIMEOUT_MS ms")
+                    WidgetTrace.log("push-timeout", "id" to id)
+                } else {
+                    WidgetTrace.log("push", "id" to id, "ms" to android.os.SystemClock.elapsedRealtime() - t0)
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
+                WidgetTrace.log("push-cancelled", "id" to id)
                 throw e // a newer request: it draws next
             } catch (e: Exception) {
                 android.util.Log.w("RimelightWidget", "redraw failed", e)
+                WidgetTrace.log("push-failed", "id" to id, "error" to e.javaClass.simpleName)
             }
         }
     }
@@ -353,6 +381,7 @@ class RimelightWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        WidgetTrace.log("session", "id" to id, "model" to (WidgetRepo.model.value?.seq ?: "-"))
         WidgetRepo.ensure(context)()
         provideContent {
             val m by WidgetRepo.model.collectAsState()
@@ -436,6 +465,7 @@ class WidgetActionCallback : ActionCallback {
     @OptIn(UnstableApi::class)
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val cmd = parameters[WidgetActions.Command] ?: return
+        WidgetTrace.log("button", "cmd" to cmd, "id" to glanceId)
         // Glance runs this from its BroadcastReceiver, whose context may not bind to a service
         // (ReceiverCallNotAllowedException): the controller uses the application context.
         val app = context.applicationContext as ClearPlayApp

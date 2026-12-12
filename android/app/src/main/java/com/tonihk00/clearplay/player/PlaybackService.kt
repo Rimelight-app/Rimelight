@@ -65,10 +65,10 @@ class PlaybackService : MediaLibraryService() {
     private var screenOn: android.content.BroadcastReceiver? = null
 
     /** The widget's snapshot, read here (main thread), then written and drawn in order (WidgetRepo.post). */
-    private fun widgetChanged(p: Player) {
+    private fun widgetChanged(p: Player, why: String = "change") {
         val app = ClearPlayApp.instance
         com.tonihk00.clearplay.widget.WidgetRepo.post(
-            app, com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()),
+            app, com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()), why = why,
         )
     }
 
@@ -147,7 +147,8 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(com.tonihk00.clearplay.widget.WidgetUpdater(player) { widgetChanged(it) })
         screenOn = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (player.isPlaying) widgetChanged(player)
+                com.tonihk00.clearplay.widget.WidgetTrace.log("screen-on", "playing" to player.isPlaying)
+                if (player.isPlaying) widgetChanged(player, "screen-on")
             }
         }.also { androidx.core.content.ContextCompat.registerReceiver(this, it, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
         // Android Auto's queue title (album, playlist, Shuffle library, …).
@@ -228,8 +229,9 @@ class PlaybackService : MediaLibraryService() {
             .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .build()
         auto.session = session
+        com.tonihk00.clearplay.widget.WidgetTrace.log("service-create")
         // The widget, once, as the service starts (what is saved; nothing from the network).
-        com.tonihk00.clearplay.widget.WidgetRepo.request(app)
+        com.tonihk00.clearplay.widget.WidgetRepo.request(app, why = "service-start")
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -267,6 +269,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         val app = ClearPlayApp.instance
+        com.tonihk00.clearplay.widget.WidgetTrace.log("service-destroy")
         session?.player?.let { p ->
             // Last chance to keep the queue: written synchronously, and sent to the server if
             // "Continue on other devices" is on.
@@ -276,7 +279,7 @@ class PlaybackService : MediaLibraryService() {
                 com.tonihk00.clearplay.widget.WidgetRepo.post(
                     app,
                     com.tonihk00.clearplay.widget.WidgetRules.snapshot(p, QueueStore.keyOf(app.client), System.currentTimeMillis()).copy(playing = false),
-                    sync = true,
+                    sync = true, why = "service-destroy",
                 )
             }
             app.handoff.saveNow(QueueHandoff.SaveEvent.quit)
@@ -285,7 +288,7 @@ class PlaybackService : MediaLibraryService() {
         }
         app.servicePlayer = null
         screenOn?.let { runCatching { unregisterReceiver(it) } }
-        com.tonihk00.clearplay.widget.WidgetRepo.request(app)
+        com.tonihk00.clearplay.widget.WidgetRepo.request(app, why = "service-gone")
         AutoAccess.clear()
         bitPerfect?.clear()
         scrobbler.release()
