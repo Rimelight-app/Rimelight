@@ -194,17 +194,60 @@ t('Glass right-click / "…" menus keep their own tint', () => {
   assert.doesNotMatch(comp('src/app/components/ui/context-menu.tsx') + comp('src/app/components/ui/dropdown-menu.tsx'), /cp-frost/)
 })
 
-t('One Dark menus: plain frost, menu text 4.5:1 over a white cover', () => {
+t('One Dark menus: clear frost, menu text 4.5:1 over its page, 2.5:1 over white', () => {
   const m = themesCss.match(/:root\.one-dark :is\(\[role="menu"\], \[role="listbox"\]:not\(\[cmdk-list\]\)\) \{([^}]*)\}/)
   assert.ok(m, 'no One Dark menu rule')
   const fill = rgb(m[1].match(/background-color:\s*([^;]+);/)[1])
   assert.match(m[1], /backdrop-filter:\s*blur\(24px\)/)
+  const dim = Number((m[1].match(/brightness\(([\d.]+)\)/) ?? [0, 1])[1])
   const fg = hsl(themesCss.match(/\.one-dark \{[\s\S]*?--popover-foreground:\s*([^;]+);/)[1])
-  const bg = over(fill.c, fill.a, WHITE)
+  const bg = over(fill.c, fill.a, WHITE.map((x) => x * dim))
   const r = contrast(fg, bg)
-  assert.ok(r >= 4.5, `${r.toFixed(2)}:1`)
+  assert.ok(r >= 2.5, `over white ${r.toFixed(2)}:1`)
+  const page = over(fill.c, fill.a, bgOf['one-dark'].map((x) => x * dim))
+  assert.ok(contrast(fg, page) >= 4.5, `over its page ${contrast(fg, page).toFixed(2)}:1`)
 })
 
-const worst = report.sort((a, b) => a.r - b.r)[0]
-console.log(`worst text contrast over white: ${worst.theme} ${worst.k} ${worst.r}:1`)
+// Clear frost (tooltips, pop-overs, hover cards): thin fill over a blur that
+// also darkens the page (brightness). Worst case: a white page behind it.
+const clearRoot = index.match(/:root \{\n\s*--frost-clear-fill:[^}]*\}/)[0]
+const clearLightM = index.match(/:root:is\(([^)]*)\)\s*\{\n\s*--frost-clear-fill[^}]*\}/)
+const clearLight = clearLightM[1].split(',').map((x) => x.trim().replace(/^\./, ''))
+const cval = (blk, n) => blk.match(new RegExp(`--${n}:\\s*([^;]+);`))[1].trim()
+t('clear frost: same light themes as the plain frost', () => assert.deepEqual([...clearLight].sort(), [...lightThemes].sort()))
+t('clear frost: tooltip, pop-over and hover card use it; the top pop-ups do not', () => {
+  for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx', 'src/app/components/ui/hover-card.tsx'])
+    assert.match(comp(p), /'cp-frost cp-frost-clear /, p)
+  assert.doesNotMatch(comp('src/utils/toastColors.ts'), /cp-frost-clear/)
+  assert.match(block('html body .cp-frost.cp-frost-clear {'), /brightness\(var\(--frost-clear-dim\)\)/)
+  assert.match(block('html.reduce-effects body .cp-frost.cp-frost-clear {'), /var\(--frost-fill-solid\)[\s\S]*backdrop-filter:\s*none/)
+})
+for (const theme of themes) {
+  const blk = clearLight.includes(theme) ? clearLightM[0] : clearRoot
+  const fill = rgb(cval(blk, 'frost-clear-fill'))
+  const dim = Number(cval(blk, 'frost-clear-dim'))
+  // Light themes: 4.5:1 over their white page. Other themes (dark pages):
+  // 4.5:1 over a mid-grey page (a bright cover behind the app's darkened
+  // backdrop) and at least 2.5:1 over pure white (soft text shadow; by choice).
+  const light = clearLight.includes(theme)
+  t(`${theme}: clear frost readable (${light ? '4.5:1 over white' : '4.5:1 over mid-grey, 2.5:1 over white'}); grey labels 4.5:1 over the theme's page`, () => {
+    assert.ok(fill.a <= 0.4, `fill ${fill.a} not clearer`)
+    const onWhite = over(fill.c, fill.a, WHITE.map((x) => x * dim))
+    const r = contrast(over(text.c, text.a, onWhite), onWhite)
+    report.push({ theme, k: 'clear', r: +r.toFixed(2) })
+    assert.ok(r >= (light ? 4.5 : 2.5), `text over white ${r.toFixed(2)}:1`)
+    if (!light) {
+      const onGrey = over(fill.c, fill.a, [128, 128, 128].map((x) => x * dim))
+      const g = contrast(over(text.c, text.a, onGrey), onGrey)
+      assert.ok(g >= 4.5, `text over mid-grey ${g.toFixed(2)}:1`)
+    }
+    const onPage = over(fill.c, fill.a, bgOf[theme].map((x) => x * dim))
+    const m = contrast(over(WHITE, mutedA, onPage), onPage)
+    assert.ok(m >= 4.5, `grey ${m.toFixed(2)}:1`)
+  })
+}
+
+const worst = report.filter((x) => x.k !== 'clear').sort((a, b) => a.r - b.r)[0]
+const worstClear = report.filter((x) => x.k === 'clear').sort((a, b) => a.r - b.r)[0]
+console.log(`worst over white: pop-ups ${worst.theme} ${worst.k} ${worst.r}:1; tooltips ${worstClear.theme} ${worstClear.r}:1`)
 console.log(`${passed} passed, ${failed} failed`)

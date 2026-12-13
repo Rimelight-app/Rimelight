@@ -58,6 +58,8 @@ function png(w, h, pixel) {
 const covers = {
   bright: png(300, 300, () => [246, 245, 240]),
   dark: png(300, 300, () => [14, 14, 20]),
+  // A colourful cover (COVERS=busy): shows how much the glass lets through.
+  busy: png(300, 300, (x, y) => [[170, 40, 200], [250, 220, 60], [40, 150, 255], [255, 255, 255], [20, 20, 30]][(Math.floor(x / 37) * 3 + Math.floor(y / 29)) % 5]),
 }
 let cover = 'bright'
 
@@ -144,7 +146,7 @@ const shot = async (name) => {
 
 async function playWithCover(name) {
   cover = name
-  const album = await findAlbum({ bright: 'Cold Harbour', dark: 'Neon Tides' }[name])
+  const album = await findAlbum({ bright: 'Cold Harbour', dark: 'Neon Tides', busy: 'Paper Lanterns' }[name])
   await win.evaluate((h) => {
     window.location.hash = h
   }, `/library/albums/${album.id}`)
@@ -192,19 +194,22 @@ const contrast = (a, b) => {
 function worstContrast(st) {
   const bg = rgba(st.bg)
   const fg = rgba(st.color)
-  const over = bg.c.map((v, i) => v * bg.a + 255 * (1 - bg.a))
+  // A blur that also darkens (brightness) dims the white page first.
+  const dim = Number((String(st.backdrop).match(/brightness\(([\d.]+)\)/) ?? [0, 1])[1])
+  const over = bg.c.map((v, i) => v * bg.a + 255 * dim * (1 - bg.a))
   const text = fg.c.map((v, i) => v * fg.a + over[i] * (1 - fg.a))
   return contrast(text, over)
 }
-function frostCheck(st, label, { error = false, reduce = false } = {}) {
+const LIGHT = ['light', 'night-owl-light', 'noctis-lilac', 'achiever', 'tinacious-design', 'arduino-light']
+function frostCheck(st, label, { error = false, reduce = false, min = 4.5 } = {}) {
   assert(/\bcp-frost\b/.test(st.cls), `${label}: no cp-frost class (${st.cls.slice(0, 80)})`)
   if (error) assert(/\bcp-frost-error\b/.test(st.cls), `${label}: not the error frost`)
   const bg = rgba(st.bg)
-  assert(bg && bg.a > 0.3 && bg.a < 1, `${label}: fill not translucent (${st.bg})`)
+  assert(bg && bg.a >= 0.2 && bg.a < 1, `${label}: fill not translucent (${st.bg})`)
   if (reduce) assert(st.backdrop === 'none', `${label}: blur with Reduce effects (${st.backdrop})`)
   else assert(/blur\(/.test(st.backdrop), `${label}: no blur (${st.backdrop})`)
   const r = worstContrast(st)
-  assert(r >= 4.5, `${label}: text contrast over white ${r.toFixed(2)}:1`)
+  assert(r >= min, `${label}: text contrast over white ${r.toFixed(2)}:1 (< ${min})`)
 }
 
 const report = []
@@ -312,7 +317,7 @@ for (const theme of themes) {
       if (check)
         await t(`Settings info tooltip: plain frosted (${L})`, async () => {
           const st = await style(win.locator('[data-radix-popper-content-wrapper] > *').first())
-          frostCheck(st, 'info tooltip', { reduce })
+          frostCheck(st, 'info tooltip', { reduce, min: reduce || LIGHT.includes(theme) ? 4.5 : 2.5 })
         })
       await closeSettings()
 
@@ -324,7 +329,9 @@ for (const theme of themes) {
       if (check)
         await t(`tooltip: plain frosted (${L})`, async () => {
           const st = await style(win.locator('[data-radix-popper-content-wrapper] > *').first())
-          frostCheck(st, 'tooltip', { reduce })
+          frostCheck(st, 'tooltip', { reduce, min: reduce || LIGHT.includes(theme) ? 4.5 : 2.5 })
+          assert(/cp-frost-clear/.test(st.cls), 'not the clear frost')
+          if (!reduce) assert(/brightness/.test(st.backdrop), `no dimmed blur ${st.backdrop}`)
           assert(!/cp-frost-error/.test(st.cls), 'tinted')
           report.push({ L, what: 'tooltip', ...st, contrast: worstContrast(st) })
         })
@@ -337,7 +344,7 @@ for (const theme of themes) {
       if (check)
         await t(`volume pop-over: plain frosted (${L})`, async () => {
           const st = await style(win.locator('[data-radix-popper-content-wrapper] > [role="dialog"]').first())
-          frostCheck(st, 'volume pop-over', { reduce })
+          frostCheck(st, 'volume pop-over', { reduce, min: reduce || LIGHT.includes(theme) ? 4.5 : 2.5 })
           report.push({ L, what: 'volume', ...st })
         })
       await mouseAway()
@@ -365,7 +372,7 @@ for (const theme of themes) {
       if (check && theme === 'one-dark')
         await t(`One Dark right-click menu: plain frost (${L})`, async () => {
           const st = await style(win.locator('[role="menu"]').first())
-          const want = reduce ? 'rgba(18, 18, 24, 0.95)' : 'rgba(18, 18, 24, 0.8)'
+          const want = reduce ? 'rgba(18, 18, 24, 0.95)' : 'rgba(18, 18, 24, 0.32)'
           assert(st.bg === want, `${st.bg} (want ${want})`)
           if (!reduce) assert(/blur\(/.test(st.backdrop), `no blur ${st.backdrop}`)
         })

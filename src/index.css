@@ -162,6 +162,40 @@ html.reduce-effects body .cp-frost.cp-frost-error {
   background-color: var(--frost-error-fill-solid);
 }
 
+/* Clearer frost for tooltips, pop-overs, hover cards and One Dark's menus
+   (0.6.9, by the owner's choice): a thin fill, so the page and the cover's
+   colour show through. The blur darkens what is behind it a little
+   (brightness) and the text has a soft shadow, so it reads over the app's
+   pages and covers; over a pure white cover it is weaker (about 2.7:1, by
+   choice). Light themes (white pages) keep a deeper fill: 4.5:1 there.
+   Reduce effects has no blur, so it keeps the solid-ish fill above. */
+:root {
+  --frost-clear-fill: rgb(18 18 24 / 0.24);
+  --frost-clear-dim: 0.78;
+}
+:root:is(
+    .light,
+    .night-owl-light,
+    .noctis-lilac,
+    .achiever,
+    .tinacious-design,
+    .arduino-light
+  ) {
+  --frost-clear-fill: rgb(18 18 24 / 0.4);
+  --frost-clear-dim: 0.55;
+}
+html body .cp-frost.cp-frost-clear {
+  background-color: var(--frost-clear-fill);
+  backdrop-filter: blur(var(--glass-blur, 28px)) saturate(180%)
+    brightness(var(--frost-clear-dim));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+html.reduce-effects body .cp-frost.cp-frost-clear {
+  background-color: var(--frost-fill-solid);
+  backdrop-filter: none;
+  text-shadow: none;
+}
+
 /* Top pop-ups: pills, as wide as their text (up to a limit), centred. */
 .Toastify__toast-container.Toastify__toast-container {
   width: auto;
