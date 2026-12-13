@@ -2,6 +2,19 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.6] - unreleased
+
+### Added
+- Choose your app icon: 25 colour versions in Settings → Appearance → App icon.
+- Customize each home-screen widget: background, what it shows, a shuffle button, text size and button colours, in Settings → Appearance → Widget or when you place it.
+
+### Fixed
+- The home-screen widget keeps up with what's playing: the time counts on the large widget, and it follows seeks.
+- The widget no longer sometimes keeps showing the wrong play or pause button, and it shows paused after Android closes Rimelight in the background.
+- Downloaded songs now get lyrics that were added or fixed on the server after you downloaded them.
+- Back from the queue now closes the queue, not the whole player.
+- Settings files from Rimelight 0.6.7 on your computer restore correctly.
+
 ## [1.6.5] - 2026-12-08
 
 ### Added
