@@ -2,6 +2,17 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.6.9] - 2026-12-13
+
+### Changed
+- **Pop-ups at the top of the window are frosted pills**, like the "Continue here" pill at the bottom, but shorter. Messages such as "Library rescanned" are plain frosted glass; errors such as "Failed to install the update" have a light red tint.
+- **The update window ("New Version Available!") looks like Settings**: the same frosted glass, and the app behind it is no longer darkened so much. When it opens over Settings, the app behind darkens only a little more.
+- **Tooltips and pop-overs are frosted glass** instead of dark solid boxes: the hints that appear when you point at a button, the volume slider next to the volume button, the quality details in the player bar, the filter and settings pop-overs, and the rest. They look the same in every theme. The Glass theme's right-click and "…" menus keep their light cover-coloured tint.
+- One Dark theme: menus are frosted glass too, instead of solid boxes.
+
+### Fixed
+- With Reduce effects on (or the system's "reduce motion" setting), pop-ups at the top closed the moment they appeared. They now stay for their usual time.
+
 ## [0.6.8] - 2026-12-12
 
 ### Added

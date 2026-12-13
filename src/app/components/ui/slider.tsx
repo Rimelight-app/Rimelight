@@ -112,11 +112,10 @@ function SliderTooltip({
       <Tooltip open={open}>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent
-          // One small dark glass pill for both variants. The old colours
-          // came from tokens that are transparent on the glass theme, which
-          // left an empty white (or invisible) bubble.
+          // One small frosted pill for both variants (plain frost, from
+          // TooltipContent, like every tooltip).
           className={clsx(
-            'rounded-full border-white/10 bg-popover px-2.5 py-1 text-xs font-medium leading-none tabular-nums text-white shadow-[0_8px_24px_-10px_rgb(0_0_0/0.7)]',
+            'rounded-full px-2.5 py-1 text-xs font-medium leading-none tabular-nums',
             variant === 'secondary' && 'text-[13px]',
           )}
           sticky="always"

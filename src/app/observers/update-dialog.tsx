@@ -67,7 +67,11 @@ export function UpdateDialog({
 
   return (
     <AlertDialog open={openDialog}>
-      <AlertDialogContent>
+      {/* The same surface and dimming as Settings (index.css). */}
+      <AlertDialogContent
+        className="cp-update-dialog"
+        overlayClassName="cp-update-overlay"
+      >
         <AlertDialogDescription className="sr-only">
           {t('update.dialog.title')}
         </AlertDialogDescription>
@@ -81,7 +85,7 @@ export function UpdateDialog({
 
         <div
           id="update-info-body"
-          className="w-full min-h-16 max-h-80 overflow-auto rounded-xl border border-white/10 bg-white/[0.04] p-4 text-white/70"
+          className="w-full min-h-16 max-h-80 overflow-auto rounded-xl border border-border bg-foreground/[0.04] p-4 text-foreground/75"
         >
           <div className="space-y-2 text-sm">
             <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>

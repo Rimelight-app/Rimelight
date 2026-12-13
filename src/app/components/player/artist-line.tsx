@@ -275,9 +275,8 @@ export function ArtistLine({ song }: { song: ISong }) {
           <TooltipContent
             side="top"
             align="start"
-            // Frosted like the app's other glass surfaces, not the solid
-            // popover colour.
-            className="glass-blur rounded-[14px] border-white/10 bg-[rgb(20_20_28/0.6)] px-3 py-2 text-white/90 shadow-[0_10px_40px_-12px_rgb(0_0_0/0.6)]"
+            // Plain frost from TooltipContent, like every tooltip.
+            className="rounded-[14px] px-3 py-2"
           >
             <p
               className="whitespace-pre-line text-[12px] font-normal leading-5"
