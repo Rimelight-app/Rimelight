@@ -487,8 +487,16 @@ class Soak:
         if sep is not None and sep < 3 * SAME_TEXT:
             sys.exit(f"the screen reader can't tell two titles apart well enough ({sep} px: {self.d.screen.closest}): not starting")
 
+    def note_playing(self):
+        """Right before a kill: the song playing now (the one before the action may have ended on its own
+        meanwhile, e.g. after a Play near a song's end); a kill leaves no session to read afterwards."""
+        m = self.d.media()
+        if m and m["title"]:
+            self.last_title = m["title"]
+
     def kill_am(self):
         self.go_home()
+        self.note_playing()
         self.d.sh(f"am kill {self.d.app}")
         return "am kill"
 
@@ -498,6 +506,7 @@ class Soak:
         pid = self.d.pid()
         if not pid:
             return "kill -9 (no process)"
+        self.note_playing()
         self.d.sh(f"su 0 kill -9 {pid}")
         # The sticky service may bring the process back: give it its usual start time.
         time.sleep(3)
