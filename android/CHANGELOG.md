@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.6.6] - unreleased
+## [1.6.6] - 2026-12-13
 
 ### Added
 - Choose your app icon: 25 colour versions in Settings → Appearance → App icon.
