@@ -831,8 +831,35 @@ private fun smallFade(o: WidgetOptions): ImageProvider {
     return ImageProvider(bmp)
 }
 
+/**
+ * [smallFade] at its real size with the widget's bottom corners rounded ([Radius]), for launchers that don't round
+ * the widget (before Android 12): the same gradient as R.drawable.widget_fade at the default opacity.
+ */
+private fun roundedSmallFade(o: WidgetOptions, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, density: Float): Bitmap {
+    val w = (width.value * density).toInt().coerceAtLeast(1)
+    val h = (height.value * density).toInt().coerceAtLeast(1)
+    val colours = if (o.opacity == WidgetOptions.DEFAULT_OPACITY) {
+        intArrayOf(0, android.graphics.Color.argb(0x8C, 0, 0, 0), android.graphics.Color.argb(0xD1, 0, 0, 0))
+    } else {
+        val (a0, a1) = WidgetOptions.cardAlphas(maxOf(o.opacity, WidgetOptions.MIN_OPACITY))
+        intArrayOf(0, android.graphics.Color.argb(a0, 0, 0, 0), android.graphics.Color.argb(a1, 0, 0, 0))
+    }
+    val r = Radius.value * density
+    val bmp = androidx.core.graphics.createBitmap(w, h)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h.toFloat(), colours, null, Shader.TileMode.CLAMP) }
+    val path = android.graphics.Path().apply {
+        addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), android.graphics.Path.Direction.CW)
+    }
+    Canvas(bmp).drawPath(path, p)
+    return bmp
+}
+
 /** Android 12+ clips with cornerRadius; older ones get the corners (and the border) drawn into the card. */
-private val clips = Build.VERSION.SDK_INT >= 31
+private val clips get() = clipsForTests ?: (Build.VERSION.SDK_INT >= 31)
+
+/** Tests: draw as before Android 12 (false) or from 12 on (true); null: this device. */
+@androidx.annotation.VisibleForTesting
+@Volatile internal var clipsForTests: Boolean? = null
 
 @Composable
 private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> Unit) {
@@ -1013,7 +1040,13 @@ private fun SmallOnCard(m: WidgetModel, v: WidgetView.Song) {
                 CoverImage(m, side.coerceAtLeast(32.dp), 14.dp, open)
             }
             Spacer(GlanceModifier.defaultWeight())
-            Box(GlanceModifier.fillMaxWidth().height(62.dp).then(if (o.background == WidgetBackground.Transparent) GlanceModifier.background(smallFade(o), ContentScale.FillBounds) else GlanceModifier)) {
+            // Before Android 12 the launcher doesn't round the widget: the fade gets the card's bottom corners itself.
+            val fade = when {
+                o.background != WidgetBackground.Transparent -> null
+                clips -> smallFade(o)
+                else -> ImageProvider(roundedSmallFade(o, size.width, 62.dp, ctx.resources.displayMetrics.density))
+            }
+            Box(GlanceModifier.fillMaxWidth().height(62.dp).then(if (fade != null) GlanceModifier.background(fade, ContentScale.FillBounds) else GlanceModifier)) {
                 SmallBottomRow(v, open)
             }
         }
