@@ -21,7 +21,7 @@ import { findAlbum, launch, RIG, repo, sleep } from './perf/lib.mjs'
 
 const shots = process.argv[2] || path.join(RIG, 'shots', 'frost')
 fs.mkdirSync(shots, { recursive: true })
-const userData = path.join(RIG, 'userdata-frost')
+const userData = path.join(RIG, process.env.USERDATA_NAME || 'userdata-frost')
 
 let passed = 0
 let failed = 0
@@ -306,9 +306,14 @@ for (const theme of themes) {
       await dismissToasts()
 
       // A Settings info tooltip.
-      await win.locator('[role="dialog"].cp-settings-dialog svg.lucide-info').first().hover({ timeout: 3000 }).catch((e) => console.log('info hover', String(e).slice(0, 80)))
+      await win.locator('[role="dialog"].cp-settings-dialog main svg.lucide-info').first().hover({ timeout: 3000 }).catch((e) => console.log('info hover', String(e).slice(0, 80)))
       await sleep(900)
       await shot(`${L}-05-settings-info-tooltip`)
+      if (check)
+        await t(`Settings info tooltip: plain frosted (${L})`, async () => {
+          const st = await style(win.locator('[data-radix-popper-content-wrapper] > *').first())
+          frostCheck(st, 'info tooltip', { reduce })
+        })
       await closeSettings()
 
       // Player bar tooltips and the volume pop-over.
@@ -339,10 +344,11 @@ for (const theme of themes) {
       await win.locator('[data-testid="player-volume-popover-button"]').click().catch(() => {})
       await mouseAway()
 
-      // The quality badge tooltip (lines with labels).
-      await win.locator('.cp-player-bar').getByText('MP3', { exact: true }).first().hover({ timeout: 3000 }).catch((e) => console.log('quality hover', String(e).slice(0, 80)))
-      await sleep(900)
-      await shot(`${L}-08-quality-tooltip`)
+      // The time bubble over the progress bar (slider tooltip).
+      await win.mouse.move(640, 873)
+      await win.mouse.move(700, 873, { steps: 5 })
+      await sleep(700)
+      await shot(`${L}-08-seek-tooltip`)
       await mouseAway()
 
       // A right-click menu (Glass: keeps its own tint).

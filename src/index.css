@@ -97,7 +97,7 @@ button {
 :root {
   --frost-fill: rgb(18 18 24 / 0.6);
   --frost-fill-solid: rgb(18 18 24 / 0.94);
-  --frost-error-fill: rgb(125 20 28 / 0.72);
+  --frost-error-fill: rgb(110 26 34 / 0.72);
   --frost-error-fill-solid: rgb(96 16 24 / 0.95);
   --frost-stroke: rgb(255 255 255 / 0.1);
   --frost-error-stroke: rgb(255 130 130 / 0.3);
@@ -112,7 +112,7 @@ button {
     .arduino-light
   ) {
   --frost-fill: rgb(18 18 24 / 0.74);
-  --frost-error-fill: rgb(120 20 28 / 0.76);
+  --frost-error-fill: rgb(105 22 30 / 0.76);
 }
 html body .cp-frost.cp-frost {
   background-color: var(--frost-fill);
