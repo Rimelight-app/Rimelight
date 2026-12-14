@@ -77,6 +77,9 @@ import com.tonihk00.clearplay.ui.theme.Cp
 
 const val GITHUB_URL = "https://github.com/Rimelight-app/Rimelight"
 
+/** The app's website (GitHub Pages): the desktop's websiteUrl (src/utils/appName.ts). */
+const val WEBSITE_URL = "https://rimelight-app.github.io/Rimelight/"
+
 /** What the About window shows; built from the package info and the connected server. */
 data class AboutInfo(
     val versionName: String,
@@ -243,6 +246,10 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                 Spacer(Modifier.height(18.dp))
                 PillButton("View on GitHub", primary = true) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, GITHUB_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                Spacer(Modifier.height(8.dp))
+                PillButton("Website", primary = true) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, WEBSITE_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
                 Spacer(Modifier.height(8.dp))
                 var copied by remember { mutableStateOf(false) }
