@@ -693,3 +693,22 @@
     background-color: hsl(var(--popover) / 0.94);
   }
 }
+
+/*
+ * One Dark (0.6.9): its own menu colour is too light to frost (see above), so
+ * its menus get the app's plain frosted glass instead of a solid box: the
+ * clear frost of the tooltips and pop-overs (index.css): a thin fill over a
+ * slightly darkened blur (One Dark's pages are dark, so text stays 4.5:1 there).
+ */
+@layer base {
+  :root.one-dark :is([role="menu"], [role="listbox"]:not([cmdk-list])) {
+    background-color: rgb(18 18 24 / 0.32);
+    backdrop-filter: blur(24px) saturate(180%) brightness(0.7);
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+    border-color: rgb(255 255 255 / 0.1);
+  }
+  :root.reduce-effects.one-dark
+    :is([role="menu"], [role="listbox"]:not([cmdk-list])) {
+    background-color: rgb(18 18 24 / 0.95);
+  }
+}

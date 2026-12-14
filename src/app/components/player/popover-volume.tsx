@@ -13,6 +13,7 @@ export function PopoverVolume({ children }: { children: ReactNode }) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
+          data-testid="player-volume-popover-button"
           className="rounded-full w-10 h-10 p-2 text-secondary-foreground data-[state=open]:bg-accent"
         >
           {children}

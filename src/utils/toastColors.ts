@@ -1,4 +1,6 @@
+// The top pop-ups' surfaces (src/index.css): plain frosted glass, and the
+// same with a light red tint for errors.
 export const toastColors = {
-  error: 'bg-destructive text-destructive-foreground',
-  default: 'border border-border bg-background text-foreground',
+  error: 'cp-frost cp-frost-error',
+  default: 'cp-frost',
 }

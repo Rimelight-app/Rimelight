@@ -80,6 +80,159 @@ button {
   height: 3px !important;
 }
 
+/*
+ * Plain frosted glass (0.6.9): the look of the "Continue here" pill (live
+ * blur, dark neutral fill, faint white edge, white text) for the top pop-ups,
+ * tooltips, pop-overs and hover cards, the same in every theme. The fill is
+ * deeper than the pill's (which always sits over the dark player area), so
+ * white text keeps 4.5:1 even over a white cover; the light themes (white
+ * pages) get a deeper fill, so smaller grey labels keep 4.5:1 there too
+ * (tools/dev-rig/frost-unit.mjs checks this).
+ * Inside, the colour tokens are the Glass theme's neutrals, so text, dividers
+ * and hover rows read on the glass in light themes too. Right-click and "…"
+ * menus are not this: they keep their own frosted tint (themes.css).
+ * The doubled class and html/body beat ".glass [role=dialog]" and the
+ * components' own utility colours.
+ */
+:root {
+  --frost-fill: rgb(18 18 24 / 0.6);
+  --frost-fill-solid: rgb(18 18 24 / 0.94);
+  --frost-error-fill: rgb(110 26 34 / 0.72);
+  --frost-error-fill-solid: rgb(96 16 24 / 0.95);
+  --frost-stroke: rgb(255 255 255 / 0.1);
+  --frost-error-stroke: rgb(255 130 130 / 0.3);
+  --frost-text: rgb(255 255 255 / 0.95);
+}
+:root:is(
+    .light,
+    .night-owl-light,
+    .noctis-lilac,
+    .achiever,
+    .tinacious-design,
+    .arduino-light
+  ) {
+  --frost-fill: rgb(18 18 24 / 0.74);
+  --frost-error-fill: rgb(105 22 30 / 0.76);
+}
+html body .cp-frost.cp-frost {
+  background-color: var(--frost-fill);
+  backdrop-filter: blur(var(--glass-blur, 28px)) saturate(150%);
+  border: 1px solid var(--frost-stroke);
+  box-shadow:
+    0 10px 30px -10px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--frost-text);
+  color-scheme: dark;
+
+  --foreground: 0 0% 100%;
+  --foreground-a: 1;
+  --popover-foreground: 0 0% 100%;
+  --popover-foreground-a: 1;
+  --card: 0 0% 100%;
+  --card-a: 0.05;
+  --card-foreground: 0 0% 100%;
+  --card-foreground-a: 1;
+  --secondary: 0 0% 100%;
+  --secondary-a: 0.1;
+  --secondary-foreground: 0 0% 100%;
+  --secondary-foreground-a: 1;
+  --muted: 0 0% 100%;
+  --muted-a: 0.06;
+  --muted-foreground: 0 0% 100%;
+  --muted-foreground-a: 0.78;
+  --accent: 0 0% 100%;
+  --accent-a: 0.1;
+  --accent-foreground: 0 0% 100%;
+  --accent-foreground-a: 1;
+  --border: 0 0% 100%;
+  --border-a: 0.1;
+  --input: 0 0% 100%;
+  --input-a: 0.14;
+}
+html body .cp-frost.cp-frost-error {
+  background-color: var(--frost-error-fill);
+  border-color: var(--frost-error-stroke);
+}
+/* Without live blur: a solid-ish fill, so text stays readable. */
+html.reduce-effects body .cp-frost.cp-frost {
+  background-color: var(--frost-fill-solid);
+  backdrop-filter: none;
+}
+html.reduce-effects body .cp-frost.cp-frost-error {
+  background-color: var(--frost-error-fill-solid);
+}
+
+/* Clearer frost for tooltips, pop-overs, hover cards and One Dark's menus
+   (0.6.9, by the owner's choice): a thin fill, so the page and the cover's
+   colour show through. The blur darkens what is behind it a little
+   (brightness) and the text has a soft shadow, so it reads over the app's
+   pages and covers; over a pure white cover it is weaker (about 2.7:1, by
+   choice). Light themes (white pages) keep a deeper fill: 4.5:1 there.
+   Reduce effects has no blur, so it keeps the solid-ish fill above. */
+:root {
+  --frost-clear-fill: rgb(18 18 24 / 0.24);
+  --frost-clear-dim: 0.78;
+}
+:root:is(
+    .light,
+    .night-owl-light,
+    .noctis-lilac,
+    .achiever,
+    .tinacious-design,
+    .arduino-light
+  ) {
+  --frost-clear-fill: rgb(18 18 24 / 0.4);
+  --frost-clear-dim: 0.55;
+}
+html body .cp-frost.cp-frost-clear {
+  background-color: var(--frost-clear-fill);
+  backdrop-filter: blur(var(--glass-blur, 28px)) saturate(180%)
+    brightness(var(--frost-clear-dim));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+html.reduce-effects body .cp-frost.cp-frost-clear {
+  background-color: var(--frost-fill-solid);
+  backdrop-filter: none;
+  text-shadow: none;
+}
+
+/* Top pop-ups: pills, as wide as their text (up to a limit), centred. */
+.Toastify__toast-container.Toastify__toast-container {
+  width: auto;
+  max-width: min(480px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.cp-toast .Toastify__toast-icon {
+  margin-inline-end: 8px;
+  width: 18px;
+}
+.cp-frost-error .Toastify__toast-icon svg {
+  fill: rgb(255 175 175);
+}
+/* The time / download bar: a thin line inside the pill, not its edge. */
+.cp-toast .Toastify__progress-bar--wrp {
+  left: 20px;
+  right: 20px;
+  width: auto;
+  bottom: 4px;
+  height: 2px !important;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.cp-toast .Toastify__progress-bar {
+  border-radius: 9999px;
+  opacity: 0.55;
+}
+.cp-toast .Toastify__progress-bar--wrp > .Toastify__progress-bar--bg {
+  opacity: 0.12;
+}
+.cp-frost-error .Toastify__progress-bar {
+  background: rgb(255 175 175);
+}
+
 #root {
   @apply select-none cursor-default;
 }
@@ -406,13 +559,19 @@ div[data-test-id="table-row"]:hover {
   }
 }
 
-/* Reduce effects: no live blur behind panels, no motion */
+/* Reduce effects: no live blur behind panels, no motion. Not the top
+   pop-ups' time bar: its animation is the pop-up's timer (it closes when the
+   bar ends), so shortening it closed every pop-up at once (until 0.6.9). */
 .reduce-effects *,
 .reduce-effects *::before,
 .reduce-effects *::after {
   backdrop-filter: none !important;
-  animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
+}
+.reduce-effects *:not(.Toastify__progress-bar),
+.reduce-effects *::before,
+.reduce-effects *::after {
+  animation-duration: 0.01ms !important;
 }
 .reduce-effects .glass-panel {
   background: rgb(18 18 24 / 0.78);
@@ -423,19 +582,30 @@ div[data-test-id="table-row"]:hover {
 
 /* Settings: a frosted sheet over the app (its cards are .glass-panel), with
    the cover's colour still showing through. Without live blur it needs a
-   more solid surface to stay readable. */
-.glass [role="dialog"].cp-settings-dialog {
+   more solid surface to stay readable. The update window ("New Version
+   Available!", 0.6.9) uses the same surface and the same dimming. In the
+   other themes both are the theme's own window over the same overlay. */
+.glass [role="dialog"].cp-settings-dialog,
+.glass [role="alertdialog"].cp-update-dialog {
   background-color: hsl(240 12% 9% / 0.62);
   border-color: var(--glass-stroke);
   box-shadow:
     0 30px 80px -20px rgb(0 0 0 / 0.6),
     inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
-.glass .cp-settings-overlay {
+.glass .cp-settings-overlay,
+.glass .cp-update-overlay {
   background-color: rgb(0 0 0 / 0.4);
 }
-.reduce-effects.glass [role="dialog"].cp-settings-dialog {
+.reduce-effects.glass [role="dialog"].cp-settings-dialog,
+.reduce-effects.glass [role="alertdialog"].cp-update-dialog {
   background-color: hsl(240 12% 9% / 0.92);
+}
+/* The update window over Settings: Settings' own dimming already darkens the
+   page, so add only a little more (every theme), and the page behind looks
+   about as it does behind Settings alone. */
+html body:has(.cp-settings-overlay) .cp-update-overlay {
+  background-color: rgb(0 0 0 / 0.18);
 }
 
 /* Soft scrollbars everywhere */
@@ -537,7 +707,7 @@ div[data-test-id="table-row"]:hover {
 /* Honour the system "reduce motion" setting everywhere, not only for the
    fullscreen gradient. */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.Toastify__progress-bar),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
