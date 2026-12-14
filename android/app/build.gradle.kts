@@ -41,6 +41,8 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
+            // 1.6.7 §5, temporary: the held queue row's blur reads debug.rimelight.qblur (QBlur).
+            buildConfigField("boolean", "QBLUR_SWITCH", "true")
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -54,6 +56,8 @@ android {
                 applicationIdSuffix = it
                 isProfileable = true
             }
+            // 1.6.7 §5, temporary: only a local test build (-PcpReleaseSuffix) reads debug.rimelight.qblur.
+            buildConfigField("boolean", "QBLUR_SWITCH", if (project.findProperty("cpReleaseSuffix") != null) "true" else "false")
         }
     }
 
@@ -69,6 +73,8 @@ android {
 
     buildFeatures {
         compose = true
+        // 1.6.7 §5, temporary (QBLUR_SWITCH).
+        buildConfig = true
     }
 
     testOptions {

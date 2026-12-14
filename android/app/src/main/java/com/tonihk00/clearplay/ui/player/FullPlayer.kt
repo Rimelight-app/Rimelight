@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,6 +109,8 @@ fun FullPlayer(
     streamCap: Pair<Int, String>? = null,
     /** True while the player is being pulled down, so the page underneath must draw again. */
     onReveal: (Boolean) -> Unit = {},
+    /** Live glass blur is on: a held queue row is frosted glass over the cover and the rows (1.6.7 §5). */
+    liveBlur: Boolean = false,
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
@@ -142,7 +145,17 @@ fun FullPlayer(
             .nestedScroll(pull.connection)
             .draggable(pull.draggable, Orientation.Vertical, onDragStopped = { v -> pull.settle(v) }),
     ) {
-        backdrop()
+        val queueHaze = dev.chrisbanes.haze.rememberHazeState()
+        val queueGlass = remember(queueHaze, liveBlur) { if (liveBlur) QueueGlass(queueHaze) else null }
+        if (queueGlass != null) {
+            LaunchedEffect(queueGlass) { queueGlass.tuning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QBlur.read() } }
+        }
+        // The cover behind a held queue row (a Haze source only while a row is lifted).
+        Box(
+            Modifier.fillMaxSize().then(
+                if (queueGlass != null && queueGlass.sourcesOn && queueGlass.tuning.backdrop) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
+            ),
+        ) { backdrop() }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             // Grab handle: pull down anywhere outside the lyrics to minimise.
             Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
@@ -186,7 +199,7 @@ fun FullPlayer(
                     }
                     Panel.Queue -> Column(Modifier.fillMaxSize()) {
                         SmallHeader(song)
-                        QueueList(state, controls, Modifier.weight(1f))
+                        QueueList(state, controls, Modifier.weight(1f), glass = queueGlass)
                     }
                 }
             }

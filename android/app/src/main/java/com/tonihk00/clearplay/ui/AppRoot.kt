@@ -490,7 +490,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 exit = slideOutVertically(BackMotion.spec(reduce)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
             ) {
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it })
+                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null)
                 }
             }
             menuSong?.let { SongMenu(it) { menuSong = null } }

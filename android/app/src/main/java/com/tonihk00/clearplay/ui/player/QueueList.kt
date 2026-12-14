@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +61,11 @@ import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -95,11 +103,14 @@ private class QueueDrag {
     var offset by mutableFloatStateOf(0f)
     /** List index the held row should be at once the last swap is laid out. */
     var expectIndex = -1
+    /** The row last held, frosted until its lift has eased out after the drop (1.6.7 §5). */
+    var lastKey by mutableStateOf<String?>(null)
 
     /** Where the held row's top should be, in the list's item offsets: under the finger. */
     val top: Float get() = top0 + (fingerY - finger0)
 
     fun reset() {
+        if (key != null) lastKey = key
         key = null
         dragging = false
         following = false
@@ -119,7 +130,7 @@ private class QueueDrag {
  * pinned (kept composed) and drawn at the finger's place, whatever its laid-out place.
  */
 @Composable
-fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier) {
+fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier, glass: QueueGlass? = null) {
     val actions = LocalActions.current
     val haptic = LocalHapticFeedback.current
     val reduce = LocalReduceMotion.current
@@ -138,6 +149,12 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     LaunchedEffect(fromPlayer) { if (drag.key == null) rows = fromPlayer }
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
     val latestRows by rememberUpdatedState(rows)
+    // The held row's glass: its sources record only while a row is lifted or settling (or always, warmup).
+    if (glass != null) {
+        LaunchedEffect(glass) {
+            snapshotFlow { glass.tuning.warmup || drag.key != null || drag.lastKey != null }.collect { glass.sourcesOn = it }
+        }
+    }
 
     /**
      * Swaps the held row with a neighbour once its middle (under the finger) passes the
@@ -288,6 +305,9 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
             items(rows, key = { it.key }) { entry ->
                 val held = drag.key == entry.key
                 val lift by animateFloatAsState(if (held) 1f else 0f, tween(if (reduce) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft), label = "lift")
+                // Frosted from the lift until it has eased out after the drop.
+                val frosted = lift > 0f && (held || drag.lastKey == entry.key)
+                if (!held && lift == 0f && drag.lastKey == entry.key) SideEffect { drag.lastKey = null }
                 // Kept composed while held, even out of sight, so the gesture and its row stay.
                 val pinnable = LocalPinnableContainer.current
                 DisposableEffect(held, pinnable) {
@@ -301,8 +321,12 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     lift = lift,
                     onClick = { controls.skipTo(entry.index) },
                     onRemove = { controls.removeAt(entry.index) },
+                    glass = glass,
+                    frosted = frosted,
                     modifier = Modifier
                         .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
+                        // What the held row blurs: the other rows (never itself).
+                        .then(if (glass != null && glass.sourcesOn && glass.tuning.rows && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
                         .graphicsLayer {
                             translationY = when {
                                 !held -> 0f
@@ -388,6 +412,8 @@ private fun QueueRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    glass: QueueGlass? = null,
+    frosted: Boolean = false,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -397,9 +423,25 @@ private fun QueueRow(
                 val s = 1f + 0.03f * lift
                 scaleX = s; scaleY = s
             }
-            // A lifted row gets a nearly solid popover fill under its glass, so rows sliding
-            // past underneath don't show through it.
-            .then(if (lift > 0f) Modifier.background(Cp.Popover.copy(alpha = 0.94f * lift), shape) else Modifier)
+            // A lifted row is frosted glass (1.6.7 §5): the rows and the cover behind it blurred, a
+            // little black, the glass fill and border. Blur off: more black instead of the blur.
+            .then(
+                when {
+                    !frosted -> Modifier
+                    glass != null -> Modifier.clip(shape)
+                        .hazeBlur(
+                            HazeInput.Sources(glass.haze),
+                            HazeBlurStyle {
+                                blurRadius(HeldBlur)
+                                backgroundColor(Cp.Base)
+                                noiseFactor(0f)
+                            },
+                            performanceMode = HazePerformanceMode.Fixed(glass.tuning.quality),
+                        )
+                        .background(Color.Black.copy(alpha = glass.tuning.overlay * lift), shape)
+                    else -> Modifier.background(Color.Black.copy(alpha = HeldDimNoBlur * lift), shape)
+                },
+            )
             .then(if (current || lift > 0f) Modifier.glassPanel(shape, strong = true) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -414,6 +456,12 @@ private fun QueueRow(
         if (!current) IconButtonCp(R.drawable.ic_x, "Remove", onRemove, size = 34.dp, iconSize = 16.dp, tint = Cp.TextFaint)
     }
 }
+
+/** The held row's blur radius (the app's blur is 28 dp; a row is small). */
+private val HeldBlur = 24.dp
+
+/** The held row's black with Live glass blur off (no blur to hide the rows sliding under it). */
+private const val HeldDimNoBlur = 0.35f
 
 /** ⋮ next to Clear: Load queue from server / Save queue to server (Continue on other devices). */
 @Composable
