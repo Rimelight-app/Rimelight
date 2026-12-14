@@ -2,6 +2,20 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.6.7] - Unreleased
+
+### Added
+- About has a Website button, like the desktop app.
+
+### Changed
+- The mini player and the tab bar lose their faint blue tint.
+- A song you hold in the queue is frosted glass instead of a solid block.
+
+### Fixed
+- Pages scroll far enough that the Continue bar no longer covers their last row.
+- Playing a song again picks up lyrics that changed on the server since it started.
+- Dragging a song in the queue now scrolls all the way to the top or bottom, and the song stays under your finger.
+
 ## [1.6.6] - 2026-12-13
 
 ### Added
