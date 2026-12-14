@@ -366,11 +366,16 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
 
     // Lyrics for the current song: what the server answers (a downloaded song's saved copy follows
     // it: LyricsSync), or the copy saved with a download when there is no answer.
+    // Asked again each time a song starts (state.starts), also the same song played again or
+    // repeated (1.6.7 §2), not on pause/resume or a seek. The same song keeps its lyrics on screen
+    // while asking (no Loading in between); only the new answer replaces them.
     var lyrics by remember { mutableStateOf<LyricsState>(LyricsState.None) }
+    var lyricsFor by remember { mutableStateOf<String?>(null) }
     val current = state.current
-    LaunchedEffect(current?.id, library) {
-        if (current == null) { lyrics = LyricsState.None; return@LaunchedEffect }
-        lyrics = LyricsState.Loading
+    LaunchedEffect(current?.id, state.starts, library) {
+        if (current == null) { lyrics = LyricsState.None; lyricsFor = null; return@LaunchedEffect }
+        if (lyricsFor != current.id) lyrics = LyricsState.Loading
+        lyricsFor = current.id
         val lib = library
         val result = lib?.lyrics(current) ?: com.tonihk00.clearplay.data.api.LyricsResult.Failed(null)
         val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

@@ -25,6 +25,12 @@ data class PlayerState(
     val repeat: Int = Player.REPEAT_MODE_OFF,
     /** Shuffle library mode: random songs are appended as the queue runs out. */
     val endless: Boolean = false,
+    /**
+     * Goes up each time a song starts (every onMediaItemTransition, whatever the reason: also the
+     * same song played again or repeated), not on pause/resume or a seek. The lyrics are asked for
+     * again on each start (1.6.7 §2).
+     */
+    val starts: Int = 0,
 )
 
 /**
@@ -48,6 +54,7 @@ class PlayerConnection(
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state
     private val endless: Boolean get() = filler?.endless?.value ?: false
+    private var starts = 0
     private var connecting = false
 
     /** Work waiting for the controller (a shortcut used at cold start comes before it connects). */
@@ -98,6 +105,8 @@ class PlayerConnection(
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = publish()
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    // Counted for the UI (published with this event's onEvents, which follows).
+                    starts++
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && _sleep.value?.endOfSong == true) {
                         c.pause()
                         _sleep.value = null
@@ -125,6 +134,7 @@ class PlayerConnection(
             shuffle = c.shuffleModeEnabled,
             repeat = c.repeatMode,
             endless = endless,
+            starts = starts,
         )
     }
 

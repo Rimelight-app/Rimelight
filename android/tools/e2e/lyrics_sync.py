@@ -8,9 +8,11 @@ Never point it at a real library.
   ANDROID_SERIAL=emulator-5554 python3 lyrics_sync.py --app com.tonihk00.clearplay.debug \
       --tag 'python3 ~/rimelight-1.6.6/scripts/lyr_tag.py' --out DIR
 
-Steps (each prints PASS/FAIL; 1.6.5 is expected to fail B, C and F):
+Steps (each prints PASS/FAIL; 1.6.5 is expected to fail B, C and F; 1.6.6 B2):
   A  download the album: song 3 has no lyrics on the server ("No lyrics", nothing saved); 1 and 2 saved
   B  a synced lyrics tag added to song 3 (rig copy), rescan, play it online → shown and saved
+  B2 (1.6.7) its text changed, rescan, play THE SAME song again with nothing in between → the new text
+     shows and is saved (1.6.6 kept the old: the lyrics were asked for once per song id)
   C  its text changed, rescan, play online → the new text replaces the old
   D  the server unreachable (fault proxy: every request dropped) → offline, play the download: still there
   E  online again, both lyrics calls fail (HTTP 500) → the saved copy stays (not rewritten, not deleted)
@@ -174,6 +176,7 @@ for sid in ids:
     ui.adb("shell", f"run-as {APP} rm -f files/lyrics/{sid}.json", check=False)
 V1 = "[00:01.00]First synced line\n[00:05.00]Second synced line"
 V2 = "[00:01.00]Changed first line\n[00:05.00]Changed second line"
+V1B = "[00:01.00]Replayed first line\n[00:05.00]Replayed second line"
 
 # ------------------------------------------------------------------------------ A
 open_album()
@@ -191,6 +194,13 @@ until(lambda: words(saved(s3)) == ["First synced line", "Second synced line"], 1
 ui.screenshot(os.path.join(a.out, "B-played.png"))
 check("B added on the server: shown and saved", words(saved(s3)) == ["First synced line", "Second synced line"]
       and all(x.get("timeMs") is not None for x in (saved(s3) or {"lines": [{}]})["lines"]), {"s3": saved(s3)})
+# B2: the same song started again, nothing else in between (1.6.7 §2).
+tag(3, V1B); scan()
+play("Lyrics 3")
+until(lambda: words(saved(s3)) == ["Replayed first line", "Replayed second line"], 15)
+ui.screenshot(os.path.join(a.out, "B2-replayed.png"))
+check("B2 the same song played again: the server's new text is shown and saved",
+      words(saved(s3)) == ["Replayed first line", "Replayed second line"], {"s3": words(saved(s3))})
 tag(3, V2); scan()
 play("Lyrics 2"); time.sleep(2)
 play("Lyrics 3")
