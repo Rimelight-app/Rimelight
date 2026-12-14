@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,9 +110,15 @@ fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Un
 /**
  * The Continue offer ("Playing on / Paused on / Saved by …") or "Continued on <device>", above
  * the mini player, wired to [handoff]. Ages refresh every 30 s while shown.
+ *
+ * [onSettledHeight]: the pill's height in pixels once it has finished appearing, and 0 once it has
+ * finished leaving (AppRoot adds it to the pages' bottom padding, so no page's last row stays
+ * under the pill). Called only when the animation is idle and the value changed: once for a pill
+ * that shows, once when it goes, never per animation frame (a padding that changed every frame
+ * once rebuilt the NavHost mid-transition and left Back and the tabs dead).
  */
 @Composable
-fun HandoffPills(handoff: Handoff, haze: HazeState?, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HandoffPills(handoff: Handoff, haze: HazeState?, onError: (String) -> Unit, modifier: Modifier = Modifier, onSettledHeight: (Int) -> Unit = {}) {
     val offer by handoff.offer.collectAsState()
     val left by handoff.leftBehind.collectAsState()
     val scope = rememberCoroutineScope()
@@ -127,21 +134,34 @@ fun HandoffPills(handoff: Handoff, haze: HazeState?, onError: (String) -> Unit, 
     // The last words stay on the pill while it animates away.
     val lastText = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(shown) }
     if (shown != null) lastText.value = shown
+    val visible = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    visible.targetState = shown != null
+    // The pill's measured height: changes only when its size does (not with the slide or fade).
+    val height = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val report by androidx.compose.runtime.rememberUpdatedState(onSettledHeight)
+    androidx.compose.runtime.LaunchedEffect(visible) {
+        var last = 0
+        androidx.compose.runtime.snapshotFlow { if (!visible.isIdle) -1 else if (visible.currentState) height.intValue else 0 }
+            .collect { h -> if (h >= 0 && h != last) { last = h; report(h) } }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { report(0) } }
     AnimatedVisibility(
-        shown != null,
+        visible,
         modifier,
         enter = fadeIn(tween(if (reduce) 0 else 180)) + slideInVertically(tween(if (reduce) 0 else 240, easing = Cp.EaseOutSoft)) { it / 2 },
         exit = fadeOut(tween(if (reduce) 0 else 180)) + slideOutVertically(tween(if (reduce) 0 else 200)) { it / 3 },
     ) {
         val last = lastText.value ?: return@AnimatedVisibility
+        val measure = Modifier.onSizeChanged { height.intValue = it.height }
         if (left != null) {
-            HandoffPill(last, onAction = { handoff.pauseHere() }, onDismiss = { handoff.closeLeftBehind() }, haze = haze)
+            HandoffPill(last, onAction = { handoff.pauseHere() }, onDismiss = { handoff.closeLeftBehind() }, haze = haze, modifier = measure)
         } else {
             HandoffPill(
                 last,
                 onAction = { scope.launch { if (!handoff.continueOffer()) onError(CONTINUE_FAILED) } },
                 onDismiss = { handoff.dismissOffer() },
                 haze = haze,
+                modifier = measure,
             )
         }
     }

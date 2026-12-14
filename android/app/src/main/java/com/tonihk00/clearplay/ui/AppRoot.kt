@@ -235,6 +235,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     // A settings backup restored in phone-only mode: sign-in opens with its address and user name.
     var loginPrefill by remember { mutableStateOf<com.tonihk00.clearplay.data.SettingsBackup.Server?>(null) }
     var dockHeight by remember { mutableStateOf(0.dp) }
+    // 1.6.7 §1: the Continue pill's settled height plus its gap (0 without a pill): set by
+    // HandoffPills once the pill has finished appearing and once it has finished leaving.
+    var pillInset by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     player.library = { app.library.value }
 
@@ -391,7 +394,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     // slide-out left the slide unfinished, so Back and the tabs stopped working).
     val pages = remember(nav) { PageArgs() }
     val logoutNow by androidx.compose.runtime.rememberUpdatedState(onLogout)
-    pages.bottom = dockHeight
+    pages.bottom = dockHeight + pillInset
     pages.playingId = playingId
     pages.client = client
     pages.sleep = sleep
@@ -454,10 +457,10 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                     AppNavHost(nav, pages)
                 }
             }
-            // Only the mini player and tab bar set the pages' bottom padding. The toast and the
-            // Continue pill float above them: their animations must not change the padding (and
-            // with it the NavHost) every frame, which left a page transition unfinished: Back and
-            // the tabs then did nothing.
+            // The mini player and tab bar set the pages' bottom padding; the Continue pill adds its
+            // height only once it has settled (shown, then gone: twice per pill). The toast and the
+            // pill's animations must not change the padding (and with it the NavHost) every frame,
+            // which left a page transition unfinished: Back and the tabs then did nothing.
             Column(
                 Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).padding(bottom = dockHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -467,6 +470,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                     com.tonihk00.clearplay.ui.player.HandoffPills(
                         app.handoff, haze, onError = toast::show,
                         modifier = Modifier.padding(horizontal = 10.dp),
+                        onSettledHeight = { px -> pillInset = if (px == 0) 0.dp else with(density) { px.toDp() } + PillGap },
                     )
                 }
             }
@@ -514,6 +518,9 @@ private fun isUnmetered(context: android.content.Context): Boolean {
 
 /** Values the pages read (state, so only the pages recompose when they change, never the NavHost's graph). */
 @androidx.compose.runtime.Stable
+/** Room left between a page's last row and the Continue pill above the dock (1.6.7 §1). */
+private val PillGap = 8.dp
+
 private class PageArgs {
     var bottom by mutableStateOf(0.dp)
     var playingId by mutableStateOf<String?>(null)
