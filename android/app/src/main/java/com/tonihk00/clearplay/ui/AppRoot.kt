@@ -72,6 +72,7 @@ import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.ToastHost
 import com.tonihk00.clearplay.ui.components.ToastState
 import com.tonihk00.clearplay.ui.components.coverRequest
+import com.tonihk00.clearplay.ui.components.GlassTint
 import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.library.AlbumScreen
 import com.tonihk00.clearplay.ui.library.ArtistScreen
@@ -822,7 +823,7 @@ private fun DockContent(
     Column(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
         MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
         Row(
-            Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true).padding(horizontal = 6.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             Tab.entries.forEach { t -> TabItem(t, t == selected) { onTab(t) } }

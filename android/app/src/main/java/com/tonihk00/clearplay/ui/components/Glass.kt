@@ -225,6 +225,7 @@ private val BelowFullPlayer = dev.chrisbanes.haze.HazeSourceSelection.Behind.whe
  * nothing behind reads through (the dock: page text showed through the mini player).
  * [belowFullPlayer]: blur only what lies under the full player, never the player itself (a sheet
  * over it: its white Play button showed through as a bright blob), as the mini player's glass does.
+ * [tint]: the glass's colour; [GlassTint.Neutral] only for the mini player and the tab bar (1.6.7 §6).
  */
 fun Modifier.liveGlass(
     haze: dev.chrisbanes.haze.HazeState?,
@@ -232,22 +233,34 @@ fun Modifier.liveGlass(
     dim: Float = 0f,
     opaque: Boolean = false,
     belowFullPlayer: Boolean = false,
+    tint: GlassTint = GlassTint.Navy,
 ): Modifier =
     this.clip(shape)
-        .then(if (haze == null && opaque) Modifier.background(Cp.Base) else Modifier)
-        .then(if (haze != null) Modifier.appBlur(haze, belowFullPlayer) else Modifier)
+        .then(if (haze == null && opaque) Modifier.background(tint.base) else Modifier)
+        .then(if (haze != null) Modifier.appBlur(haze, belowFullPlayer, tint.base) else Modifier)
         .then(if (dim > 0f) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
-        .background(if (haze != null) Color(20, 20, 28).copy(alpha = 0.35f) else Color(20, 20, 28).copy(alpha = 0.72f))
+        .background(if (haze != null) tint.color.copy(alpha = 0.35f) else tint.color.copy(alpha = 0.72f))
         .background(if (haze != null) Cp.GlassFill else Cp.GlassFillStrong)
         .border(1.dp, Cp.GlassStroke, shape)
 
+/**
+ * The live glass's colour: [color] over the blur (0.35) or alone (0.72, blur off), [base] what the
+ * blur draws on and, blur off, what an opaque glass sits on.
+ * [Navy]: everything glass (sheets, toast, Continue pill, About). [Neutral]: the mini player and the
+ * tab bar only, without the faint blue (1.6.7 §6).
+ */
+enum class GlassTint(val color: Color, val base: Color) {
+    Navy(Color(20, 20, 28), Cp.Base),
+    Neutral(Color(21, 21, 21), Color(11, 11, 11)),
+}
+
 /** The app's one live blur style (bars, sheets, the About window): what lies behind, blurred by Haze. */
-fun Modifier.appBlur(haze: dev.chrisbanes.haze.HazeState, belowFullPlayer: Boolean = false): Modifier =
+fun Modifier.appBlur(haze: dev.chrisbanes.haze.HazeState, belowFullPlayer: Boolean = false, background: Color = Cp.Base): Modifier =
     this.hazeBlur(
         if (belowFullPlayer) dev.chrisbanes.haze.HazeInput.Sources(haze, selection = BelowFullPlayer) else dev.chrisbanes.haze.HazeInput.Sources(haze),
         dev.chrisbanes.haze.blur.HazeBlurStyle {
             blurRadius(28.dp)
-            backgroundColor(Cp.Base)
+            backgroundColor(background)
             noiseFactor(0f)
         },
     )
