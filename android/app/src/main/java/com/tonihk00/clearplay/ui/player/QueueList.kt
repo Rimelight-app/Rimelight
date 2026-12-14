@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,7 @@ import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -80,10 +83,29 @@ internal fun <T> List<T>.moved(from: Int, to: Int): List<T> =
 private class QueueDrag {
     var key by mutableStateOf<String?>(null)
     var dragging by mutableStateOf(false)
-    /** Dragged row's distance from its laid-out place, so it stays under the finger. */
+    /** The finger's y in the list (px), and where it was when the row lifted. */
+    var fingerY by mutableFloatStateOf(0f)
+    var finger0 = 0f
+    /** The held row's laid-out top when it lifted (the list's item offsets) and its height. */
+    var top0 = 0f
+    var size = 0
+    /** True while the row follows the finger; false while it eases into its slot after the drop. */
+    var following by mutableStateOf(false)
+    /** The drop animation's distance from the slot (only while not [following]). */
     var offset by mutableFloatStateOf(0f)
-    /** List index the dragged row should be at once the last swap is laid out. */
+    /** List index the held row should be at once the last swap is laid out. */
     var expectIndex = -1
+
+    /** Where the held row's top should be, in the list's item offsets: under the finger. */
+    val top: Float get() = top0 + (fingerY - finger0)
+
+    fun reset() {
+        key = null
+        dragging = false
+        following = false
+        offset = 0f
+        expectIndex = -1
+    }
 }
 
 /**
@@ -91,7 +113,10 @@ private class QueueDrag {
  * - Tap a song: play it.
  * - Hold it still: the row lifts; let go and the song menu opens (play next, go to album…).
  * - Hold and move: the row follows the finger and the others make room; let go to drop it there.
- *   Near the top or bottom edge the list scrolls by itself.
+ *   Near the top or bottom edge the list scrolls by itself, up to the first or the last place.
+ * The hold and the drag are one gesture on the list (1.6.7 §4), not on the row: the row can
+ * change places, scroll and be laid out again without losing the finger. The held row is
+ * pinned (kept composed) and drawn at the finger's place, whatever its laid-out place.
  */
 @Composable
 fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier) {
@@ -112,46 +137,66 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     // which then sends the same order back).
     LaunchedEffect(fromPlayer) { if (drag.key == null) rows = fromPlayer }
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
+    val latestRows by rememberUpdatedState(rows)
 
-    fun settleSwaps() {
+    /**
+     * Swaps the held row with a neighbour once its middle (under the finger) passes the
+     * neighbour's middle, one swap per layout. The list is kept where it is by index
+     * (requestScrollToItem): moving the first visible row would otherwise make the list follow it
+     * (it keeps its place by the first row's key) and jump. True while a swap waits for its layout
+     * or one was just made.
+     */
+    fun settleSwaps(): Boolean {
         val info = list.layoutInfo
-        val cur = info.visibleItemsInfo.firstOrNull { it.key == drag.key } ?: return
-        if (cur.index != drag.expectIndex) return // last swap not laid out yet
-        val center = cur.offset + drag.offset + cur.size / 2f
+        val cur = info.visibleItemsInfo.firstOrNull { it.key == drag.key } ?: return false
+        if (cur.index != drag.expectIndex) return true // last swap not laid out yet
+        val centre = drag.top + cur.size / 2f
         val next = info.visibleItemsInfo.firstOrNull { it.index == cur.index + 1 }
         val prev = info.visibleItemsInfo.firstOrNull { it.index == cur.index - 1 }
         val target = when {
-            next != null && drag.offset > 0 && center > next.offset + next.size / 2f -> next
-            prev != null && drag.offset < 0 && center < prev.offset + prev.size / 2f -> prev
-            else -> return
+            next != null && centre > next.offset + next.size / 2f -> next
+            prev != null && centre < prev.offset + prev.size / 2f -> prev
+            else -> return false
         }
+        val first = list.firstVisibleItemIndex
+        val firstOffset = list.firstVisibleItemScrollOffset
         rows = rows.moved(cur.index, target.index)
-        // The row's slot moves by the neighbour's height; shift the offset back so it stays put.
-        drag.offset += if (target.index > cur.index) -target.size.toFloat() else target.size.toFloat()
+        list.requestScrollToItem(first, firstOffset)
         drag.expectIndex = target.index
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        return true
     }
 
-    // Scroll by itself while the dragged row is near an edge.
+    // Scroll by itself while the held row is within 64 dp of an edge, faster closer to it (at
+    // most 14 dp a frame), until the first or the last place; asleep anywhere else.
     val edgePx = with(density) { 64.dp.toPx() }
     val maxSpeed = with(density) { 14.dp.toPx() }
+    fun edgeSpeed(): Float {
+        val info = list.layoutInfo
+        val top = drag.top
+        val bottom = top + drag.size
+        return when {
+            top < info.viewportStartOffset + edgePx -> -maxSpeed * ((info.viewportStartOffset + edgePx - top) / edgePx).coerceIn(0f, 1f)
+            bottom > info.viewportEndOffset - edgePx -> maxSpeed * ((bottom - (info.viewportEndOffset - edgePx)) / edgePx).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    }
     LaunchedEffect(drag.dragging) {
         if (!drag.dragging) return@LaunchedEffect
         while (isActive) {
-            withFrameNanos {}
-            val info = list.layoutInfo
-            val cur = info.visibleItemsInfo.firstOrNull { it.key == drag.key } ?: continue
-            val top = cur.offset + drag.offset
-            val bottom = top + cur.size
-            val speed = when {
-                top < info.viewportStartOffset + edgePx -> -maxSpeed * ((info.viewportStartOffset + edgePx - top) / edgePx).coerceIn(0f, 1f)
-                bottom > info.viewportEndOffset - edgePx -> maxSpeed * ((bottom - (info.viewportEndOffset - edgePx)) / edgePx).coerceIn(0f, 1f)
-                else -> 0f
-            }
-            if (speed != 0f) {
-                val used = list.scrollBy(speed)
-                drag.offset += used
-                settleSwaps()
+            // Asleep until the row is near an edge (no frames meanwhile).
+            snapshotFlow { edgeSpeed() != 0f }.first { it }
+            while (true) {
+                withFrameNanos { }
+                val speed = edgeSpeed()
+                if (speed == 0f) break
+                val used = list.dispatchRawDelta(speed)
+                val busy = settleSwaps()
+                if (used == 0f && !busy) {
+                    // At the first or the last place: asleep until the finger moves.
+                    val y = drag.fingerY
+                    snapshotFlow { drag.fingerY }.first { it != y }
+                }
             }
         }
     }
@@ -160,19 +205,27 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
         val wasDragging = drag.dragging
         drag.dragging = false
         if (!wasDragging) {
-            drag.key = null
+            drag.reset()
             actions.songMenu(entry.song)
             return
         }
+        val cur = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == entry.key }
+        drag.offset = if (cur != null) drag.top - cur.offset else 0f
+        drag.following = false
         val from = latestFromPlayer.indexOfFirst { it.key == entry.key }
         val to = rows.indexOfFirst { it.key == entry.key }
         haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
         scope.launch {
-            // Ease the row into its slot, then hand the new order to the player.
-            if (!reduce) animate(drag.offset, 0f, animationSpec = tween(Cp.ControlMs, easing = Cp.EaseOutSoft)) { v, _ -> drag.offset = v }
-            drag.offset = 0f
-            drag.key = null
-            if (from >= 0 && to >= 0 && from != to) controls.move(from, to) else rows = latestFromPlayer
+            var eased = false
+            try {
+                // Ease the row into its slot, then hand the new order to the player.
+                if (!reduce) animate(drag.offset, 0f, animationSpec = tween(Cp.ControlMs, easing = Cp.EaseOutSoft)) { v, _ -> drag.offset = v }
+                eased = true
+            } finally {
+                // Cancelled (the queue left mid-drop): nothing is sent; the player's order stays.
+                drag.reset()
+                if (eased && from >= 0 && to >= 0 && from != to) controls.move(from, to) else rows = latestFromPlayer
+            }
         }
     }
 
@@ -194,10 +247,53 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
             }
             if (controls.hasServer) QueueServerMenu(controls)
         }
-        LazyColumn(Modifier.fillMaxSize().edgeFade(0.04f, 0.08f), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize()
+                .holdToDrag(
+                    rowAt = { y ->
+                        val info = list.layoutInfo
+                        val at = y + info.viewportStartOffset
+                        val item = info.visibleItemsInfo.firstOrNull { at >= it.offset && at < it.offset + it.size }
+                        item?.let { i -> latestRows.firstOrNull { it.key == i.key } }
+                    },
+                    onHold = { entry, y ->
+                        rows = latestFromPlayer
+                        val item = list.layoutInfo.visibleItemsInfo.first { it.key == entry.key }
+                        drag.finger0 = y
+                        drag.fingerY = y
+                        drag.top0 = item.offset.toFloat()
+                        drag.size = item.size
+                        drag.offset = 0f
+                        drag.following = true
+                        drag.expectIndex = item.index
+                        drag.key = entry.key
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onDragStart = { drag.dragging = true },
+                    onMove = { y ->
+                        drag.fingerY = y
+                        if (drag.dragging) settleSwaps()
+                    },
+                    onRelease = { drop(it) },
+                    onCancel = {
+                        // The gesture was lost (the list left, the player closed): as if never held.
+                        drag.reset()
+                        rows = latestFromPlayer
+                    },
+                )
+                .edgeFade(0.04f, 0.08f),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        ) {
             items(rows, key = { it.key }) { entry ->
                 val held = drag.key == entry.key
                 val lift by animateFloatAsState(if (held) 1f else 0f, tween(if (reduce) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft), label = "lift")
+                // Kept composed while held, even out of sight, so the gesture and its row stay.
+                val pinnable = LocalPinnableContainer.current
+                DisposableEffect(held, pinnable) {
+                    val handle = if (held) pinnable?.pin() else null
+                    onDispose { handle?.release() }
+                }
                 QueueRow(
                     entry.song.edited(),
                     current = entry.index == state.index,
@@ -207,22 +303,17 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     onRemove = { controls.removeAt(entry.index) },
                     modifier = Modifier
                         .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
-                        .graphicsLayer { translationY = if (held) drag.offset else 0f },
-                    gesture = Modifier.holdToDrag(
-                        key = entry.key,
-                        onHold = {
-                            rows = latestFromPlayer
-                            drag.key = entry.key
-                            drag.offset = 0f
-                            drag.expectIndex = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == entry.key }?.index
-                                ?: rows.indexOfFirst { it.key == entry.key }
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        .graphicsLayer {
+                            translationY = when {
+                                !held -> 0f
+                                drag.following -> {
+                                    // Under the finger: its place minus where it is laid out now (read here, after layout).
+                                    val laid = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == entry.key }
+                                    if (laid != null) drag.top - laid.offset else 0f
+                                }
+                                else -> drag.offset
+                            }
                         },
-                        onDragStart = { drag.dragging = true },
-                        onDrag = { dy -> drag.offset += dy; settleSwaps() },
-                        onRelease = { drop(entry) },
-                        onCancel = { drag.dragging = false; drag.offset = 0f; drag.key = null; rows = latestFromPlayer },
-                    ),
                 )
             }
         }
@@ -230,18 +321,21 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
 }
 
 /**
- * Hold without moving for the long-press time, then: let go → [onRelease] without a drag;
- * move → [onDragStart], [onDrag] per movement, [onRelease] at the end. Moving before the hold
- * time is a normal scroll (nothing is consumed), and a quick tap stays a tap.
+ * The list's hold-and-drag. Hold a row without moving for the long-press time, then: let go →
+ * [onRelease] without a drag; move → [onDragStart], [onMove] per movement, [onRelease] at the
+ * end. Moving before the hold time is a normal scroll (nothing is consumed), and a quick tap
+ * stays the row's tap. Once held, the events are taken before the rows and the list's scroll
+ * see them. A gesture that ends any other way (the list leaves, the pointer is gone) is
+ * [onCancel]led, always (finally).
  */
 private fun Modifier.holdToDrag(
-    key: Any,
-    onHold: () -> Unit,
+    rowAt: (y: Float) -> QueueEntry?,
+    onHold: (QueueEntry, y: Float) -> Unit,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
-    onRelease: () -> Unit,
+    onMove: (y: Float) -> Unit,
+    onRelease: (QueueEntry) -> Unit,
     onCancel: () -> Unit,
-): Modifier = pointerInput(key) {
+): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val slop = viewConfiguration.touchSlop
@@ -257,25 +351,31 @@ private fun Modifier.holdToDrag(
             true
         }
         if (ended != null) return@awaitEachGesture
-        onHold()
-        var dragging = false
-        var start = down.position
-        var lifted = false
-        while (true) {
-            val ev = awaitPointerEvent()
-            val c = ev.changes.firstOrNull { it.id == down.id }
-            if (c == null) break
-            if (!c.pressed) { c.consume(); lifted = true; break }
-            if (!dragging && (c.position - start).getDistance() > slop) {
-                dragging = true
-                onDragStart()
-                start = c.position
-            } else if (dragging) {
-                onDrag(c.positionChange().y)
+        val entry = rowAt(down.position.y) ?: return@awaitEachGesture
+        var done = false
+        try {
+            onHold(entry, down.position.y)
+            var dragging = false
+            val start = down.position
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) {
+                    c.consume()
+                    done = true
+                    onRelease(entry)
+                    break
+                }
+                if (!dragging && (c.position - start).getDistance() > slop) {
+                    dragging = true
+                    onDragStart()
+                }
+                onMove(c.position.y)
+                c.consume()
             }
-            c.consume()
+        } finally {
+            if (!done) onCancel()
         }
-        if (lifted) onRelease() else onCancel()
     }
 }
 
@@ -288,7 +388,6 @@ private fun QueueRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    gesture: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -303,8 +402,6 @@ private fun QueueRow(
             .then(if (lift > 0f) Modifier.background(Cp.Popover.copy(alpha = 0.94f * lift), shape) else Modifier)
             .then(if (current || lift > 0f) Modifier.glassPanel(shape, strong = true) else Modifier)
             .clickable(onClick = onClick)
-            // Inside clickable, so a hold that ends here is not also taken as a tap.
-            .then(gesture)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
