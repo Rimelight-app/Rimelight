@@ -180,6 +180,22 @@ object Smooth {
         d.waitForIdle()
     }
 
+    /** The Settings tab, scrolled to its last row (About Rimelight), then back to the Library tab. */
+    fun MacrobenchmarkScope.settingsToEnd() {
+        val d = device
+        (d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Settings tab") }).click()
+        d.wait(Until.hasObject(By.text("APPEARANCE")), 6_000)
+        var tries = 0
+        while (d.findObject(By.text("About Rimelight")) == null && tries++ < 12) {
+            val list = d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: break
+            list.setGestureMargin(d.displayWidth / 6)
+            list.fling(Direction.DOWN)
+            d.waitForIdle()
+        }
+        SystemClock.sleep(500)
+        toLibrary()
+    }
+
     /** Opens the Library pill tab [tab] ("Albums", "Playlists", …). */
     private fun MacrobenchmarkScope.libraryTab(tab: String) {
         val d = device
