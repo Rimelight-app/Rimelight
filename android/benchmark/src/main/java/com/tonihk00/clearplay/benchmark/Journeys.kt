@@ -8,10 +8,14 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
-/** The release-like build of the app the benchmarks run against. */
-const val TARGET = "com.tonihk00.clearplay"
+/**
+ * The release-like build of the app the benchmarks run against: the instrumentation argument
+ * `target` (e.g. com.tonihk00.clearplay.rtest on a phone that has the real app installed),
+ * com.tonihk00.clearplay when it isn't given (emulators, as before).
+ */
+val TARGET: String get() = arg("target", "com.tonihk00.clearplay")
 
-private fun arg(name: String, default: String) =
+internal fun arg(name: String, default: String) =
     InstrumentationRegistry.getArguments().getString(name) ?: default
 
 /**
@@ -149,3 +153,292 @@ object Journeys {
 }
 
 val MacrobenchmarkScope.uiDevice: UiDevice get() = device
+
+/**
+ * 1.6.7 journeys: the song menu, the queue drag, the idle queue. Written against 1.6.6's UI so
+ * the same benchmark APK measures 1.6.6 and 1.6.7 (selectors: texts and content descriptions only).
+ */
+object Smooth {
+    private const val TAG = "RLBench"
+
+    private val density get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+    private fun dp(v: Float) = (v * density).toInt()
+
+    /** Closes the song menu and the full player if they show, then the Library tab (Albums). */
+    fun MacrobenchmarkScope.toLibrary() {
+        val d = device
+        for (i in 0 until 4) {
+            val overlay = d.findObject(By.text("Go to album")) != null || d.findObject(By.desc("Lyrics")) != null
+            if (!overlay) break
+            d.pressBack(); d.waitForIdle(); SystemClock.sleep(500)
+        }
+        for (attempt in 0 until 3) {
+            (d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Library tab") }).click()
+            if (d.wait(Until.hasObject(By.text("Albums")), 6_000) == true) break
+            d.pressBack(); d.waitForIdle()
+        }
+        d.waitForIdle()
+    }
+
+    /** Opens the Library pill tab [tab] ("Albums", "Playlists", …). */
+    private fun MacrobenchmarkScope.libraryTab(tab: String) {
+        val d = device
+        val pill = d.wait(Until.findObject(By.text(tab)), 8_000) ?: Journeys.run { fail("No $tab tab") }
+        pill.click()
+        d.waitForIdle()
+        SystemClock.sleep(800)
+    }
+
+    /** Scrolls the current grid/list until [name] shows, and opens it (an album or a playlist). */
+    private fun MacrobenchmarkScope.openByName(name: String, pageText: String?) {
+        val d = device
+        var item = d.findObject(By.text(name))
+        var tries = 0
+        while (item == null && tries++ < 60) {
+            val list = d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: Journeys.run { fail("Nothing scrolls") }
+            list.setGestureMargin(d.displayWidth / 6)
+            list.scroll(Direction.DOWN, 0.6f)
+            item = d.findObject(By.text(name))
+        }
+        item ?: Journeys.run { fail("$name not found") }
+        if (item.visibleBounds.bottom > d.displayHeight * 0.7) {
+            d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.3f)
+        }
+        for (attempt in 0 until 4) {
+            d.waitForIdle()
+            runCatching { d.wait(Until.findObject(By.text(name)), 5_000)?.click() }
+            SystemClock.sleep(600)
+            if (pageText == null || d.wait(Until.hasObject(By.text(pageText)), 6_000) == true) return
+        }
+        Journeys.run { fail("$name didn't open") }
+    }
+
+    /** From anywhere: Search → the album called [name] (any library size) → its page. */
+    fun MacrobenchmarkScope.openAlbum(name: String) {
+        val d = device
+        toLibrary()
+        for (attempt in 0 until 3) {
+            (d.findObjects(By.text("Search")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Search tab") }).click()
+            if (d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 6_000) == true) break
+        }
+        val field = d.findObject(By.clazz("android.widget.EditText")) ?: Journeys.run { fail("No search field") }
+        field.click()
+        field.text = name
+        // The album among the results: under the ALBUMS label (and above SONGS, if songs show).
+        var opened = false
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (!opened && SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(700)
+            val albumsTop = d.findObject(By.text("ALBUMS"))?.visibleBounds?.bottom ?: continue
+            val songsTop = d.findObject(By.text("SONGS"))?.visibleBounds?.top ?: Int.MAX_VALUE
+            val hit = d.findObjects(By.text(name)).firstOrNull { it.visibleBounds.top > albumsTop && it.visibleBounds.bottom < songsTop } ?: continue
+            if (d.findObject(By.clazz("android.widget.EditText"))?.isFocused == true && hit.visibleBounds.bottom > d.displayHeight * 0.55) {
+                d.pressBack() // the keyboard
+                continue
+            }
+            hit.click()
+            opened = d.wait(Until.hasObject(By.text("ALBUM")), 8_000) == true
+        }
+        if (!opened) Journeys.run { fail("Album $name didn't open from Search") }
+        d.waitForIdle()
+        SystemClock.sleep(1_000)
+    }
+
+    /**
+     * Starts the benchmark queue (always the same for both builds): the playlist `queuePlaylist`
+     * from its first song, or `queueAlbums` ("A|B|C": album A played, the others added to the
+     * queue; default "Big Album", the rig's 500 songs). Then the full player's queue
+     * opens and the song in the middle of the queue (`queueStart`, default 21st) becomes current.
+     */
+    fun MacrobenchmarkScope.startBenchQueue() {
+        val d = device
+        // Rig default: "Big Album" (500 songs; the app lists playlists in creation order, and the
+        // rig has 200 of them). The phone passes its own queue.
+        val playlist = arg("queuePlaylist", "")
+        val albums = arg("queueAlbums", if (playlist.isEmpty()) "Big Album" else "").split("|").filter { it.isNotBlank() }
+        if (albums.isEmpty()) {
+            toLibrary()
+            libraryTab("Playlists")
+            openByName(playlist, "Play")
+            (d.findObject(By.text("Play")) ?: Journeys.run { fail("No Play button") }).click()
+        } else {
+            albums.forEachIndexed { i, a ->
+                openAlbum(a)
+                if (i == 0) (d.findObject(By.text("Play")) ?: Journeys.run { fail("No Play") }).click()
+                else (d.findObject(By.desc("Add to queue")) ?: Journeys.run { fail("No Add to queue") }).click()
+                SystemClock.sleep(800)
+            }
+        }
+        if (d.wait(Until.hasObject(By.desc("Next")), 15_000) != true) Journeys.run { fail("Nothing plays") }
+        openQueue()
+        // Make the middle of the queue current: scroll its list down, tap the row in its middle.
+        repeat(arg("queueScrolls", "3").toInt()) {
+            queueList().scroll(Direction.DOWN, 0.9f)
+            SystemClock.sleep(300)
+        }
+        val mid = middleRowBounds()
+        d.click(mid.centerX(), mid.centerY())
+        SystemClock.sleep(1_500)
+        // The rig's songs are seconds long: pause there, or the current song moves on mid-drag.
+        if (arg("pauseQueue", "false") == "true") d.findObject(By.desc("Pause"))?.click()
+        d.waitForIdle()
+    }
+
+    /** The mini player → the full player (if it isn't open) → its queue panel (if it isn't open). */
+    fun MacrobenchmarkScope.openQueue() {
+        val d = device
+        if (d.findObject(By.desc("Lyrics")) == null) {
+            val next = d.findObject(By.desc("Next")) ?: Journeys.run { fail("No mini player") }
+            d.click(d.displayWidth / 3, next.visibleBounds.centerY())
+            if (d.wait(Until.hasObject(By.desc("Lyrics")), 10_000) != true) Journeys.run { fail("Full player didn't open") }
+            SystemClock.sleep(600)
+        }
+        if (d.findObject(By.textStartsWith("Queue ·")) == null) {
+            (d.findObject(By.desc("Queue")) ?: Journeys.run { fail("No Queue button") }).click()
+            if (d.wait(Until.hasObject(By.textStartsWith("Queue ·")), 8_000) != true) Journeys.run { fail("Queue didn't open") }
+        }
+        d.waitForIdle()
+        SystemClock.sleep(800)
+    }
+
+    private fun MacrobenchmarkScope.queueList() =
+        device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: Journeys.run { fail("No queue list") }
+
+    /** The bounds of the queue row (it has a Remove button) nearest the middle of the queue list. */
+    private fun MacrobenchmarkScope.middleRowBounds(): android.graphics.Rect {
+        repeat(6) {
+            // Rows move (a song change, a drop settling): a node read a moment ago can go stale.
+            val r = runCatching {
+                val list = queueList().visibleBounds
+                // A row: clickable, as wide as the list, with its Remove button somewhere inside
+                // (the current song has none: it is never picked).
+                device.findObjects(By.clickable(true).hasDescendant(By.desc("Remove"), 3))
+                    .map { it.visibleBounds }
+                    .filter { it.width() > list.width() / 2 && it.top >= list.top && it.bottom <= list.bottom }
+                    .minByOrNull { kotlin.math.abs(it.centerY() - list.centerY()) }
+            }.getOrNull()
+            if (r != null) return r
+            SystemClock.sleep(300)
+        }
+        Journeys.run { fail("No queue rows") }
+    }
+
+    /** One finger, injected: down, moves, up, with real holds (uiautomator's drag can't hold). */
+    private class Finger(private val x: Int, startY: Int) {
+        private val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        private val downAt = SystemClock.uptimeMillis()
+        private var y = startY.toFloat()
+        private var jitter = false
+
+        init { send(android.view.MotionEvent.ACTION_DOWN, y) }
+
+        private fun send(action: Int, py: Float) {
+            val e = android.view.MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x.toFloat(), py, 0)
+            e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            ui.injectInputEvent(e, true)
+            e.recycle()
+        }
+
+        /** Stays put for [ms], reporting the position every 8 ms with a 1 px tremble (a real finger). */
+        fun hold(ms: Long) {
+            val end = SystemClock.uptimeMillis() + ms
+            while (SystemClock.uptimeMillis() < end) {
+                jitter = !jitter
+                send(android.view.MotionEvent.ACTION_MOVE, y + if (jitter) 1f else 0f)
+                SystemClock.sleep(8)
+            }
+        }
+
+        /** Moves to [toY] in [ms], one event every 8 ms. */
+        fun move(toY: Int, ms: Long) {
+            val from = y
+            val start = SystemClock.uptimeMillis()
+            while (true) {
+                val t = ((SystemClock.uptimeMillis() - start).toFloat() / ms).coerceAtMost(1f)
+                y = from + (toY - from) * t
+                send(android.view.MotionEvent.ACTION_MOVE, y)
+                if (t >= 1f) break
+                SystemClock.sleep(8)
+            }
+        }
+
+        fun up() = send(android.view.MotionEvent.ACTION_UP, y)
+    }
+
+    /**
+     * The queue drag: hold the row in the middle of the list, drag it to the top edge, hold 3 s
+     * (the list scrolls by itself), drag it to the bottom edge, hold 3 s, drop. In 1.6.6 the drag
+     * is lost at the top (the row leaves the list): that is the 1.6.6 measurement.
+     */
+    fun MacrobenchmarkScope.dragQueueOnce(edgeHoldMs: Long = 3_000) {
+        val list = queueList().visibleBounds
+        val row = middleRowBounds()
+        val f = Finger(row.left + row.width() / 3, row.centerY())
+        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
+        f.move(list.top + dp(20f), 700)
+        f.hold(edgeHoldMs)
+        f.move(list.bottom - dp(20f), 1_200)
+        f.hold(edgeHoldMs)
+        f.up()
+        SystemClock.sleep(700)
+        device.waitForIdle()
+    }
+
+    /** Song menu journey: open it (long-press [open]), drag it half down and back, let it settle, close it with Back. */
+    private fun MacrobenchmarkScope.menuJourney(open: () -> Unit) {
+        val d = device
+        open()
+        val play = d.wait(Until.findObject(By.text("Play next")), 8_000) ?: Journeys.run { fail("Song menu didn't open") }
+        SystemClock.sleep(500)
+        // The sheet's height: from its first menu row's top (minus the title block) to the bottom.
+        val top = play.visibleBounds.top - dp(130f)
+        val sheet = d.displayHeight - top
+        val x = d.displayWidth / 2
+        val y0 = play.visibleBounds.centerY()
+        // Half down (held), then back up to 10 % (under the 25 % that closes it), let go: it settles back.
+        val f = Finger(x, y0)
+        f.hold(60)
+        f.move(y0 + sheet / 2, 450)
+        f.hold(400)
+        f.move(y0 + sheet / 10, 450)
+        f.hold(100)
+        f.up()
+        SystemClock.sleep(900)
+        d.pressBack()
+        d.wait(Until.gone(By.text("Play next")), 5_000)
+        d.waitForIdle()
+        SystemClock.sleep(400)
+    }
+
+    /** Long-press a song on the open album page (the one nearest the middle of the screen). */
+    fun MacrobenchmarkScope.songMenuOnAlbum() = menuJourney {
+        val d = device
+        fun rows() = d.findObjects(By.longClickable(true)).filter { it.visibleBounds.centerY() in (d.displayHeight * 0.25).toInt()..(d.displayHeight * 0.8).toInt() }
+        var tries = 0
+        // A landscape screen (the moto) may need the page scrolled before any song row shows.
+        while (rows().isEmpty() && tries++ < 3) {
+            d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.5f)
+            SystemClock.sleep(500)
+        }
+        val row = rows().minByOrNull { kotlin.math.abs(it.visibleBounds.centerY() - d.displayHeight / 2) } ?: Journeys.run { fail("No song rows") }
+        row.longClick()
+    }
+
+    /** Over the full player: hold a queue row still and let go (the song menu opens). */
+    fun MacrobenchmarkScope.songMenuOverPlayer() = menuJourney {
+        val r = middleRowBounds()
+        val f = Finger(r.left + r.width() / 3, r.centerY())
+        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
+        f.up()
+    }
+
+    /** gfxinfo's frame count for the target since the last reset (shell; read only). */
+    fun MacrobenchmarkScope.gfxFrames(reset: Boolean): Int {
+        val out = device.executeShellCommand("dumpsys gfxinfo $TARGET" + if (reset) " reset" else "")
+        val n = Regex("Total frames rendered: (\\d+)").find(out)?.groupValues?.get(1)?.toInt() ?: -1
+        android.util.Log.i(TAG, "gfxinfo ${if (reset) "reset" else "read"}: frames=$n")
+        return n
+    }
+
+    fun log(msg: String) = android.util.Log.i(TAG, msg)
+}
