@@ -90,6 +90,10 @@ class SmoothBenchmarks {
             launch()
             if (!somethingLoaded) startBenchQueue()
             openQueue()
+            // Paused: the rig's songs are seconds long, and a song ending while the row is held moves
+            // the queue under the finger (no menu opens; 1.6.7 run 2, twice in eight runs).
+            device.findObject(By.desc("Pause"))?.click()
+            SystemClock.sleep(500)
         },
     ) {
         songMenuOverPlayer()
