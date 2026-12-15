@@ -460,8 +460,12 @@ private fun QueueRow(
 /** The held row's blur radius (the app's blur is 28 dp; a row is small). */
 private val HeldBlur = 24.dp
 
-/** The held row's black with Live glass blur off (no blur to hide the rows sliding under it). */
-private const val HeldDimNoBlur = 0.35f
+/**
+ * The held row's black with Live glass blur off or before Android 12: no blur hides the rows
+ * sliding under it, so it is dark enough that their text can't be read through it (its own title
+ * stays at least 4.5:1 over a white-text row; 0.35 let them show through as double text).
+ */
+private const val HeldDimNoBlur = 0.75f
 
 /** ⋮ next to Clear: Load queue from server / Save queue to server (Continue on other devices). */
 @Composable

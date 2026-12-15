@@ -43,7 +43,7 @@ import kotlin.math.abs
 
 /**
  * 1.6.7 §5: a held queue row is frosted glass (Haze over the cover and the other rows, a little
- * black, the glass fill and border), no longer a nearly solid navy block. Blur off: black 0.35
+ * black, the glass fill and border), no longer a nearly solid navy block. Blur off: black 0.75 (run 2; was 0.35)
  * instead of the blur. The Haze sources record only while a row is lifted. The blur's numbers
  * were picked on a phone (HeldGlass).
  */
@@ -102,10 +102,10 @@ class V167HeldRowTest {
         frames(40)
         val held = pixel(at.x, at.y)
         rule.onRoot().captureRoboImage("build/screens/v167-held-row-solid.png")
-        // Grey 128 under black 0.35 and the glass fill: darker, and no blue (1.6.6's nearly solid
-        // Popover, 20,20,26 at 0.94, gave about 47,47,52 here).
+        // Grey 128 under black 0.75 and the glass fill (0.09 white): about 52, and no blue (1.6.6's
+        // nearly solid Popover, 20,20,26 at 0.94, gave about 47,47,52 here). 0.35 (run 1) gave about 92.
         assertTrue("neutral: $held", abs(held.first - held.third) <= 1 && abs(held.second - held.third) <= 1)
-        assertTrue("black 0.35 + fill: $held", held.first in 80..104)
+        assertTrue("black 0.75 + fill: $held", held.first in 44..60)
         rule.onNodeWithTag("box").performTouchInput { up() }
         // The lift eases out, then the row's press ripple fades (as in 1.6.6): clear within 2 s. The
         // ripple animates only while drawn, and Robolectric draws only for a capture: draw as a screen would.
