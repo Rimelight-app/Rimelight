@@ -42,18 +42,7 @@
     "beta": "Beta"
   },
   "theme": {
-    "label": "Itxura",
-    "light": "Argia",
-    "dark": "Iluna",
-    "system": "Sistema",
-    "black": "Beltza eta txuria",
-    "one-dark": "One Beltza",
-    "night-owl-light": "Gaueko Hontz Argia",
-    "marmalade-beaver": "Erretximenta Kastorea",
-    "material-theme": "Material itxura",
-    "monokai-pro": "Monokai Pro",
-    "github-dark": "Github iluna",
-    "everforest-dark": "Everforest iluna"
+    "label": "Itxura"
   },
   "playlist": {
     "songCount_one": "abesti {{count}}",

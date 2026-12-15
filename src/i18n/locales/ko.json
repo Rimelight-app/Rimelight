@@ -1,28 +1,6 @@
 {
   "theme": {
-    "bearded-solarized": "Bearded Solarized",
-    "marmalade-beaver": "마멀레이드 비버",
-    "dark": "다크",
-    "catppuccin-mocha": "냥푸치노 모카",
-    "black": "흑백",
-    "monokai-pro": "모노카이 프로",
-    "shades-of-purple": "보라색 그림자",
-    "dracula": "드라큘라",
-    "label": "테마",
-    "material-theme": "머티리얼 테마",
-    "light": "라이트",
-    "nuclear-dark": "뉴클리어 다크",
-    "vim-dark-soft": "Vim 다크 소프트",
-    "tinacious-design": "Tinacious 디자인",
-    "achiever": "Achiever",
-    "discord": "Discord",
-    "night-owl-light": "올빼미 라이트",
-    "noctis-lilac": "Noctis 라일락",
-    "system": "시스템",
-    "one-dark": "원 다크",
-    "github-dark": "Github 다크",
-    "everforest-dark": "Everforest 다크",
-    "vue-dark": "Vue 다크"
+    "label": "테마"
   },
   "sidebar": {
     "home": "홈",

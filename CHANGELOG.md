@@ -4,6 +4,9 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.7.0] - unreleased
 
+### Removed
+- **The 23 older colour themes** (Dracula, One Dark, Light and the rest, inherited from the app Rimelight started from). They couldn't be picked anywhere in the app, only brought back through a settings backup. Rimelight now has two themes, Glass and Liquid Glass. If you were using one of the old ones, Rimelight switches to Glass; a backup that names one restores everything else and skips the theme.
+
 ### Fixed
 - **Confirmation windows close with Escape and when you go to another page.** Deleting a playlist, logging out and removing a radio asked "Are you sure?" in a window that ignored Escape and stayed on screen after the app moved to another page.
 

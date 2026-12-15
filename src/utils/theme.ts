@@ -1,4 +1,4 @@
-import { Theme } from '@/types/themeContext'
+import { isTheme, Theme } from '@/types/themeContext'
 import { isDesktop } from './desktop'
 import { hslToHex, hslToHsla } from './getAverageColor'
 
@@ -31,9 +31,7 @@ export function setDesktopTitleBarColors(transparent = false) {
 export function getValidThemeFromEnv(): Theme | null {
   const { APP_THEME } = window
 
-  if (APP_THEME && Object.values(Theme).includes(APP_THEME as Theme)) {
-    return APP_THEME as Theme
-  }
+  if (isTheme(APP_THEME)) return APP_THEME
 
   return null
 }

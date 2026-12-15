@@ -42,29 +42,7 @@
     "beta": "பீட்டா"
   },
   "theme": {
-    "label": "கருப்பொருள்",
-    "light": "ஒளி",
-    "dark": "இருள்",
-    "system": "மண்டலம்",
-    "black": "கருப்பு மற்றும் வெள்ளை",
-    "one-dark": "ஒரு இருட்டு",
-    "night-owl-light": "இரவு ஆந்தை ஒளி",
-    "marmalade-beaver": "மர்மலேட் பீவர்",
-    "noctis-lilac": "இரவில் இளஞ்சிவப்பு",
-    "material-theme": "பொருள் கருப்பொருள்",
-    "monokai-pro": "ப்ரோ மட்டும்",
-    "github-dark": "அறிவிலிவேள்வி டார்க்",
-    "shades-of-purple": "ஊதா நிற நிழல்கள்",
-    "bearded-solarized": "தாடி சோலரைச்டு",
-    "catppuccin-mocha": "கேட்பூசின் மோச்சா",
-    "nuclear-dark": "அணு இருள்",
-    "achiever": "சாதனையாளர்",
-    "dracula": "டிராகுலா",
-    "discord": "கருத்து வேறுபாடு",
-    "everforest-dark": "எவர்ஃபாரச்ட் இருள்",
-    "tinacious-design": "டினாசியச் வடிவமைப்பு",
-    "vue-dark": "வியூ டார்க்",
-    "vim-dark-soft": "விம் டார்க் சாஃப்ட்"
+    "label": "கருப்பொருள்"
   },
   "playlist": {
     "headline": "பிளேலிச்ட்",

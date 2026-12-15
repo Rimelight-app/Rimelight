@@ -2,7 +2,7 @@ import merge from 'lodash/merge'
 import { devtools, persist, subscribeWithSelector } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { createWithEqualityFn } from 'zustand/traditional'
-import { IThemeContext, Theme } from '@/types/themeContext'
+import { IThemeContext, isTheme, Theme } from '@/types/themeContext'
 import { getValidThemeFromEnv } from '@/utils/theme'
 
 const appThemeFromEnv = getValidThemeFromEnv()
@@ -40,7 +40,11 @@ export const useThemeStore = createWithEqualityFn<IThemeContext>()(
             }
           }
 
-          return merge(currentState, persistedState)
+          const merged = merge(currentState, persistedState)
+          // A theme this version doesn't have (0.7.0 removed the 23 themes
+          // inherited from Aonsoku): back to Glass.
+          if (!isTheme(merged.theme)) merged.theme = Theme.Glass
+          return merged
         },
       },
     ),

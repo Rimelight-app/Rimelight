@@ -42,32 +42,7 @@
     "beta": "Beta"
   },
   "theme": {
-    "label": "主题",
-    "light": "浅色",
-    "dark": "深色",
-    "system": "系统",
-    "black": "黑白",
-    "bearded-solarized": "Bearded Solarized",
-    "material-theme": "Material Theme",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Light",
-    "monokai-pro": "Monokai Pro",
-    "shades-of-purple": "Shades Of Purple",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "github-dark": "GitHub Dark",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "nuclear-dark": "Nuclear Dark",
-    "achiever": "Achiever",
-    "discord": "Discord",
-    "everforest-dark": "Everforest Dark",
-    "vue-dark": "Vue Dark",
-    "vim-dark-soft": "Vim Dark Soft",
-    "dracula": "Dracula",
-    "tinacious-design": "Tinacious Design",
-    "vesper": "Vesper",
-    "mirage": "Mirage",
-    "arduino-light": "Arduino Light"
+    "label": "主题"
   },
   "playlist": {
     "headline": "播放列表",

@@ -5,7 +5,7 @@
 //     with Reduce effects (the worst case: a white cover behind a tooltip)
 //   - grey labels (muted-foreground inside the frost) keep 4.5:1 over the
 //     fill laid on the theme's own page background
-//   - every light theme (page lightness > 50%) gets the deeper fill
+//   - Rimelight has only its two dark themes (0.7.0): no light-theme fills
 //   - the components use the frost (tooltip, pop-over, hover card, toasts),
 //     the error toast the red one; the update window uses the Settings
 //     surface and overlay classes; Reduce effects keeps the toast timer bar
@@ -84,12 +84,16 @@ const frostBlk = block('html body .cp-frost.cp-frost {')
 const text = rgb(val(rootBlk, 'frost-text'))
 const mutedA = Number(val(frostBlk, 'muted-foreground-a'))
 
-const themes = [...themeTs.matchAll(/=\s*'([a-z-]+)'/g)].map((m) => m[1])
+const themes = [...themeTs.matchAll(/=\s*'([a-z-]+)'/g)]
+  .map((m) => m[1])
+  .filter((x) => x !== 'dark')
 const bgOf = {}
 for (const m of themesCss.matchAll(/^ {2}\.([a-z-]+) \{\n([\s\S]*?)\n {2}\}/gm)) {
   const b = m[2].match(/--background:\s*([^;]+);/)
   if (b) bgOf[m[1]] = hsl(b[1])
 }
+// Liquid Glass (0.7.0) uses Glass's colours (the root carries both classes).
+bgOf['liquid-glass'] = bgOf.glass
 
 const fills = (theme) => {
   const light = lightThemes.includes(theme)
@@ -102,11 +106,14 @@ const fills = (theme) => {
   }
 }
 
-t('every theme is known', () => assert.ok(themes.length >= 25 && themes.every((x) => bgOf[x]), themes.filter((x) => !bgOf[x]).join(',')))
+t('the themes are Glass and Liquid Glass, both known', () => {
+  assert.deepEqual(themes, ['glass', 'liquid-glass'])
+  assert.ok(themes.every((x) => bgOf[x]), themes.filter((x) => !bgOf[x]).join(','))
+})
 
-t('light themes (page lightness > 50%) all get the deeper fill', () => {
-  const light = themes.filter((x) => lum(bgOf[x]) > 0.5)
-  assert.deepEqual([...light].sort(), [...lightThemes].sort())
+t('no light themes, so no deeper light-theme fills (0.7.0)', () => {
+  assert.ok(themes.every((x) => lum(bgOf[x]) <= 0.5))
+  assert.deepEqual(lightThemes, [])
 })
 
 const report = []
@@ -194,25 +201,15 @@ t('Glass right-click / "…" menus keep their own tint', () => {
   assert.doesNotMatch(comp('src/app/components/ui/context-menu.tsx') + comp('src/app/components/ui/dropdown-menu.tsx'), /cp-frost/)
 })
 
-t('One Dark menus: clear frost, menu text 4.5:1 over its page, 2.5:1 over white', () => {
-  const m = themesCss.match(/:root\.one-dark :is\(\[role="menu"\], \[role="listbox"\]:not\(\[cmdk-list\]\)\) \{([^}]*)\}/)
-  assert.ok(m, 'no One Dark menu rule')
-  const fill = rgb(m[1].match(/background-color:\s*([^;]+);/)[1])
-  assert.match(m[1], /backdrop-filter:\s*blur\(24px\)/)
-  const dim = Number((m[1].match(/brightness\(([\d.]+)\)/) ?? [0, 1])[1])
-  const fg = hsl(themesCss.match(/\.one-dark \{[\s\S]*?--popover-foreground:\s*([^;]+);/)[1])
-  const bg = over(fill.c, fill.a, WHITE.map((x) => x * dim))
-  const r = contrast(fg, bg)
-  assert.ok(r >= 2.5, `over white ${r.toFixed(2)}:1`)
-  const page = over(fill.c, fill.a, bgOf['one-dark'].map((x) => x * dim))
-  assert.ok(contrast(fg, page) >= 4.5, `over its page ${contrast(fg, page).toFixed(2)}:1`)
+t('no menu rules left for removed themes (0.7.0)', () => {
+  assert.doesNotMatch(themesCss, /one-dark|:root:not\(\.glass/)
 })
 
 // Clear frost (tooltips, pop-overs, hover cards): thin fill over a blur that
 // also darkens the page (brightness). Worst case: a white page behind it.
 const clearRoot = index.match(/:root \{\n\s*--frost-clear-fill:[^}]*\}/)[0]
 const clearLightM = index.match(/:root:is\(([^)]*)\)\s*\{\n\s*--frost-clear-fill[^}]*\}/)
-const clearLight = clearLightM[1].split(',').map((x) => x.trim().replace(/^\./, ''))
+const clearLight = clearLightM ? clearLightM[1].split(',').map((x) => x.trim().replace(/^\./, '')) : []
 const cval = (blk, n) => blk.match(new RegExp(`--${n}:\\s*([^;]+);`))[1].trim()
 t('clear frost: same light themes as the plain frost', () => assert.deepEqual([...clearLight].sort(), [...lightThemes].sort()))
 t('clear frost: tooltip, pop-over and hover card use it; the top pop-ups do not', () => {
@@ -223,7 +220,7 @@ t('clear frost: tooltip, pop-over and hover card use it; the top pop-ups do not'
   assert.match(block('html.reduce-effects body .cp-frost.cp-frost-clear {'), /var\(--frost-fill-solid\)[\s\S]*backdrop-filter:\s*none/)
 })
 for (const theme of themes) {
-  const blk = clearLight.includes(theme) ? clearLightM[0] : clearRoot
+  const blk = clearLight.includes(theme) && clearLightM ? clearLightM[0] : clearRoot
   const fill = rgb(cval(blk, 'frost-clear-fill'))
   const dim = Number(cval(blk, 'frost-clear-dim'))
   // Light themes: 4.5:1 over their white page. Other themes (dark pages):

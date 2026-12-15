@@ -42,32 +42,7 @@
     "beta": "Béta"
   },
   "theme": {
-    "label": "Téma",
-    "light": "Világos",
-    "dark": "Sötét",
-    "system": "Rendszer",
-    "black": "Fekete és Fehér",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Világos",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "material-theme": "Material Téma",
-    "monokai-pro": "Monokai Pro",
-    "github-dark": "GitHub Sötét",
-    "shades-of-purple": "Lila árnyalatai",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "nuclear-dark": "Nuclear Sötét",
-    "achiever": "Achiever",
-    "dracula": "Dracula",
-    "discord": "Discord",
-    "everforest-dark": "Everforest Sötét",
-    "tinacious-design": "Tinacious Dizájn",
-    "vue-dark": "Vue sötét",
-    "vim-dark-soft": "Vim Sötét Soft",
-    "vesper": "Vesper",
-    "mirage": "Mirage",
-    "arduino-light": "Arduino Világos"
+    "label": "Téma"
   },
   "playlist": {
     "headline": "Lejátszási lista",

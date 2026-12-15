@@ -102,7 +102,7 @@ async function changeTen() {
   await s.win.evaluate(() => {
     const c = window.__cp
     c.settings.getState().set({ maxBitRate: '192', backdrop: 'vivid', autoDj: true, lyricsSize: 'l', startPage: '/stats', taskbarProgress: false })
-    c.theme.getState().setTheme('dracula')
+    c.theme.getState().setTheme('liquid-glass')
     c.effects.getState().setReduceEffects(true)
     c.audioFx.getState().set({ eqEnabled: true })
     c.audioFx.getState().applyPreset('rock')

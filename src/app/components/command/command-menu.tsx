@@ -27,7 +27,6 @@ import { CommandHome, CommandPages } from './home'
 import { CommandPlaylists } from './playlists'
 import { CommandServer } from './server-management'
 import { CommandSongResult } from './song-result'
-import { CommandThemes } from './themes'
 
 export type CommandItemProps = {
   runCommand: (command: () => unknown) => void
@@ -211,10 +210,6 @@ export default function CommandMenu({
 
               {activePage === 'GOTO' && (
                 <CommandGotoPage runCommand={runCommand} />
-              )}
-
-              {activePage === 'THEME' && (
-                <CommandThemes runCommand={runCommand} />
               )}
 
               {activePage === 'PLAYLISTS' && (

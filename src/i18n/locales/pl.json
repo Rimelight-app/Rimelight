@@ -87,32 +87,7 @@
     }
   },
   "theme": {
-    "dark": "Ciemny",
-    "system": "Systemowy",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Light",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "material-theme": "Motyw Material",
-    "monokai-pro": "Monokai Pro",
-    "github-dark": "Ciemny Github",
-    "shades-of-purple": "Odcienie Fioletu",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "nuclear-dark": "Nuclear Dark",
-    "achiever": "Achiever",
-    "dracula": "Dracula",
-    "discord": "Discord",
-    "vue-dark": "Vue Dark",
-    "vim-dark-soft": "Vim Dark Soft",
-    "everforest-dark": "Everforest Dark",
-    "label": "Motyw",
-    "black": "Czarno-Biały",
-    "light": "Jasny",
-    "tinacious-design": "Tinacious Design",
-    "vesper": "Vesper",
-    "mirage": "Miraż",
-    "arduino-light": "Arduino Jasny"
+    "label": "Motyw"
   },
   "podcasts": {
     "form": {

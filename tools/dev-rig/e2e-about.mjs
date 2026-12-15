@@ -237,6 +237,7 @@ const themeIds = fs
   .readFileSync(path.join(repo, 'src/types/themeContext.ts'), 'utf8')
   .match(/= '[a-z-]+'/g)
   .map((x) => x.slice(3, -1))
+  .filter((x) => x !== 'dark')
 const iconReport = []
 for (const th of themeIds) {
   await win.evaluate((x) => window.__cp.theme.getState().setTheme(x), th)
@@ -244,7 +245,7 @@ for (const th of themeIds) {
   await t(`About icon = build/icon.svg: ${th}`, async () => {
     const d = await iconDiff()
     iconReport.push({ theme: th, ...d })
-    if (th === 'glass' || th === 'light' || th === 'one-dark') {
+    if (th === 'glass' || th === 'liquid-glass') {
       const box = await win.locator('[data-testid="about-icon"]').boundingBox()
       await win.screenshot({ path: path.join(shots, `icon-${th}.png`), clip: { x: box.x - 16, y: box.y - 16, width: 420, height: box.height + 32 } })
     }
@@ -372,7 +373,7 @@ const setTheme = (th) => win.evaluate((x) => window.__cp.theme.getState().setThe
 const setReduce = (on) => win.evaluate((x) => window.__cp.effects.getState().setReduceEffects(x), on)
 const contrastReport = []
 
-for (const theme of process.env.SKIP_GLASS ? [] : ['glass', 'one-dark']) {
+for (const theme of process.env.SKIP_GLASS ? [] : ['glass', 'liquid-glass']) {
   await setTheme(theme)
   for (const c of ['bright', 'dark', 'busy']) {
     await closeSettings()

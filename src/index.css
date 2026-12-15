@@ -83,14 +83,12 @@ button {
 /*
  * Plain frosted glass (0.6.9): the look of the "Continue here" pill (live
  * blur, dark neutral fill, faint white edge, white text) for the top pop-ups,
- * tooltips, pop-overs and hover cards, the same in every theme. The fill is
- * deeper than the pill's (which always sits over the dark player area), so
- * white text keeps 4.5:1 even over a white cover; the light themes (white
- * pages) get a deeper fill, so smaller grey labels keep 4.5:1 there too
- * (tools/dev-rig/frost-unit.mjs checks this).
+ * tooltips, pop-overs and hover cards. The fill is deeper than the pill's
+ * (which always sits over the dark player area), so white text keeps 4.5:1
+ * even over a white cover (tools/dev-rig/frost-unit.mjs checks this).
  * Inside, the colour tokens are the Glass theme's neutrals, so text, dividers
- * and hover rows read on the glass in light themes too. Right-click and "…"
- * menus are not this: they keep their own frosted tint (themes.css).
+ * and hover rows read on the glass. Right-click and "…" menus are not this:
+ * they keep their own frosted tint (themes.css).
  * The doubled class and html/body beat ".glass [role=dialog]" and the
  * components' own utility colours.
  */
@@ -102,17 +100,6 @@ button {
   --frost-stroke: rgb(255 255 255 / 0.1);
   --frost-error-stroke: rgb(255 130 130 / 0.3);
   --frost-text: rgb(255 255 255 / 0.95);
-}
-:root:is(
-    .light,
-    .night-owl-light,
-    .noctis-lilac,
-    .achiever,
-    .tinacious-design,
-    .arduino-light
-  ) {
-  --frost-fill: rgb(18 18 24 / 0.74);
-  --frost-error-fill: rgb(105 22 30 / 0.76);
 }
 html body .cp-frost.cp-frost {
   background-color: var(--frost-fill);
@@ -162,27 +149,15 @@ html.reduce-effects body .cp-frost.cp-frost-error {
   background-color: var(--frost-error-fill-solid);
 }
 
-/* Clearer frost for tooltips, pop-overs, hover cards and One Dark's menus
-   (0.6.9, by the owner's choice): a thin fill, so the page and the cover's
-   colour show through. The blur darkens what is behind it a little
-   (brightness) and the text has a soft shadow, so it reads over the app's
-   pages and covers; over a pure white cover it is weaker (about 2.7:1, by
-   choice). Light themes (white pages) keep a deeper fill: 4.5:1 there.
+/* Clearer frost for tooltips, pop-overs and hover cards (0.6.9, by the
+   owner's choice): a thin fill, so the page and the cover's colour show
+   through. The blur darkens what is behind it a little (brightness) and the
+   text has a soft shadow, so it reads over the app's pages and covers; over a
+   pure white cover it is weaker (about 2.7:1, by choice).
    Reduce effects has no blur, so it keeps the solid-ish fill above. */
 :root {
   --frost-clear-fill: rgb(18 18 24 / 0.24);
   --frost-clear-dim: 0.78;
-}
-:root:is(
-    .light,
-    .night-owl-light,
-    .noctis-lilac,
-    .achiever,
-    .tinacious-design,
-    .arduino-light
-  ) {
-  --frost-clear-fill: rgb(18 18 24 / 0.4);
-  --frost-clear-dim: 0.55;
 }
 html body .cp-frost.cp-frost-clear {
   background-color: var(--frost-clear-fill);

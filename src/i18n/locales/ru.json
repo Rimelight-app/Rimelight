@@ -42,29 +42,7 @@
     "beta": "Бета"
   },
   "theme": {
-    "label": "Тема",
-    "light": "Светлая",
-    "dark": "Темная",
-    "system": "Как в системе",
-    "black": "Черно-белая",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Light",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "material-theme": "Material Theme",
-    "monokai-pro": "Monokai Pro",
-    "github-dark": "Github Dark",
-    "shades-of-purple": "Shades Of Purple",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "dracula": "Dracula",
-    "discord": "Discord",
-    "everforest-dark": "Everforest dark",
-    "tinacious-design": "Tinacious Design",
-    "vue-dark": "Vue Dark",
-    "vim-dark-soft": "Vim Dark Soft",
-    "nuclear-dark": "Nuclear Dark",
-    "achiever": "Achiever"
+    "label": "Тема"
   },
   "command": {
     "inputPlaceholder": "Поиск альбома, исполнителя или трека",

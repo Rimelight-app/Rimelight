@@ -106,6 +106,29 @@ await t('no lens filters left behind after switching back', async () => {
   )
   assert(n === 0, `${n} filters left`)
 })
+// 0.7.0 removed the 23 themes inherited from Aonsoku: one that is still
+// saved (e.g. 'dracula', restored from an old backup) falls back to Glass.
+await t('a removed theme that is still saved falls back to Glass', async () => {
+  await win.evaluate(() => {
+    localStorage.setItem(
+      'theme_store',
+      JSON.stringify({ state: { theme: 'dracula' }, version: 2 }),
+    )
+  })
+  await win.reload()
+  await sleep(3500)
+  const st = await win.evaluate(() => ({
+    theme: window.__cp.theme.getState().theme,
+    root: document.documentElement.className,
+  }))
+  assert(st.theme === 'glass', `theme is ${st.theme}`)
+  assert(
+    /\bglass\b/.test(st.root) &&
+      /\bdark\b/.test(st.root) &&
+      !/dracula/.test(st.root),
+    st.root,
+  )
+})
 console.log(
   `errors: ${s.errors.length ? s.errors.slice(0, 3).join(' | ') : 'none'}`,
 )

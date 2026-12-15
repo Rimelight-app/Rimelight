@@ -168,32 +168,7 @@
     "explore": "Explorer"
   },
   "theme": {
-    "label": "Thème",
-    "dark": "Sombre",
-    "light": "Clair",
-    "system": "Système",
-    "black": "Noir et blanc",
-    "one-dark": "One Dark",
-    "material-theme": "Material Theme",
-    "monokai-pro": "Monokai Pro",
-    "night-owl-light": "Lumière pour oiseau de nuit",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "github-dark": "Github Sombre",
-    "shades-of-purple": "Nuances de violet",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catpuccin Mocha",
-    "nuclear-dark": "Sombre nucléaire",
-    "achiever": "Achiever",
-    "discord": "Discord",
-    "everforest-dark": "Everforest sombre",
-    "vue-dark": "Vue sombre",
-    "vim-dark-soft": "Vim Sombre Doux",
-    "dracula": "Dracula",
-    "tinacious-design": "Tinacious Design",
-    "vesper": "Vesper",
-    "mirage": "Mirage",
-    "arduino-light": "Arduino Light"
+    "label": "Thème"
   },
   "album": {
     "info": {

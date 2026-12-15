@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { continueWithMessage } from '@/app/components/player/queue-pill'
+import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { shuffleLibrary } from '@/service/library-shuffle'
 import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
 import { useAppStore } from '@/store/app.store'
@@ -10,15 +10,12 @@ import { usePlaylists } from '@/store/playlists.store'
 import { CustomCommandItem } from './command-item'
 import { CommandItemProps } from './command-menu'
 
-export type CommandPages = 'HOME' | 'GOTO' | 'THEME' | 'PLAYLISTS' | 'SERVER'
+export type CommandPages = 'HOME' | 'GOTO' | 'PLAYLISTS' | 'SERVER'
 
 type HomeProps = CommandItemProps & {
   pages: CommandPages[]
   setPages: (value: CommandPages[]) => void
 }
-
-// Rimelight has a single glass theme.
-const appHideThemes = true
 
 export function CommandHome({ pages, setPages, runCommand }: HomeProps) {
   const { t } = useTranslation()
@@ -65,13 +62,6 @@ export function CommandHome({ pages, setPages, runCommand }: HomeProps) {
           {t('command.commands.pages')}
         </CustomCommandItem>
       </CommandItem>
-      {!appHideThemes && (
-        <CommandItem onSelect={() => setPages([...pages, 'THEME'])}>
-          <CustomCommandItem variant="ChangeTheme">
-            {t('command.commands.theme')}
-          </CustomCommandItem>
-        </CommandItem>
-      )}
       {!hidePlaylistsSection && (
         <>
           <CommandItem onSelect={() => setPages([...pages, 'PLAYLISTS'])}>

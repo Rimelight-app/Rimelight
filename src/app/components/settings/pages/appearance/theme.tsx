@@ -19,12 +19,9 @@ const { APP_HIDE_THEMES } = window
 /** Rimelight's own themes, picked in Settings → Appearance (0.7.0). */
 const RIMELIGHT_THEMES = [Theme.Glass, Theme.LiquidGlass] as const
 
-export const themeName = (theme: Theme, t: (k: string) => string) =>
-  theme === Theme.Glass
-    ? 'Glass'
-    : theme === Theme.LiquidGlass
-      ? 'Liquid Glass'
-      : t(`theme.${theme}`)
+/** Theme names are names, the same in every language. */
+export const themeName = (theme: Theme) =>
+  theme === Theme.LiquidGlass ? 'Liquid Glass' : 'Glass'
 
 /**
  * Theme picker at the top of Settings → Appearance: a preview tile for each
@@ -102,7 +99,7 @@ export function ThemeSettings() {
   )
 }
 
-/** A small drawing of each Rimelight theme (other themes: their colours). */
+/** A small drawing of each Rimelight theme. */
 function ThemePreview({ theme }: { theme: Theme }) {
   if (theme === Theme.Glass)
     return (
@@ -125,27 +122,7 @@ function ThemePreview({ theme }: { theme: Theme }) {
         <span className="tile-player" />
       </div>
     )
-  return <ThemePlaceholder theme={theme} />
-}
-
-export function ThemePlaceholder({ theme }: { theme: Theme }) {
-  return (
-    <div className={theme}>
-      <div className="bg-background aspect-square border border-border rounded overflow-hidden flex cursor-pointer">
-        <div className="w-1/3 h-full bg-background border-r border-border flex flex-col p-1 gap-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="w-full h-1/5 bg-accent rounded-[2px]" />
-          ))}
-        </div>
-        <div className="w-full h-full bg-background-foreground flex flex-col gap-1 p-1 *:w-full *:h-1/4 *:rounded-[2px]">
-          <div className="bg-accent" />
-          <div className="bg-primary" />
-          <div className="bg-muted" />
-          <div className="bg-secondary" />
-        </div>
-      </div>
-    </div>
-  )
+  return null
 }
 
 type ThemeTitleProps = {
@@ -154,8 +131,6 @@ type ThemeTitleProps = {
 }
 
 export function ThemeTitle({ isActive, theme }: ThemeTitleProps) {
-  const { t } = useTranslation()
-
   return (
     <span
       className={clsx(
@@ -175,7 +150,7 @@ export function ThemeTitle({ isActive, theme }: ThemeTitleProps) {
         className={clsx(isActive && 'hidden')}
         aria-hidden="true"
       />
-      <span className="text-xs font-medium">{themeName(theme, t)}</span>
+      <span className="text-xs font-medium">{themeName(theme)}</span>
     </span>
   )
 }
