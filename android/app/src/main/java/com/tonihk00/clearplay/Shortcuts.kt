@@ -21,6 +21,12 @@ class Shortcuts(
     /** The launcher entry they belong to: the app icon's enabled alias (1.6.6 §8); null = the system's pick. */
     private val activity: () -> android.content.ComponentName? = { null },
 ) {
+    /**
+     * The shortcut writes, in order and one at a time (1.6.7): two at once (the startup publish and
+     * the icon switch's republish) could land out of order, leaving the shortcuts on the old icon.
+     */
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+
     /** The song Resume's label names; the label changes at most once per song. */
     private var labelled: String? = null
     private var published = false
@@ -31,7 +37,7 @@ class Shortcuts(
         labelled = resume?.id
         last = resume
         published = true
-        scope.launch(Dispatchers.IO) {
+        scope.launch(writes) {
             runCatching {
                 val list = buildList {
                     add(shortcut(SHUFFLE, "Shuffle library", "Shuffle library", R.drawable.sc_shuffle, ACTION_SHUFFLE, 0))
@@ -63,7 +69,7 @@ class Shortcuts(
     /** A shortcut was used (helps the launcher rank them). */
     fun used(action: String) {
         val id = idOf(action) ?: return
-        scope.launch(Dispatchers.IO) { runCatching { ShortcutManagerCompat.reportShortcutUsed(context, id) } }
+        scope.launch(writes) { runCatching { ShortcutManagerCompat.reportShortcutUsed(context, id) } }
     }
 
     private fun shortcut(id: String, short: String, long: String, icon: Int, action: String, rank: Int) =
