@@ -15,7 +15,7 @@ Called ClearPlay for Android up to 1.6.0.
 ### Fixed
 - Pages scroll far enough that the Continue bar no longer covers their last row.
 - Playing a song again picks up lyrics that changed on the server since it started.
-- Dragging a song in the queue now scrolls all the way to the top or bottom, and the song stays under your finger.
+- Dragging a song in the queue now scrolls all the way to the top or bottom (also with the phone sideways), and the song stays under your finger.
 - Switching the app icon could, rarely, leave the shortcuts pointing at the old icon.
 
 ## [1.6.6] - 2026-12-13

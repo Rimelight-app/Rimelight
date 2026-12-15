@@ -198,11 +198,14 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     }
 
     // Scroll by itself while the held row is within 64 dp of an edge, faster closer to it (at
-    // most 14 dp a frame), until the first or the last place; asleep anywhere else.
-    val edgePx = with(density) { 64.dp.toPx() }
+    // most 14 dp a frame), until the first or the last place; asleep anywhere else. Each edge zone
+    // is at most a third of the list's height: in a short list (landscape, about one row high) two
+    // 64 dp zones would overlap and every drag would scroll up.
+    val edgeMaxPx = with(density) { 64.dp.toPx() }
     val maxSpeed = with(density) { 14.dp.toPx() }
     fun edgeSpeed(): Float {
         val info = list.layoutInfo
+        val edgePx = minOf(edgeMaxPx, (info.viewportEndOffset - info.viewportStartOffset) / 3f).coerceAtLeast(1f)
         val top = drag.top
         val bottom = top + drag.size
         return when {

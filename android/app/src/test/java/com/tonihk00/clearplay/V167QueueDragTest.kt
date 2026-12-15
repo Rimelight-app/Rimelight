@@ -63,12 +63,12 @@ class V167QueueDragTest {
 
     private val px get() = rule.density.density // px per dp
 
-    private fun show() {
+    private fun show(height: androidx.compose.ui.unit.Dp = 640.dp) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             ClearPlayTheme(reduceMotion = false) {
                 CompositionLocalProvider(LocalActions provides object : UiActions { override fun songMenu(song: Song) { menus += song.id } }) {
-                    Box(Modifier.size(400.dp, 640.dp).testTag("box")) { if (shown) QueueList(state, controls) }
+                    Box(Modifier.size(400.dp, height).testTag("box")) { if (shown) QueueList(state, controls) }
                 }
             }
         }
@@ -134,6 +134,28 @@ class V167QueueDragTest {
         assertEquals("the drop moves it to the last place", listOf("move 22→40"), calls)
         assertTrue("under the finger all along (worst ${worst} dp)", worst <= 16f)
         assertEquals("Track 022", state.queue[40].title)
+    }
+
+    /**
+     * The full player's queue panel in landscape on a phone is about one row high: shorter than
+     * two 64 dp edge zones, which then overlapped and every drag scrolled up. Each zone is at most
+     * a third of the list's height, so both edges work.
+     */
+    @Test fun inAOneRowHighListTheDragReachesTheFirstAndTheLastPlace() {
+        show(height = 128.dp)
+        val list = listBounds
+        val row = rule.onAllNodesWithText("Track 020").fetchSemanticsNodes().first().boundsInRoot
+        assertTrue("one row high: list ${list.height / px} dp, row ${row.height / px} dp", list.height < 2 * row.height && list.height < 2 * 64 * px)
+        dragTo(20, list.top + 4 * px, holdFrames = 900)
+        assertEquals("to the top: the first place", listOf("move 20→0"), calls)
+        assertEquals("Track 020", state.queue[0].title)
+        calls.clear()
+        frames(120) // the list follows the playing song back
+        val start = titleCentre("Track 020") ?: error("Track 020 not shown: ${(0..40).filter { titleCentre("Track %03d".format(it)) != null }}")
+        dragTo(20, listBounds.bottom - 4 * px, holdFrames = 900)
+        assertEquals("to the bottom: the last place (from ${start.y})", listOf("move 0→40"), calls)
+        assertEquals("Track 020", state.queue[40].title)
+        assertTrue(menus.isEmpty())
     }
 
     @Test fun aShortDragUpMovesByAFewPlacesWithoutJumping() {
