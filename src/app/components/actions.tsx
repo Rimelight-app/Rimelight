@@ -63,6 +63,8 @@ function Button({
         isActive && 'text-white bg-white/[0.2] action-button-active',
       )}
       variant={isPrimary ? 'default' : 'ghost'}
+      // Liquid Glass (0.7.0) styles these by role (liquid.css).
+      data-action={isPrimary ? 'primary' : 'secondary'}
       {...props}
     >
       {children}

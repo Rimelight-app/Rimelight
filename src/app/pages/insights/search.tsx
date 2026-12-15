@@ -6,6 +6,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useDebounce } from 'use-debounce'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
+import { GlassPiece } from '@/app/components/liquid/glass-piece'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
 import { cn } from '@/lib/utils'
@@ -128,36 +130,77 @@ export default function SearchPage() {
     query && !isFetching && !songs.length && !albums.length && !artists.length
 
   const playFrom = (index: number) => setSongList(songs, index)
+  const liquid = useIsLiquid()
 
   return (
     <div className="w-full px-8 pb-8 pt-6">
-      <div className="glass-panel flex h-14 items-center gap-3 rounded-full px-5">
-        <SearchIcon
-          className={cn('size-5 text-white/60', isFetching && 'animate-pulse')}
-        />
-        <input
-          ref={inputRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={t('rimelight.search.placeholder')}
-          spellCheck={false}
-          autoCorrect="off"
-          className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
-        />
-        {value && (
-          <button
-            type="button"
-            onClick={() => {
-              setValue('')
-              inputRef.current?.focus()
-            }}
-            className="flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label={t('rimelight.close')}
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+      {liquid ? (
+        // Liquid Glass (0.7.0): a glass capsule pinned at the top; the
+        // results scroll under it.
+        <div className="lg-search-pin sticky z-10">
+          <GlassPiece className="flex h-14 items-center gap-3 rounded-full px-5 focus-within:ring-2 focus-within:ring-white/60">
+            <SearchIcon
+              className={cn(
+                'size-5 text-white/60',
+                isFetching && 'animate-pulse',
+              )}
+            />
+            <input
+              ref={inputRef}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={t('rimelight.search.placeholder')}
+              spellCheck={false}
+              autoCorrect="off"
+              className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
+            />
+            {value && (
+              <button
+                type="button"
+                onClick={() => {
+                  setValue('')
+                  inputRef.current?.focus()
+                }}
+                className="flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+                aria-label={t('rimelight.close')}
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </GlassPiece>
+        </div>
+      ) : (
+        <div className="glass-panel flex h-14 items-center gap-3 rounded-full px-5">
+          <SearchIcon
+            className={cn(
+              'size-5 text-white/60',
+              isFetching && 'animate-pulse',
+            )}
+          />
+          <input
+            ref={inputRef}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={t('rimelight.search.placeholder')}
+            spellCheck={false}
+            autoCorrect="off"
+            className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
+          />
+          {value && (
+            <button
+              type="button"
+              onClick={() => {
+                setValue('')
+                inputRef.current?.focus()
+              }}
+              className="flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+              aria-label={t('rimelight.close')}
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      )}
 
       {!query && (
         <p className="mt-16 text-center text-sm text-white/45">

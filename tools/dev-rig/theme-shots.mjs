@@ -355,6 +355,37 @@ await step('p23-playlist-10000-bottom', async () => {
   await shot('p23-playlist-10000-bottom')
 })
 
+await step('p30-skeletons', async () => {
+  // Hold the server's answers back so the loading placeholders show.
+  const slow = async (route) => {
+    await new Promise((r) => setTimeout(r, 6000))
+    await route.continue().catch(() => {})
+  }
+  await win.route(
+    /\/rest\/(getAlbumList2|getAlbum|getRandomSongs|getStarred2|getArtists)\b/,
+    slow,
+  )
+  await win.evaluate(() => {
+    window.location.hash = '/library/albums?skeleton=1'
+  })
+  await sleep(1200)
+  await shot('p30-skeleton-albums', { finish: false, settle: 200 })
+  await win.evaluate((h) => {
+    window.location.hash = h
+  }, `/library/albums/${bigAlbum.id}?skeleton=1`)
+  await sleep(1200)
+  await shot('p31-skeleton-album', { finish: false, settle: 200 })
+  await win.evaluate(() => {
+    window.location.hash = '/?skeleton=1'
+  })
+  await sleep(1200)
+  await shot('p32-skeleton-home', { finish: false, settle: 200 })
+  await win.unroute(
+    /\/rest\/(getAlbumList2|getAlbum|getRandomSongs|getStarred2|getArtists)\b/,
+  )
+  await sleep(6500)
+})
+
 // ================================================================ main layout
 await step('l01-player-bar', async () => {
   await go(`/library/albums/${album.id}`, 2500)

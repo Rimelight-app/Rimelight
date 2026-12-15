@@ -4,6 +4,8 @@ import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { ImageLoader } from '@/app/components/image-loader'
+import { LiquidExtension } from '@/app/components/liquid/extension'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
 import { ROUTES } from '@/routes/routesList'
@@ -39,17 +41,41 @@ export function HeaderItem({ song }: { song: ISong }) {
     }
   }
 
+  // Liquid Glass (0.7.0): each slide is a full-width hero with its cover's
+  // colours behind it, out to the window edges.
+  const liquid = useIsLiquid()
+
   const dataTestId = isAlbumPlaying
     ? 'header-pause-button'
     : 'header-play-button'
 
   return (
-    <div className="w-full h-[212px] 2xl:h-[252px] relative">
+    <div
+      className={
+        liquid
+          ? 'lg-home-item relative isolate w-full'
+          : 'w-full h-[212px] 2xl:h-[252px] relative'
+      }
+    >
+      {liquid && (
+        <LiquidExtension
+          id={song.coverArt}
+          type="song"
+          className="lg-extension-slide"
+          tint={false}
+        />
+      )}
       <ImageLoader id={song.coverArt} type="song" size={400}>
         {(src) => (
           <>
             <div className="w-full h-full absolute z-10">
-              <div className="flex h-full p-5 gap-6">
+              <div
+                className={
+                  liquid
+                    ? 'lg-home-item-body flex h-full gap-6'
+                    : 'flex h-full p-5 gap-6'
+                }
+              >
                 <div
                   className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden shadow-[0_20px_40px_-20px_rgb(0_0_0/0.7)]"
                   data-testid="header-image-container"

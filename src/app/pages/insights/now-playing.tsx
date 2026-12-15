@@ -14,6 +14,8 @@ import { Link } from 'react-router-dom'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Visualizer } from '@/app/components/insights/visualizer'
+import { LiquidExtension } from '@/app/components/liquid/extension'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { useGetAlbum, useGetArtistAlbums } from '@/app/hooks/use-album'
 import { useGetArtistInfo } from '@/app/hooks/use-artist'
 import { cn } from '@/lib/utils'
@@ -105,12 +107,28 @@ function Hero() {
     ? song.artists
     : [{ id: song.artistId ?? '', name: song.artist }]
   const added = timeAgo(song.created, t)
+  // Liquid Glass (0.7.0): a hero on the page (no card), its artwork's
+  // colours running out to the window edges.
+  const liquid = useIsLiquid()
 
   const iconBtn =
     'glass-chip flex size-10 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white'
 
   return (
-    <section className="glass-panel flex gap-7 rounded-[24px] p-6">
+    <section
+      className={
+        liquid
+          ? 'relative isolate flex gap-7 rounded-[24px] p-6'
+          : 'glass-panel flex gap-7 rounded-[24px] p-6'
+      }
+    >
+      {liquid && (
+        <LiquidExtension
+          id={song.coverArt}
+          type="song"
+          className="lg-extension-np"
+        />
+      )}
       <button
         type="button"
         onClick={() => setIsFullscreen(true)}

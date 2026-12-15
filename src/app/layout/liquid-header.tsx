@@ -64,7 +64,11 @@ export function LiquidHeader() {
         </div>
         <NavCapsule />
       </div>
-      <LibraryTabs />
+      {/* The centre column stays (empty off the library pages), so the
+          account button keeps its place on the right. */}
+      <div className="flex justify-center">
+        <LibraryTabs />
+      </div>
       <div className="flex items-center justify-end gap-2">
         <GlassPiece
           thickness="thin"

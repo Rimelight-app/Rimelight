@@ -8,6 +8,8 @@ import {
 import { BadgesData, HeaderInfoGenerator } from '@/app/components/header-info'
 import { ImageLoader } from '@/app/components/image-loader'
 import { CustomLightBox } from '@/app/components/lightbox'
+import { LiquidExtension } from '@/app/components/liquid/extension'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { CoverArt } from '@/types/coverArtType'
 import { IFeaturedArtist } from '@/types/responses/artist'
 import { getTextSizeClass } from '@/utils/getTextSizeClass'
@@ -50,13 +52,17 @@ export default function ImageHeader({
 }: ImageHeaderProps) {
   const [open, setOpen] = useState(false)
   const hasMultipleArtists = artists ? artists.length > 1 : false
+  // Liquid Glass (0.7.0): the artwork's colours run out to the window edges
+  // behind the header, under the floating glass.
+  const liquid = useIsLiquid()
 
   return (
     <div
       id="image-header-container"
-      className="relative w-full px-8 pt-8 pb-5"
+      className={clsx('relative w-full px-8 pt-8 pb-5', liquid && 'isolate')}
       key={`header-${coverArtId}`}
     >
+      {liquid && <LiquidExtension id={coverArtId} type={coverArtType} />}
       <div className="flex items-end gap-7">
         <div
           className={clsx(
