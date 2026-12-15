@@ -24,17 +24,20 @@ import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.GlassSheet
+import com.tonihk00.clearplay.ui.components.LocalSheetFaint
+import com.tonihk00.clearplay.ui.components.SheetGlass
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.StarRating
 import com.tonihk00.clearplay.ui.theme.Cp
 
 /**
  * Long-press / ⋯ menu for a song: queue actions, like, 1–5 stars, go to album/artist.
- * Frosted glass over the app (GlassSheet), like the mini player and the tab bar.
+ * Frosted glass over the app (GlassSheet), like the mini player and the tab bar; its own lighter
+ * glass shows more of the album's colour ([SheetGlass.Menu], 1.6.7 §3).
  */
 @Composable
 fun SongMenu(song: Song, onDismiss: () -> Unit) {
-    GlassSheet("Song menu", onDismiss) {
+    GlassSheet("Song menu", onDismiss, glass = SheetGlass.Menu) {
         SongMenuContent(song, onDismiss)
     }
 }
@@ -50,7 +53,7 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(song.artist, song.album).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = LocalSheetFaint.current, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }

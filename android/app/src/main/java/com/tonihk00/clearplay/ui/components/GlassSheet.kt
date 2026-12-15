@@ -1,6 +1,17 @@
 package com.tonihk00.clearplay.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
@@ -74,6 +85,9 @@ class SheetHost {
     /** The full player is open under the sheet (AppRoot): the sheet's glass blurs only what is under the player. */
     var overFullPlayer by mutableStateOf(false)
 
+    /** The pages' blurred cover (AppRoot): what the song menu's glass ([SheetGlass.Menu]) is worked out from. */
+    var backdrop by mutableStateOf<ImageBitmap?>(null)
+
     /** A sheet is showing: everything under it is hidden from TalkBack (AppRoot). */
     val showing: Boolean get() = content != null
 
@@ -104,6 +118,12 @@ val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 /** Black under the sheet's glass tint (blur on or off). */
 const val SheetDim = 0.6f
 
+/** A sheet's glass: [Standard] (liveGlass, [SheetDim]) or [Menu] (the song menu's lighter glass, [MenuGlass]). */
+enum class SheetGlass { Standard, Menu }
+
+/** The colour of a sheet's faint line: TextFaint, or TextSoft where the song menu's glass needs it ([MenuGlass]). */
+val LocalSheetFaint = staticCompositionLocalOf { Cp.TextFaint }
+
 /**
  * A modal bottom sheet of frosted glass (liveGlass: the app's blur, tint, fill and border).
  * Slides up when shown; the dim scrim (tap), dragging it down and Back close it (sliding down,
@@ -111,10 +131,10 @@ const val SheetDim = 0.6f
  * Material sheet it replaces. TalkBack reads it as a dialog named [paneTitle].
  */
 @Composable
-fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = SheetGlass.Standard, content: @Composable ColumnScope.() -> Unit) {
     val host = LocalSheetHost.current
     if (host == null) {
-        GlassSheetLayout(null, paneTitle, onDismiss, content = content)
+        GlassSheetLayout(null, paneTitle, onDismiss, glass = glass, backdrop = LocalPageBackdrop.current, content = content)
         return
     }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -122,14 +142,25 @@ fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, content: @Composable Co
     val title by rememberUpdatedState(paneTitle)
     val key = remember { Any() }
     DisposableEffect(host, key) {
-        host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer) { body() } }
+        host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer, glass = glass, backdrop = host.backdrop) { body() } }
         onDispose { host.hide(key) }
     }
 }
 
-/** The sheet itself, drawn where it is called. [haze] null: solid dark glass. */
+/**
+ * The sheet itself, drawn where it is called. [haze] null: solid dark glass.
+ * [glass] [SheetGlass.Menu] with the blur on: the song menu's glass, worked out from [backdrop].
+ */
 @Composable
-fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit, overFullPlayer: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheetLayout(
+    haze: HazeState?,
+    paneTitle: String,
+    onDismiss: () -> Unit,
+    overFullPlayer: Boolean = false,
+    glass: SheetGlass = SheetGlass.Standard,
+    backdrop: ImageBitmap? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val reduce = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
     // 1 = hidden below the screen edge, 0 = fully up.
@@ -169,7 +200,28 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // The song menu's glass (blur on only; blur off keeps the solid fallback): its black is worked
+    // out once the sheet's place is known, off the main thread, and eases in over ScreenMs.
+    val menu = glass == SheetGlass.Menu && haze != null
+    var window by remember { mutableStateOf(IntSize.Zero) }
+    val mode = com.tonihk00.clearplay.ui.LocalBackdropMode.current
+    val blurMarginPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val landscape = window.width > window.height
+    val menuPick by produceState<MenuGlass.Pick?>(null, menu, backdrop, mode, window, heightPx) {
+        if (!menu || heightPx == 0 || window == IntSize.Zero) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val cover = backdrop?.let { MenuGlass.coverOf(it) }
+            val top = (window.height - heightPx).coerceAtLeast(0).toFloat()
+            MenuGlass.pick(MenuGlass.brightest(cover, mode, window.width.toFloat(), window.height.toFloat(), top, blurMarginPx), landscape)
+        }
+    }
+    val menuDim = remember { Animatable(MenuGlass.MAX) }
+    LaunchedEffect(menuPick) {
+        val d = menuPick?.dim ?: return@LaunchedEffect
+        if (reduce) menuDim.snapTo(d) else menuDim.animateTo(d, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
+    }
+
+    Box(Modifier.fillMaxSize().then(if (glass == SheetGlass.Menu) Modifier.onSizeChanged { window = it } else Modifier)) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -213,7 +265,13 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
                 )
                 // The page behind is dimmed like the scrim and more: text over a white cover
                 // stays readable (white 7:1, the faint line 3:1 over pure white).
-                .liveGlass(haze, SheetShape, dim = SheetDim, belowFullPlayer = overFullPlayer)
+                .then(
+                    if (menu) {
+                        Modifier.menuGlass(haze!!, { menuDim.value }, belowFullPlayer = overFullPlayer)
+                    } else {
+                        Modifier.liveGlass(haze, SheetShape, dim = SheetDim, belowFullPlayer = overFullPlayer)
+                    },
+                )
                 // Focus moves into the sheet (keyboard, D-pad, TalkBack). A focused node gets the
                 // Back key before the back dispatcher (Compose would only clear the focus), so the
                 // sheet takes it itself; the back gesture goes through BackHandler below.
@@ -227,10 +285,30 @@ fun GlassSheetLayout(haze: HazeState?, paneTitle: String, onDismiss: () -> Unit,
                 }
                 .focusRequester(focus)
                 .focusable(),
-            content = content,
-        )
+        ) {
+            if (menu) {
+                val faint by animateColorAsState(
+                    if (menuPick?.softFaint == true) Cp.TextSoft else Cp.TextFaint,
+                    tween(if (reduce) 0 else Cp.ScreenMs, easing = Cp.EaseOutSoft), label = "sheetFaint",
+                )
+                CompositionLocalProvider(LocalSheetFaint provides faint) { content() }
+            } else {
+                content()
+            }
+        }
     }
 }
+
+/**
+ * The song menu's glass (1.6.7 §3): the app's blur, then only [dim] black (read while drawing, so
+ * easing it redraws without recomposing), no navy layer, the white fill and the border.
+ */
+private fun Modifier.menuGlass(haze: HazeState, dim: () -> Float, belowFullPlayer: Boolean): Modifier =
+    this.clip(SheetShape)
+        .appBlur(haze, belowFullPlayer, GlassTint.Navy.base)
+        .drawBehind { drawRect(Color.Black.copy(alpha = dim())) }
+        .background(Cp.GlassFill)
+        .border(1.dp, Cp.GlassStroke, SheetShape)
 
 /** An overlay's Back (button, key and gesture), registered with overlay priority (sheets, the About window). */
 internal class OverlayBackHandler(private val back: () -> Unit) :

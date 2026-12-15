@@ -457,6 +457,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             val covered = playerVisibility.currentState && playerVisibility.isIdle && playerVisibility.targetState && !revealing
             val skipDraw = Modifier.drawWithContent { if (!covered) drawContent() }
             val pageBackdrop = com.tonihk00.clearplay.ui.components.rememberBlurredCover(current?.coverArt)
+            sheetHost.backdrop = pageBackdrop
             Box(Modifier.fillMaxSize().then(skipDraw).hazeSource(hazeState).then(hidden)) {
                 com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop)
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {

@@ -10,6 +10,7 @@ Called ClearPlay for Android up to 1.6.0.
 ### Changed
 - The mini player and the tab bar lose their faint blue tint.
 - A song you hold in the queue is frosted glass instead of a solid block.
+- The song menu is lighter and shows more of the album's colour.
 
 ### Fixed
 - Pages scroll far enough that the Continue bar no longer covers their last row.
