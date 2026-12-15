@@ -266,6 +266,28 @@ object Smooth {
      * queue; default "Big Album", the rig's 500 songs). Then the full player's queue
      * opens and the song in the middle of the queue (`queueStart`, default 21st) becomes current.
      */
+    /**
+     * Plays the open album from its first song. Its button reads "Pause" when that album is already
+     * playing (an earlier journey left it on, e.g. queueIdle before dragQueue): then its first song
+     * is tapped instead, which also starts the album over, in its own order.
+     */
+    private fun MacrobenchmarkScope.playAlbumFromStart() {
+        val d = device
+        val end = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < end) {
+            d.findObject(By.text("Play"))?.let { it.click(); return }
+            if (d.findObject(By.text("Pause")) != null) {
+                val first = d.findObjects(By.desc("More")).minByOrNull { it.visibleBounds.top }
+                if (first != null) {
+                    d.click(d.displayWidth / 2, first.visibleBounds.centerY())
+                    return
+                }
+            }
+            SystemClock.sleep(300)
+        }
+        Journeys.run { fail("No Play") }
+    }
+
     fun MacrobenchmarkScope.startBenchQueue() {
         val d = device
         // Rig default: "Big Album" (500 songs; the app lists playlists in creation order, and the
@@ -280,7 +302,7 @@ object Smooth {
         } else {
             albums.forEachIndexed { i, a ->
                 openAlbum(a)
-                if (i == 0) (d.findObject(By.text("Play")) ?: Journeys.run { fail("No Play") }).click()
+                if (i == 0) playAlbumFromStart()
                 else (d.findObject(By.desc("Add to queue")) ?: Journeys.run { fail("No Add to queue") }).click()
                 SystemClock.sleep(800)
             }
@@ -444,7 +466,9 @@ object Smooth {
     fun MacrobenchmarkScope.songMenuOverPlayer() = menuJourney {
         val r = middleRowBounds()
         val f = Finger(r.left + r.width() / 3, r.centerY())
-        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
+        // Well past the long-press timeout: on a busy phone (just after an install) the app saw the
+        // finger lift within it and no menu opened (1.6.7 run 2, once in six runs).
+        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 700L)
         f.up()
     }
 
