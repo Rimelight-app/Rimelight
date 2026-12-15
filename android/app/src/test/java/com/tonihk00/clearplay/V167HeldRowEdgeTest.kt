@@ -85,7 +85,7 @@ class V167HeldRowEdgeTest {
         frames(60)
     }
 
-    /** Holds "Track [n]", reads the held row near its [edge] (top or bottom) mid-list, then drags it to that edge of the list. */
+    /** Holds "Track [n]", drags it to the list's top or bottom edge, holds it there, reads it near that edge and along its middle. */
     private fun heldAtTheEdge(n: Int, top: Boolean, name: String) {
         show()
         val title = "Track %03d".format(n)
@@ -98,22 +98,24 @@ class V167HeldRowEdgeTest {
         for (i in 1..4) { touch { moveTo(Offset(start.x, start.y + 3 * px * i)) }; frames(1) }
         frames(40)
         val mid = row(title)
-        // Inside the held row, 5 dp from its top or bottom edge, right of its text and left of its X.
-        val dx = 240 * px
-        val dy = if (top) 5 * px else mid.height - 5 * px
-        // Right of its text and left of its X (the X sits in the last 64 dp).
-        val before = band(mid.left + dx, mid.right - 64 * px, mid.top + dy)
         // To the edge: the row's top (bottom) on the list's top (bottom), and hold while the list scrolls to the end.
         val toY = if (top) list.top + (start2.y - mid.top) else list.bottom - (mid.bottom - start2.y)
         for (i in 1..30) { touch { moveTo(Offset(start.x, start2.y + (toY - start2.y) * i / 30)) }; frames(1) }
         repeat(420) { if (it % 8 == 0) touch { moveTo(Offset(start.x, toY + if (it % 16 == 0) 0.5f else -0.5f)) }; frames(1) }
         val at = row(title)
         assertTrue("the held row is at the list's edge: $at in $list", if (top) at.top - list.top < 8 * px else list.bottom - at.bottom < 8 * px)
-        val edge = band(at.left + dx, at.right - 64 * px, at.top + dy)
+        // The held row, in this one frame: 5 dp inside its edge (deep in the list's fade: top 4 %, bottom 8 % of
+        // its height) and along its middle, right of its text and left of its X. Faded, the line near the edge is
+        // far lighter (before the fix: 112 / 120 vs the glass's 52); drawn above the fade, both are the glass.
+        // (Run 2: a mid-list reading taken earlier was not a fair reference: what lies under the glass differs.)
+        val x0 = at.left + 240 * px
+        val x1 = at.right - 64 * px
+        val nearEdge = band(x0, x1, if (top) at.top + 5 * px else at.bottom - 5 * px)
+        val middle = band(x0, x1, at.center.y)
         rule.onNodeWithTag("box").captureRoboImage("build/screens/$name.png")
         touch { up() }
         frames(60)
-        assertTrue("held at the ${if (top) "top" else "bottom"} edge it is drawn as mid-list: $edge vs $before", near(edge, before))
+        assertTrue("held at the ${if (top) "top" else "bottom"} edge it is drawn as fully near its edge as along its middle: $nearEdge vs $middle", near(nearEdge, middle))
     }
 
     @Test fun heldAtTheTopEdgeTheRowIsNotFaded() = heldAtTheEdge(24, top = true, name = "v167-held-row-top-edge")
