@@ -392,6 +392,7 @@ export function DataTableList<TData, TValue>({
         >
           <div className={clsx('lg-table-head', !showHeader && 'hidden')}>
             <div aria-hidden className="lg-table-band" />
+            <div aria-hidden className="lg-table-bg" />
             {table.getHeaderGroups().map((headerGroup) => (
               <div
                 key={headerGroup.id}

@@ -70,7 +70,11 @@ const allThemes = [
     .matchAll(/=\s*'([a-z-]+)'/g),
 ]
   .map((m) => m[1])
-  .filter((x) => x !== 'dark')
+  // Liquid Glass (0.7.0) has its own clear glass for tooltips, pop-overs,
+  // pills and the Settings window (follow-ups 1–3), so these 0.6.9 frosted
+  // checks are for Glass only; Liquid Glass is checked by screenshots and
+  // contrast (theme-shots.mjs).
+  .filter((x) => x !== 'dark' && x !== 'liquid-glass')
 const themes = process.env.THEMES ? process.env.THEMES.split(',') : allThemes
 const coverList = process.env.COVERS ? process.env.COVERS.split(',') : ['bright', 'dark']
 const reduceList =

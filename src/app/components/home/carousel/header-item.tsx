@@ -4,7 +4,6 @@ import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { ImageLoader } from '@/app/components/image-loader'
-import { LiquidExtension } from '@/app/components/liquid/extension'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
@@ -53,18 +52,10 @@ export function HeaderItem({ song }: { song: ISong }) {
     <div
       className={
         liquid
-          ? 'lg-home-item relative isolate w-full'
+          ? 'lg-home-item relative w-full'
           : 'w-full h-[212px] 2xl:h-[252px] relative'
       }
     >
-      {liquid && (
-        <LiquidExtension
-          id={song.coverArt}
-          type="song"
-          className="lg-extension-slide"
-          tint={false}
-        />
-      )}
       <ImageLoader id={song.coverArt} type="song" size={400}>
         {(src) => (
           <>

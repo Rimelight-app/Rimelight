@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Visualizer } from '@/app/components/insights/visualizer'
-import { LiquidExtension } from '@/app/components/liquid/extension'
+import { LiquidHeroTint } from '@/app/components/liquid/extension'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { useGetAlbum, useGetArtistAlbums } from '@/app/hooks/use-album'
 import { useGetArtistInfo } from '@/app/hooks/use-artist'
@@ -118,17 +118,11 @@ function Hero() {
     <section
       className={
         liquid
-          ? 'relative isolate flex gap-7 rounded-[24px] p-6'
+          ? 'relative flex gap-7 rounded-[24px] p-6'
           : 'glass-panel flex gap-7 rounded-[24px] p-6'
       }
     >
-      {liquid && (
-        <LiquidExtension
-          id={song.coverArt}
-          type="song"
-          className="lg-extension-np"
-        />
-      )}
+      {liquid && <LiquidHeroTint id={song.coverArt} type="song" />}
       <button
         type="button"
         onClick={() => setIsFullscreen(true)}

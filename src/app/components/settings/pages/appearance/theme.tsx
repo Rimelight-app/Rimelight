@@ -13,6 +13,7 @@ import {
 import { useEffectsStore } from '@/store/effects.store'
 import { useTheme } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
+import { switchTheme } from '@/utils/switch-theme'
 
 const { APP_HIDE_THEMES } = window
 
@@ -30,7 +31,7 @@ export const themeName = (theme: Theme) =>
  */
 export function ThemeSettings() {
   const { t } = useTranslation()
-  const { theme: currentTheme, setTheme } = useTheme()
+  const { theme: currentTheme } = useTheme()
   const mode = useLiquidMode()
   const gpu = useGpuStore((s) => s.gpu)
   const reduceEffects = useEffectsStore((s) => s.reduceEffects)
@@ -72,7 +73,7 @@ export function ThemeSettings() {
                 role="radio"
                 aria-checked={isActive}
                 data-testid={`theme-tile-${theme}`}
-                onClick={() => setTheme(theme)}
+                onClick={() => switchTheme(theme)}
                 className={clsx(
                   'group rounded-[16px] p-1.5 text-left outline-none transition-colors',
                   'focus-visible:ring-2 focus-visible:ring-white/70',

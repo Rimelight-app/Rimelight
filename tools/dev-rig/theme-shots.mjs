@@ -60,6 +60,12 @@ const covers = {
       Math.round,
     )
   }),
+  // contrast (follow-up 2): every cover but the playing album's is a vivid
+  // blue-green, so a page's own covers differ from the playing song's.
+  contrast: png(300, 300, (x, y) => {
+    const d = Math.min(Math.hypot(x - 120, y - 110) / 260, 1)
+    return [20 + 30 * d, 150 - 60 * d, 200 - 40 * d].map(Math.round)
+  }),
 }
 
 // ---- server data the checklist needs (idempotent) ----
@@ -83,9 +89,25 @@ if (!radios.length) {
 }
 
 fs.rmSync(userData, { recursive: true, force: true })
-const s = await launch({ userData, size: [1440, 900] })
+const s = await launch({
+  userData,
+  size: (process.env.SHOT_SIZE || '1440x900').split('x').map(Number),
+})
 const { app, win, cdp } = s
-if (COVER !== 'real')
+if (COVER === 'contrast') {
+  const fault = await findAlbum('Fault Test')
+  const full = (await api('getAlbum', { id: fault.id })).album
+  const keep = [fault.id, ...(full.song ?? []).map((x) => x.id)]
+  await win.route(/\/rest\/getCoverArt/, (route) =>
+    keep.some((id) => route.request().url().includes(id))
+      ? route.continue()
+      : route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: covers.contrast,
+        }),
+  )
+} else if (COVER !== 'real')
   await win.route(/\/rest\/getCoverArt/, (route) =>
     route.fulfill({
       status: 200,
@@ -287,6 +309,9 @@ const pages = [
   ['p28-now-playing', '/now-playing'],
   ['p29-error-page', '/library/no-such-page'],
 ]
+// PANEL=1: the Queue panel stays open on the page shots (follow-up 4).
+if (process.env.PANEL === '1')
+  await store(() => window.__cp.player.getState().actions.toggleQueueAction())
 for (const [name, hash] of pages)
   await step(name, async () => {
     await go(hash, 3200)
@@ -426,6 +451,19 @@ await step('l05-tooltips', async () => {
   await nav.hover()
   await sleep(900)
   await shot('l07-tooltip-rail', { mouse: false })
+  // Follow-up 3: a tooltip in the queue panel too.
+  await win.mouse.move(700, 450)
+  await store(() => window.__cp.player.getState().actions.toggleQueueAction())
+  await sleep(1200)
+  const qa = win.locator('aside button:has(svg.lucide-cloud-upload)').first()
+  if (await qa.count()) {
+    await qa.hover()
+    await sleep(900)
+    await shot('l07c-tooltip-queue-panel', { mouse: false })
+  }
+  await win.mouse.move(700, 450)
+  await store(() => window.__cp.player.getState().actions.closeDrawer())
+  await sleep(900)
 })
 await step('l08-volume-popover', async () => {
   await win.mouse.move(700, 450)
@@ -483,7 +521,37 @@ await step('l11-continue-pill', async () => {
   await offer('paused')
   await sleep(600)
   await shot('l12-continue-pill-paused')
-  await store(() => window.__cp.handoff.setState({ offer: null }))
+  // Hover on Continue and on × (follow-up 3: every state of the pill).
+  await win.locator('[data-testid="handoff-continue"]').hover()
+  await sleep(400)
+  await shot('l12b-continue-pill-hover-continue', { mouse: false })
+  await win.locator('[data-testid="handoff-dismiss"]').hover()
+  await sleep(400)
+  await shot('l12c-continue-pill-hover-dismiss', { mouse: false })
+  await win.mouse.move(700, 450)
+  await offer('saved')
+  await sleep(600)
+  await shot('l12d-continue-pill-saved')
+  await store(() =>
+    window.__cp.handoff.setState({
+      offer: null,
+      leftBehind: { device: 'Rimelight Android', song: null },
+      leftBehindShown: true,
+    }),
+  )
+  await sleep(600)
+  await shot('l12e-continue-pill-left-behind')
+  await store(() =>
+    window.__cp.handoff.setState({ leftBehind: null, leftBehindShown: false }),
+  )
+  await store(() =>
+    window.__cp.connection?.setState({
+      unreachable: { since: Date.now(), reason: 'startup' },
+    }),
+  )
+  await sleep(600)
+  await shot('l12f-offline-pill')
+  await store(() => window.__cp.connection?.setState({ unreachable: null }))
   await sleep(400)
 })
 await step('l13-queue-pill', async () => {

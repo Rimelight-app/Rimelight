@@ -2,29 +2,21 @@ import { useLayoutEffect } from 'react'
 import { usePaletteStore } from '@/store/palette.store'
 
 /**
- * The playing cover's main colour as --lg-cover on the root (Liquid Glass,
- * 0.7.0): the window background's tint and glow and the pinned table header
- * use it. It changes smoothly with the song (a registered colour property,
- * liquid.css).
+ * The playing cover's main colour as --lg-cover on the root: Liquid Glass's
+ * window tint and glow use it (liquid.css). It changes smoothly with the song
+ * (a registered colour property). Set in every theme (Glass doesn't use it),
+ * so switching to Liquid Glass starts with the right colour instead of
+ * sliding over from a default one (follow-up 4).
  */
-export function useLiquidCoverColor(on: boolean) {
+export function useLiquidCoverColor() {
   const [r, g, b] = usePaletteStore((s) => s.palette[0])
 
   useLayoutEffect(() => {
-    if (!on) return
-    const root = document.documentElement
-    root.style.setProperty(
+    document.documentElement.style.setProperty(
       '--lg-cover',
       `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`,
     )
-  }, [on, r, g, b])
-
-  useLayoutEffect(() => {
-    if (!on) return
-    return () => {
-      document.documentElement.style.removeProperty('--lg-cover')
-    }
-  }, [on])
+  }, [r, g, b])
 }
 
 /**

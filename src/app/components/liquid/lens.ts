@@ -10,7 +10,7 @@
  * the size changes.
  */
 
-export type GlassThickness = 'thin' | 'bar' | 'thick'
+export type GlassThickness = 'tip' | 'thin' | 'bar' | 'thick'
 export type GlassVariant = 'regular' | 'clear'
 
 interface LensSpec {
@@ -33,6 +33,19 @@ interface LensSpec {
 // eye: a little more blur on pieces that carry text, so what passes under
 // them doesn't compete with their labels.
 const SPECS: Record<GlassThickness, Record<GlassVariant, LensSpec>> = {
+  // Tooltips (follow-up 3): a small capsule of clear glass, the player bar's
+  // material at a tooltip's size, dimmed like the bar for 4.5:1 text.
+  tip: {
+    regular: { bezel: 12, strength: 24, blur: 2, split: 0.1, saturate: 1.5 },
+    clear: {
+      bezel: 12,
+      strength: 24,
+      blur: 0,
+      split: 0.1,
+      saturate: 1.25,
+      dim: 0.62,
+    },
+  },
   thin: {
     regular: { bezel: 14, strength: 28, blur: 2.4, split: 0.1, saturate: 1.5 },
     clear: { bezel: 14, strength: 26, blur: 0, split: 0.1, saturate: 1.2 },
@@ -92,59 +105,73 @@ function displacementMap(w: number, h: number, r: number, bezel: number) {
   const cached = maps.get(key)
   if (cached) return cached
 
+  // Big pieces get a half-size map (the filter stretches it smoothly; the
+  // map is a soft gradient): a quarter of the work and of the PNG to encode
+  // when a panel, menu or Settings opens at a new size (follow-up 2).
+  const k = w * h > 40_000 ? 0.5 : 1
+  const cw = Math.max(1, Math.round(w * k))
+  const ch = Math.max(1, Math.round(h * k))
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
+  canvas.width = cw
+  canvas.height = ch
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
-  const img = ctx.createImageData(w, h)
+  const img = ctx.createImageData(cw, ch)
   const data = img.data
+  // Everything starts flat (128 = no shift); only the rim zone is worked out.
+  new Uint32Array(data.buffer).fill(
+    new Uint32Array(new Uint8Array([128, 128, 128, 255]).buffer)[0],
+  )
   const hx = w / 2
   const hy = h / 2
   const ix = hx - r
   const iy = hy - r
-  for (let y = 0; y < h; y++) {
-    const py = y + 0.5 - hy
+  // Rows near the top and bottom (corners included) are done in full; the
+  // rows between only near the left and right edges.
+  const m = Math.max(r, bezel) + 1
+  const pixel = (x: number, y: number) => {
+    const px = (x + 0.5) / k - hx
+    const py = (y + 0.5) / k - hy
+    const ax = Math.abs(px)
     const ay = Math.abs(py)
-    for (let x = 0; x < w; x++) {
-      const px = x + 0.5 - hx
-      const ax = Math.abs(px)
-      // Signed distance to the rounded rectangle and its outward normal.
-      const qx = ax - ix
-      const qy = ay - iy
-      let dist: number
-      let nx: number
-      let ny: number
-      if (qx > 0 && qy > 0) {
-        const len = Math.hypot(qx, qy)
-        dist = r - len
-        nx = qx / (len || 1)
-        ny = qy / (len || 1)
-      } else if (qx > qy) {
-        dist = r - qx
-        nx = 1
-        ny = 0
-      } else {
-        dist = r - qy
-        nx = 0
-        ny = 1
-      }
-      nx *= Math.sign(px) || 1
-      ny *= Math.sign(py) || 1
-      let mx = 0
-      let my = 0
-      if (dist >= 0 && dist < bezel) {
-        const t = dist / bezel
-        // Steep at the rim, zero where the flat middle starts.
-        const mag = (1 - t) ** 2.2
-        mx = -nx * mag
-        my = -ny * mag
-      }
-      const i = (y * w + x) * 4
-      data[i] = Math.round(128 + 127 * mx)
-      data[i + 1] = Math.round(128 + 127 * my)
-      data[i + 2] = 128
-      data[i + 3] = 255
+    // Signed distance to the rounded rectangle and its outward normal.
+    const qx = ax - ix
+    const qy = ay - iy
+    let dist: number
+    let nx: number
+    let ny: number
+    if (qx > 0 && qy > 0) {
+      const len = Math.hypot(qx, qy)
+      dist = r - len
+      nx = qx / (len || 1)
+      ny = qy / (len || 1)
+    } else if (qx > qy) {
+      dist = r - qx
+      nx = 1
+      ny = 0
+    } else {
+      dist = r - qy
+      nx = 0
+      ny = 1
+    }
+    if (!(dist >= 0 && dist < bezel)) return
+    nx *= Math.sign(px) || 1
+    ny *= Math.sign(py) || 1
+    const t = dist / bezel
+    // Steep at the rim, zero where the flat middle starts.
+    const mag = (1 - t) ** 2.2
+    const i = (y * cw + x) * 4
+    data[i] = Math.round(128 - 127 * nx * mag)
+    data[i + 1] = Math.round(128 - 127 * ny * mag)
+  }
+  const mk = Math.ceil(m * k)
+  for (let y = 0; y < ch; y++) {
+    if (y < mk || y >= ch - mk) {
+      for (let x = 0; x < cw; x++) pixel(x, y)
+    } else {
+      const edge = Math.min(Math.ceil(m * k), cw)
+      for (let x = 0; x < edge; x++) pixel(x, y)
+      for (let x = Math.max(edge, cw - edge); x < cw; x++) pixel(x, y)
     }
   }
   ctx.putImageData(img, 0, 0)
@@ -161,10 +188,24 @@ function el<K extends string>(name: K, attrs: Record<string, string | number>) {
   return node
 }
 
-const CHANNEL = {
-  r: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0',
-  g: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
-  b: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0',
+/**
+ * One row of the saturate matrix (and the dim), for one colour channel: the
+ * channel pick after each bend does the saturation and dimming too, so the
+ * filter needs no separate passes for them (follow-up 2: every pass runs over
+ * the whole piece on every frame while the page scrolls under it).
+ */
+function pickRow(c: 0 | 1 | 2, saturate: number, dim: number) {
+  const s = saturate
+  const rows = [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ]
+  const row = rows[c].map((v) => +(v * dim).toFixed(4))
+  const zero = '0 0 0 0 0'
+  const out = [zero, zero, zero]
+  out[c] = `${row.join(' ')} 0 0`
+  return `${out.join('  ')}  0 0 0 1 0`
 }
 
 export interface Lens {
@@ -190,11 +231,17 @@ export function createLens(
     primitiveUnits: 'userSpaceOnUse',
     'color-interpolation-filters': 'sRGB',
   })
-  const blur = el('feGaussianBlur', {
-    in: 'SourceGraphic',
-    stdDeviation: spec.blur,
-    result: 'blurred',
-  })
+  // The passes: [blur] → map → bend R, G, B by slightly different amounts →
+  // keep one channel of each (saturated and dimmed there) → add them up.
+  const source = spec.blur > 0 ? 'blurred' : 'SourceGraphic'
+  if (spec.blur > 0)
+    filter.appendChild(
+      el('feGaussianBlur', {
+        in: 'SourceGraphic',
+        stdDeviation: spec.blur,
+        result: 'blurred',
+      }),
+    )
   const image = el('feImage', {
     x: 0,
     y: 0,
@@ -203,7 +250,7 @@ export function createLens(
   })
   const displace = (k: number, result: string) =>
     el('feDisplacementMap', {
-      in: 'blurred',
+      in: source,
       in2: 'map',
       scale: 2 * spec.strength * k,
       xChannelSelector: 'R',
@@ -213,37 +260,35 @@ export function createLens(
   const dR = displace(1 + spec.split, 'dr')
   const dG = displace(1, 'dg')
   const dB = displace(1 - spec.split, 'db')
-  const pick = (input: string, c: keyof typeof CHANNEL) =>
+  const pick = (input: string, c: 0 | 1 | 2, result: string) =>
     el('feColorMatrix', {
       in: input,
       type: 'matrix',
-      values: CHANNEL[c],
-      result: `c${c}`,
+      values: pickRow(c, spec.saturate, spec.dim ?? 1),
+      result,
+    })
+  const add = (a: string, b: string, result?: string) =>
+    el('feComposite', {
+      in: a,
+      in2: b,
+      operator: 'arithmetic',
+      k1: 0,
+      k2: 1,
+      k3: 1,
+      k4: 0,
+      ...(result ? { result } : {}),
     })
   filter.append(
-    blur,
     image,
     dR,
     dG,
     dB,
-    pick('dr', 'r'),
-    pick('dg', 'g'),
-    pick('db', 'b'),
-    el('feBlend', { in: 'cr', in2: 'cg', mode: 'screen', result: 'rg' }),
-    el('feBlend', { in: 'rg', in2: 'cb', mode: 'screen', result: 'rgb' }),
-    el('feColorMatrix', {
-      in: 'rgb',
-      type: 'saturate',
-      values: spec.saturate,
-      result: 'sat',
-    }),
+    pick('dr', 0, 'cr'),
+    pick('dg', 1, 'cg'),
+    pick('db', 2, 'cb'),
+    add('cr', 'cg', 'rg'),
+    add('rg', 'cb'),
   )
-  if (spec.dim && spec.dim < 1) {
-    const dim = el('feComponentTransfer', { in: 'sat' })
-    for (const ch of ['feFuncR', 'feFuncG', 'feFuncB'])
-      dim.appendChild(el(ch, { type: 'linear', slope: spec.dim }))
-    filter.appendChild(dim)
-  }
   defsElement().appendChild(filter)
 
   let last = ''

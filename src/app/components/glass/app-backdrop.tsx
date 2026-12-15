@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import {
   LiquidBackdrop,
   useLiquidCoverColor,
 } from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { cn } from '@/lib/utils'
 import { usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { blurredCoverUrl, extractPalette, loadCover } from '@/utils/coverImage'
 
 type Layer = { url: string; id: number }
+
+/** Covers that have already faded in. */
+const faded = new Set<number>()
 
 /**
  * Window-wide backdrop: the current cover, pre-blurred on a tiny canvas and
@@ -23,7 +27,7 @@ export function AppBackdrop() {
   const [layers, setLayers] = useState<Layer[]>([])
   const mode = useRimelightSettings((s) => s.backdrop)
   const liquid = useIsLiquid()
-  useLiquidCoverColor(liquid)
+  useLiquidCoverColor()
 
   useEffect(() => {
     if (!coverArt) return
@@ -44,6 +48,34 @@ export function AppBackdrop() {
       cancelled = true
     }
   }, [coverArt, setPalette])
+
+  // Remember which covers have faded in (after they are drawn).
+  useEffect(() => {
+    if (mode === 'off' || (liquid && mode === 'dim')) return
+    const ids = layers.map((l) => l.id)
+    const timer = window.setTimeout(() => {
+      for (const id of ids) faded.add(id)
+    }, 1300)
+    return () => window.clearTimeout(timer)
+  }, [layers, liquid, mode])
+
+  // Liquid Glass: the window background as CSS on the root too, so pinned
+  // things (the column titles on Songs and Favorites) can paint exactly the
+  // same background behind them (liquid.css, --lg-window-bg; follow-up 4).
+  const latest = layers[layers.length - 1]?.url
+  useLayoutEffect(() => {
+    if (!liquid) return
+    const root = document.documentElement
+    root.dataset.lgBg = mode
+    if (latest) root.style.setProperty('--lg-bg-cover', `url(${latest})`)
+    return () => {
+      delete root.dataset.lgBg
+      root.style.removeProperty('--lg-bg-cover')
+    }
+  }, [liquid, mode, latest])
+
+  const switching =
+    document.documentElement.classList.contains('cp-theme-switching')
 
   // Liquid Glass (0.7.0), Cover background: Dim = its own sharp background
   // (option D), Off = plain dark; Vivid = the blurred cover as Glass shows it
@@ -73,7 +105,13 @@ export function AppBackdrop() {
         layers.map((layer) => (
           <div
             key={layer.id}
-            className="absolute -inset-[6%] bg-cover bg-center animate-backdrop-in"
+            className={cn(
+              'absolute -inset-[6%] bg-cover bg-center',
+              // A new song's cover fades in. During a theme switch (the
+              // window cross-fades, follow-up 4) a cover that was already
+              // shown comes back at once instead of fading in a second time.
+              !(switching && faded.has(layer.id)) && 'animate-backdrop-in',
+            )}
             style={{ backgroundImage: `url(${layer.url})` }}
           />
         ))}

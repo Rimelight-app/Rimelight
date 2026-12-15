@@ -66,8 +66,13 @@ export function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'), {
       hash: '/',
-      // The automated UI tests (tools/dev-rig/e2e.mjs) set RIMELIGHT_E2E.
-      ...(process.env.RIMELIGHT_E2E === '1' ? { query: { e2e: '1' } } : {}),
+      // The automated UI tests (tools/dev-rig/e2e.mjs) set RIMELIGHT_E2E;
+      // RIMELIGHT_FPS=1 shows a small frame-rate readout (for testing speed
+      // on a real computer).
+      query: {
+        ...(process.env.RIMELIGHT_E2E === '1' ? { e2e: '1' } : {}),
+        ...(process.env.RIMELIGHT_FPS === '1' ? { fps: '1' } : {}),
+      },
     })
   }
 }

@@ -3,7 +3,7 @@
 // rig's Navidrome, under Xvfb (see xrun.sh). Settings come from the
 // environment:
 //   RIG=/tmp/rimelight-rig   ND=http://127.0.0.1:4533   (server the app logs in to)
-//   PROFILE=normal|cpu4|nogpu   ENGINE=html|mpv   SIZE=1920x1080
+//   PROFILE=normal|cpu4|nogpu|swgpu   ENGINE=html|mpv   SIZE=1920x1080
 //   USERDATA=<dir>  FRESH=1 (start from an empty profile)
 //   RIMELIGHT_APP=<app dir> (another build, e.g. a worktree of an older tag)
 //   ELECTRON_BIN=<electron binary> (default: this repo's node_modules)
@@ -85,6 +85,14 @@ export async function launch(opts = {}) {
     `--user-data-dir=${userData}`,
   ]
   if (PROFILE === 'nogpu') args.push('--disable-gpu')
+  // 0.7.0: SwiftShader, so Chromium takes its GPU drawing path (compositing,
+  // filters as shaders) on the CPU – closer to a real GPU than plain software.
+  if (PROFILE === 'swgpu')
+    args.push(
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist',
+    )
   args.push(...(opts.args ?? []))
   const fakeState = fs.mkdtempSync('/tmp/cp-fake-audio-')
   const t0 = Date.now()

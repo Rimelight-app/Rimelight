@@ -33,6 +33,18 @@ const GridItem = memo(function GridItem<T>({
   return render(child)
 }) as <T>(props: { child: T; render: (child: T) => ReactNode }) => ReactNode
 
+function liquidPage(scroll: HTMLElement) {
+  return scroll.querySelector<HTMLElement>('.lg-page')
+}
+
+function pagePadding(page: HTMLElement) {
+  const st = getComputedStyle(page)
+  return (
+    (Number.parseFloat(st.paddingLeft) || 0) +
+    (Number.parseFloat(st.paddingRight) || 0)
+  )
+}
+
 type GridViewWrapperProps<T> = {
   list: T[]
   children: (child: T) => ReactNode
@@ -77,7 +89,14 @@ export function GridViewWrapper<T>({
       }
     }
 
-    const pageWidth = scrollDivRef.current.offsetWidth
+    // Liquid Glass (0.7.0): the scroll area runs under the glass edge to
+    // edge and the page keeps its distance inside it (.lg-page padding, which
+    // grows while the right-hand panel is open), so the grid takes the page's
+    // inner width. Glass has no .lg-page and keeps using the scroll area.
+    const page = liquidPage(scrollDivRef.current)
+    const pageWidth = page
+      ? page.clientWidth - pagePadding(page)
+      : scrollDivRef.current.offsetWidth
     const gapsDifference = (gridColumnsSize - 1) * gap
     const bothSidesPaddingSize = padding * 2
     const remainSpace = pageWidth - bothSidesPaddingSize - gapsDifference
@@ -125,6 +144,8 @@ export function GridViewWrapper<T>({
 
     if (scrollDivRef.current) {
       resizeObserver.observe(scrollDivRef.current)
+      const page = liquidPage(scrollDivRef.current)
+      if (page) resizeObserver.observe(page)
     }
 
     return () => {

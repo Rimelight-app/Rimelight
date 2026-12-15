@@ -1,10 +1,9 @@
-import { CSSProperties, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
-import { cn } from '@/lib/utils'
 import { CoverArt } from '@/types/coverArtType'
-import { blurredCoverUrl, extractPalette, loadCover } from '@/utils/coverImage'
+import { extractPalette, loadCover } from '@/utils/coverImage'
 
-type Hero = { url: string; color: string; text: string; dim: number }
+type Hero = { color: string }
 
 const lum = (c: number[]) => {
   const [r, g, b] = c.map((x) => {
@@ -25,33 +24,9 @@ export function heroColor(rgb: number[]) {
   return `rgb(${c[0]} ${c[1]} ${c[2]})`
 }
 
-/**
- * How much to darken the extension so white text on it keeps 4.5:1: worked
- * out from the brightest tenth of the cover (a white cover needs a lot, a
- * dark one almost none).
- */
-function extensionDim(img: HTMLImageElement) {
-  const n = 16
-  const canvas = document.createElement('canvas')
-  canvas.width = n
-  canvas.height = n
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return 0.45
-  ctx.drawImage(img, 0, 0, n, n)
-  const { data } = ctx.getImageData(0, 0, n, n)
-  const px: number[][] = []
-  for (let i = 0; i < data.length; i += 4)
-    px.push([data[i], data[i + 1], data[i + 2]])
-  px.sort((a, b) => lum(b) - lum(a))
-  const bright = px[Math.floor(px.length * 0.1)]
-  for (let a = 0.18; a < 0.9; a += 0.02)
-    if (lum(bright.map((v) => v * (1 - a))) <= 0.17) return a
-  return 0.9
-}
-
 const cache = new Map<string, Hero>()
 
-/** Pre-blurred cover (tiny, stretched by CSS) and its tinted colour. */
+/** The cover's colour for the page's Play/Pause button. */
 export function useHero(id?: string, type: CoverArt = 'album') {
   const key = id ? `${type}:${id}` : ''
   const [hero, setHero] = useState<Hero | null>(() => cache.get(key) ?? null)
@@ -71,12 +46,7 @@ export function useHero(id?: string, type: CoverArt = 'album') {
       .then((img) => {
         if (cancelled) return
         const palette = extractPalette(img)
-        const h: Hero = {
-          url: blurredCoverUrl(img, 48, 3),
-          color: heroColor(palette[0]),
-          text: '#fff',
-          dim: extensionDim(img),
-        }
+        const h: Hero = { color: heroColor(palette[0]) }
         if (cache.size > 60) cache.delete(cache.keys().next().value as string)
         cache.set(key, h)
         setHero(h)
@@ -91,49 +61,32 @@ export function useHero(id?: string, type: CoverArt = 'album') {
 }
 
 /**
- * Liquid Glass (0.7.0), Apple's "background extension": behind a page's
- * header (album, playlist, artist, genre, Now Playing), the artwork's colours
- * run out to the top and left window edges, under the floating glass, and
- * fade into the window background below. A still, pre-blurred picture, so it
- * costs nothing while scrolling. It also sets the colour of the page's one
- * tinted button (Play/Pause) through --lg-hero on the page.
+ * Liquid Glass (0.7.0): the page's one tinted button (Play/Pause on album,
+ * playlist, artist, genre and Now Playing pages) takes the cover's colour,
+ * through --lg-hero on the root. Nothing else on the page is tinted: since
+ * follow-up 2 the window colour comes only from the playing song (the
+ * header's own "background extension" is gone).
  */
-export function LiquidExtension({
-  id,
-  type = 'album',
-  className,
-  tint = true,
-}: {
-  id?: string
-  type?: CoverArt
-  className?: string
-  /** Sets the page's Play/Pause colour (not for Home's slides). */
-  tint?: boolean
-}) {
+export function useHeroTint(id?: string, type: CoverArt = 'album') {
   const hero = useHero(id, type)
-
-  // The page's Play/Pause button takes the cover's colour.
   useEffect(() => {
-    if (!hero || !tint) return
+    if (!hero) return
     const root = document.documentElement
     root.style.setProperty('--lg-hero', hero.color)
     return () => {
       root.style.removeProperty('--lg-hero')
     }
-  }, [hero, tint])
+  }, [hero])
+}
 
-  return (
-    <div
-      aria-hidden
-      className={cn('lg-extension', hero && 'lg-extension-on', className)}
-      style={
-        hero
-          ? ({
-              '--lg-ext': `url(${hero.url})`,
-              '--lg-ext-dim': hero.dim.toFixed(2),
-            } as CSSProperties)
-          : undefined
-      }
-    />
-  )
+/** The same as a component, for pages that render it conditionally. */
+export function LiquidHeroTint({
+  id,
+  type = 'album',
+}: {
+  id?: string
+  type?: CoverArt
+}) {
+  useHeroTint(id, type)
+  return null
 }

@@ -50,7 +50,9 @@ export function useLiquidMode(): LiquidMode {
   const theme = useThemeStore((s) => s.theme)
   const reduce = useEffectsStore((s) => s.reduceEffects)
   const gpu = useGpuStore((s) => s.gpu)
-  if (theme === Theme.LiquidGlass) askGpu()
+  // Asked once at start in either theme, so switching to Liquid Glass knows
+  // at once whether it can bend (no frosted frame first; follow-up 4).
+  askGpu()
   return liquidMode(theme, reduce, gpu)
 }
 
@@ -64,9 +66,6 @@ export interface GlassOptions {
   disabled?: boolean
 }
 
-/** How long the bending takes to fade in. */
-const BEND_IN_MS = 200
-
 function radiusOf(node: HTMLElement, w: number, h: number) {
   const r = Number.parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0
   return Math.min(r, w / 2, h / 2)
@@ -74,8 +73,8 @@ function radiusOf(node: HTMLElement, w: number, h: number) {
 
 /**
  * Gives a node its own lens: its backdrop is bent through an SVG filter that
- * matches its size and corner radius, rebuilt only when the size changes, and
- * the bending fades in. Returns the cleanup.
+ * matches its size and corner radius, rebuilt only when the size changes.
+ * Returns the cleanup.
  */
 function attachLens(
   node: HTMLElement,
@@ -91,16 +90,10 @@ function attachLens(
     node.style.backdropFilter = `url(#${lens.id})`
   }
   apply()
-  // The bending fades in (new pieces, menus, and after the fullscreen player).
-  let fade = 0
-  const t0 = performance.now()
-  lens.setAmount(0)
-  const step = (t: number) => {
-    const k = Math.min(1, (t - t0) / BEND_IN_MS)
-    lens.setAmount(1 - (1 - k) ** 3)
-    if (k < 1) fade = requestAnimationFrame(step)
-  }
-  fade = requestAnimationFrame(step)
+  // The bending is there from the first frame: the piece itself fades or
+  // slides in. (Until follow-up 2 the bending faded in over 200 ms, but every
+  // step changed the filter, and Chromium rebuilt it, map and all, on every
+  // frame of that — the queue panel, menus and Settings opened in jerks.)
   let raf = 0
   const ro = new ResizeObserver(() => {
     cancelAnimationFrame(raf)
@@ -110,7 +103,6 @@ function attachLens(
   node.dataset.lens = lens.id
   return () => {
     cancelAnimationFrame(raf)
-    cancelAnimationFrame(fade)
     ro.disconnect()
     node.style.backdropFilter = ''
     delete node.dataset.lens

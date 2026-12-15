@@ -57,8 +57,21 @@ export function SidePanel() {
 
   // Liquid Glass (0.7.0): a big, thicker glass panel; what sits on it is
   // fills and text (no glass on glass).
+  // Closed, it is out of sight with no lens at all (follow-up 2: a closed
+  // panel's lens still ran on every frame), and it slides with transform only,
+  // never faded, so the page doesn't show through it half-way.
   const ref = useRef<HTMLElement>(null)
-  const glass = useGlass(ref, { thickness: 'thick' })
+  const [gone, setGone] = useState(!open)
+  useEffect(() => {
+    if (open) {
+      setGone(false)
+      return
+    }
+    const timer = window.setTimeout(() => setGone(true), CLOSE_MS + 20)
+    return () => window.clearTimeout(timer)
+  }, [open])
+  const hidden = gone && !open
+  const glass = useGlass(ref, { thickness: 'thick', disabled: hidden })
   const liquid = glass !== 'off'
 
   const show = (tab: 'lyrics' | 'queue') => {
@@ -107,10 +120,20 @@ export function SidePanel() {
           : 'glass-panel rounded-[20px]',
         'fixed right-3 z-30 flex w-[--side-panel-width] flex-col',
         'top-[--header-height] bottom-[--player-height]',
-        'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-        open
-          ? 'translate-x-0 opacity-100'
-          : 'pointer-events-none translate-x-6 opacity-0',
+        liquid
+          ? clsx(
+              'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              open
+                ? 'translate-x-0'
+                : 'pointer-events-none translate-x-[calc(100%+24px)]',
+              hidden && 'invisible',
+            )
+          : clsx(
+              'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              open
+                ? 'translate-x-0 opacity-100'
+                : 'pointer-events-none translate-x-6 opacity-0',
+            ),
       )}
     >
       <div className="flex items-center justify-between p-2.5 pb-1">
