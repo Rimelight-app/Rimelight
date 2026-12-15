@@ -24,7 +24,7 @@ import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.UiActions
 import com.tonihk00.clearplay.ui.player.PlayerControls
-import com.tonihk00.clearplay.ui.player.QBlur
+import com.tonihk00.clearplay.ui.player.HeldGlass
 import com.tonihk00.clearplay.ui.player.QueueGlass
 import com.tonihk00.clearplay.ui.player.QueueList
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
@@ -44,8 +44,8 @@ import kotlin.math.abs
 /**
  * 1.6.7 §5: a held queue row is frosted glass (Haze over the cover and the other rows, a little
  * black, the glass fill and border), no longer a nearly solid navy block. Blur off: black 0.35
- * instead of the blur. The Haze sources record only while a row is lifted. The look's numbers
- * come from debug.rimelight.qblur in debug and rtest builds for now (QBlur).
+ * instead of the blur. The Haze sources record only while a row is lifted. The blur's numbers
+ * were picked on a phone (HeldGlass).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,20 +57,11 @@ class V167HeldRowTest {
     private val state = PlayerState(current = songs[20], queue = songs, index = 20, isPlaying = true)
     private val px get() = rule.density.density
 
-    @Test fun theSwitchParsesAndKeepsItsLimits() {
-        assertEquals(QBlur(), QBlur.parse(null))
-        assertEquals(QBlur(), QBlur.parse(""))
-        assertEquals(QBlur(), QBlur.parse(" , , , "))
-        assertEquals(QBlur(1f, backdrop = true, rows = true, warmup = false, overlay = 0.15f), QBlur.parse("1.0,br,0,0.15"))
-        assertEquals(QBlur(0.5f, backdrop = true, rows = false, warmup = true, overlay = 0.2f), QBlur.parse("0.5,b,1,0.2"))
-        assertEquals(QBlur(0.75f, backdrop = false, rows = true, warmup = false, overlay = 0.18f), QBlur.parse("0.75,r"))
-        // Out of range or unreadable: clamped, or the default.
-        assertEquals(QBlur(0.5f, overlay = 0.2f), QBlur.parse("0.33,xyz,2,0.5"))
-        assertEquals(1f, QBlur.parse("1").quality, 1e-4f)
-        assertEquals(0f, QBlur.parse("0.5").quality, 1e-4f)
-        assertEquals(0.41667f, QBlur.parse("0.75").quality, 1e-4f)
-        // Unit tests run the debug build: the switch is there (rtest too; never a CI release).
-        assertTrue(BuildConfig.QBLUR_SWITCH)
+    @Test fun theBlurIsThePhonesPick() {
+        // Haze 2.1's input scale is sqrt(0.25 + 0.75 q): quality 1 = scale 1.0, the full-resolution input.
+        assertEquals(1f, kotlin.math.sqrt(0.25f + 0.75f * HeldGlass.QUALITY), 1e-4f)
+        // The black over the blur stays in the brief's 0.15–0.20.
+        assertEquals(0.18f, HeldGlass.OVERLAY, 1e-4f)
     }
 
     private fun show(glass: QueueGlass?) {
@@ -140,10 +131,11 @@ class V167HeldRowTest {
         assertFalse("dropped and settled: no Haze work", glass.sourcesOn)
     }
 
-    @Test fun warmupKeepsTheSourcesOn() {
-        val glass = QueueGlass(HazeState()).apply { tuning = QBlur.parse("0.75,br,1,0.18") }
+    @Test fun aQueueNobodyHoldsStaysWithoutHazeWork() {
+        val glass = QueueGlass(HazeState())
         show(glass)
-        assertTrue(glass.sourcesOn)
+        // Five seconds of an idle queue (the player plays on): the sources never switch on.
+        repeat(300) { frames(1); assertFalse("frame $it: no Haze work while nobody holds a row", glass.sourcesOn) }
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onRoot() = onNodeWithTag("box")

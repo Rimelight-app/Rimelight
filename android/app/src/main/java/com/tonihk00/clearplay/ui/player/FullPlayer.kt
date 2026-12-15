@@ -147,13 +147,10 @@ fun FullPlayer(
     ) {
         val queueHaze = dev.chrisbanes.haze.rememberHazeState()
         val queueGlass = remember(queueHaze, liveBlur) { if (liveBlur) QueueGlass(queueHaze) else null }
-        if (queueGlass != null) {
-            LaunchedEffect(queueGlass) { queueGlass.tuning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QBlur.read() } }
-        }
         // The cover behind a held queue row (a Haze source only while a row is lifted).
         Box(
             Modifier.fillMaxSize().then(
-                if (queueGlass != null && queueGlass.sourcesOn && queueGlass.tuning.backdrop) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
+                if (queueGlass != null && queueGlass.sourcesOn) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
             ),
         ) { backdrop() }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {

@@ -149,10 +149,10 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     LaunchedEffect(fromPlayer) { if (drag.key == null) rows = fromPlayer }
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
     val latestRows by rememberUpdatedState(rows)
-    // The held row's glass: its sources record only while a row is lifted or settling (or always, warmup).
+    // The held row's glass: its sources record only while a row is lifted or settling.
     if (glass != null) {
         LaunchedEffect(glass) {
-            snapshotFlow { glass.tuning.warmup || drag.key != null || drag.lastKey != null }.collect { glass.sourcesOn = it }
+            snapshotFlow { drag.key != null || drag.lastKey != null }.collect { glass.sourcesOn = it }
         }
     }
 
@@ -326,7 +326,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     modifier = Modifier
                         .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
                         // What the held row blurs: the other rows (never itself).
-                        .then(if (glass != null && glass.sourcesOn && glass.tuning.rows && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
+                        .then(if (glass != null && glass.sourcesOn && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
                         .graphicsLayer {
                             translationY = when {
                                 !held -> 0f
@@ -436,9 +436,9 @@ private fun QueueRow(
                                 backgroundColor(Cp.Base)
                                 noiseFactor(0f)
                             },
-                            performanceMode = HazePerformanceMode.Fixed(glass.tuning.quality),
+                            performanceMode = HazePerformanceMode.Fixed(HeldGlass.QUALITY),
                         )
-                        .background(Color.Black.copy(alpha = glass.tuning.overlay * lift), shape)
+                        .background(Color.Black.copy(alpha = HeldGlass.OVERLAY * lift), shape)
                     else -> Modifier.background(Color.Black.copy(alpha = HeldDimNoBlur * lift), shape)
                 },
             )
