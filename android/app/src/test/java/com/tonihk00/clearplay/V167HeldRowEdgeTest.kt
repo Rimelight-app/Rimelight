@@ -53,8 +53,17 @@ class V167HeldRowEdgeTest {
     private fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
     private fun touch(block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) = rule.onNodeWithTag("box").performTouchInput(block)
     private fun row(title: String) = rule.onAllNodesWithText(title).fetchSemanticsNodes().first().boundsInRoot
-    private fun pixel(x: Float, y: Float): Triple<Int, Int, Int> {
-        val c = rule.onNodeWithTag("box").captureToImage().asAndroidBitmap().getPixel(x.toInt(), y.toInt())
+
+    /**
+     * The held row's own colour along a line inside it: the most common pixel from [x0] to [x1] at [y].
+     * One pixel was not enough: under the row's 0.75 black a quarter of what lies beneath shows, and the
+     * list scrolls under it while it is held at an edge (1.6.7 run 2: 47 vs 52 once in a full suite run).
+     */
+    private fun band(x0: Float, x1: Float, y: Float): Triple<Int, Int, Int> {
+        val bmp = rule.onNodeWithTag("box").captureToImage().asAndroidBitmap()
+        val seen = HashMap<Int, Int>()
+        for (x in x0.toInt() until x1.toInt()) { val c = bmp.getPixel(x, y.toInt()) and 0xFFFFFF; seen[c] = (seen[c] ?: 0) + 1 }
+        val c = seen.maxByOrNull { it.value }!!.key
         return Triple((c shr 16) and 255, (c shr 8) and 255, c and 255)
     }
 
@@ -92,14 +101,15 @@ class V167HeldRowEdgeTest {
         // Inside the held row, 5 dp from its top or bottom edge, right of its text and left of its X.
         val dx = 240 * px
         val dy = if (top) 5 * px else mid.height - 5 * px
-        val before = pixel(mid.left + dx, mid.top + dy)
+        // Right of its text and left of its X (the X sits in the last 64 dp).
+        val before = band(mid.left + dx, mid.right - 64 * px, mid.top + dy)
         // To the edge: the row's top (bottom) on the list's top (bottom), and hold while the list scrolls to the end.
         val toY = if (top) list.top + (start2.y - mid.top) else list.bottom - (mid.bottom - start2.y)
         for (i in 1..30) { touch { moveTo(Offset(start.x, start2.y + (toY - start2.y) * i / 30)) }; frames(1) }
         repeat(420) { if (it % 8 == 0) touch { moveTo(Offset(start.x, toY + if (it % 16 == 0) 0.5f else -0.5f)) }; frames(1) }
         val at = row(title)
         assertTrue("the held row is at the list's edge: $at in $list", if (top) at.top - list.top < 8 * px else list.bottom - at.bottom < 8 * px)
-        val edge = pixel(at.left + dx, at.top + dy)
+        val edge = band(at.left + dx, at.right - 64 * px, at.top + dy)
         rule.onNodeWithTag("box").captureRoboImage("build/screens/$name.png")
         touch { up() }
         frames(60)
