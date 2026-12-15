@@ -242,14 +242,18 @@ object Smooth {
         field.text = name
         // The album among the results: under the ALBUMS label (and above SONGS, if songs show).
         var opened = false
+        var keyboardClosed = false
         val end = SystemClock.uptimeMillis() + 20_000
         while (!opened && SystemClock.uptimeMillis() < end) {
             SystemClock.sleep(700)
             val albumsTop = d.findObject(By.text("ALBUMS"))?.visibleBounds?.bottom ?: continue
             val songsTop = d.findObject(By.text("SONGS"))?.visibleBounds?.top ?: Int.MAX_VALUE
             val hit = d.findObjects(By.text(name)).firstOrNull { it.visibleBounds.top > albumsTop && it.visibleBounds.bottom < songsTop } ?: continue
-            if (d.findObject(By.clazz("android.widget.EditText"))?.isFocused == true && hit.visibleBounds.bottom > d.displayHeight * 0.55) {
+            // Back once only, for the keyboard: the field stays focused after it closes, and a second Back
+            // would leave Search (in landscape the hit is always in the lower half; 1.6.7 run 3).
+            if (!keyboardClosed && d.findObject(By.clazz("android.widget.EditText"))?.isFocused == true && hit.visibleBounds.bottom > d.displayHeight * 0.55) {
                 d.pressBack() // the keyboard
+                keyboardClosed = true
                 continue
             }
             hit.click()
@@ -273,15 +277,25 @@ object Smooth {
      */
     private fun MacrobenchmarkScope.playAlbumFromStart() {
         val d = device
-        val end = SystemClock.uptimeMillis() + 15_000
+        val start = SystemClock.uptimeMillis()
+        val end = start + 15_000
+        var scrolls = 0
         while (SystemClock.uptimeMillis() < end) {
             d.findObject(By.text("Play"))?.let { it.click(); return }
-            if (d.findObject(By.text("Pause")) != null) {
-                val first = d.findObjects(By.desc("More")).minByOrNull { it.visibleBounds.top }
-                if (first != null) {
-                    d.click(d.displayWidth / 2, first.visibleBounds.centerY())
-                    return
-                }
+            val first = d.findObjects(By.desc("More")).minByOrNull { it.visibleBounds.top }
+            // Landscape (the moto lying sideways, 1.6.7 run 3): the header fills the screen and its buttons
+            // and first songs are below it: scroll the page a little, twice at most.
+            if (first == null && d.findObject(By.text("Pause")) == null && scrolls < 2) {
+                d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.4f)
+                scrolls++
+                SystemClock.sleep(500)
+                continue
+            }
+            // Already playing: the button reads "Pause", or (1.6.6 in landscape, run 3) shows no label at all:
+            // tap the album's first song instead (also starts it over, in its own order).
+            if (first != null && (d.findObject(By.text("Pause")) != null || SystemClock.uptimeMillis() - start > 3_000)) {
+                d.click(d.displayWidth / 2, first.visibleBounds.centerY())
+                return
             }
             SystemClock.sleep(300)
         }
