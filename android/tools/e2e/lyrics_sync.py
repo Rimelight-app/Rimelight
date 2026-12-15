@@ -257,3 +257,5 @@ check("G same lyrics: the saved file isn't rewritten", mtime(s1) == g0 and words
 ui.shell(f"cmd media_session dispatch pause", check=False)
 json.dump(results, open(os.path.join(a.out, "results.json"), "w"), indent=1)
 print(json.dumps({"passed": sum(r["ok"] for r in results), "failed": sum(not r["ok"] for r in results)}))
+# Exit non-zero when any case failed, so run_all and CI see it (it used to exit 0 regardless).
+sys.exit(1 if any(not r["ok"] for r in results) else 0)
