@@ -40,12 +40,8 @@ export function ThemeSettings() {
 
   if (APP_HIDE_THEMES) return null
 
-  // Another theme is on (e.g. restored from a backup): it stays listed.
-  const themes: Theme[] = RIMELIGHT_THEMES.includes(
-    currentTheme as (typeof RIMELIGHT_THEMES)[number],
-  )
-    ? [...RIMELIGHT_THEMES]
-    : [...RIMELIGHT_THEMES, currentTheme]
+  // Only Rimelight's own two themes here (Hristo, 15 Dec 2026).
+  const themes: Theme[] = [...RIMELIGHT_THEMES]
 
   const note =
     mode === 'frosted'
