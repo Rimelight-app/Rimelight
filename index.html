@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rimelight – a frosted-glass music player for Navidrome</title>
-<meta name="description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers on Linux, Windows and Android, with synced lyrics, bit-perfect playback and a frosted-glass look.">
-<meta name="claude:search" content="Landing page for Rimelight, a free open-source music player for Navidrome and Subsonic servers on Linux, Windows and Android. Visitors read about every feature, browse real app screenshots, see customization options, download it and read the FAQ and legal notices. Warm near-black frosted-glass look that matches the app, scroll animations. A product website or app homepage.">
+<meta name="description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers on Linux, Windows and Android, with synced lyrics, bit-perfect playback and a choice of two looks: frosted Glass or the new Liquid Glass.">
+<meta name="claude:search" content="Landing page for Rimelight, a free open-source music player for Navidrome and Subsonic servers on Linux, Windows and Android. Visitors read about every feature, try an interactive Liquid Glass demo, browse real app screenshots, see customization options, download it and read the FAQ and legal notices. Warm near-black frosted-glass look that matches the app, scroll animations. A product website or app homepage.">
 <meta property="og:title" content="Rimelight">
-<meta property="og:description" content="A calm, frosted-glass music player for your Navidrome server. Linux, Windows and Android.">
+<meta property="og:description" content="A calm, frosted-glass music player for your Navidrome server, now with a Liquid Glass theme on the desktop. Linux, Windows and Android.">
 <meta property="og:image" content="https://rimelight-app.github.io/Rimelight/assets/screenshot-home.webp">
 <meta name="theme-color" content="#0c0b0a">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -54,11 +54,11 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px
 .links a:not(.btn)::after{content:"";position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);transform:scaleX(0);transition:transform .5s var(--ease)}.links a.cur::after{transform:none}
 .links .btn{min-height:44px;padding:0 18px;font-size:15px;margin-left:8px}
 .prog{position:absolute;left:0;bottom:-1px;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(var(--p,0));background:linear-gradient(90deg,transparent,var(--acc))}
-@media(max-width:860px){.links a.hide{display:none}}
+@media(max-width:960px){.links a.hide{display:none}}
 </style>
 <nav id="nav"><div class="wrap">
 <a class="brand" href="#top" aria-label="Rimelight, back to top"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#F4F4F5"/><g class="disc"><circle cx="50" cy="50" r="31" fill="#0B0B0E"/><circle cx="50.78" cy="50" r="25.63" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="52.32" cy="50" r="21.02" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="54.56" cy="50" r="17.11" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="57.4" cy="50" r="13.8" fill="#F4F4F5"/></g></svg>Rimelight</a>
-<div class="links"><a class="hide" href="#features">Features</a><a class="hide" href="#customize">Customize</a><a class="hide" href="#android">Android</a><a class="hide" href="#download">Download</a><a class="hide" href="#faq">FAQ</a><a class="btn sec" href="https://github.com/Rimelight-app/Rimelight">GitHub</a></div>
+<div class="links"><a class="hide" href="#liquid">Liquid Glass</a><a class="hide" href="#features">Features</a><a class="hide" href="#customize">Customize</a><a class="hide" href="#android">Android</a><a class="hide" href="#download">Download</a><a class="hide" href="#faq">FAQ</a><a class="btn sec" href="https://github.com/Rimelight-app/Rimelight">GitHub</a></div>
 </div><div class="prog" id="prog" aria-hidden="true"></div></nav>
 
 <style>
@@ -84,9 +84,9 @@ h1{margin:28px auto 0;max-width:900px;font-size:clamp(40px,7vw,80px);line-height
 <header class="hero" id="top">
 <div class="glow" aria-hidden="true"></div>
 <div class="wrap">
-<span class="pill up" style="--d:0"><i></i>Desktop v0.6.9 · Android v1.6.6 · Free and open source</span>
+<a class="pill up" href="#liquid" style="--d:0;text-decoration:none"><i></i>Desktop v0.7.0: the new Liquid Glass theme</a>
 <h1 class="up" style="--d:1">Your Navidrome library, behind <em>frosted glass.</em></h1>
-<p class="lead up" style="--d:2">Rimelight is a calm, minimal music player for your own Navidrome server, or any OpenSubsonic server. Synced lyrics, bit-perfect playback, and a window that takes its colours from the album you're playing.</p>
+<p class="lead up" style="--d:2">Rimelight is a calm, minimal music player for your own Navidrome server, or any OpenSubsonic server. Synced lyrics, bit-perfect playback, and a window that takes its colours from the album you're playing, in frosted Glass or the new Liquid Glass.</p>
 <div class="cta up" style="--d:3"><a class="btn pri" href="#download">Download for free</a><a class="btn sec" href="#features">See what it does</a></div>
 <p class="plat up" style="--d:3">Linux · Windows · Android · Android Auto</p>
 <div class="stage up" style="--d:4"><div class="shot" id="shot"><img class="zoom" src="assets/screenshot-home.webp" width="2200" height="1192" alt="Rimelight home page with a featured track, the Recently played and Most played album rows, and the player bar showing FLAC Hi-Res 24-bit 44.1 kHz" fetchpriority="high"></div></div>
@@ -102,6 +102,60 @@ h1{margin:28px auto 0;max-width:900px;font-size:clamp(40px,7vw,80px);line-height
 .mt span{white-space:nowrap;padding:10px 18px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:15px;color:var(--soft)}
 </style>
 <div class="marq" aria-label="Highlights"><div class="mt" id="mt"></div></div>
+
+<style>
+#liquid{padding:130px 0 0}
+.lgrid{display:grid;grid-template-columns:1fr 1.2fr;gap:56px;align-items:center}
+@media(max-width:900px){.lgrid{grid-template-columns:1fr;gap:36px}}
+.new{display:inline-flex;align-items:center;gap:8px}
+.new b{padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.08em;color:#121110;background:linear-gradient(90deg,#ffd6d6,#fff1c9,#d3f5dc,#cfe6ff,#e6d6ff)}
+.lg{position:relative;margin:0;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#0c0b0a;aspect-ratio:4/3.1;box-shadow:0 40px 90px -30px rgba(0,0,0,.75);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.lg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lg.drag{cursor:grabbing}.lg.hot{cursor:pointer}
+.lgo{position:absolute;inset:0;pointer-events:none;font-size:12px;color:#f4f4f5;text-shadow:0 1px 6px rgba(0,0,0,.55)}
+.pc{position:absolute;display:flex;align-items:center;justify-content:center;gap:4px}
+.lg.flat .pc{background:rgba(28,26,24,.5);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+.pc svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+#lg-tabs span{padding:5px 10px;border-radius:999px;font-weight:500;color:rgba(244,244,245,.82);white-space:nowrap}
+#lg-tabs span.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+#lg-rail{flex-direction:column;justify-content:flex-start;gap:6px;padding:7px 0}
+#lg-rail i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:rgba(244,244,245,.8)}
+#lg-rail i.on{background:rgba(255,255,255,.16);color:#fff}
+#lg-rail i:last-child{margin-top:auto}
+#lg-bar{justify-content:flex-start;gap:10px;padding:0 8px}
+#lg-bar img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#lg-bar .t{display:grid;line-height:1.25;min-width:0;flex:1}
+#lg-bar .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lg-bar .t span{color:rgba(244,244,245,.72);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lg-bar .c{display:flex;align-items:center;gap:10px;flex:none}
+#lg-bar .pp{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f4f4f5;color:#121110}
+#lg-bar .pp svg{fill:currentColor;stroke:none;filter:none;width:14px;height:14px}
+#lg-bar .e{display:flex;gap:10px;flex:1;justify-content:flex-end;padding-right:6px}
+@media(max-width:520px){#lg-bar .e{display:none}#lg-bar .t{flex:1}}
+@media(max-width:520px){#lg-tabs span{padding:5px 7px}}
+.lgctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-top:18px}
+.lgctl .seg{margin:0}
+.lgctl .small{flex:1 1 200px}
+.lgnote{margin:14px 0 0}
+</style>
+<section id="liquid"><div class="wrap"><div class="lgrid">
+<div class="txt rv l"><span class="eyebrow new">New in desktop 0.7.0 <b>NEW</b></span><h2>Liquid Glass.<br><em>It bends the light.</em></h2><p style="color:var(--soft);margin:16px 0 0">A second look for Rimelight on Linux and Windows. The controls float over your library as pieces of glass that bend what passes beneath them, while covers, lists and text stay sharp and run edge to edge underneath.</p>
+<ul class="ticks"><li><b>Real bending glass:</b> the rim of every piece bends what is behind it. Red, green and blue bend slightly differently, so a thin rainbow fringe shows along the edge.</li><li><b>A new layout:</b> back/forward, the library tabs and your account float at the top, the navigation is a glass rail, and the player bar is a glass capsule.</li><li><b>Clear glass</b> for the player bar, menus, pop-overs and tooltips, with text kept readable even over a white cover.</li><li><b>Cover background in four looks:</b> Off, Dim, Normal and Vivid, coloured only by the song that's playing.</li><li>Switch between Glass and Liquid Glass in <b>Settings → Appearance</b>. The window cross-fades and the music keeps playing.</li></ul>
+<p class="small" style="margin:20px 0 0">Glass stays the default and looks exactly as before. Liquid Glass is dark only for now and asks more of the graphics card; without graphics acceleration, or with Reduce effects on, it shows frosted glass instead.</p></div>
+<div class="rv r">
+<figure class="lg" id="lg"><canvas id="lgc" aria-hidden="true"></canvas>
+<div class="lgo" aria-hidden="true">
+<div class="pc" id="lg-back"></div>
+<div class="pc" id="lg-tabs"><span class="on">Albums</span><span>Artists</span><span>Songs</span><span class="x">Playlists</span></div>
+<div class="pc" id="lg-acct"></div>
+<div class="pc" id="lg-rail"></div>
+<div class="pc" id="lg-bar"><img id="lg-cov" alt=""><div class="t"><b id="lg-tt"></b><span id="lg-ta"></span></div><div class="c" id="lg-c"></div><div class="e" id="lg-e"></div></div>
+</div>
+<figcaption class="vh">Interactive demo of the Liquid Glass theme: album covers scroll under floating glass controls that bend them at the edges.</figcaption></figure>
+<div class="lgctl"><div class="seg" id="lgseg" role="group" aria-label="Cover background in Liquid Glass"><button type="button" data-m="3" aria-pressed="false">Vivid</button><button type="button" data-m="2" aria-pressed="false">Normal</button><button type="button" data-m="1" aria-pressed="true">Dim</button><button type="button" data-m="0" aria-pressed="false">Off</button></div><span class="small" id="lghint">Try it: drag the page under the glass, or click a cover to play it.</span></div>
+<p class="small lgnote">Drawn live in your browser with covers from the developer's library: an illustration of the theme, not a screenshot.</p>
+</div>
+</div></div></section>
 
 <style>
 #features{padding:130px 0 20px}
@@ -226,7 +280,7 @@ h1{margin:28px auto 0;max-width:900px;font-size:clamp(40px,7vw,80px);line-height
 <section id="customize"><div class="wrap">
 <div class="sec-h rv"><span class="eyebrow">Customize</span><h2>Quiet by default. <em>Yours</em> when you want.</h2><p>Rimelight looks good out of the box, and lets you tune how it looks, what it shows and how it plays.</p></div>
 <div class="cust">
-<figure class="demo rv z" id="demo" style="margin:0"><div class="bgc"></div><figcaption>Try it: the cover background</figcaption><div class="ui"><div class="card" style="margin-top:22px"><div class="cov" role="img" aria-label="Album cover"></div><div class="lines"><i></i><i></i><i style="width:30%"></i></div></div><div class="rows"><i></i><i></i><i></i></div>
+<figure class="demo rv z" id="demo" style="margin:0"><div class="bgc"></div><figcaption>Try it: the cover background in Glass</figcaption><div class="ui"><div class="card" style="margin-top:22px"><div class="cov" role="img" aria-label="Album cover"></div><div class="lines"><i></i><i></i><i style="width:30%"></i></div></div><div class="rows"><i></i><i></i><i></i></div>
 <div class="seg" role="group" aria-label="Cover background strength"><button type="button" data-v=".9" aria-pressed="false">Vivid</button><button type="button" data-v=".55" aria-pressed="true">Normal</button><button type="button" data-v=".25" aria-pressed="false">Dim</button><button type="button" data-v="0" aria-pressed="false">Off</button></div></div></figure>
 <div class="opts" id="opts"></div>
 </div>
@@ -336,7 +390,7 @@ footer a{color:var(--soft);transition:color .3s}footer a:hover{color:var(--acc)}
 <p>Rimelight is free, open-source software released under the <a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a>. It is provided “as is”, without warranty of any kind, express or implied; see the licence for the full terms. Rimelight began as a fork of <a href="https://github.com/victoralvesf/aonsoku">Aonsoku</a>, Copyright © 2026 Victor Alves (MIT). Rimelight's design, logo and its own features are original work.</p>
 <p>Third-party components keep their own licences: the Inter typeface (SIL Open Font Licence 1.1; also used on this website, <a href="assets/fonts/OFL.txt">licence text</a>), Lucide icons (ISC), music-metadata (MIT). The Windows installer includes an unmodified build of mpv (GPL 2.0 or later), run as a separate program; its exact source code is attached to every release. Details are in <a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">NOTICE.md</a>.</p>
 <p>Navidrome, Subsonic, OpenSubsonic, Symfonium, Linux, Windows, Android, Android Auto, F-Droid, Last.fm, ListenBrainz, LRCLIB and GitHub are names or trademarks of their respective owners. Rimelight is an independent project and is not affiliated with, sponsored or endorsed by any of them.</p>
-<p>The screenshots show the developer's own music library. Album artwork, artist names, photos and lyrics shown in them belong to their respective artists, labels and rights holders, and appear only to illustrate how the app works. Rimelight does not provide any music; it plays music from servers and folders you choose.</p>
+<p>The screenshots and the interactive demos show the developer's own music library. Album artwork, artist names, photos and lyrics shown in them belong to their respective artists, labels and rights holders, and appear only to illustrate how the app works. Rimelight does not provide any music; it plays music from servers and folders you choose.</p>
 <p id="privacy"><b style="color:var(--soft)">Privacy.</b> This website sets no cookies and uses no analytics, ads or trackers, and it loads no fonts or scripts from other sites. It is hosted on GitHub Pages; GitHub may record technical data such as your IP address when you visit, as described in the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. The app has no account and sends no data to the developer. It connects to the servers you add, checks GitHub for new versions, and uses outside services only if you turn them on, such as LRCLIB for missing lyrics or animated album covers. Your password is never saved in settings backups.</p>
 <p>© 2026 Rimelight contributors.</p>
 </div>
@@ -375,14 +429,16 @@ sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M
 gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
 key:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
 palette:'<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.96 6.01 17.46 2 12 2Z"/>',
-widget:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>'};
+widget:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>',
+layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>'};
 const sv=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[n]}</svg>`;
 
-const chips=['Synced lyrics','Bit-perfect playback','Gapless playback','10-band EQ','Continue on other devices','Offline downloads','Android Auto','Home-screen widgets','Live album covers','Listening statistics','Start radio','Several servers','Music on this computer','Sleep timer','ReplayGain','1–5 star ratings','Settings backup','MPRIS and media keys','Hi-Res badge','Scrobbling'];
+const chips=['Liquid Glass theme','Synced lyrics','Bit-perfect playback','Gapless playback','10-band EQ','Continue on other devices','Offline downloads','Android Auto','Home-screen widgets','Live album covers','Listening statistics','Start radio','Several servers','Music on this computer','Sleep timer','ReplayGain','1–5 star ratings','Settings backup','MPRIS and media keys','Hi-Res badge','Scrobbling'];
 $('#mt').innerHTML=[...chips,...chips].map((c,i)=>`<span${i>=chips.length?' aria-hidden="true"':''}>${c}</span>`).join('');
 
 const opts=[
-['image','Cover background','Vivid, Normal, Dim or Off: how strongly the playing album tints the window.'],
+['layers','Theme <small>Desktop</small>','Glass, the default, or Liquid Glass. Switch in Settings → Appearance; it changes at once, without a restart.'],
+['image','Cover background','Vivid, Normal, Dim or Off: how strongly the playing album tints the window. Glass and Liquid Glass each have their own four looks.'],
 ['home','Open on start','Start on Home, Library, Search or Statistics.'],
 ['mic','Lyrics size','Three sizes for the fullscreen lyrics.'],
 ['eye','What the player bar shows','Show or hide the audio quality, and choose whether the output path appears in the player bar or only in Settings.'],
@@ -402,7 +458,7 @@ const cats=[
 ['server','Your server',['Several saved servers (home, Tailscale, a friend’s) with a latency check','Connect to the fastest server automatically at start','Streaming-quality cap: Original, or 320 to 96 kbps in Opus, MP3 or AAC','Plays reach Navidrome and on to Last.fm or ListenBrainz','Missed plays are queued and retried, with an activity log','Continue on other devices, at the same second','Save the queue as a playlist; rescan the library','Opens even when the server is off, and reconnects by itself']],
 ['folder','No server? No problem',['Add music folders on your computer and use the whole app without a server','Lyrics from .lrc files or embedded in your files','Cover art, likes, ratings, playlists and play counts','Folders are rescanned at start; only new or changed files are read']],
 ['bars','Discover your listening',['Statistics: hours listened, plays and how much of your library you’ve explored','Top artists, genres, songs and albums, by decade and by format','Now Playing page with the album, the artist and their discography','Artist biographies and similar artists','See who’s listening on your server right now']],
-['monitor','Desktop',['Linux (AppImage, .deb, .rpm) and Windows 10/11','System media controls: MPRIS on Linux, media keys on Windows','Tray icon and keyboard shortcuts','Song progress on the Windows taskbar button','Keeps the computer awake while music plays','Checks GitHub for new versions and offers to install them','Settings backup and restore, shared with Android']],
+['monitor','Desktop',['Linux (AppImage, .deb, .rpm) and Windows 10/11','Two themes: Glass, or Liquid Glass with glass that bends the light','System media controls: MPRIS on Linux, media keys on Windows','Tray icon and keyboard shortcuts','Song progress on the Windows taskbar button','Keeps the computer awake while music plays','Checks GitHub for new versions and offers to install them','Settings backup and restore, shared with Android']],
 ['phone','Android',['Native app for Android 8 or newer, installed with F-Droid or from GitHub','Offline downloads of albums, playlists, artists and genres','Switches to your downloads by itself when the server can’t be reached','Use the phone’s own music, with or without a server','Bit-perfect output to a USB DAC (Android 14 or newer)','Android Auto: Home, Library, Playlists, Downloads, search and Start radio','Home-screen widgets in three sizes','Separate bitrate caps for Wi-Fi and mobile data','The queue survives Android closing the app']],
 ['shield','Privacy',['No account and no tracking','Talks only to the servers you add','LRCLIB lookup and live covers are optional and off by default','Passwords are never saved in settings backups','Free and open source under the MIT licence']]];
 $('#cats').innerHTML=cats.map((c,i)=>`<div class="cat rv" style="--i:${i%3}"><h3><span>${sv(c[0])}</span>${c[1]}</h3><ul>${c[2].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
@@ -414,6 +470,7 @@ const faqs=[
 ['Where do the lyrics come from?','From .lrc files next to your music or synced lyrics embedded in your files, served by your server. Looking up missing lyrics on LRCLIB is optional.'],
 ['How does Continue on other devices work?','Turn it on (computer: Settings → Queue; phone: Settings → Player). Your queue and position are saved to your server, and the other device shows a pill with Continue that picks up the same song at the same second. One device can’t pause the other.'],
 ['How do I get it on Android?','Add the Rimelight F-Droid repository (scan the QR code or paste the address above) and install Rimelight, or download the APK from GitHub. Both are signed with the same key, so they update each other.'],
+['What is Liquid Glass, and will it run well on my computer?','Liquid Glass is the second theme of the desktop app, new in 0.7.0: the controls are pieces of glass that bend what is behind them, with a thin rainbow edge. It asks more of the graphics card than Glass. Without graphics acceleration, or with Reduce effects on, it shows plain frosted glass instead, and Settings → Appearance tells you why. If it feels slow on your computer, Glass is the lighter choice. Liquid Glass is dark only for now.'],
 ['Is there a macOS or iPhone version?','Not yet. Rimelight runs on Linux, Windows and Android.'],
 ['Is it really free?','Yes. Rimelight is free and open source under the MIT licence, with no ads, no account and no paid tier.']];
 $('#faqs').innerHTML=faqs.map((f,i)=>`<details class="rv" style="--i:${i%4}"><summary>${f[0]}</summary><div class="ans"><p>${f[1]}</p></div></details>`).join('');
@@ -427,7 +484,182 @@ $$('.rv').forEach(el=>io.observe(el));
 $$('.cat').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--x',e.clientX-r.left+'px');c.style.setProperty('--y',e.clientY-r.top+'px')}));
 
 const demo=$('#demo');
-$$('.seg button').forEach(b=>b.addEventListener('click',()=>{$$('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));demo.style.setProperty('--bo',b.dataset.v)}));
+$$('#demo .seg button').forEach(b=>b.addEventListener('click',()=>{$$('#demo .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));demo.style.setProperty('--bo',b.dataset.v)}));
+
+/* Liquid Glass demo: covers scroll under glass pieces that bend them at the rim (WebGL), with a frosted fallback */
+{
+const fig=$('#lg');let cv=$('#lgc');
+const AL=[['DOPAMINE','Lil Tecca'],['COCOON','Yeat'],['Whole Lotta Red','Playboi Carti'],['Heaven or Hell','Don Toliver'],['Life of a DON','Don Toliver'],['NITROUS','Don Toliver'],['Love Sick (deluxe)','Don Toliver'],['bigger thën everythin…','Yeat']];
+const N=AL.length,CS=224;
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
+const xi={left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',lib:'<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',radio:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',prev:'<path d="M19 20 9 12l10-8v16ZM5 19V5"/>',next:'<path d="m5 4 10 8-10 8V4ZM19 5v14"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',queue:'<path d="M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12H3M16 6H3M12 18H3"/>'};
+const s2=n=>`<svg viewBox="0 0 24 24">${xi[n]||ic[n]}</svg>`;
+$('#lg-back').innerHTML=s2('left')+s2('right');
+$('#lg-acct').innerHTML=s2('user');
+$('#lg-rail').innerHTML=['home','search','lib','radio','bars','gear'].map((n,i)=>`<i${i==2?' class="on"':''}>${s2(n)}</i>`).join('');
+$('#lg-c').innerHTML=s2('prev')+`<span class="pp">${s2('pause')}</span>`+s2('next');
+$('#lg-e').innerHTML=s2('heart')+s2('queue');
+
+let W=0,H=0,dpr=1,G={},mode=1,play=6,scroll=0,auto=true,vis=false,raf=0,last=0,fade=1,t0=0,ready=false,noclick=false,idle;
+const atlas=new Image();atlas.src='assets/shots/lg-covers.webp';
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+
+/* layout of the glass pieces (CSS px) */
+function lay(){
+  const p=10,th=32,top=10,bh=50;
+  const back={x:p,y:top,w:66,h:th,r:16},acct={x:W-p-th,y:top,w:th,h:th,r:16};
+  const tw=Math.min(W-2*(p+66+12),W<460?210:290),tabs={x:(W-tw)/2,y:top,w:tw,h:th,r:16};
+  const bar={x:p,y:H-p-bh,w:W-2*p,h:bh,r:bh/2};
+  const rail={x:p,y:top+th+10,w:44,h:bar.y-10-(top+th+10),r:22};
+  const left=p+44+12,cols=W>=500?4:W>=360?3:2,gap=12,cw=(W-left-12-gap*(cols-1))/cols,rh=cw+44;
+  G.L={back,tabs,acct,rail,bar,top:top+th+12,left,cols,gap,cw,rh,ph:rh*N,sh:[1,3,3,5,5][cols]};
+  $('#lg-tabs .x').style.display=W<460?'none':'';
+  [['lg-back',back],['lg-tabs',tabs],['lg-acct',acct],['lg-rail',rail],['lg-bar',bar]].forEach(([id,r])=>{const s=$('#'+id).style;s.left=r.x+'px';s.top=r.y+'px';s.width=r.w+'px';s.height=r.h+'px';s.borderRadius=r.r+'px'});
+}
+const glass=()=>{const L=G.L;return [[L.back,0],[L.tabs,0],[L.acct,0],[L.rail,0],[L.bar,1]]};
+
+/* the page that scrolls under the glass: one tile of album cards, repeated */
+function page(){
+  const L=G.L,c=mk(W*dpr,L.ph*dpr),x=c.getContext('2d');x.scale(dpr,dpr);
+  const fit=(t,m)=>{if(x.measureText(t).width<=m)return t;while(t.length>1&&x.measureText(t+'…').width>m)t=t.slice(0,-1);return t.replace(/[\s…]+$/,'')+'…'};
+  for(let r=0;r<N;r++)for(let k=0;k<L.cols;k++){
+    const i=(r*L.sh+k)%N,cx=L.left+k*(L.cw+L.gap),cy=r*L.rh;
+    x.save();x.beginPath();x.roundRect(cx,cy,L.cw,L.cw,10);x.clip();x.drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,cx,cy,L.cw,L.cw);x.restore();
+    x.fillStyle='rgba(244,244,245,.95)';x.font='600 12px Inter,system-ui,sans-serif';x.fillText(fit(AL[i][0],L.cw),cx,cy+L.cw+17);
+    x.fillStyle='rgba(244,244,245,.62)';x.font='400 11px Inter,system-ui,sans-serif';x.fillText(fit(AL[i][1],L.cw),cx,cy+L.cw+32);
+  }
+  return c;
+}
+
+/* window background for the playing cover: 0 Off, 1 Dim, 2 Normal, 3 Vivid */
+function back(i,m){
+  const w=Math.ceil(W/2),h=Math.ceil(H/2),c=mk(w,h),x=c.getContext('2d');
+  x.fillStyle='#0c0b0a';x.fillRect(0,0,w,h);if(m==0)return c;
+  const s=mk(10,10),sx=s.getContext('2d');sx.drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,0,0,10,10);
+  const d=sx.getImageData(0,0,10,10),a=d.data;let R=0,Gg=0,B=0;
+  for(let j=0;j<a.length;j+=4){const l=.3*a[j]+.59*a[j+1]+.11*a[j+2];for(let q=0;q<3;q++)a[j+q]=Math.max(0,Math.min(255,l+(a[j+q]-l)*1.5));R+=a[j];Gg+=a[j+1];B+=a[j+2]}
+  sx.putImageData(d,0,0);
+  if(m==1){const n=a.length/4,mx=Math.max(R,Gg,B)/n||1,k=Math.min(3,190/mx),col=`${R/n*k|0},${Gg/n*k|0},${B/n*k|0}`;
+    x.fillStyle=`rgba(${col},.09)`;x.fillRect(0,0,w,h);
+    const g=x.createRadialGradient(w/2,-h*.25,0,w/2,-h*.25,w*.75);g.addColorStop(0,`rgba(${col},.5)`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(0,0,w,h);return c}
+  const u=mk(40,40),ux=u.getContext('2d');ux.imageSmoothingQuality='high';ux.drawImage(s,0,0,40,40);
+  const z=Math.max(w,h)*1.4;x.imageSmoothingQuality='high';x.globalAlpha=m==3?.58:.3;x.drawImage(u,(w-z)/2,(h-z)/2,z,z);x.globalAlpha=1;return c;
+}
+
+/* WebGL */
+const VS='attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
+const FS=`precision highp float;varying vec2 v;
+uniform vec2 uR;uniform float uD,uM,uS,uT,uPH;uniform sampler2D uA,uB,uP;uniform vec4 uQ[5];uniform vec2 uK[5];
+float sd(vec2 p,vec4 q,float r){vec2 c=q.xy+q.zw*.5,d=abs(p-c)-q.zw*.5+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+vec3 sc(vec2 p){p=clamp(p,vec2(0.),uR);vec2 u=p/uR;vec3 c=mix(texture2D(uA,u).rgb,texture2D(uB,u).rgb,uM);
+ float y=p.y-uT+uS;if(y>=0.){vec4 t=texture2D(uP,vec2(u.x,mod(y,uPH)/uPH));c=c*(1.-t.a)+t.rgb;}
+ float f=(1.-smoothstep(0.,70.,p.y))*.5+smoothstep(uR.y-95.,uR.y,p.y)*.55;return c*(1.-f);}
+vec3 bl(vec2 p,float b){if(b<.5)return sc(p);vec3 s=sc(p)*.2;for(int i=0;i<8;i++){float a=float(i)*.785398;s+=sc(p+vec2(cos(a),sin(a))*b)*.1;}return s;}
+void main(){vec2 p=vec2(v.x,1.-v.y)*uR;vec3 c=sc(p);float sh=0.;
+ for(int i=0;i<5;i++){float r=uK[i].x;sh=max(sh,(1.-smoothstep(-4.,16.,sd(p-vec2(0.,5.),uQ[i],r)))*.42);}
+ c*=1.-sh;
+ for(int i=0;i<5;i++){vec4 q=uQ[i];float r=uK[i].x,cl=uK[i].y,d=sd(p,q,r);
+  if(d<1.){float e=.6;vec2 n=normalize(vec2(sd(p+vec2(e,0.),q,r)-sd(p-vec2(e,0.),q,r),sd(p+vec2(0.,e),q,r)-sd(p-vec2(0.,e),q,r))+1e-6);
+   float w=min(r,mix(16.,13.,cl)),t=clamp(1.+d/w,0.,1.),pf=1.-sqrt(max(0.,1.-t*t)),k=mix(12.,10.,cl),bb=mix(1.8,.9,cl);
+   vec3 g;if(pf<.002)g=bl(p,bb);else{vec2 o=-n*k*pf;g=vec3(bl(p+o*.86,bb).r,bl(p+o,bb).g,bl(p+o*1.15,bb).b);}
+   float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.18);g=mix(g,vec3(.015,.014,.018),mix(.3,.44,cl))+.022;
+   float rim=smoothstep(-2.4,-.3,d),lt=pow(max(dot(n,vec2(-.7071,-.7071)),0.),2.)+.7*pow(max(dot(n,vec2(.7071,.7071)),0.),2.);
+   g+=rim*(.1+.45*lt);g+=pf*.07;
+   float hb=smoothstep(-7.,-2.,d)*(1.-smoothstep(-2.,-.2,d));vec3 rb=.5+.5*cos(6.2832*(atan(n.y,n.x)/6.2832+p.x*.004+vec3(0.,.33,.67)));g+=hb*rb*.09;
+   c=mix(c,g,clamp(.5-d*uD,0.,1.));}}
+ gl_FragColor=vec4(c,1.);}`;
+let gl=null,pr,U={},TX={},flat=false;
+function initGL(){
+  try{gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'low-power'})}catch(e){gl=null}
+  if(!gl)return false;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
+  try{pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0}catch(e){gl=null;return false}
+  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  ['uR','uD','uM','uS','uT','uPH','uA','uB','uP','uQ','uK'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+  ['A','B','P'].forEach((n,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);TX[n]=t});
+  gl.uniform1i(U.uA,0);gl.uniform1i(U.uB,1);gl.uniform1i(U.uP,2);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();useFlat()});
+  return true;
+}
+const up=(n,c)=>{gl.activeTexture(gl.TEXTURE0+'ABP'.indexOf(n));gl.bindTexture(gl.TEXTURE_2D,TX[n]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)};
+function useFlat(){flat=true;if(gl){const n=cv.cloneNode();cv.replaceWith(n);cv=n}gl=null;fig.classList.add('flat');G.x2=cv.getContext('2d');size()}
+
+let bgA,bgB,pg;
+function setBg(swap){
+  const c=back(play,mode);
+  if(swap&&bgB){bgA=bgB;fade=0}else{bgA=c;fade=1}
+  bgB=c;
+  if(gl){up('A',bgA);up('B',bgB)}
+  $('#lg-cov').src=coverURL(play);$('#lg-tt').textContent=AL[play][0];$('#lg-ta').textContent=AL[play][1];
+  kick();
+}
+const curl={};
+function coverURL(i){if(!curl[i]){const c=mk(96,96);c.getContext('2d').drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,0,0,96,96);curl[i]=c.toDataURL('image/jpeg',.85)}return curl[i]}
+
+function size(){
+  const r=fig.getBoundingClientRect();if(!ready||!r.width)return;
+  W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  lay();pg=page();bgA=bgB=back(play,mode);fade=1;
+  if(gl){gl.viewport(0,0,cv.width,cv.height);up('P',pg);up('A',bgA);up('B',bgB)}
+  draw();
+}
+function draw(){
+  const L=G.L;if(!L)return;const m=fade<1?(1-Math.pow(1-fade,3)):1;
+  if(gl){
+    gl.uniform2f(U.uR,W,H);gl.uniform1f(U.uD,dpr);gl.uniform1f(U.uM,m);gl.uniform1f(U.uS,scroll);gl.uniform1f(U.uT,L.top);gl.uniform1f(U.uPH,L.ph);
+    const g=glass(),q=[],k=[];g.forEach(([r,c])=>{q.push(r.x,r.y,r.w,r.h);k.push(r.r,c)});
+    gl.uniform4fv(U.uQ,q);gl.uniform2fv(U.uK,k);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return;
+  }
+  const x=G.x2;if(!x)return;x.setTransform(dpr,0,0,dpr,0,0);
+  x.globalAlpha=1;x.drawImage(bgA,0,0,W,H);x.globalAlpha=m;x.drawImage(bgB,0,0,W,H);x.globalAlpha=1;
+  for(let y=L.top-scroll+Math.max(0,Math.floor((scroll-L.top)/L.ph))*L.ph;y<H;y+=L.ph)x.drawImage(pg,0,y,W,L.ph);
+  let g=x.createLinearGradient(0,0,0,70);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,70);
+  g=x.createLinearGradient(0,H-95,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,H-95,W,95);
+}
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+function loop(t){
+  raf=0;const dt=Math.min(.05,(t-(last||t))/1000);last=t;
+  let more=false;
+  if(fade<1){fade=Math.min(1,fade+dt/.9);more=true}
+  if(auto&&!drag&&!still.matches){more=true;if(t>t0){scroll+=dt*20;if(scroll>G.L.top+G.L.ph)scroll-=G.L.ph}}
+  draw();
+  if(more&&vis&&!document.hidden)raf=requestAnimationFrame(loop);else last=0;
+}
+function kick(){if(!raf&&vis)raf=requestAnimationFrame(loop)}
+
+/* dragging the page, clicking a cover */
+let drag=null;
+const inGlass=(px,py)=>glass().some(([r])=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h);
+function hit(px,py){
+  const L=G.L;if(inGlass(px,py))return -1;let y=py-L.top+scroll;if(y<0)return -1;y%=L.ph;
+  const r=Math.floor(y/L.rh),k=Math.floor((px-L.left)/(L.cw+L.gap));if(k<0||k>=L.cols)return -1;
+  const cx=L.left+k*(L.cw+L.gap),cy=r*L.rh;if(px>cx+L.cw||y>cy+L.cw)return -1;return (r*L.sh+k)%N;
+}
+fig.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button)return;drag={y:e.clientY,s:scroll,m:0};fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{const b=fig.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
+  if(drag){const dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dy));if(drag.m>3){fig.classList.add('drag');scroll=drag.s-dy;draw()}return}
+  fig.classList.toggle('hot',hit(px,py)>=0)});
+fig.addEventListener('pointerup',()=>{const was=drag;drag=null;fig.classList.remove('drag');
+  if(was&&was.m>3){noclick=true;auto=false;clearTimeout(idle);idle=setTimeout(()=>{auto=true;kick()},6000)}});
+fig.addEventListener('click',e=>{if(noclick){noclick=false;return}pick(e)});
+function pick(e){const b=fig.getBoundingClientRect(),i=hit(e.clientX-b.left,e.clientY-b.top);if(i>=0&&i!==play){play=i;setBg(true)}}
+fig.addEventListener('pointerleave',()=>fig.classList.remove('hot'));
+
+$$('#lgseg button').forEach(b=>b.addEventListener('click',()=>{$$('#lgseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));mode=+b.dataset.m;setBg(true)}));
+
+new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis){if(!t0)t0=performance.now()+1400;kick()}}).observe(fig);
+document.addEventListener('visibilitychange',kick);
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(size,60)}).observe(fig);
+
+if(matchMedia('(pointer:coarse)').matches)$('#lghint').textContent='Try it: tap a cover to play it.';
+const go=()=>{ready=true;if(!initGL())useFlat();else size();setBg(false)};
+Promise.all([atlas.decode?atlas.decode():new Promise(r=>atlas.onload=r),document.fonts?document.fonts.load('600 12px Inter').catch(()=>0):0]).then(go,()=>fig.style.display='none');
+}
 
 const cb=$('#copy');
 cb.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#repo').textContent.trim());cb.textContent='Copied'}catch(e){cb.textContent='Select the address above to copy'}setTimeout(()=>cb.textContent='Copy repo address',2200)});
