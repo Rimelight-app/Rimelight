@@ -101,6 +101,20 @@ class V167LyricsReplayTest {
         }
     }
 
+    /**
+     * The server's answer is read on IO threads, on real time, not on the test clock (run 3: a slow CI moment
+     * showed the new words only after the check). Advances the clock a frame at a time until [cond] holds,
+     * for at most [ms] of real time.
+     */
+    private fun waitReal(ms: Long = 10_000, cond: () -> Boolean) {
+        val end = System.nanoTime() + ms * 1_000_000
+        while (!cond()) {
+            check(System.nanoTime() < end) { "still not true after $ms ms of real time" }
+            Thread.sleep(10)
+            settle(16)
+        }
+    }
+
     private fun shows(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     /** Plays [song] from its list (the album page's tap), waits until the player has it. */
@@ -124,6 +138,7 @@ class V167LyricsReplayTest {
         waitFor(5_000) { rule.onAllNodesWithContentDescription("Lyrics").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Lyrics").performClick()
         settle()
+        waitReal { shows("Old words on the server") }
         assertTrue("the first answer shows", shows("Old words on the server"))
         assertEquals(1, asked.get())
     }
@@ -134,6 +149,7 @@ class V167LyricsReplayTest {
         playSong()
         waitFor(5_000) { asked.get() >= 2 }
         settle()
+        waitReal { shows("New words on the server") }
         assertEquals("asked again for the restarted song", 2, asked.get())
         assertTrue("the new answer shows", shows("New words on the server"))
     }
@@ -143,12 +159,15 @@ class V167LyricsReplayTest {
         words = "New words on the server"
         rule.mainClock.autoAdvance = false
         rule.runOnUiThread { conn.play(listOf(song)) }
-        // Frame by frame until the new words show: the old ones stay on screen meanwhile.
+        // Frame by frame until the new words show: the old ones stay on screen meanwhile. The answer comes on
+        // real time (IO threads): at least 400 frames, and on until it has come, at most 10 s of real time.
         var frames = 0
-        while (!shows("New words on the server") && frames < 400) {
+        val end = System.nanoTime() + 10_000_000_000L
+        while (!shows("New words on the server") && (frames < 400 || System.nanoTime() < end)) {
             assertTrue("frame $frames: the old words stay until the new ones come", shows("Old words on the server"))
             rule.mainClock.advanceTimeByFrame()
             if (frames % 10 == 0) org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (frames >= 400) Thread.sleep(10)
             frames++
         }
         rule.mainClock.autoAdvance = true
