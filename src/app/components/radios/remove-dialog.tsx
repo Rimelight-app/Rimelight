@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
+import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
 import { subsonic } from '@/service/subsonic'
 import { useRadios } from '@/store/radios.store'
 import { Radio } from '@/types/responses/radios'
@@ -21,6 +22,7 @@ export function RemoveRadioDialog() {
   const { t } = useTranslation()
   const { data, setData, confirmDeleteState, setConfirmDeleteState } =
     useRadios()
+  useCloseOnNavigate(confirmDeleteState, () => setConfirmDeleteState(false))
 
   const queryClient = useQueryClient()
 
@@ -46,7 +48,10 @@ export function RemoveRadioDialog() {
   }
 
   return (
-    <AlertDialog open={confirmDeleteState}>
+    <AlertDialog
+      open={confirmDeleteState}
+      onOpenChange={(o) => !o && setConfirmDeleteState(false)}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('radios.form.delete.title')}</AlertDialogTitle>

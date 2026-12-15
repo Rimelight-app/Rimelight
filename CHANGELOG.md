@@ -2,6 +2,11 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.7.0] - unreleased
+
+### Fixed
+- **Confirmation windows close with Escape and when you go to another page.** Deleting a playlist, logging out and removing a radio asked "Are you sure?" in a window that ignored Escape and stayed on screen after the app moved to another page.
+
 ## [0.6.9] - 2026-12-13
 
 ### Changed

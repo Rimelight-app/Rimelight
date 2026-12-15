@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
+import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
 import { ROUTES } from '@/routes/routesList'
 import { subsonic } from '@/service/subsonic'
 import { useRemovePlaylist } from '@/store/playlists.store'
@@ -26,6 +27,7 @@ export function RemovePlaylistDialog() {
 
   const { playlistId, confirmDialogState, setConfirmDialogState } =
     useRemovePlaylist()
+  useCloseOnNavigate(confirmDialogState, () => setConfirmDialogState(false))
 
   function navigateIfNeeded() {
     const isOnPlaylistPage = matches.find((route) => route.id === 'playlist')
@@ -58,7 +60,10 @@ export function RemovePlaylistDialog() {
   }
 
   return (
-    <AlertDialog open={confirmDialogState}>
+    <AlertDialog
+      open={confirmDialogState}
+      onOpenChange={(o) => !o && setConfirmDialogState(false)}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('playlist.form.delete.title')}</AlertDialogTitle>
