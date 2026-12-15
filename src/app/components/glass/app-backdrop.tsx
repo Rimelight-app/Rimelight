@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { LiquidBackdrop } from '@/app/components/liquid/backdrop'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
@@ -17,6 +19,7 @@ export function AppBackdrop() {
   const setPalette = usePaletteStore((s) => s.setPalette)
   const [layers, setLayers] = useState<Layer[]>([])
   const mode = useRimelightSettings((s) => s.backdrop)
+  const liquid = useIsLiquid()
 
   useEffect(() => {
     if (!coverArt) return
@@ -37,6 +40,10 @@ export function AppBackdrop() {
       cancelled = true
     }
   }, [coverArt, setPalette])
+
+  // Liquid Glass: its own sharp background (option D); the palette above
+  // still comes from here.
+  if (liquid) return <LiquidBackdrop />
 
   return (
     <div

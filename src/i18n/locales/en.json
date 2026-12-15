@@ -1264,6 +1264,11 @@
     "keepAwake": {
       "label": "Keep the computer awake while music plays",
       "info": "The screen can still turn off."
+    },
+    "liquidGlass": {
+      "pickerDescription": "How Rimelight looks. It changes at once.",
+      "noGpu": "This computer draws without graphics acceleration, so Liquid Glass shows plain frosted glass instead of bending what is behind it.",
+      "reduced": "Reduce visual effects is on, so Liquid Glass shows plain frosted glass instead of bending what is behind it."
     }
   }
 }

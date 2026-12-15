@@ -12,6 +12,7 @@ export enum IpcChannels {
   ToggleFullscreen = 'toggle-fullscreen',
   IsFullScreen = 'is-fullscreen',
   IsMaximized = 'is-maximized',
+  GpuAcceleration = 'gpu-acceleration',
   MaximizedStatus = 'maximized-status',
   ToggleMaximize = 'toggle-maximize',
   ToggleMinimize = 'toggle-minimize',
@@ -263,6 +264,8 @@ export interface IRimelightAPI {
   fullscreenStatusListener: (func: (status: boolean) => void) => void
   removeFullscreenStatusListener: () => void
   isMaximized: () => Promise<boolean>
+  /** Whether the window is drawn with GPU acceleration (Liquid Glass, 0.7.0). */
+  gpuAcceleration: () => Promise<boolean>
   maximizedStatusListener: (func: (status: boolean) => void) => void
   removeMaximizedStatusListener: () => void
   toggleMaximize: (isMaximized: boolean) => void

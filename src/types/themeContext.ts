@@ -1,5 +1,6 @@
 export enum Theme {
   Glass = 'glass',
+  LiquidGlass = 'liquid-glass',
   Light = 'light',
   Dark = 'dark',
   Black = 'black',

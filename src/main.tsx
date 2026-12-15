@@ -8,6 +8,7 @@ import 'react-toastify/dist/ReactToastify.css'
 import '@fontsource-variable/inter'
 import '@/themes.css'
 import '@/index.css'
+import '@/liquid.css'
 
 import '@/i18n'
 

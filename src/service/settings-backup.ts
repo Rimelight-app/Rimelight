@@ -47,6 +47,7 @@ type JsonObject = { [key: string]: Json }
 /** Values the desktop's settings can take (checked when reading a file). */
 export const THEMES = [
   'glass',
+  'liquid-glass',
   'light',
   'dark',
   'black',

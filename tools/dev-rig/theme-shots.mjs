@@ -398,6 +398,8 @@ await step('m05-pagination-select', async () => {
 await step('w01-settings', async () => {
   for (const page of ['servers', 'appearance', 'language', 'audio', 'content', 'desktop', 'privacy', 'about']) {
     await openSettings(page)
+    await settingsScroll(0)
+    await sleep(300)
     await shot(`w01-settings-${page}-0`)
     const max = await settingsScroll(0)
     let i = 1
