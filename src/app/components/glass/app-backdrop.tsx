@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
-import { LiquidBackdrop } from '@/app/components/liquid/backdrop'
+import {
+  LiquidBackdrop,
+  useLiquidCoverColor,
+} from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
@@ -20,6 +23,7 @@ export function AppBackdrop() {
   const [layers, setLayers] = useState<Layer[]>([])
   const mode = useRimelightSettings((s) => s.backdrop)
   const liquid = useIsLiquid()
+  useLiquidCoverColor(liquid)
 
   useEffect(() => {
     if (!coverArt) return
@@ -41,9 +45,22 @@ export function AppBackdrop() {
     }
   }, [coverArt, setPalette])
 
-  // Liquid Glass: its own sharp background (option D); the palette above
-  // still comes from here.
-  if (liquid) return <LiquidBackdrop />
+  // Liquid Glass (0.7.0), Cover background: Dim = its own sharp background
+  // (option D), Off = plain dark; Vivid = the blurred cover as Glass shows it
+  // on Normal, Normal = that blurred cover, darker (halfway to Dim). The
+  // content on top stays sharp in every mode.
+  if (liquid && (mode === 'dim' || mode === 'off'))
+    return <LiquidBackdrop plain={mode === 'off'} />
+
+  const wash = liquid
+    ? mode === 'vivid'
+      ? 'absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/65'
+      : 'absolute inset-0 bg-gradient-to-b from-black/55 via-black/65 to-black/80'
+    : mode === 'vivid'
+      ? 'absolute inset-0 bg-gradient-to-b from-black/15 via-black/25 to-black/50'
+      : mode === 'dim'
+        ? 'absolute inset-0 bg-gradient-to-b from-black/55 via-black/65 to-black/80'
+        : 'absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/65'
 
   return (
     <div
@@ -61,15 +78,7 @@ export function AppBackdrop() {
           />
         ))}
 
-      <div
-        className={
-          mode === 'vivid'
-            ? 'absolute inset-0 bg-gradient-to-b from-black/15 via-black/25 to-black/50'
-            : mode === 'dim'
-              ? 'absolute inset-0 bg-gradient-to-b from-black/55 via-black/65 to-black/80'
-              : 'absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/65'
-        }
-      />
+      <div className={wash} />
     </div>
   )
 }

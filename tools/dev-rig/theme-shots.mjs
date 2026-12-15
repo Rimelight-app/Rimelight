@@ -7,18 +7,28 @@
 // Usage (from tools/dev-rig):
 //   SIZE=1440x900 perf/xrun.sh node theme-shots.mjs <out dir>
 //   THEME=glass|liquid-glass|...   COVER=real|bright|dark   ONLY=<regex on shot names>
-//   REDUCE=1 (Reduce effects on)
+//   REDUCE=1 (Reduce effects on), BACKDROP=off|dim|normal|vivid (Cover background)
 import fs from 'node:fs'
 import path from 'node:path'
 import { PNG } from 'pngjs'
-import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './perf/lib.mjs'
+import {
+  api,
+  findAlbum,
+  findPlaylist,
+  launch,
+  RIG,
+  sleep,
+} from './perf/lib.mjs'
 
 const out = process.argv[2] || path.join(RIG, 'shots', 'theme')
 fs.mkdirSync(out, { recursive: true })
 const THEME = process.env.THEME || 'glass'
 const COVER = process.env.COVER || 'real'
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
-const userData = path.join(RIG, process.env.USERDATA_NAME || 'userdata-theme-shots')
+const userData = path.join(
+  RIG,
+  process.env.USERDATA_NAME || 'userdata-theme-shots',
+)
 
 // ---- fixed covers (bright / dark) ----
 function png(w, h, pixel) {
@@ -38,11 +48,17 @@ const covers = {
   // bright: a warm white with a soft orange blob; dark: near-black with a deep blue blob
   bright: png(300, 300, (x, y) => {
     const d = Math.hypot(x - 90, y - 80) / 220
-    return [250 - 10 * d, 236 - 60 * (1 - Math.min(d, 1)), 214 - 110 * (1 - Math.min(d, 1))].map((v) => Math.max(0, Math.min(255, Math.round(v))))
+    return [
+      250 - 10 * d,
+      236 - 60 * (1 - Math.min(d, 1)),
+      214 - 110 * (1 - Math.min(d, 1)),
+    ].map((v) => Math.max(0, Math.min(255, Math.round(v))))
   }),
   dark: png(300, 300, (x, y) => {
     const d = Math.min(Math.hypot(x - 200, y - 220) / 200, 1)
-    return [12 + 10 * (1 - d), 14 + 20 * (1 - d), 22 + 70 * (1 - d)].map(Math.round)
+    return [12 + 10 * (1 - d), 14 + 20 * (1 - d), 22 + 70 * (1 - d)].map(
+      Math.round,
+    )
   }),
 }
 
@@ -51,10 +67,19 @@ const songs = (await api('getRandomSongs', { size: 40 })).randomSongs.song ?? []
 const starred = (await api('getStarred2')).starred2?.song ?? []
 if (starred.length < 25)
   for (const s of songs.slice(0, 30)) await api('star', { id: s.id })
-const radios = (await api('getInternetRadioStations')).internetRadioStations?.internetRadioStation ?? []
+const radios =
+  (await api('getInternetRadioStations')).internetRadioStations
+    ?.internetRadioStation ?? []
 if (!radios.length) {
-  await api('createInternetRadioStation', { name: 'Rig Radio One', streamUrl: 'http://127.0.0.1:9/one.mp3', homepageUrl: 'http://127.0.0.1:9/' })
-  await api('createInternetRadioStation', { name: 'Rig Radio Two', streamUrl: 'http://127.0.0.1:9/two.mp3' })
+  await api('createInternetRadioStation', {
+    name: 'Rig Radio One',
+    streamUrl: 'http://127.0.0.1:9/one.mp3',
+    homepageUrl: 'http://127.0.0.1:9/',
+  })
+  await api('createInternetRadioStation', {
+    name: 'Rig Radio Two',
+    streamUrl: 'http://127.0.0.1:9/two.mp3',
+  })
 }
 
 fs.rmSync(userData, { recursive: true, force: true })
@@ -62,7 +87,11 @@ const s = await launch({ userData, size: [1440, 900] })
 const { app, win, cdp } = s
 if (COVER !== 'real')
   await win.route(/\/rest\/getCoverArt/, (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: covers[COVER] }),
+    route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: covers[COVER],
+    }),
   )
 
 // A fake update (for the "New Version Available!" window), as in e2e-frost.
@@ -70,14 +99,32 @@ await app.evaluate(({ ipcMain }) => {
   ipcMain.removeHandler('check-for-updates')
   ipcMain.handle('check-for-updates', () => ({
     isUpdateAvailable: true,
-    updateInfo: { version: '9.9.9', releaseNotes: '## Rimelight 9.9.9\n\n- **Something new.** A line of release notes.\n- Smaller fixes.', files: [], path: '', sha512: '', releaseDate: '2026-12-13' },
+    updateInfo: {
+      version: '9.9.9',
+      releaseNotes:
+        '## Rimelight 9.9.9\n\n- **Something new.** A line of release notes.\n- Smaller fixes.',
+      files: [],
+      path: '',
+      sha512: '',
+      releaseDate: '2026-12-13',
+    },
     versionInfo: { version: '9.9.9' },
   }))
 })
-await win.evaluate(() => window.__cp.app.getState().update.setRemindOnNextBoot(false))
+await win.evaluate(() =>
+  window.__cp.app.getState().update.setRemindOnNextBoot(false),
+)
 await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), THEME)
+// BACKDROP=off|dim|normal|vivid: Settings → Appearance → Cover background.
+if (process.env.BACKDROP)
+  await win.evaluate(
+    (b) => window.__cp.settings.getState().set({ backdrop: b }),
+    process.env.BACKDROP,
+  )
 if (process.env.REDUCE === '1')
-  await win.evaluate(() => window.__cp.effects.getState().setReduceEffects(true))
+  await win.evaluate(() =>
+    window.__cp.effects.getState().setReduceEffects(true),
+  )
 await win.reload()
 await sleep(4000)
 await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
@@ -99,19 +146,25 @@ const advance = (ms) => win.evaluate((t) => (window.__clock += t), ms)
 
 const done = []
 const missed = []
-async function shot(name, { settle = 700, keepFocus = false, mouse = true, finish = true } = {}) {
+async function shot(
+  name,
+  { settle = 700, keepFocus = false, mouse = true, finish = true } = {},
+) {
   if (ONLY && !ONLY.test(name)) return
   if (finish) await advance(5000)
-  await win.evaluate(([keep, fin]) => {
-    for (const a of fin ? document.getAnimations() : []) {
-      // Infinite ones (skeleton pulse, spinners) can't finish: park them.
-      try {
-        if (a.effect?.getComputedTiming?.().iterations === Infinity) a.pause()
-        else a.finish?.()
-      } catch {}
-    }
-    if (!keep) document.activeElement?.blur?.()
-  }, [keepFocus, finish])
+  await win.evaluate(
+    ([keep, fin]) => {
+      for (const a of fin ? document.getAnimations() : []) {
+        // Infinite ones (skeleton pulse, spinners) can't finish: park them.
+        try {
+          if (a.effect?.getComputedTiming?.().iterations === Infinity) a.pause()
+          else a.finish?.()
+        } catch {}
+      }
+      if (!keep) document.activeElement?.blur?.()
+    },
+    [keepFocus, finish],
+  )
   if (mouse) await win.mouse.move(2, 400)
   await sleep(settle)
   await win.screenshot({ path: path.join(out, `${name}.png`) })
@@ -123,9 +176,19 @@ async function step(name, fn) {
   try {
     await fn()
   } catch (e) {
-    await win.screenshot({ path: path.join(out, `_miss-${name}.png`) }).catch(() => {})
-    missed.push(`${name}: ${String(e.message ?? e).split('\n')[0].slice(0, 160)}`)
-    console.log(`MISSED ${name}: ${String(e.message ?? e).split('\n')[0].slice(0, 160)}`)
+    await win
+      .screenshot({ path: path.join(out, `_miss-${name}.png`) })
+      .catch(() => {})
+    missed.push(
+      `${name}: ${String(e.message ?? e)
+        .split('\n')[0]
+        .slice(0, 160)}`,
+    )
+    console.log(
+      `MISSED ${name}: ${String(e.message ?? e)
+        .split('\n')[0]
+        .slice(0, 160)}`,
+    )
     await win.keyboard.press('Escape').catch(() => {})
     await win.keyboard.press('Escape').catch(() => {})
   }
@@ -138,7 +201,10 @@ const go = async (hash, wait = 2500) => {
 }
 const scrollMain = (y) =>
   win.evaluate((top) => {
-    const v = document.querySelector('#main-scroll-area [data-radix-scroll-area-viewport]') || document.querySelector('#main-scroll-area')
+    const v =
+      document.querySelector(
+        '#main-scroll-area [data-radix-scroll-area-viewport]',
+      ) || document.querySelector('#main-scroll-area')
     v.scrollTop = top
   }, y)
 const pressEscape = async () => {
@@ -154,10 +220,15 @@ async function openSettings(page) {
   }, page)
   await sleep(1200)
 }
-const closeSettings = () => store(() => window.__cp.app.getState().settings.setOpenDialog(false)).then(() => sleep(600))
+const closeSettings = () =>
+  store(() => window.__cp.app.getState().settings.setOpenDialog(false)).then(
+    () => sleep(600),
+  )
 const settingsScroll = (y) =>
   win.evaluate((top) => {
-    const v = document.querySelector('[role="dialog"].cp-settings-dialog main [data-radix-scroll-area-viewport]')
+    const v = document.querySelector(
+      '[role="dialog"].cp-settings-dialog main [data-radix-scroll-area-viewport]',
+    )
     if (!v) return 0
     v.scrollTop = top
     return v.scrollHeight - v.clientHeight
@@ -169,11 +240,16 @@ const bigAlbum = await findAlbum('Big Album')
 const p300 = await findPlaylist('Playlist 300')
 const p10k = await findPlaylist('Big Playlist 10000')
 const artist = (await api('getArtist', { id: album.artistId })).artist
-const genre = ((await api('getGenres')).genres.genre ?? []).sort((a, b) => b.albumCount - a.albumCount)[0]
+const genre = ((await api('getGenres')).genres.genre ?? []).sort(
+  (a, b) => b.albumCount - a.albumCount,
+)[0]
 
 // A paused song at 0:00, so the player bar, the queue and the backdrop show.
 await go(`/library/albums/${album.id}`)
-await win.getByRole('button', { name: /^(Play all|Pause)$/ }).first().click()
+await win
+  .getByRole('button', { name: /^(Play all|Pause)$/ })
+  .first()
+  .click()
 await sleep(1500)
 await store(() => window.__cp.player.getState().actions.setPlayingState(false))
 await sleep(400)
@@ -194,7 +270,10 @@ const pages = [
   ['p12-playlists', '/library/playlists'],
   ['p13-favorites', '/library/favorites'],
   ['p14-genres', '/library/genres'],
-  ['p15-genre', `/library/genres/${encodeURIComponent(genre?.value ?? 'Rock')}`],
+  [
+    'p15-genre',
+    `/library/genres/${encodeURIComponent(genre?.value ?? 'Rock')}`,
+  ],
   ['p16-album', `/library/albums/${album.id}`],
   ['p17-album-multi-disc', `/library/albums/${multi.id}`],
   ['p18-album-big', `/library/albums/${bigAlbum.id}`],
@@ -213,7 +292,11 @@ for (const [name, hash] of pages)
     await go(hash, 3200)
     await shot(name)
     // Scrolled: content under the bars (and the sticky header row of tables).
-    if (/home|albums$|songs|favorites|album-big|playlist-|artists|genres|artist$/.test(name)) {
+    if (
+      /home|albums$|songs|favorites|album-big|playlist-|artists|genres|artist$/.test(
+        name,
+      )
+    ) {
       await scrollMain(900)
       await sleep(900)
       await shot(`${name}-scrolled`)
@@ -253,7 +336,10 @@ await step('p06-albums-sort-menu', async () => {
   await pressEscape()
 })
 await step('p07b-albums-genre-filter', async () => {
-  await go(`/library/albums?filter=byGenre&genre=${encodeURIComponent(genre?.value ?? 'Rock')}`, 3000)
+  await go(
+    `/library/albums?filter=byGenre&genre=${encodeURIComponent(genre?.value ?? 'Rock')}`,
+    3000,
+  )
   await shot('p07b-albums-genre-filter')
 })
 await step('p09-artists-pagination', async () => {
@@ -323,10 +409,23 @@ await step('l09-sleep-timer', async () => {
   await shot('l09-sleep-timer-menu', { mouse: false })
   await pressEscape()
 })
+await step('l14-queue-popover', async () => {
+  await win.mouse.move(700, 450)
+  await win
+    .locator('[data-testid="player-queue-button"]')
+    .click({ button: 'right' })
+  await sleep(800)
+  await shot('l14-queue-popover', { mouse: false })
+  await pressEscape()
+})
 await step('l10-seek-bubble', async () => {
-  const box = await win.locator('[data-testid="player-progress-slider"]').boundingBox()
+  const box = await win
+    .locator('[data-testid="player-progress-slider"]')
+    .boundingBox()
   await win.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2)
-  await win.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 4 })
+  await win.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, {
+    steps: 4,
+  })
   await sleep(800)
   await shot('l10-seek-bubble', { mouse: false })
 })
@@ -335,7 +434,15 @@ await step('l11-continue-pill', async () => {
     store(
       ([k, x]) =>
         window.__cp.handoff.setState({
-          offer: { offer: { kind: k, device: 'Rimelight Android', song: { id: 'x', title: 'TORE UP', coverArt: '' }, changed: new Date().toISOString() }, ...x },
+          offer: {
+            offer: {
+              kind: k,
+              device: 'Rimelight Android',
+              song: { id: 'x', title: 'TORE UP', coverArt: '' },
+              changed: new Date().toISOString(),
+            },
+            ...x,
+          },
         }),
       [kind, extra],
     )
@@ -350,9 +457,15 @@ await step('l11-continue-pill', async () => {
 })
 await step('l13-queue-pill', async () => {
   // The queue pill shows when a song is added to the queue.
-  await win.locator('[data-test-id="table-row"]').nth(2).click({ button: 'right' })
+  await win
+    .locator('[data-test-id="table-row"]')
+    .nth(2)
+    .click({ button: 'right' })
   await sleep(600)
-  await win.getByRole('menuitem', { name: /^Add last$/ }).first().click()
+  await win
+    .getByRole('menuitem', { name: /^Add last$/ })
+    .first()
+    .click()
   await sleep(500)
   await shot('l13-queue-pill-and-toast', { settle: 200, finish: false })
 })
@@ -360,7 +473,10 @@ await step('l13-queue-pill', async () => {
 // ================================================================ menus
 await step('m01-context-menu', async () => {
   await go(`/library/albums/${album.id}`, 2500)
-  await win.locator('[data-test-id="table-row"]').nth(1).click({ button: 'right' })
+  await win
+    .locator('[data-test-id="table-row"]')
+    .nth(1)
+    .click({ button: 'right' })
   await sleep(700)
   await shot('m01-context-menu', { mouse: false })
   const sub = win.getByRole('menuitem', { name: /Add to playlist/ }).first()
@@ -372,14 +488,20 @@ await step('m01-context-menu', async () => {
 })
 await step('m03-album-more-menu', async () => {
   await go(`/library/albums/${album.id}`, 2500)
-  await win.locator('#main-scroll-area button[aria-haspopup="menu"]').first().click()
+  await win
+    .locator('#main-scroll-area button[aria-haspopup="menu"]')
+    .first()
+    .click()
   await sleep(700)
   await shot('m03-album-more-menu', { mouse: false })
   await pressEscape()
 })
 await step('m04-grid-item-menu', async () => {
   await go('/library/albums', 3000)
-  await win.locator('[data-testid="card-image"]').first().click({ button: 'right' })
+  await win
+    .locator('[data-testid="card-image"]')
+    .first()
+    .click({ button: 'right' })
   await sleep(700)
   await shot('m04-grid-item-menu', { mouse: false })
   await pressEscape()
@@ -396,7 +518,16 @@ await step('m05-pagination-select', async () => {
 
 // ================================================================ windows
 await step('w01-settings', async () => {
-  for (const page of ['servers', 'appearance', 'language', 'audio', 'content', 'desktop', 'privacy', 'about']) {
+  for (const page of [
+    'servers',
+    'appearance',
+    'language',
+    'audio',
+    'content',
+    'desktop',
+    'privacy',
+    'about',
+  ]) {
     await openSettings(page)
     await settingsScroll(0)
     await sleep(300)
@@ -417,7 +548,10 @@ await step('w02-settings-select', async () => {
   await shot('w02-settings-select-language', { mouse: false })
   await pressEscape()
   await openSettings('audio')
-  await win.locator('[role="dialog"] main svg.lucide-info').first().hover({ timeout: 3000 })
+  await win
+    .locator('[role="dialog"] main svg.lucide-info')
+    .first()
+    .hover({ timeout: 3000 })
   await sleep(900)
   await shot('w03-settings-info-tooltip', { mouse: false })
   await closeSettings()
@@ -431,14 +565,21 @@ await step('w04-update', async () => {
 })
 await step('w05-create-playlist', async () => {
   await go('/library/playlists', 2500)
-  await win.locator('#main-scroll-area button').filter({ has: win.locator('svg.lucide-plus') }).first().click()
+  await win
+    .locator('#main-scroll-area button')
+    .filter({ has: win.locator('svg.lucide-plus') })
+    .first()
+    .click()
   await sleep(900)
   await shot('w05-create-playlist')
   await pressEscape()
 })
 await step('w06-song-info', async () => {
   await go(`/library/albums/${album.id}`, 2500)
-  await win.locator('[data-test-id="table-row"]').nth(1).click({ button: 'right' })
+  await win
+    .locator('[data-test-id="table-row"]')
+    .nth(1)
+    .click({ button: 'right' })
   await sleep(600)
   await win.getByRole('menuitem', { name: /info/i }).first().click()
   await sleep(1200)
@@ -448,7 +589,10 @@ await step('w06-song-info', async () => {
 await step('w07-shortcuts', async () => {
   await win.locator('header button[aria-haspopup="menu"]').last().click()
   await sleep(600)
-  await win.getByRole('menuitem', { name: /shortcuts/i }).first().click()
+  await win
+    .getByRole('menuitem', { name: /shortcuts/i })
+    .first()
+    .click()
   await sleep(1000)
   await shot('w07-keyboard-shortcuts')
   await pressEscape()
@@ -456,15 +600,24 @@ await step('w07-shortcuts', async () => {
 await step('w08-logout-confirm', async () => {
   await win.locator('header button[aria-haspopup="menu"]').last().click()
   await sleep(600)
-  await win.getByRole('menuitem', { name: /log ?out/i }).first().click()
+  await win
+    .getByRole('menuitem', { name: /log ?out/i })
+    .first()
+    .click()
   await sleep(1000)
   await shot('w08-logout-confirm')
-  await win.getByRole('button', { name: /^Cancel$/ }).last().click()
+  await win
+    .getByRole('button', { name: /^Cancel$/ })
+    .last()
+    .click()
   await sleep(600)
 })
 await step('w09-add-radio', async () => {
   await go('/library/radios', 2500)
-  await win.getByRole('button', { name: /^Add Radio$/ }).first().click()
+  await win
+    .getByRole('button', { name: /^Add Radio$/ })
+    .first()
+    .click()
   await sleep(900)
   await shot('w09-add-radio')
   await pressEscape()
@@ -488,12 +641,21 @@ await step('w12-lightbox', async () => {
 })
 await step('w13-remove-playlist', async () => {
   await go(`/library/playlists/${p300.id}`, 3000)
-  await win.locator('#main-scroll-area button[aria-haspopup="menu"]').first().click()
+  await win
+    .locator('#main-scroll-area button[aria-haspopup="menu"]')
+    .first()
+    .click()
   await sleep(600)
-  await win.getByRole('menuitem', { name: /^Delete playlist$/ }).first().click()
+  await win
+    .getByRole('menuitem', { name: /^Delete playlist$/ })
+    .first()
+    .click()
   await sleep(900)
   await shot('w13-remove-playlist-confirm')
-  await win.getByRole('button', { name: /^Cancel$/ }).last().click()
+  await win
+    .getByRole('button', { name: /^Cancel$/ })
+    .last()
+    .click()
   await sleep(600)
 })
 
@@ -501,7 +663,10 @@ await step('w13-remove-playlist', async () => {
 await step('t01-toast', async () => {
   await openSettings('servers')
   await win.locator('[data-testid="rescan-library"]').click()
-  await win.locator('.Toastify').getByText(/^Library rescanned/).waitFor({ timeout: 15000 })
+  await win
+    .locator('.Toastify')
+    .getByText(/^Library rescanned/)
+    .waitFor({ timeout: 15000 })
   await closeSettings()
   await sleep(300)
   await shot('t01-toast', { settle: 300, finish: false })
@@ -524,15 +689,26 @@ await step('f01-fullscreen', async () => {
 await step('z01-login', async () => {
   await win.locator('header button[aria-haspopup="menu"]').last().click()
   await sleep(600)
-  await win.getByRole('menuitem', { name: /log ?out/i }).first().click()
+  await win
+    .getByRole('menuitem', { name: /log ?out/i })
+    .first()
+    .click()
   await sleep(800)
-  await win.getByRole('button', { name: /^Continue$/ }).last().click()
+  await win
+    .getByRole('button', { name: /^Continue$/ })
+    .last()
+    .click()
   await sleep(3000)
   await shot('z01-login')
 })
 
-fs.writeFileSync(path.join(out, 'shots.json'), JSON.stringify({ theme: THEME, cover: COVER, done, missed }, null, 1))
+fs.writeFileSync(
+  path.join(out, 'shots.json'),
+  JSON.stringify({ theme: THEME, cover: COVER, done, missed }, null, 1),
+)
 console.log(`${done.length} shots, ${missed.length} missed`)
 for (const m of missed) console.log(`  missed ${m}`)
-console.log(`errors: ${s.errors.length ? s.errors.slice(0, 5).join(' | ') : 'none'}`)
+console.log(
+  `errors: ${s.errors.length ? s.errors.slice(0, 5).join(' | ') : 'none'}`,
+)
 await s.close()

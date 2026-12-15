@@ -1,6 +1,7 @@
 import { CSSProperties, memo, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FullscreenMode } from '@/app/components/fullscreen/page'
+import { useFullscreenStage } from '@/app/components/fullscreen/stage'
 import { AppBackdrop } from '@/app/components/glass/app-backdrop'
 import { NavRail } from '@/app/components/glass/nav-rail'
 import { SidePanel } from '@/app/components/glass/side-panel'
@@ -64,6 +65,10 @@ export default function BaseLayout() {
   const panelOpen = mainDrawerState && (lyricsState || queueState)
   const { isFullscreen } = usePlayerFullscreen()
   const liquid = useIsLiquid()
+  // Liquid Glass: the page behind the fullscreen player is hidden only while
+  // the sheet fully covers it (fullscreen/stage.ts); Glass as before.
+  const behindHidden = useFullscreenStage((s) => s.behindHidden)
+  const hideBehind = liquid ? isFullscreen && behindHidden : isFullscreen
 
   // Liquid Glass (0.7.0): content runs edge to edge under the floating glass
   // pieces; the page keeps its distance from them with padding inside the
@@ -72,14 +77,14 @@ export default function BaseLayout() {
   // player (it holds the audio). The other themes keep their layout exactly.
   return (
     <div className="h-screen w-screen overflow-hidden">
-      <div className={cn(isFullscreen && 'cp-behind-fullscreen')}>
+      <div className={cn(hideBehind && 'cp-behind-fullscreen')}>
         <MemoAppBackdrop />
       </div>
       <MainSidebarProvider
         className={cn(
           'bg-transparent',
           liquid && 'lg-shell',
-          isFullscreen && 'cp-behind-fullscreen',
+          hideBehind && 'cp-behind-fullscreen',
         )}
       >
         {liquid ? <MemoLiquidHeader /> : <MemoHeader />}

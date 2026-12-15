@@ -358,3 +358,64 @@
     opacity: 1;
   }
 }
+
+/* ---------------------------------------------------------------- fullscreen */
+
+/* The fullscreen sheet is opaque artwork: no window-wide blur behind it while
+   it slides (Glass keeps its own). The page behind is drawn but covered. */
+:root.liquid-glass [role="dialog"].cp-fullscreen-drawer {
+  backdrop-filter: none !important;
+  background-color: var(--lg-canvas);
+}
+
+/* ---------------------------------------------------------------- clear glass
+   The player bar and every menu and pop-over (Hristo, 15 Dec 2026): clear
+   glass — almost no blur, so what is under them stays sharp, still bending at
+   the rim with the rainbow edge. A light dark tint, and a soft dark halo
+   around text and icons keeps them readable over bright covers (4.5:1). */
+:root.liquid-glass .lg-glass.lg-clear {
+  --lg-halo: 0 0 7px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.55);
+  text-shadow: var(--lg-halo);
+}
+:root.liquid-glass .lg-glass.lg-clear svg {
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.55));
+}
+:root.liquid-glass .cp-player-bar.lg-glass.lg-clear {
+  background-color: rgb(10 10 14 / 0.3);
+}
+/* Buttons that are solid discs (Play/Pause) keep their own look. */
+:root.liquid-glass .lg-glass.lg-clear :is(.bg-primary, [data-state="checked"]) {
+  text-shadow: none;
+}
+:root.liquid-glass .lg-glass.lg-clear .bg-primary svg {
+  filter: none;
+}
+
+/* Menus, submenus and select lists: big clear glass; rounded corners nest
+   (menu 18 = row 12 + padding 6); rows on the glass are fills. */
+:root.liquid-glass .lg-glass.lg-menu {
+  border-radius: 18px;
+  padding: 6px;
+  background-color: rgb(10 10 14 / 0.34);
+}
+:root.liquid-glass .lg-glass.lg-menu [role^="menuitem"],
+:root.liquid-glass .lg-glass.lg-menu [role="option"] {
+  border-radius: 12px;
+}
+:root.liquid-glass .lg-glass.lg-menu [role="separator"] {
+  background-color: rgb(255 255 255 / 0.12);
+}
+/* Pop-overs (volume, fullscreen settings, queue, filters…). */
+:root.liquid-glass .lg-glass.lg-popover {
+  border-radius: 22px;
+  background-color: rgb(10 10 14 / 0.34);
+}
+:root.liquid-glass.lg-frosted .lg-glass.lg-menu,
+:root.liquid-glass.lg-frosted .lg-glass.lg-popover,
+:root.liquid-glass.lg-frosted .cp-player-bar.lg-glass {
+  background-color: var(--lg-frost-dim);
+}
+/* Frosted fallback with clear glass: a little blur and the same dimming. */
+:root.liquid-glass.lg-frosted .lg-glass.lg-clear {
+  backdrop-filter: blur(8px) saturate(140%) brightness(0.62) !important;
+}

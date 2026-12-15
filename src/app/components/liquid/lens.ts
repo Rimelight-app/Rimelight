@@ -23,6 +23,9 @@ interface LensSpec {
   /** Rainbow split: red bends this much more, blue this much less. */
   split: number
   saturate: number
+  /** Dims what is behind (1 = not at all). Clear glass keeps the page sharp,
+   * so it darkens it instead, for 4.5:1 text over bright covers. */
+  dim?: number
 }
 
 // Starting values from Hristo's prototype (bend zone 14–26 px, strength
@@ -36,11 +39,25 @@ const SPECS: Record<GlassThickness, Record<GlassVariant, LensSpec>> = {
   },
   bar: {
     regular: { bezel: 18, strength: 44, blur: 3.5, split: 0.11, saturate: 1.6 },
-    clear: { bezel: 18, strength: 36, blur: 0, split: 0.11, saturate: 1.25 },
+    clear: {
+      bezel: 18,
+      strength: 36,
+      blur: 0,
+      split: 0.11,
+      saturate: 1.25,
+      dim: 0.62,
+    },
   },
   thick: {
     regular: { bezel: 26, strength: 62, blur: 8, split: 0.12, saturate: 1.7 },
-    clear: { bezel: 24, strength: 52, blur: 2, split: 0.12, saturate: 1.3 },
+    clear: {
+      bezel: 24,
+      strength: 52,
+      blur: 0.6,
+      split: 0.12,
+      saturate: 1.3,
+      dim: 0.58,
+    },
   },
 }
 
@@ -218,8 +235,15 @@ export function createLens(
       in: 'rgb',
       type: 'saturate',
       values: spec.saturate,
+      result: 'sat',
     }),
   )
+  if (spec.dim && spec.dim < 1) {
+    const dim = el('feComponentTransfer', { in: 'sat' })
+    for (const ch of ['feFuncR', 'feFuncG', 'feFuncB'])
+      dim.appendChild(el(ch, { type: 'linear', slope: spec.dim }))
+    filter.appendChild(dim)
+  }
   defsElement().appendChild(filter)
 
   let last = ''

@@ -69,7 +69,8 @@ export function Player() {
   const podcastRef = useRef<HTMLAudioElement>(null)
   // Liquid Glass (0.7.0): the bar is a floating glass capsule.
   const barRef = useRef<HTMLElement>(null)
-  const glass = useGlass(barRef, { thickness: 'bar' })
+  // Clear glass (Hristo, 15 Dec 2026): what passes under it stays sharp.
+  const glass = useGlass(barRef, { thickness: 'bar', variant: 'clear' })
   const {
     setAudioPlayerRef,
     setCurrentDuration,
@@ -233,7 +234,7 @@ export function Player() {
           ? 'cp-player-bar glass-panel h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-[22px]'
           : cn(
               'cp-player-bar h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-full',
-              glassClass(glass, 'bar'),
+              glassClass(glass, 'bar', 'clear'),
             )
       }
     >
