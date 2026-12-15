@@ -3,7 +3,6 @@ import {
   Cog,
   ListMusic,
   MonitorSmartphone,
-  Palette,
   PlusIcon,
   Radio,
   Shuffle,
@@ -13,7 +12,6 @@ import { ReactNode } from 'react'
 
 type Variant =
   | 'GotoPage'
-  | 'ChangeTheme'
   | 'Playlists'
   | 'CreatePlaylist'
   | 'ServerManagement'
@@ -30,10 +28,6 @@ const icons = {
   GotoPage: {
     className: '',
     icon: <SquareArrowOutUpRight />,
-  },
-  ChangeTheme: {
-    className: '',
-    icon: <Palette />,
   },
   Playlists: {
     className: '',

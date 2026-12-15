@@ -1,9 +1,11 @@
-import { memo, useEffect } from 'react'
+import { CSSProperties, memo, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FullscreenMode } from '@/app/components/fullscreen/page'
+import { useFullscreenStage } from '@/app/components/fullscreen/stage'
 import { AppBackdrop } from '@/app/components/glass/app-backdrop'
 import { NavRail } from '@/app/components/glass/nav-rail'
 import { SidePanel } from '@/app/components/glass/side-panel'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Player } from '@/app/components/player/player'
 import { QueuePill } from '@/app/components/player/queue-pill'
 import { CreatePlaylistDialog } from '@/app/components/playlist/form-dialog'
@@ -14,6 +16,7 @@ import {
   MainSidebarProvider,
 } from '@/app/components/ui/main-sidebar'
 import { Header } from '@/app/layout/header'
+import { LiquidHeader } from '@/app/layout/liquid-header'
 import { cn } from '@/lib/utils'
 import {
   useLyricsState,
@@ -25,6 +28,7 @@ import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { MainRoutes } from './main'
 
 const MemoHeader = memo(Header)
+const MemoLiquidHeader = memo(LiquidHeader)
 const MemoPlayer = memo(Player)
 const MemoSongInfoDialog = memo(SongInfoDialog)
 const MemoRemovePlaylistDialog = memo(RemovePlaylistDialog)
@@ -60,25 +64,54 @@ export default function BaseLayout() {
   const { queueState } = useQueueState()
   const panelOpen = mainDrawerState && (lyricsState || queueState)
   const { isFullscreen } = usePlayerFullscreen()
+  const liquid = useIsLiquid()
+  // Liquid Glass: the page behind the fullscreen player is hidden only while
+  // the sheet fully covers it (fullscreen/stage.ts); Glass as before.
+  const behindHidden = useFullscreenStage((s) => s.behindHidden)
+  const hideBehind = liquid ? isFullscreen && behindHidden : isFullscreen
 
+  // Liquid Glass (0.7.0): content runs edge to edge under the floating glass
+  // pieces; the page keeps its distance from them with padding inside the
+  // scroll area (liquid.css .lg-page), so at rest nothing sits under the
+  // glass. One tree for every theme: switching themes must not remount the
+  // player (it holds the audio). The other themes keep their layout exactly.
   return (
     <div className="h-screen w-screen overflow-hidden">
-      <div className={cn(isFullscreen && 'cp-behind-fullscreen')}>
+      <div className={cn(hideBehind && 'cp-behind-fullscreen')}>
         <MemoAppBackdrop />
       </div>
       <MainSidebarProvider
-        className={cn('bg-transparent', isFullscreen && 'cp-behind-fullscreen')}
+        className={cn(
+          'bg-transparent',
+          liquid && 'lg-shell',
+          hideBehind && 'cp-behind-fullscreen',
+        )}
       >
-        <MemoHeader />
+        {liquid ? <MemoLiquidHeader /> : <MemoHeader />}
         <MemoNavRail />
         <MainSidebarInset
-          className={cn(
-            'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding] duration-300',
-            panelOpen && 'pr-[calc(var(--side-panel-width)+24px)]',
-          )}
+          className={
+            liquid
+              ? 'lg-main w-full bg-transparent'
+              : cn(
+                  'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding] duration-300',
+                  panelOpen && 'pr-[calc(var(--side-panel-width)+24px)]',
+                )
+          }
+          style={
+            liquid
+              ? ({
+                  '--lg-content-right': panelOpen
+                    ? 'calc(var(--side-panel-width) + 24px)'
+                    : '12px',
+                } as CSSProperties)
+              : undefined
+          }
         >
           <MemoMainRoutes />
         </MainSidebarInset>
+        {liquid && <div aria-hidden className="lg-edge lg-edge-top" />}
+        {liquid && <div aria-hidden className="lg-edge lg-edge-bottom" />}
         <SidePanel />
         <MemoPlayer />
         <MemoQueuePill />

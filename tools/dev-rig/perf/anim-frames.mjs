@@ -11,7 +11,7 @@
 //   SIZE=1440x900 perf/xrun.sh node perf/anim-frames.mjs [label]
 //   RIMELIGHT_APP=<other build dir> (e.g. a worktree of v0.6.7)
 //   PROFILE=cpu4 (renderer JavaScript 4x slower), REDUCE=1 (Reduce effects on)
-//   ONLY=panel,settings,... (a subset), RUNS=8
+//   ONLY=panel,settings,... (a subset), RUNS=8, THEME=liquid-glass
 import { findAlbum, launch, sleep, writeResult } from './lib.mjs'
 
 const label = process.argv[2] || 'run'
@@ -19,25 +19,48 @@ const RUNS = Number(process.env.RUNS || 8)
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 const REDUCE = process.env.REDUCE === '1'
 
-const s = await launch({ userData: `${process.env.RIG || '/tmp/rimelight-rig'}/userdata-anim` })
+const s = await launch({
+  userData: `${process.env.RIG || '/tmp/rimelight-rig'}/userdata-anim`,
+})
 const { win, cdp } = s
 await cdp.send('Performance.enable')
 await sleep(2000)
 
-await win.evaluate((on) => window.__cp.effects.getState().setReduceEffects(on), REDUCE)
+await win.evaluate(
+  (on) => window.__cp.effects.getState().setReduceEffects(on),
+  REDUCE,
+)
+// THEME=liquid-glass (0.7.0): measure another theme (default: as saved, Glass).
+if (process.env.THEME)
+  await win.evaluate(
+    (t) => window.__cp.theme.getState().setTheme(t),
+    process.env.THEME,
+  )
 // A queue to show and a song to show lyrics for.
 const album = await findAlbum('Cold Harbour')
-await win.evaluate((h) => (window.location.hash = h), `/library/albums/${album.id}`)
+await win.evaluate(
+  (h) => (window.location.hash = h),
+  `/library/albums/${album.id}`,
+)
 await sleep(2500)
-await win.getByRole('button', { name: /^(Play all|Pause)$/ }).first().click()
+await win
+  .getByRole('button', { name: /^(Play all|Pause)$/ })
+  .first()
+  .click()
 await sleep(1500)
-await win.evaluate(() => window.__cp.player.getState().actions.setPlayingState(false))
+await win.evaluate(() =>
+  window.__cp.player.getState().actions.setPlayingState(false),
+)
 await sleep(2500)
 
 const metric = async () => {
   const { metrics } = await cdp.send('Performance.getMetrics')
   const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]))
-  return { layout: m.LayoutDuration * 1000, style: m.RecalcStyleDuration * 1000, script: m.ScriptDuration * 1000 }
+  return {
+    layout: m.LayoutDuration * 1000,
+    style: m.RecalcStyleDuration * 1000,
+    script: m.ScriptDuration * 1000,
+  }
 }
 
 /** Records frames (and the width of `widthSel`, if given) for `ms` after `trigger`. */
@@ -127,7 +150,9 @@ const PAGES = [
   ['artists grid', '/library/artists', 'main a[href*="/library/artists/"]'],
   ['songs', '/library/songs', 'main [data-test-id="table-row"]'],
 ]
-const PANEL_PAGES = process.env.PAGES ? process.env.PAGES.split(',') : PAGES.map((p) => p[0])
+const PANEL_PAGES = process.env.PAGES
+  ? process.env.PAGES.split(',')
+  : PAGES.map((p) => p[0])
 for (const [pname, hash, widthSel] of PAGES) {
   if (!PANEL_PAGES.includes(pname)) continue
   await win.evaluate((h) => (window.location.hash = h), hash)
@@ -153,17 +178,28 @@ for (const [pname, hash, widthSel] of PAGES) {
 }
 
 // ---- Lyrics ↔ Queue in the open panel (fade added in 0.6.8) ----
-if (!ONLY || ONLY.some((o) => 'panel-switch'.startsWith(o) || o === 'panel-switch')) {
-  await win.evaluate((h) => (window.location.hash = h), `/library/albums/${album.id}`)
+if (
+  !ONLY ||
+  ONLY.some((o) => 'panel-switch'.startsWith(o) || o === 'panel-switch')
+) {
+  await win.evaluate(
+    (h) => (window.location.hash = h),
+    `/library/albums/${album.id}`,
+  )
   await sleep(2000)
   if (!(await panelState())) {
     await win.locator('[data-testid=player-queue-button]').click()
     await sleep(800)
   }
   await series('panel-switch', async (i) =>
-    measure(click(`[data-testid=side-panel-${i % 2 ? 'queue' : 'lyrics'}]`), { ms: 500 }),
+    measure(click(`[data-testid=side-panel-${i % 2 ? 'queue' : 'lyrics'}]`), {
+      ms: 500,
+    }),
   )
-  await win.locator('[data-testid=player-queue-button]').click().catch(() => {})
+  await win
+    .locator('[data-testid=player-queue-button]')
+    .click()
+    .catch(() => {})
   await sleep(800)
   if (await panelState()) {
     await win.locator('[data-testid=player-queue-button]').click()
@@ -203,7 +239,10 @@ await series('settings-page-switch', async (i) => {
   await sleep(500)
   return measure(
     () =>
-      win.evaluate((p) => window.__cp.app.getState().settings.setCurrentPage(p), i % 2 ? 'appearance' : 'about'),
+      win.evaluate(
+        (p) => window.__cp.app.getState().settings.setCurrentPage(p),
+        i % 2 ? 'appearance' : 'about',
+      ),
     { ms: 500 },
   )
 })
@@ -211,7 +250,8 @@ await setSettings(false)
 await sleep(500)
 
 // ---- Fullscreen player ----
-const fsOpen = () => win.evaluate(() => window.__cp.player.getState().fullscreen.isFullscreen)
+const fsOpen = () =>
+  win.evaluate(() => window.__cp.player.getState().fullscreen.isFullscreen)
 await series('fullscreen-open', async () => {
   if (await fsOpen()) {
     await win.locator('[role=dialog] .electron-drag button').first().click()
@@ -232,20 +272,39 @@ if (await fsOpen()) {
 }
 
 // ---- Song menu (right-click a track row) ----
-await win.evaluate((h) => (window.location.hash = h), `/library/albums/${album.id}`)
+await win.evaluate(
+  (h) => (window.location.hash = h),
+  `/library/albums/${album.id}`,
+)
 await sleep(2000)
 await series('context-menu-open', async () => {
   await win.keyboard.press('Escape')
   await sleep(300)
-  return measure(() => win.locator('main [data-test-id="table-row"]').nth(2).click({ button: 'right' }), { ms: 500 })
+  return measure(
+    () =>
+      win
+        .locator('main [data-test-id="table-row"]')
+        .nth(2)
+        .click({ button: 'right' }),
+    { ms: 500 },
+  )
 })
 await win.keyboard.press('Escape')
 await sleep(300)
 
 // ---- Song change (cover cross-fade behind everything) ----
 await series('song-change', async () =>
-  measure(() => win.evaluate(() => window.__cp.player.getState().actions.playNextSong()), { ms: 1200 }),
+  measure(
+    () =>
+      win.evaluate(() => window.__cp.player.getState().actions.playNextSong()),
+    { ms: 1200 },
+  ),
 )
 
-writeResult(`anim-frames-${label}`, { label, profile: process.env.PROFILE || 'normal', reduce: REDUCE, results })
+writeResult(`anim-frames-${label}`, {
+  label,
+  profile: process.env.PROFILE || 'normal',
+  reduce: REDUCE,
+  results,
+})
 await s.close()

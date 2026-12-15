@@ -2071,7 +2071,7 @@
           "desktop.interface.visualizer": true,
           "desktop.appearance.autoFullscreen": true,
           "desktop.appearance.reduceEffects": true,
-          "desktop.appearance.theme": "one-dark",
+          "desktop.appearance.theme": "liquid-glass",
           "desktop.colors.fullPlayer": true,
           "desktop.colors.intensity": 0.8,
           "desktop.colors.fullPlayerBlur": 60,
@@ -2178,7 +2178,7 @@
           "appearance": {
             "autoFullscreen": true,
             "reduceEffects": true,
-            "theme": "one-dark"
+            "theme": "liquid-glass"
           },
           "colors": {
             "fullPlayer": true,
@@ -2405,7 +2405,7 @@
           "appearance": {
             "autoFullscreen": true,
             "reduceEffects": true,
-            "theme": "one-dark"
+            "theme": "liquid-glass"
           },
           "colors": {
             "fullPlayer": true,
@@ -2505,7 +2505,7 @@
           "desktop.interface.visualizer": true,
           "desktop.appearance.autoFullscreen": true,
           "desktop.appearance.reduceEffects": true,
-          "desktop.appearance.theme": "one-dark",
+          "desktop.appearance.theme": "liquid-glass",
           "desktop.colors.fullPlayer": true,
           "desktop.colors.intensity": 0.8,
           "desktop.colors.fullPlayerBlur": 60,

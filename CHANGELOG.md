@@ -2,6 +2,40 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.7.0] - 2026-12-16
+
+Rimelight 0.7.0 brings a second look, **Liquid Glass**: Apple-style glass that bends what is behind it, with a thin rainbow edge, over sharp content that runs edge to edge under the controls. Glass stays the default theme and looks and works exactly as in 0.6.9. Switch in Settings → Appearance.
+
+### Added
+- **Liquid Glass theme.** Pick it at the top of Settings → Appearance; it takes effect at once, without a restart, and you can go back to Glass the same way.
+  - **Real bending glass.** The controls float over the page as pieces of glass. Near their edges the glass bends what is behind it, like the rim of a thick, rounded piece of glass, and the middle stays flat and clear. Red, green and blue bend by slightly different amounts, so a thin rainbow fringe shows along the rim and nowhere else. Every piece has a soft bright edge (brightest top left and bottom right), an inner glow and a shadow. Bigger pieces (the Queue/Lyrics panel, the Settings window) are thicker: more blur, a stronger bend and a deeper shadow; small ones are thin and clear.
+  - **New layout.** There are no solid bars any more. At the top float three small pieces: back/forward as one capsule, the library tabs (Albums, Artists, Songs, Playlists, Favorites, Genres) as a capsule in the centre, and the account button on the right (it stays on the right on pages without tabs too). The navigation rail on the left is a glass column (Home, Search, Library, Radio, Insights, and Settings at the bottom). The player bar is a full-width glass capsule at the bottom with a round cover. The window buttons on Windows and Linux keep their place.
+  - **Content under the glass.** Pages run edge to edge and scroll under the floating pieces. When a page opens, nothing important is covered: it starts below the top pieces, beside the rail and above the player bar, and goes under them only as you scroll. A soft dark fade at the top and bottom of the window keeps the controls readable over what passes beneath.
+  - **Songs and Favorites scroll with the page** instead of inside their own box, so the list passes under the player bar like everything else. Their column titles (#, Title, Album, Plays, Last played, Quality…) stay pinned under the top pieces, and the space behind and above them shows the window background itself, so the rows simply disappear under them.
+  - **The window's colour comes from the playing song only**, as in Glass. Cover background (Settings → Appearance) works in Liquid Glass too, with its own four looks: **Off** is plain dark; **Dim** is dark with a light tint of the cover's colour over the whole window and a soft glow of it at the top; **Normal** is the blurred cover, darker than in Glass; **Vivid** is the blurred cover as Glass shows it on Normal. The colour changes smoothly when the song changes.
+  - **Clear glass** – almost no blur, so what is under it stays sharp, with a light dark tint and a soft shadow around text and icons so they stay readable (at least 4.5:1, also over a white cover) – for:
+    - the player bar,
+    - every right-click menu, "…" menu, submenu and dropdown list (rounded rows on the glass),
+    - every pop-over (volume, the queue button's pop-over, filters and the rest),
+    - every tooltip that appears when you point at a button: a small glass capsule (player bar, rail, Queue panel, Settings info icons, album page buttons, full names of cut-off titles, filters and the rest),
+    - the pills above the player bar: "Playing on … / Continue here", "Paused on … / Continue", "Saved by … / Continue", "Continued on … / Pause here", the × button, "Added to queue", the messages about songs that can't play, and "Can't reach your server".
+  - **Queue/Lyrics panel** on the right is a big piece of thick glass. The Lyrics/Queue switch inside it is a soft segmented control. It slides in and out from the right in one motion, without fading over the page, while the page narrows beside it; the album grids (Albums and a genre's albums) make room for it (smaller cards, nothing hidden behind the panel) and use the full width again when it closes.
+  - **Settings window** is a big piece of glass with bending edges and the rainbow rim; the page list, section cards, rows, switches and buttons on it keep their frosted look.
+  - **Pages.** Home opens with the featured album as a full-width hero under the top pieces, with small clear-glass arrows (its loading placeholder has the same shape). Album, playlist, artist, genre and Now Playing pages show a big cover and title; the **Play/Pause button is the only coloured button**, in the cover's colour (darkened so its white text stays readable), and shuffle, add, radio, search, like and "…" are plain round buttons. Content cards (track tables, Statistics and Now Playing cards, sort/search/shuffle buttons, info chips) are plain, slightly lighter fills, not glass. The Search field is a glass capsule pinned under the top row while results scroll under it. The login screen shows a glass card over the window background.
+  - **Fullscreen player** slides in and out smoothly: the cover is ready before the slide starts, and the page behind is drawn before it closes.
+  - **Smooth theme switch.** Switching between Glass and Liquid Glass cross-fades the whole window in about a third of a second, in both directions, instead of jumping. The song keeps playing and Settings stays open where you were.
+  - **Without graphics acceleration, or with Reduce effects on**, Liquid Glass shows plain frosted glass instead of bending, and Settings → Appearance says why. You can override the check by starting Rimelight with `RIMELIGHT_GPU=on` or `RIMELIGHT_GPU=off`.
+  - Liquid Glass is dark only for now. It asks more of the graphics card than Glass: on computers where it feels slow, Glass is the lighter choice.
+  - Not yet in the Liquid Glass style (they keep Glass's frosted look for now): the command menu (Ctrl+K and Add to playlist), the update window, Create/edit playlist, Song info, Keyboard shortcuts, Add radio, the cover lightbox, the "Are you sure?" windows, the pop-ups at the top of the window, and the mini player.
+- **Theme picker** at the top of Settings → Appearance, with a small preview of Glass and Liquid Glass. Until now there was no way to change the theme in the app. Its texts are in English in every language for now.
+- For testing speed on your own computer: start Rimelight with `RIMELIGHT_FPS=1` to show a small frame-rate readout in the bottom-left corner.
+
+### Removed
+- **The 23 older colour themes** (Dracula, One Dark, Light and the rest, inherited from the app Rimelight started from). They couldn't be picked anywhere in the app, only brought back through a settings backup. Rimelight now has two themes, Glass and Liquid Glass. If you were using one of the old ones, Rimelight switches to Glass; a backup that names one restores everything else and skips the theme.
+
+### Fixed
+- **Confirmation windows close with Escape and when you go to another page.** Deleting a playlist, logging out, removing a radio and removing a song from a playlist asked "Are you sure?" in a window that ignored Escape and stayed on screen after the app moved to another page.
+
 ## [0.6.9] - 2026-12-13
 
 ### Changed

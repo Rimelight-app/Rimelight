@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useGlassNode } from '@/app/components/liquid/use-glass'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/dialog'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import {
@@ -39,11 +40,19 @@ function SettingsPage() {
 export function SettingsDialog() {
   const { t } = useTranslation()
   const { openDialog, setOpenDialog } = useAppSettings()
+  // Liquid Glass (follow-up 2): the window itself is a big piece of glass,
+  // bending at its edges with the rainbow rim; what sits on it keeps its
+  // frosted look.
+  const [glassRef, glassClasses] = useGlassNode({ thickness: 'thick' })
 
   return (
     <Dialog open={openDialog} onOpenChange={setOpenDialog}>
       <DialogContent
-        className="cp-settings-dialog overflow-hidden p-0 h-[500px] max-h-[600px] max-w-3xl 2xl:h-[600px] 2xl:max-h-[700px] 2xl:max-w-4xl"
+        ref={glassRef}
+        className={cn(
+          'cp-settings-dialog overflow-hidden p-0 h-[500px] max-h-[600px] max-w-3xl 2xl:h-[600px] 2xl:max-h-[700px] 2xl:max-w-4xl',
+          glassClasses && `${glassClasses} lg-settings`,
+        )}
         overlayClassName="cp-settings-overlay"
         aria-describedby={undefined}
       >

@@ -1,30 +1,17 @@
+/**
+ * Rimelight's themes (0.7.0): Glass (the default) and Liquid Glass. The 23
+ * themes inherited from Aonsoku were removed; a saved one falls back to Glass.
+ */
 export enum Theme {
   Glass = 'glass',
-  Light = 'light',
-  Dark = 'dark',
-  Black = 'black',
-  OneDark = 'one-dark',
-  NightOwlLight = 'night-owl-light',
-  MarmaladeBeaver = 'marmalade-beaver',
-  NoctisLilac = 'noctis-lilac',
-  MaterialTheme = 'material-theme',
-  MonokaiPro = 'monokai-pro',
-  GithubDark = 'github-dark',
-  ShadesOfPurple = 'shades-of-purple',
-  BeardedSolarized = 'bearded-solarized',
-  CatppuccinMocha = 'catppuccin-mocha',
-  NuclearDark = 'nuclear-dark',
-  Achiever = 'achiever',
-  Dracula = 'dracula',
-  Discord = 'discord',
-  EverforstDark = 'everforest-dark',
-  TinaciousDesign = 'tinacious-design',
-  VueDark = 'vue-dark',
-  VimDarkSoft = 'vim-dark-soft',
-  Vesper = 'vesper',
-  Mirage = 'mirage',
-  ArduinoLight = 'arduino-light',
+  LiquidGlass = 'liquid-glass',
 }
+
+/** Not a theme: the class that turns on Tailwind's dark: variants. */
+export const DARK_CLASS = 'dark'
+
+export const isTheme = (value: unknown): value is Theme =>
+  Object.values(Theme).includes(value as Theme)
 
 export interface IThemeContext {
   theme: Theme

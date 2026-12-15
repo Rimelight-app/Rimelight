@@ -45,33 +45,7 @@ export type Json =
 type JsonObject = { [key: string]: Json }
 
 /** Values the desktop's settings can take (checked when reading a file). */
-export const THEMES = [
-  'glass',
-  'light',
-  'dark',
-  'black',
-  'one-dark',
-  'night-owl-light',
-  'marmalade-beaver',
-  'noctis-lilac',
-  'material-theme',
-  'monokai-pro',
-  'github-dark',
-  'shades-of-purple',
-  'bearded-solarized',
-  'catppuccin-mocha',
-  'nuclear-dark',
-  'achiever',
-  'dracula',
-  'discord',
-  'everforest-dark',
-  'tinacious-design',
-  'vue-dark',
-  'vim-dark-soft',
-  'vesper',
-  'mirage',
-  'arduino-light',
-] as const
+export const THEMES = ['glass', 'liquid-glass'] as const
 
 export const LANGUAGES = [
   'cs',

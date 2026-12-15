@@ -15,6 +15,7 @@ import {
 import { Switch } from '@/app/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/app.store'
+import { useServerPrefill } from '@/store/server-prefill.store'
 import {
   measureServer,
   rememberCurrentServer,
@@ -23,7 +24,6 @@ import {
   useServersStore,
   verifyServer,
 } from '@/store/servers.store'
-import { useServerPrefill } from '@/store/server-prefill.store'
 import { LocalLibrarySettings } from './local-library'
 import { RescanLibrarySettings } from './rescan'
 

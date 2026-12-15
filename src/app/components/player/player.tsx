@@ -8,9 +8,11 @@ import {
 } from 'react'
 import { getSongStreamUrl } from '@/api/httpClient'
 import { getProxyURL } from '@/api/podcastClient'
+import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
 import { MiniPlayerButton } from '@/app/components/mini-player/button'
 import { RadioInfo } from '@/app/components/player/radio-info'
 import { TrackInfo } from '@/app/components/player/track-info'
+import { cn } from '@/lib/utils'
 import { notePlaybackProgress } from '@/service/playback-errors'
 import { podcasts } from '@/service/podcasts'
 import { useAppMediaCache, useAppStore } from '@/store/app.store'
@@ -32,10 +34,10 @@ import { logger } from '@/utils/logger'
 import { m4aVersion, subscribeM4a } from '@/utils/m4a'
 import { builtinSongUrl } from '@/utils/song-stream-url'
 import { AudioPlayer } from './audio'
-import { HtmlSongAudio } from './html-song-audio'
 import { PlayerClearQueueButton } from './clear-queue-button'
 import { PlayerControls } from './controls'
 import { PlayerExpandButton } from './expand-button'
+import { HtmlSongAudio } from './html-song-audio'
 import { PlayerLikeButton } from './like-button'
 import { PlayerLyricsButton } from './lyrics-button'
 import { MediaSessionKeeper, MpvAudio } from './mpv-audio'
@@ -65,6 +67,10 @@ export function Player() {
   const audioRef = useRef<HTMLAudioElement>(null)
   const radioRef = useRef<HTMLAudioElement>(null)
   const podcastRef = useRef<HTMLAudioElement>(null)
+  // Liquid Glass (0.7.0): the bar is a floating glass capsule.
+  const barRef = useRef<HTMLElement>(null)
+  // Clear glass (Hristo, 15 Dec 2026): what passes under it stays sharp.
+  const glass = useGlass(barRef, { thickness: 'bar', variant: 'clear' })
   const {
     setAudioPlayerRef,
     setCurrentDuration,
@@ -221,7 +227,17 @@ export function Player() {
   }, [isPodcast, podcast])
 
   return (
-    <footer className="cp-player-bar glass-panel h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-[22px]">
+    <footer
+      ref={barRef}
+      className={
+        glass === 'off'
+          ? 'cp-player-bar glass-panel h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-[22px]'
+          : cn(
+              'cp-player-bar h-[76px] flex items-center fixed bottom-3 left-3 right-3 z-40 rounded-full',
+              glassClass(glass, 'bar', 'clear'),
+            )
+      }
+    >
       <div className="w-full h-full grid grid-cols-player gap-2 pl-3 pr-4">
         {/* Track Info */}
         <div className="flex items-center gap-2 w-full">

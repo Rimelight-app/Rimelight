@@ -289,7 +289,12 @@ function show(t: TFunction, fmt: Fmt, v: Json): string {
       return t(`rimelight.settings.interface.backdrop.${store}`)
     }
     case 'theme':
-      return String(v) === 'glass' ? 'Glass' : t(`theme.${String(v)}`)
+      // A theme 0.7.0 removed (from an older backup) shows by its id.
+      return String(v) === 'glass'
+        ? 'Glass'
+        : String(v) === 'liquid-glass'
+          ? 'Liquid Glass'
+          : String(v)
     case 'language':
       return languages.find((l) => l.langCode === v)?.nativeName ?? String(v)
     case 'gains':

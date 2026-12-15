@@ -1,16 +1,19 @@
 import clsx from 'clsx'
 import { ChevronDown, ListMusic, MicVocal } from 'lucide-react'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { songArtworkArtists } from '@/api/artworkArtists'
+import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
 import { ImageLoader } from '@/app/components/image-loader'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { SongRating } from '@/app/components/rating/song-rating'
 import { Drawer, DrawerContent, DrawerTitle } from '@/app/components/ui/drawer'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useAppWindow } from '@/app/hooks/use-app-window'
 import { useAppStore } from '@/store/app.store'
 import { usePlayerCurrentSong, usePlayerFullscreen } from '@/store/player.store'
+import { loadCover } from '@/utils/coverImage'
 import { isLinux, isWindows } from '@/utils/desktop'
 import { FullscreenControls } from './controls'
 import { FullscreenDragHandler } from './drag-handler'
@@ -19,6 +22,7 @@ import { LikeButton } from './like-button'
 import { LyricsTab } from './lyrics'
 import { FullscreenProgress } from './progress'
 import { FullscreenSongQueue } from './queue'
+import { twoFrames, useFullscreenStage } from './stage'
 import { VolumeContainer } from './volume-container'
 
 const MemoBackdrop = memo(GradientBackdrop)
@@ -50,9 +54,64 @@ export function FullscreenMode() {
     return () => window.clearTimeout(timer)
   }, [isFullscreen])
 
+  // Liquid Glass (0.7.0): the sheet starts to move only once what it shows is
+  // ready, and the page behind is drawn again before it slides down, so it
+  // slides smoothly instead of jumping in with a grey block (Hristo's
+  // recording, 15 Dec 2026). Glass keeps opening at once (drawerOpen follows
+  // isFullscreen).
+  const liquid = useIsLiquid()
+  const song = usePlayerCurrentSong()
+  const [liquidOpen, setLiquidOpen] = useState(isFullscreen)
+  const coverRef = useRef(song?.coverArt)
+  coverRef.current = song?.coverArt
+  useEffect(() => {
+    if (!liquid) return
+    let cancelled = false
+    if (isFullscreen) {
+      useFullscreenStage.setState({ lensPaused: true })
+      // The cover (big one and the backdrop's small one) decoded first; at
+      // most 250 ms, so a slow server doesn't hold the player back.
+      const id = coverRef.current
+      const ready = id
+        ? Promise.all(
+            ['800', '150'].map((size) =>
+              loadCover(getSimpleCoverArtUrl(id, 'song', size))
+                .then((img) => img.decode?.())
+                .catch(() => undefined),
+            ),
+          )
+        : Promise.resolve()
+      Promise.race([ready, new Promise((r) => setTimeout(r, 250))])
+        .then(twoFrames)
+        .then(() => {
+          if (!cancelled) setLiquidOpen(true)
+        })
+    } else {
+      // Show the page behind first, then slide down over it.
+      useFullscreenStage.setState({ behindHidden: false })
+      twoFrames().then(() => {
+        if (!cancelled) setLiquidOpen(false)
+      })
+      // In case the close animation's end isn't reported (e.g. closed while
+      // still opening), the bending comes back anyway.
+      const t = window.setTimeout(
+        () => useFullscreenStage.setState({ lensPaused: false }),
+        900,
+      )
+      return () => {
+        cancelled = true
+        window.clearTimeout(t)
+      }
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [isFullscreen, liquid])
+  const drawerOpen = liquid ? isFullscreen && liquidOpen : isFullscreen
+
   return (
     <Drawer
-      open={isFullscreen}
+      open={drawerOpen}
       onOpenChange={setIsFullscreen}
       fixed={true}
       handleOnly={true}
@@ -65,7 +124,14 @@ export function FullscreenMode() {
         onAnimationEnd={(event) => {
           handleDrawerAnimationEnd(event)
           if (event.target === event.currentTarget) {
-            setSettled(event.currentTarget.dataset.state === 'open')
+            const open = event.currentTarget.dataset.state === 'open'
+            setSettled(open)
+            // Liquid Glass: hide the page behind only once covered; the
+            // glass bends again once the sheet has gone.
+            if (liquid)
+              useFullscreenStage.setState(
+                open ? { behindHidden: true } : { lensPaused: false },
+              )
           }
         }}
         data-cp-settled={settled && isFullscreen ? '' : undefined}

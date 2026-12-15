@@ -18,12 +18,14 @@ import {
   TouchEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import { isMacOs } from 'react-device-detect'
 import { useHotkeys } from 'react-hotkeys-hook'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { SelectedSongsMenuOptions } from '@/app/components/song/selected-options'
 import { ColumnFilter } from '@/types/columnFilter'
@@ -145,12 +147,43 @@ export function DataTableList<TData, TValue>({
   const { rows } = table.getRowModel()
 
   const parentRef = useRef<HTMLDivElement>(null)
+  // Liquid Glass (0.7.0): the rows scroll with the page (and pass under the
+  // player bar) instead of inside their own card; the column header row
+  // sticks under the top glass pieces.
+  const liquid = useIsLiquid()
+  const pageScroll = liquid && pageType !== 'queue'
+  const listRef = useRef<HTMLDivElement>(null)
+  const [scrollMargin, setScrollMargin] = useState(0)
 
   const getScrollElement = () => {
+    if (pageScroll)
+      return document.querySelector<HTMLElement>(
+        `#main-scroll-area ${scrollAreaViewportSelector}`,
+      )
     if (!parentRef.current) return null
 
     return parentRef.current.querySelector(scrollAreaViewportSelector)
   }
+
+  // Where the rows start inside the page: the virtualizer counts from there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured from the DOM
+  useLayoutEffect(() => {
+    if (!pageScroll) return
+    const scroller = getScrollElement()
+    const list = listRef.current
+    if (!scroller || !list) return
+    const measure = () => {
+      const top =
+        list.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop
+      setScrollMargin(Math.round(top))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(scroller.firstElementChild ?? scroller)
+    return () => ro.disconnect()
+  }, [pageScroll])
 
   const estimateSize = useCallback(() => 56, [])
 
@@ -158,7 +191,8 @@ export function DataTableList<TData, TValue>({
     count: rows.length,
     getScrollElement,
     estimateSize,
-    overscan: 5,
+    overscan: pageScroll ? 8 : 5,
+    scrollMargin: pageScroll ? scrollMargin : 0,
   })
 
   const selectAllShortcut = useCallback(
@@ -321,6 +355,80 @@ export function DataTableList<TData, TValue>({
       align: 'start',
     })
   }, [currentSongIndex, scrollToIndex, virtualizer])
+
+  const rowElements = virtualizer.getVirtualItems().length ? (
+    virtualizer.getVirtualItems().map((virtualRow) => {
+      const row = rows[virtualRow.index]
+
+      return (
+        <MemoTableListRow
+          key={row.id}
+          row={row}
+          virtualRow={virtualRow}
+          handleClicks={handleClicks}
+          handleRowDbClick={handleRowDbClick}
+          handleRowTap={handleRowTap}
+          getContextMenuOptions={getContextMenuOptions}
+          dataType={dataType}
+          pageType={pageType}
+        />
+      )
+    })
+  ) : (
+    <div role="row">
+      <div className="flex h-24 items-center justify-center p-2" role="cell">
+        {noRowsMessage}
+      </div>
+    </div>
+  )
+
+  if (pageScroll)
+    return (
+      <div className="px-8 pb-4">
+        <div
+          className="lg-card lg-table relative w-full cursor-default caption-bottom rounded-[20px] p-2 text-sm"
+          data-testid="data-table"
+          role="table"
+        >
+          <div className={clsx('lg-table-head', !showHeader && 'hidden')}>
+            <div aria-hidden className="lg-table-band" />
+            <div aria-hidden className="lg-table-bg" />
+            {table.getHeaderGroups().map((headerGroup) => (
+              <div
+                key={headerGroup.id}
+                className="w-full flex flex-row border-b border-white/[0.06] pr-[10px]"
+                role="row"
+              >
+                {headerGroup.headers.map((header) => (
+                  <MemoDataTableListHeader key={header.id} header={header} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <div
+            ref={listRef}
+            className="relative w-full"
+            style={
+              rows.length
+                ? { height: `${virtualizer.getTotalSize()}px` }
+                : undefined
+            }
+          >
+            {rows.length ? (
+              // Rows are placed from the top of the page; shift them back.
+              <div
+                className="absolute inset-x-0"
+                style={{ top: -scrollMargin }}
+              >
+                {rowElements}
+              </div>
+            ) : (
+              rowElements
+            )}
+          </div>
+        </div>
+      </div>
+    )
 
   return (
     <div className={clsx('h-full', pageType !== 'queue' && 'px-8 pb-4')}>

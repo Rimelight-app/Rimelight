@@ -1,4 +1,5 @@
 import { ComponentProps } from 'react'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
 
 type ShadowHeaderProps = ComponentProps<'div'> & {
@@ -13,6 +14,22 @@ export function ShadowHeader({
   fixed = true,
   ...rest
 }: ShadowHeaderProps) {
+  // Liquid Glass (0.7.0): the title and its buttons are content: they scroll
+  // with the page, under the floating glass (no sticky blurred band).
+  const liquid = useIsLiquid()
+  if (liquid)
+    return (
+      <div
+        className={cn(
+          'flex items-center justify-start px-8 h-[--shadow-header-height]',
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </div>
+    )
+
   return (
     <div
       className={cn(

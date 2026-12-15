@@ -17,9 +17,9 @@ import { tray, updateTray } from '../tray'
 import { colorsState } from './colors'
 import { updateDockMenu } from './dockMenu'
 import { appEntryUrl, openExternalIfSafe } from './external'
+import { setKeepAwake } from './keep-awake'
 import { playerState } from './playerState'
 import { isAppUrl } from './safe-url'
-import { setKeepAwake } from './keep-awake'
 import { getAppSetting, ISettingPayload, saveAppSettings } from './settings'
 import { setTaskbarButtons } from './taskbar'
 import { DEFAULT_TITLE_BAR_HEIGHT } from './titleBarOverlay'
@@ -210,6 +210,18 @@ export function setupIpcEvents(window: BrowserWindow | null) {
   ipcMain.removeHandler(IpcChannels.IsFullScreen)
   ipcMain.handle(IpcChannels.IsFullScreen, () => {
     return window.isFullScreen()
+  })
+
+  // Liquid Glass bends what is behind it only with GPU acceleration; without
+  // it the theme falls back to plain frosted glass (0.7.0).
+  // RIMELIGHT_GPU=on|off overrides the check (the test rig has no GPU).
+  ipcMain.removeHandler(IpcChannels.GpuAcceleration)
+  ipcMain.handle(IpcChannels.GpuAcceleration, () => {
+    const force = process.env.RIMELIGHT_GPU
+    if (force === 'on') return true
+    if (force === 'off') return false
+    const status = app.getGPUFeatureStatus()
+    return String(status.gpu_compositing ?? '').startsWith('enabled')
   })
 
   ipcMain.removeHandler(IpcChannels.IsMaximized)

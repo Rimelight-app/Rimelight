@@ -8,6 +8,7 @@ import 'react-toastify/dist/ReactToastify.css'
 import '@fontsource-variable/inter'
 import '@/themes.css'
 import '@/index.css'
+import '@/liquid.css'
 
 import '@/i18n'
 
@@ -16,10 +17,12 @@ import App from '@/App'
 import { queryClient } from '@/lib/queryClient'
 import { initMpvEngine } from '@/service/mpv-player'
 import { blockFeatures } from '@/utils/browser'
+import { installFpsMeter } from '@/utils/fps-meter'
 import { installTestHook } from '@/utils/test-hook'
 
 blockFeatures()
 installTestHook()
+installFpsMeter()
 
 // The audio engine (built-in or mpv) must be known before the player renders.
 const engineReady = Promise.race([

@@ -42,32 +42,7 @@
     "beta": "Beta"
   },
   "theme": {
-    "label": "Theme",
-    "light": "Light",
-    "dark": "Dark",
-    "system": "System",
-    "black": "Black and White",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Light",
-    "marmalade-beaver": "Marmalade Beaver",
-    "noctis-lilac": "Noctis Lilac",
-    "material-theme": "Material Theme",
-    "monokai-pro": "Monokai Pro",
-    "github-dark": "Github Dark",
-    "shades-of-purple": "Shades Of Purple",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "nuclear-dark": "Nuclear Dark",
-    "achiever": "Achiever",
-    "dracula": "Dracula",
-    "discord": "Discord",
-    "everforest-dark": "Everforest Dark",
-    "tinacious-design": "Tinacious Design",
-    "vue-dark": "Vue Dark",
-    "vim-dark-soft": "Vim Dark Soft",
-    "vesper": "Vesper",
-    "mirage": "Mirage",
-    "arduino-light": "Arduino Light"
+    "label": "Theme"
   },
   "playlist": {
     "headline": "Playlist",
@@ -1264,6 +1239,11 @@
     "keepAwake": {
       "label": "Keep the computer awake while music plays",
       "info": "The screen can still turn off."
+    },
+    "liquidGlass": {
+      "pickerDescription": "How Rimelight looks. It changes at once.",
+      "noGpu": "This computer draws without graphics acceleration, so Liquid Glass shows plain frosted glass instead of bending what is behind it.",
+      "reduced": "Reduce visual effects is on, so Liquid Glass shows plain frosted glass instead of bending what is behind it."
     }
   }
 }

@@ -42,28 +42,7 @@
     "beta": "Beta"
   },
   "theme": {
-    "label": "Thema",
-    "light": "Hell",
-    "dark": "Dunkel",
-    "system": "Sischtem",
-    "black": "Schwarz und Wiss",
-    "one-dark": "One Dark",
-    "night-owl-light": "Nachtüle Hell",
-    "marmalade-beaver": "Konfi Biber",
-    "github-dark": "Github Dunkel",
-    "nuclear-dark": "Nuklear Dunkel",
-    "discord": "Discord",
-    "noctis-lilac": "Noctis Lilac",
-    "material-theme": "Material Theme",
-    "monokai-pro": "Monokai Pro",
-    "shades-of-purple": "Shades Of Purple",
-    "bearded-solarized": "Bearded Solarized",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "achiever": "Achiever",
-    "dracula": "Drakula",
-    "tinacious-design": "Tinacious Design",
-    "vue-dark": "Vue Dark",
-    "vim-dark-soft": "Vim Dark Soft"
+    "label": "Thema"
   },
   "playlist": {
     "headline": "Playlischt",

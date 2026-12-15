@@ -42,12 +42,7 @@
     "beta": "Beta"
   },
   "theme": {
-    "label": "Teema",
-    "light": "Vaalea",
-    "dark": "Tumma",
-    "system": "Järjestelmä",
-    "black": "Mustavalkoinen",
-    "one-dark": "One Dark"
+    "label": "Teema"
   },
   "playlist": {
     "headline": "Soittolista",

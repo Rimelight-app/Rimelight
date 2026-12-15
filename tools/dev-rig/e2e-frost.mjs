@@ -68,7 +68,13 @@ const allThemes = [
   ...fs
     .readFileSync(path.join(repo, 'src/types/themeContext.ts'), 'utf8')
     .matchAll(/=\s*'([a-z-]+)'/g),
-].map((m) => m[1])
+]
+  .map((m) => m[1])
+  // Liquid Glass (0.7.0) has its own clear glass for tooltips, pop-overs,
+  // pills and the Settings window (follow-ups 1–3), so these 0.6.9 frosted
+  // checks are for Glass only; Liquid Glass is checked by screenshots and
+  // contrast (theme-shots.mjs).
+  .filter((x) => x !== 'dark' && x !== 'liquid-glass')
 const themes = process.env.THEMES ? process.env.THEMES.split(',') : allThemes
 const coverList = process.env.COVERS ? process.env.COVERS.split(',') : ['bright', 'dark']
 const reduceList =
@@ -200,7 +206,8 @@ function worstContrast(st) {
   const text = fg.c.map((v, i) => v * fg.a + over[i] * (1 - fg.a))
   return contrast(text, over)
 }
-const LIGHT = ['light', 'night-owl-light', 'noctis-lilac', 'achiever', 'tinacious-design', 'arduino-light']
+// 0.7.0: only the two dark Rimelight themes are left (no light themes).
+const LIGHT = []
 function frostCheck(st, label, { error = false, reduce = false, min = 4.5 } = {}) {
   assert(/\bcp-frost\b/.test(st.cls), `${label}: no cp-frost class (${st.cls.slice(0, 80)})`)
   if (error) assert(/\bcp-frost-error\b/.test(st.cls), `${label}: not the error frost`)
@@ -368,13 +375,6 @@ for (const theme of themes) {
           const want = reduce ? 'rgba(20, 20, 20, 0.94)' : 'rgba(0, 0, 0, 0.35)'
           assert(st.bg === want, `${st.bg} (want ${want})`)
           assert(!/cp-frost/.test(st.cls), 'menu got the plain frost')
-        })
-      if (check && theme === 'one-dark')
-        await t(`One Dark right-click menu: plain frost (${L})`, async () => {
-          const st = await style(win.locator('[role="menu"]').first())
-          const want = reduce ? 'rgba(18, 18, 24, 0.95)' : 'rgba(18, 18, 24, 0.32)'
-          assert(st.bg === want, `${st.bg} (want ${want})`)
-          if (!reduce) assert(/blur\(/.test(st.backdrop), `no blur ${st.backdrop}`)
         })
       await mouseAway()
 

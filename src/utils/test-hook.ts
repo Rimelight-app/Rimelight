@@ -1,4 +1,5 @@
 import { audioEngine } from '@/app/hooks/use-audio-context'
+import { useConnectionStore } from '@/service/connection'
 import { currentHtmlElement } from '@/service/html-song-player'
 import { currentMpvElement } from '@/service/mpv-player'
 import { useAppStore } from '@/store/app.store'
@@ -64,7 +65,10 @@ function createLevelProbe() {
           const id = s.songlist.currentSong?.id ?? null
           if (id !== lastSong) {
             lastSong = id
-            marks.push({ t: audioEngine.ctx?.currentTime ?? -1, label: id ?? '' })
+            marks.push({
+              t: audioEngine.ctx?.currentTime ?? -1,
+              label: id ?? '',
+            })
           }
         })
       }
@@ -114,6 +118,7 @@ export function installTestHook() {
       htmlElement: currentHtmlElement,
       settings: useRimelightSettings,
       handoff: useHandoffStore,
+      connection: useConnectionStore,
       theme: useThemeStore,
       effects: useEffectsStore,
       levelProbe: createLevelProbe(),

@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
+import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
 import { ROUTES } from '@/routes/routesList'
 import { useAppActions, useAppStore } from '@/store/app.store'
 import { usePlayerActions } from '@/store/player.store'
@@ -31,6 +32,7 @@ export function LogoutConfirmDialog({
   const navigate = useNavigate()
   const { clearPlayerState, resetConfig } = usePlayerActions()
   const { t } = useTranslation()
+  useCloseOnNavigate(openDialog, () => setOpenDialog(false))
 
   function handleRemoveConfig(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault()
@@ -42,7 +44,10 @@ export function LogoutConfirmDialog({
   }
 
   return (
-    <AlertDialog open={openDialog}>
+    <AlertDialog
+      open={openDialog}
+      onOpenChange={(o) => !o && setOpenDialog(false)}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('logout.dialog.title')}</AlertDialogTitle>

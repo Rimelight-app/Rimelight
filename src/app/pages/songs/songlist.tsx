@@ -7,6 +7,7 @@ import { Actions } from '@/app/components/actions'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { ClearFilterButton } from '@/app/components/search/clear-filter-button'
 import { ExpandableSearchInput } from '@/app/components/search/expandable-input'
 import { DataTableList } from '@/app/components/ui/data-table-list'
@@ -23,6 +24,8 @@ import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 const DEFAULT_OFFSET = 100
 
 export default function SongList() {
+  // Liquid Glass (0.7.0): the list scrolls with the page.
+  const liquid = useIsLiquid()
   const { t } = useTranslation()
   const { setSongList } = usePlayerActions()
   const [shuffling, setShuffling] = useState(false)
@@ -95,7 +98,7 @@ export default function SongList() {
     : t('sidebar.songs')
 
   return (
-    <div className="w-full h-content">
+    <div className={liquid ? 'w-full' : 'w-full h-content'}>
       <ShadowHeader
         showGlassEffect={false}
         fixed={false}
@@ -130,7 +133,11 @@ export default function SongList() {
         </div>
       </ShadowHeader>
 
-      <div className="w-full h-[calc(100%-80px)] overflow-auto">
+      <div
+        className={
+          liquid ? 'w-full' : 'w-full h-[calc(100%-80px)] overflow-auto'
+        }
+      >
         <DataTableList
           columns={columns}
           data={songlist}

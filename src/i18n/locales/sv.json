@@ -33,29 +33,7 @@
     "loading": "Laddar…"
   },
   "theme": {
-    "label": "Tema",
-    "light": "Ljusläge",
-    "system": "Systemläge",
-    "black": "Svartvitsläge",
-    "one-dark": "One Mörk",
-    "material-theme": "Material Tema",
-    "monokai-pro": "Monokai Pro",
-    "shades-of-purple": "Nyanser av lila",
-    "bearded-solarized": "Bearded Solarized",
-    "nuclear-dark": "Nucleär Mörk",
-    "achiever": "Prestationsmänniska",
-    "dracula": "Dracula",
-    "night-owl-light": "Nattuggla Ljus",
-    "github-dark": "Github mörkläge",
-    "discord": "Discord",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "noctis-lilac": "Noctis Lila",
-    "dark": "Mörkläge",
-    "vue-dark": "Utsikt Mörk",
-    "everforest-dark": "Everforest Mörk",
-    "tinacious-design": "Tinacious Design",
-    "marmalade-beaver": "Marmalade Beaver",
-    "vim-dark-soft": "Vim Mörk Mjuk"
+    "label": "Tema"
   },
   "playlist": {
     "form": {

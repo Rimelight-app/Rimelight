@@ -10,6 +10,8 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { z } from 'zod'
 import { queryServerInfo } from '@/api/queryServerInfo'
+import { GlassPiece } from '@/app/components/liquid/glass-piece'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { LangToggle } from '@/app/components/login/lang-toggle'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -67,6 +69,8 @@ const url = window.SERVER_URL || defaultUrl
 const urlIsValid = url !== defaultUrl
 
 export function LoginForm() {
+  // Liquid Glass (0.7.0): the login card is a big glass panel.
+  const liquid = useIsLiquid()
   const [loading, setLoading] = useState(false)
   const [localLoading, setLocalLoading] = useState(false)
   const [serverIsIncompatible, setServerIsIncompatible] = useState(false)
@@ -142,7 +146,20 @@ export function LoginForm() {
 
   return (
     <>
-      <Card className="w-[450px] bg-background-foreground">
+      <Card
+        className={
+          liquid
+            ? 'lg-login-card relative w-[450px] rounded-[28px] border-0 bg-transparent shadow-none'
+            : 'w-[450px] bg-background-foreground'
+        }
+      >
+        {liquid && (
+          <GlassPiece
+            thickness="thick"
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 rounded-[28px]"
+          />
+        )}
         <Form {...form}>
           <form onSubmit={form.handleSubmit((data) => onSubmit(data))}>
             <CardHeader className="flex">

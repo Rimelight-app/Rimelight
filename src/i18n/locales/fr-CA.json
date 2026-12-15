@@ -525,32 +525,7 @@
     "serverLogout": "Se déconnecter"
   },
   "theme": {
-    "label": "Thème",
-    "light": "Clair",
-    "dark": "Sombre",
-    "system": "Système",
-    "material-theme": "Material Theme",
-    "nuclear-dark": "Sombre nucléaire",
-    "dracula": "Dracula",
-    "achiever": "Accomplisseur",
-    "marmalade-beaver": "Castor marmelade",
-    "noctis-lilac": "Lilas noctis",
-    "black": "Noir et blanc",
-    "one-dark": "One Dark",
-    "night-owl-light": "Lumière pour oiseau de nuit",
-    "github-dark": "Github Sombre",
-    "shades-of-purple": "Nuances de violet",
-    "catppuccin-mocha": "Catpuccin Mocha",
-    "discord": "Discord",
-    "everforest-dark": "Everforest sombre",
-    "tinacious-design": "Tinacious Design",
-    "vue-dark": "Vue sombre",
-    "vim-dark-soft": "Vim Sombre Doux",
-    "bearded-solarized": "Solarisé barbu",
-    "monokai-pro": "Monokai pro",
-    "vesper": "Vesper",
-    "mirage": "Mirage",
-    "arduino-light": "Arduino Light"
+    "label": "Thème"
   },
   "playlist": {
     "duration": "environ {{duration}}",

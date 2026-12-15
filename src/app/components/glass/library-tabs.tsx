@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
+import { GlassPiece } from '@/app/components/liquid/glass-piece'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 
@@ -16,8 +18,39 @@ const tabs = [
 export function LibraryTabs() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const liquid = useIsLiquid()
 
   if (!pathname.startsWith('/library')) return null
+
+  // Liquid Glass (0.7.0): a glass capsule; the tabs on it are fills.
+  if (liquid)
+    return (
+      <GlassPiece
+        thickness="thin"
+        className="electron-no-drag flex h-9 items-center gap-0.5 rounded-full p-[3px]"
+      >
+        {tabs.map((tab) => {
+          const active = pathname.startsWith(tab.route)
+          return (
+            <Link
+              key={tab.route}
+              to={tab.route}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'lg-press inline-flex h-[30px] items-center rounded-full px-3.5 text-[13px] font-medium outline-none',
+                'text-white/70 transition-colors duration-200 hover:text-white',
+                'focus-visible:ring-2 focus-visible:ring-white/70',
+                active
+                  ? 'bg-[--lg-fill-active] text-white'
+                  : 'hover:bg-[--lg-fill-hover]',
+              )}
+            >
+              {t(tab.label)}
+            </Link>
+          )
+        })}
+      </GlassPiece>
+    )
 
   return (
     <div className="glass-chip electron-no-drag flex items-center gap-0.5 rounded-[10px] p-0.5">

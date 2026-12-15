@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { DataTableList } from '@/app/components/ui/data-table-list'
 import { useFavoriteSongs } from '@/app/hooks/use-favorite-songs'
 import { songsColumns } from '@/app/tables/songs-columns'
@@ -9,6 +10,8 @@ import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'
 
 export default function SongList() {
+  // Liquid Glass (0.7.0): the list scrolls with the page.
+  const liquid = useIsLiquid()
   const { t } = useTranslation()
   const columns = songsColumns()
   const { setSongList } = usePlayerActions()
@@ -47,7 +50,7 @@ export default function SongList() {
   const title = t('sidebar.favorites')
 
   return (
-    <div className="w-full h-content">
+    <div className={liquid ? 'w-full' : 'w-full h-content'}>
       <ShadowHeader
         showGlassEffect={false}
         fixed={false}
@@ -56,7 +59,11 @@ export default function SongList() {
         <HeaderTitle title={title} count={songCount} loading={isLoading} />
       </ShadowHeader>
 
-      <div className="w-full h-[calc(100%-80px)] overflow-auto">
+      <div
+        className={
+          liquid ? 'w-full' : 'w-full h-[calc(100%-80px)] overflow-auto'
+        }
+      >
         <DataTableList
           columns={columns}
           data={songlist}

@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useEffect, useState } from 'react'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
 import { CoverArt } from '@/types/coverArtType'
 import {
@@ -24,6 +25,7 @@ export function StickyHeader({
   contentClassName,
   ...props
 }: StickyHeaderProps) {
+  const liquid = useIsLiquid()
   const [opacity, setOpacity] = useState(0)
   const [contentOpacity, setContentOpacity] = useState(0)
 
@@ -82,6 +84,10 @@ export function StickyHeader({
       resizeObserver.disconnect()
     }
   }, [])
+
+  // Liquid Glass (0.7.0): no floating title bar under the top glass pieces
+  // (it collided with them). The page's own title scrolls away with it.
+  if (liquid) return null
 
   const isHidden = opacity === 0
   // Rimelight: ignore the cover-colour background some callers pass and

@@ -10,15 +10,16 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { useGlassNode } from '@/app/components/liquid/use-glass'
 import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
+import { serverName, useConnectionStore } from '@/service/connection'
 import {
   closeLeftBehind,
   continueOffer,
   dismissOffer,
   pauseHere,
 } from '@/service/handoff'
-import { serverName, useConnectionStore } from '@/service/connection'
 import { ageText } from '@/service/queue-handoff'
 import { useHandoffStore } from '@/store/handoff.store'
 
@@ -55,6 +56,15 @@ export function showMessagePill(
   usePillStore.setState({ pill: { id: ++seq, kind, text, ms } })
 }
 
+/**
+ * The pills' surface: frosted in Glass; in Liquid Glass (follow-up 3) the
+ * player bar's clear glass (bending rim, rainbow edge, light dark tint).
+ */
+function usePillGlass(): [(node: HTMLElement | null) => void, string] {
+  const [ref, glass] = useGlassNode({ thickness: 'bar', variant: 'clear' })
+  return [ref, glass ? `${glass} lg-pill relative` : 'glass-chip glass-blur']
+}
+
 const VISIBLE_MS = 1800
 const FADE_MS = 200
 
@@ -63,6 +73,7 @@ export function QueuePill() {
   const pill = usePillStore((s) => s.pill)
   const [shown, setShown] = useState<Pill | null>(null)
   const [visible, setVisible] = useState(false)
+  const [glassRef, surface] = usePillGlass()
 
   useEffect(() => {
     if (!pill) return
@@ -100,10 +111,12 @@ export function QueuePill() {
       {shown && (
         <div
           key={shown.id}
+          ref={glassRef}
           data-testid={'text' in shown ? 'message-pill' : 'queue-pill'}
           data-kind={shown.kind}
           className={cn(
-            'glass-chip glass-blur flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
+            surface,
+            'flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
             'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
             visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
           )}
@@ -169,11 +182,13 @@ function HandoffPill() {
       : undefined,
   )
   const k = 'rimelight.handoff'
+  const [glassRef, surface] = usePillGlass()
 
   if (!current && !left) return null
 
   const chip = cn(
-    'glass-chip glass-blur pointer-events-auto flex max-w-[min(640px,calc(100vw-32px))] items-center gap-3 rounded-full py-1.5 pl-1.5 pr-1.5 text-[13px] font-medium text-white/90',
+    surface,
+    'pointer-events-auto flex max-w-[min(640px,calc(100vw-32px))] items-center gap-3 rounded-full py-1.5 pl-1.5 pr-1.5 text-[13px] font-medium text-white/90',
     'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
   )
 
@@ -192,7 +207,12 @@ function HandoffPill() {
       ...(playing ? [] : [age]),
     ]
     return (
-      <div data-testid="handoff-pill" data-kind={offer.kind} className={chip}>
+      <div
+        ref={glassRef}
+        data-testid="handoff-pill"
+        data-kind={offer.kind}
+        className={chip}
+      >
         <img
           src={getSimpleCoverArtUrl(offer.song.coverArt, 'song', '80')}
           alt=""
@@ -227,7 +247,7 @@ function HandoffPill() {
 
   if (!left) return null
   return (
-    <div data-testid="handoff-left-behind" className={chip}>
+    <div ref={glassRef} data-testid="handoff-left-behind" className={chip}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10">
         <MonitorSmartphone className="size-4 text-white/70" strokeWidth={2} />
       </span>
@@ -261,12 +281,15 @@ function HandoffPill() {
 function OfflinePill() {
   const { t } = useTranslation()
   const unreachable = useConnectionStore((s) => s.unreachable)
+  const [glassRef, surface] = usePillGlass()
   if (!unreachable) return null
   return (
     <div
+      ref={glassRef}
       data-testid="offline-pill"
       className={cn(
-        'glass-chip glass-blur flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
+        surface,
+        'flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
         'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
       )}
     >

@@ -1,6 +1,30 @@
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Skeleton } from '@/app/components/ui/skeleton'
 
 export function HeaderFallback() {
+  // Liquid Glass (0.7.0): the same full-width hero shape as the carousel,
+  // so nothing jumps when it arrives.
+  const liquid = useIsLiquid()
+  if (liquid)
+    return (
+      <div className="lg-home-hero">
+        <div className="lg-home-item relative w-full bg-skeleton">
+          <div className="lg-home-item-body flex h-full gap-6">
+            <Skeleton className="bg-background/50 h-full aspect-square rounded-2xl" />
+            <div className="flex flex-col gap-3 w-full h-full justify-end pb-1">
+              <Skeleton className="w-96 h-10 bg-background/50" />
+              <Skeleton className="w-60 h-6 bg-background/50" />
+              <div className="flex gap-2">
+                <Skeleton className="w-16 h-6 bg-background/50 rounded-full" />
+                <Skeleton className="w-16 h-6 bg-background/50 rounded-full" />
+                <Skeleton className="w-16 h-6 bg-background/50 rounded-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+
   return (
     <div className="flex w-full bg-skeleton h-[250px] 2xl:h-[300px] px-8 py-6 gap-4">
       <Skeleton className="bg-background/50 h-full aspect-square rounded-lg" />

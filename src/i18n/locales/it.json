@@ -141,29 +141,7 @@
     }
   },
   "theme": {
-    "black": "Bianco e Nero",
-    "marmalade-beaver": "Marmalade Beaver",
-    "monokai-pro": "Monokai Pro",
-    "catppuccin-mocha": "Catppuccin Mocha",
-    "vue-dark": "Vue Scuro",
-    "label": "Tema",
-    "light": "Chiaro",
-    "dark": "Scuro",
-    "system": "Sistema",
-    "one-dark": "One Dark",
-    "night-owl-light": "Night Owl Light",
-    "noctis-lilac": "Noctis Lilla",
-    "material-theme": "Tema Material",
-    "github-dark": "Github Scuro",
-    "shades-of-purple": "Sfumature di Viola",
-    "nuclear-dark": "Nuclear Scuro",
-    "achiever": "Achiever",
-    "discord": "Discord",
-    "everforest-dark": "Everforest Scuro",
-    "tinacious-design": "Tinacious Design",
-    "dracula": "Dracula",
-    "bearded-solarized": "Bearded Solarized",
-    "vim-dark-soft": "Vim Scuro Leggero"
+    "label": "Tema"
   },
   "songs": {
     "list": {

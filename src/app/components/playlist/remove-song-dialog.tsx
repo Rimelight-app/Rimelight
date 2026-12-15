@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
+import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
 import { subsonic } from '@/service/subsonic'
 import { usePlaylistRemoveSong } from '@/store/playlists.store'
 import { queryKeys } from '@/utils/queryKeys'
@@ -20,6 +21,7 @@ export function RemoveSongFromPlaylistDialog() {
   const { t } = useTranslation()
   const { confirmDialogState, setConfirmDialogState, actionData } =
     usePlaylistRemoveSong()
+  useCloseOnNavigate(confirmDialogState, () => setConfirmDialogState(false))
 
   const count = actionData.songIndexes.length
 
