@@ -198,7 +198,28 @@ def shortcut_labels():
     return labels, block
 
 
+def settle_after_boot(timeout=240):
+    """Waits until a (re)booted device has settled: boot completed, the boot broadcasts delivered and
+    the launcher on top and idle. reboot_card reboots right before; the first cold shortcut used to
+    start while the system was still busy and miss its 20 s."""
+    end = time.time() + timeout
+    while time.time() < end and ui.shell("getprop sys.boot_completed", check=False).strip() != "1":
+        time.sleep(2)
+    ui.shell("am wait-for-broadcast-idle", check=False)  # Android 13+; older ones skip it
+    home = None
+    while time.time() < end:
+        top = ui.shell("dumpsys activity activities | grep -m1 topResumedActivity", check=False)
+        if home is None:
+            home = ui.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME", check=False).strip().splitlines()[-1:] or [""]
+            home = home[0].split("/")[0]
+        if home and home in top:
+            break
+        time.sleep(2)
+    time.sleep(5)  # the launcher's own first-start work
+
+
 def shortcuts():
+    settle_after_boot()
     results = []
     labels, block = shortcut_labels()
     title = state()["title"] if state() else None
