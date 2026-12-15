@@ -77,7 +77,11 @@ function radiusOf(node: HTMLElement, w: number, h: number) {
  */
 export function useGlass(
   ref: RefObject<HTMLElement | null>,
-  { thickness = 'bar', variant = 'regular', disabled = false }: GlassOptions = {},
+  {
+    thickness = 'bar',
+    variant = 'regular',
+    disabled = false,
+  }: GlassOptions = {},
 ) {
   const mode = useLiquidMode()
   const on = mode === 'full' && !disabled

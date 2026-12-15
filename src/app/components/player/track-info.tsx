@@ -63,7 +63,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
   if (!song) {
     return (
       <Fragment>
-        <div className="size-[54px] flex justify-center items-center bg-white/[0.06] rounded-[14px] text-white/50">
+        <div className="cp-player-cover size-[54px] flex justify-center items-center bg-white/[0.06] rounded-[14px] text-white/50">
           <AudioLines data-testid="song-no-playing-icon" />
         </div>
         <div className="flex flex-col justify-center">
@@ -82,12 +82,12 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
     <Fragment>
       <button
         type="button"
-        className="group relative shrink-0 cursor-pointer rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        className="cp-player-cover group relative shrink-0 cursor-pointer rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         onClick={() => setIsFullscreen(true)}
         aria-label={t('rimelight.openNowPlaying')}
         title={t('rimelight.openNowPlaying')}
       >
-        <div className="min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] relative">
+        <div className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] relative">
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all duration-200 group-hover:bg-black/45 group-hover:opacity-100">
             <Maximize2 className="size-4" strokeWidth={2} />
           </div>

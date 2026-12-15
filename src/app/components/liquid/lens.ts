@@ -25,15 +25,17 @@ interface LensSpec {
   saturate: number
 }
 
-// Starting values from Hristo's prototype, tuned by eye (bend zone 14–26 px,
-// strength 26–62 px, split ±10–12 %, blur 1–2 px on bars, ~8 px on panels).
+// Starting values from Hristo's prototype (bend zone 14–26 px, strength
+// 26–62 px, split ±10–12 %, blur 1–2 px on bars, ~8 px on panels), tuned by
+// eye: a little more blur on pieces that carry text, so what passes under
+// them doesn't compete with their labels.
 const SPECS: Record<GlassThickness, Record<GlassVariant, LensSpec>> = {
   thin: {
-    regular: { bezel: 14, strength: 26, blur: 0.6, split: 0.1, saturate: 1.5 },
+    regular: { bezel: 14, strength: 28, blur: 2.4, split: 0.1, saturate: 1.5 },
     clear: { bezel: 14, strength: 26, blur: 0, split: 0.1, saturate: 1.2 },
   },
   bar: {
-    regular: { bezel: 18, strength: 38, blur: 1.6, split: 0.11, saturate: 1.6 },
+    regular: { bezel: 18, strength: 44, blur: 3.5, split: 0.11, saturate: 1.6 },
     clear: { bezel: 18, strength: 36, blur: 0, split: 0.11, saturate: 1.25 },
   },
   thick: {
@@ -223,9 +225,15 @@ export function createLens(
   let last = ''
   let amount = 1
   const setScales = () => {
-    dR.setAttribute('scale', String(2 * spec.strength * (1 + spec.split) * amount))
+    dR.setAttribute(
+      'scale',
+      String(2 * spec.strength * (1 + spec.split) * amount),
+    )
     dG.setAttribute('scale', String(2 * spec.strength * amount))
-    dB.setAttribute('scale', String(2 * spec.strength * (1 - spec.split) * amount))
+    dB.setAttribute(
+      'scale',
+      String(2 * spec.strength * (1 - spec.split) * amount),
+    )
   }
 
   return {
@@ -233,9 +241,15 @@ export function createLens(
     update(w, h, radius) {
       const W = Math.max(1, Math.round(w))
       const H = Math.max(1, Math.round(h))
-      const R = Math.max(0, Math.min(Math.round(radius), Math.floor(Math.min(W, H) / 2)))
+      const R = Math.max(
+        0,
+        Math.min(Math.round(radius), Math.floor(Math.min(W, H) / 2)),
+      )
       // The bending zone can't be wider than half the piece.
-      const bezel = Math.max(4, Math.min(spec.bezel, Math.floor(Math.min(W, H) / 2) - 1))
+      const bezel = Math.max(
+        4,
+        Math.min(spec.bezel, Math.floor(Math.min(W, H) / 2) - 1),
+      )
       const key = `${W}x${H}r${R}b${bezel}`
       if (key === last) return false
       last = key
