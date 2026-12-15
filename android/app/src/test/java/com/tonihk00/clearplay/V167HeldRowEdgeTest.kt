@@ -1,0 +1,112 @@
+package com.tonihk00.clearplay
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.tonihk00.clearplay.data.api.Song
+import com.tonihk00.clearplay.player.PlayerState
+import com.tonihk00.clearplay.ui.LocalActions
+import com.tonihk00.clearplay.ui.UiActions
+import com.tonihk00.clearplay.ui.player.PlayerControls
+import com.tonihk00.clearplay.ui.player.QueueList
+import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/**
+ * 1.6.7 §5 (run 2): the queue's fading edges (edgeFade) fade the rows that scroll under them, but
+ * not a held row: held at the very top (or bottom) it is drawn as fully as mid-list, above the
+ * list's fade, at the same place.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h880dp-xxhdpi")
+class V167HeldRowEdgeTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val songs = (0 until 41).map { i -> Song("q$i", "Track %03d".format(i), artist = "Artist $i", duration = 180) }
+    private val state = PlayerState(current = songs[20], queue = songs, index = 20, isPlaying = true)
+    private val px get() = rule.density.density
+
+    private fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
+    private fun touch(block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) = rule.onNodeWithTag("box").performTouchInput(block)
+    private fun row(title: String) = rule.onAllNodesWithText(title).fetchSemanticsNodes().first().boundsInRoot
+    private fun pixel(x: Float, y: Float): Triple<Int, Int, Int> {
+        val c = rule.onNodeWithTag("box").captureToImage().asAndroidBitmap().getPixel(x.toInt(), y.toInt())
+        return Triple((c shr 16) and 255, (c shr 8) and 255, c and 255)
+    }
+
+    private fun near(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>) =
+        abs(a.first - b.first) <= 3 && abs(a.second - b.second) <= 3 && abs(a.third - b.third) <= 3
+
+    private fun show() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = false) {
+                CompositionLocalProvider(LocalActions provides object : UiActions {}) {
+                    Box(Modifier.size(400.dp, 640.dp).testTag("box")) {
+                        Box(Modifier.fillMaxSize().background(Color(128, 128, 128)))
+                        QueueList(state, object : PlayerControls {}, glass = null)
+                    }
+                }
+            }
+        }
+        frames(60)
+    }
+
+    /** Holds "Track [n]", reads the held row near its [edge] (top or bottom) mid-list, then drags it to that edge of the list. */
+    private fun heldAtTheEdge(n: Int, top: Boolean, name: String) {
+        show()
+        val title = "Track %03d".format(n)
+        val list = rule.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        val start = row(title).center
+        touch { down(start) }
+        frames(40)
+        // A small move first: the row's press highlight (ripple) goes, as it does on the way to the edge.
+        val start2 = Offset(start.x, start.y + 12 * px)
+        for (i in 1..4) { touch { moveTo(Offset(start.x, start.y + 3 * px * i)) }; frames(1) }
+        frames(40)
+        val mid = row(title)
+        // Inside the held row, 5 dp from its top or bottom edge, right of its text and left of its X.
+        val dx = 240 * px
+        val dy = if (top) 5 * px else mid.height - 5 * px
+        val before = pixel(mid.left + dx, mid.top + dy)
+        // To the edge: the row's top (bottom) on the list's top (bottom), and hold while the list scrolls to the end.
+        val toY = if (top) list.top + (start2.y - mid.top) else list.bottom - (mid.bottom - start2.y)
+        for (i in 1..30) { touch { moveTo(Offset(start.x, start2.y + (toY - start2.y) * i / 30)) }; frames(1) }
+        repeat(420) { if (it % 8 == 0) touch { moveTo(Offset(start.x, toY + if (it % 16 == 0) 0.5f else -0.5f)) }; frames(1) }
+        val at = row(title)
+        assertTrue("the held row is at the list's edge: $at in $list", if (top) at.top - list.top < 8 * px else list.bottom - at.bottom < 8 * px)
+        val edge = pixel(at.left + dx, at.top + dy)
+        rule.onNodeWithTag("box").captureRoboImage("build/screens/$name.png")
+        touch { up() }
+        frames(60)
+        assertTrue("held at the ${if (top) "top" else "bottom"} edge it is drawn as mid-list: $edge vs $before", near(edge, before))
+    }
+
+    @Test fun heldAtTheTopEdgeTheRowIsNotFaded() = heldAtTheEdge(24, top = true, name = "v167-held-row-top-edge")
+
+    @Test fun heldAtTheBottomEdgeTheRowIsNotFaded() = heldAtTheEdge(22, top = false, name = "v167-held-row-bottom-edge")
+}

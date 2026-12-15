@@ -39,6 +39,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -149,6 +157,11 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     LaunchedEffect(fromPlayer) { if (drag.key == null) rows = fromPlayer }
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
     val latestRows by rememberUpdatedState(rows)
+    // The held (or settling) row is recorded here and drawn above the list, outside its fading
+    // edges (edgeFade): at the very top or bottom it stays as clear as mid-list (1.6.7 §5).
+    val liftedLayer = rememberGraphicsLayer()
+    var liftedAt by remember { mutableStateOf<Offset?>(null) }
+    var listAt by remember { mutableStateOf(Offset.Zero) }
     // The held row's glass: its sources record only while a row is lifted or settling.
     if (glass != null) {
         LaunchedEffect(glass) {
@@ -298,6 +311,13 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                         rows = latestFromPlayer
                     },
                 )
+                .onPlaced { listAt = it.positionInRoot() }
+                // The lifted row, after the list and its fade, clipped to the list.
+                .drawWithContent {
+                    drawContent()
+                    val at = liftedAt ?: return@drawWithContent
+                    clipRect { translate(at.x - listAt.x, at.y - listAt.y) { drawLayer(liftedLayer) } }
+                }
                 .edgeFade(0.04f, 0.08f),
             state = list,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -314,6 +334,11 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     val handle = if (held) pinnable?.pin() else null
                     onDispose { handle?.release() }
                 }
+                // Lifted (held, or settling after the drop): drawn by the list above its fade, not here.
+                val lifted = held || frosted
+                DisposableEffect(lifted) {
+                    onDispose { if (lifted) liftedAt = null }
+                }
                 QueueRow(
                     entry.song.edited(),
                     current = entry.index == state.index,
@@ -324,6 +349,15 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     glass = glass,
                     frosted = frosted,
                     modifier = Modifier
+                        .then(
+                            if (!lifted) {
+                                Modifier
+                            } else {
+                                Modifier
+                                    .onPlaced { liftedAt = it.positionInRoot() }
+                                    .drawWithContent { liftedLayer.record { this@drawWithContent.drawContent() } }
+                            },
+                        )
                         .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
                         // What the held row blurs: the other rows (never itself).
                         .then(if (glass != null && glass.sourcesOn && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
