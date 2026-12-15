@@ -107,10 +107,27 @@ class V167HeldRowTest {
         assertTrue("neutral: $held", abs(held.first - held.third) <= 1 && abs(held.second - held.third) <= 1)
         assertTrue("black 0.75 + fill: $held", held.first in 44..60)
         rule.onNodeWithTag("box").performTouchInput { up() }
-        // The lift eases out, then the row's press ripple fades (as in 1.6.6): clear within 2 s. The
-        // ripple animates only while drawn, and Robolectric draws only for a capture: draw as a screen would.
+        // The lift eases out on the test clock: 2 s after the drop no held-row glass is left (it reads about 52;
+        // the row's press ripple, as in 1.6.6, only tints the cover a little: 115 and lighter). The ripple
+        // animates only while drawn, and Robolectric draws only for a capture: draw as a screen would.
         repeat(12) { frames(10); pixel(at.x, at.y) }
-        assertEquals("after the drop the row is clear again", before, pixel(at.x, at.y))
+        val onTestClock = pixel(at.x, at.y)
+        assertTrue("no held-row glass 2 s after the drop: $onTestClock", onTestClock.first >= 100)
+        // The ripple is the platform's RippleDrawable: it fades on real time, not on the test clock, so a fast
+        // machine (CI) read it before it had gone (run 3). Keep drawing as a screen would until it has, at most 5 s.
+        assertEquals("after the drop the row is clear again", before, afterRipple(at, before, onTestClock))
+    }
+
+    /** Draws a frame every 16 ms of real time until the pixel at [at] is [clear] again, for at most 5 s. */
+    private fun afterRipple(at: Offset, clear: Triple<Int, Int, Int>, now: Triple<Int, Int, Int>): Triple<Int, Int, Int> {
+        var p = now
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (p != clear && System.nanoTime() < deadline) {
+            Thread.sleep(16)
+            frames(1)
+            p = pixel(at.x, at.y)
+        }
+        return p
     }
 
     @Test fun theSourcesRecordOnlyWhileARowIsLifted() {
