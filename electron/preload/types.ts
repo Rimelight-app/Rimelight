@@ -69,6 +69,25 @@ export enum IpcChannels {
   SettingsBackupSave = 'settings-backup-save',
   /** Settings backup: main asks which file, checks its size, returns its text. */
   SettingsBackupOpen = 'settings-backup-open',
+  /** Settings → About → Performance info (0.7.1): display and GPU facts. */
+  PerfSystemInfo = 'perf-system-info',
+  /** Performance info: record a 10-second trace; resolves with its path. */
+  PerfRecordTrace = 'perf-record-trace',
+  /** Performance info: show the saved trace in the file manager. */
+  PerfShowTrace = 'perf-show-trace',
+}
+
+/** Settings → About → Performance info (0.7.1), read-only. */
+export type PerfSystemInfo = {
+  /** The display's refresh rate as the system reports it (0 = unknown). */
+  displayHz: number
+  /** Screen scale factor (1 = 100 %). */
+  scaleFactor: number
+  /** Chromium's gpu_compositing status, as it reports it. */
+  gpuCompositing: string
+  /** Linux only: how the window is shown. */
+  displayServer: 'wayland' | 'x11' | null
+  platform: 'linux' | 'win32' | 'darwin' | 'other'
 }
 
 /** Why the main process asks for the queue to be saved right away. */
@@ -302,6 +321,13 @@ export interface IRimelightAPI {
   onUpdateDownloaded: (callback: (info: UpdateDownloadedEvent) => void) => void
   /** Settings → About: versions the renderer can't read itself. */
   appVersions: () => Promise<AppVersions>
+  /** Performance info (0.7.1). */
+  perf: {
+    systemInfo: () => Promise<PerfSystemInfo>
+    /** Records 10 s; resolves with the saved file's path. */
+    recordTrace: () => Promise<string>
+    showTrace: (file: string) => Promise<void>
+  }
   /** The app menu's About: open Settings → About. Returns an unsubscribe. */
   onOpenAbout: (func: () => void) => () => void
   settingsBackup: {

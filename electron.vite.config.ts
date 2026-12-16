@@ -78,6 +78,9 @@ export default defineConfig({
   },
   renderer: {
     root: '.',
+    // RIMELIGHT_PERF_NAMES=1 (tools/dev-rig/perf/scenarios.mjs only): keep
+    // component names, so the measured React renders say which component
+    // rendered. Release builds don't set it.
     plugins: [react(), contentSecurityPolicy()],
     resolve: {
       alias: {
@@ -86,6 +89,9 @@ export default defineConfig({
     },
     build: {
       minify: 'terser',
+      ...(process.env.RIMELIGHT_PERF_NAMES === '1'
+        ? { terserOptions: { keep_fnames: true, keep_classnames: true } }
+        : {}),
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'index.html'),

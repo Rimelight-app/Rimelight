@@ -103,6 +103,11 @@ const api: IRimelightAPI = {
     ipcRenderer.on(IpcChannels.UpdateDownloaded, (_, info) => callback(info))
   },
   appVersions: () => ipcRenderer.invoke(IpcChannels.AppVersions),
+  perf: {
+    systemInfo: () => ipcRenderer.invoke(IpcChannels.PerfSystemInfo),
+    recordTrace: () => ipcRenderer.invoke(IpcChannels.PerfRecordTrace),
+    showTrace: (file) => ipcRenderer.invoke(IpcChannels.PerfShowTrace, file),
+  },
   onOpenAbout: (func) => {
     const listener = () => func()
     ipcRenderer.on(IpcChannels.OpenAbout, listener)

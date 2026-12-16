@@ -1245,5 +1245,35 @@
       "noGpu": "This computer draws without graphics acceleration, so Liquid Glass shows plain frosted glass instead of bending what is behind it.",
       "reduced": "Reduce visual effects is on, so Liquid Glass shows plain frosted glass instead of bending what is behind it."
     }
+  },
+  "perf": {
+    "link": "Performance info",
+    "title": "Performance info",
+    "refresh": "Screen refresh rate",
+    "refreshSystem": "system says {{hz}} Hz",
+    "displayServer": "Display server",
+    "gpu": "GPU compositing",
+    "theme": "Theme",
+    "mode": {
+      "full": "bending",
+      "frosted": "frosted (Reduce effects)"
+    },
+    "scale": "Screen scale",
+    "version": "App version",
+    "overlaySwitch": "Show frame-rate overlay",
+    "trace": {
+      "button": "Record 10-second trace",
+      "recording": "Recording… {{s}} s",
+      "saved": "Trace saved:",
+      "show": "Show file",
+      "failed": "Recording failed: {{error}}"
+    },
+    "overlay": {
+      "onTime": "on time",
+      "longFrames": "long frames",
+      "last": "last",
+      "copy": "Copy report",
+      "reset": "Reset"
+    }
   }
 }
