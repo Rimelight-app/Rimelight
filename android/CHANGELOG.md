@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.6.7] - Unreleased
+## [1.6.7] - 2026-12-16
 
 ### Added
 - About has a Website button, like the desktop app.
