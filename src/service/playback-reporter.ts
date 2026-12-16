@@ -2,7 +2,7 @@ import { httpClient } from '@/api/httpClient'
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx } from '@/store/audio-fx.store'
 import { isMpvSession } from '@/store/bitperfect.store'
-import { usePlayerStore } from '@/store/player.store'
+import { saveProgressNow, usePlayerStore } from '@/store/player.store'
 import { useScrobbleStore } from '@/store/scrobble.store'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import { isDesktop } from '@/utils/desktop'
@@ -178,6 +178,8 @@ const BEFORE_FINISH_MS = 600
  */
 async function finishOnQuit() {
   const started = Date.now()
+  // Where the song is, for resuming at the next start (0.7.1).
+  saveProgressNow()
   if (beforeFinish) {
     await Promise.race([
       beforeFinish().catch(() => undefined),

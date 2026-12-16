@@ -10,6 +10,7 @@ import { createAppMenu } from './core/menu'
 import { decideEngineAtLaunch } from './core/mpv/config'
 import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
+import { initProgressFileIpc } from './core/progress-file'
 import { initSettingsBackupIpc } from './core/settings-backup'
 import { initAutoUpdater } from './core/updater'
 import { createWindow, mainWindow } from './window'
@@ -34,6 +35,7 @@ if (!instanceLock) {
   initLocalLibrary()
   initAboutIpc()
   initPerfIpc()
+  initProgressFileIpc()
   initSettingsBackupIpc()
 
   app.on('second-instance', () => {

@@ -27,7 +27,15 @@
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { api, findAlbum, findPlaylist, launch, RIG, repo, sleep } from './lib.mjs'
+import {
+  api,
+  findAlbum,
+  findPlaylist,
+  launch,
+  RIG,
+  repo,
+  sleep,
+} from './lib.mjs'
 import { framesFromTrace } from './trace-frames.mjs'
 
 const THEMES = (process.env.THEMES || 'glass,liquid-glass').split(',')
@@ -67,7 +75,9 @@ const INIT = () => {
     const t = f.type
     if (!t) return '?'
     const inner = t.render || t.type || t
-    return t.displayName || inner.displayName || inner.name || t.name || 'anonymous'
+    return (
+      t.displayName || inner.displayName || inner.name || t.name || 'anonymous'
+    )
   }
   const walk = (rootFiber) => {
     const stack = [rootFiber]
@@ -126,7 +136,10 @@ const INIT = () => {
     S.maps++
     return toDataURL.apply(this, a)
   }
-  if (typeof OffscreenCanvas !== 'undefined' && OffscreenCanvas.prototype.convertToBlob) {
+  if (
+    typeof OffscreenCanvas !== 'undefined' &&
+    OffscreenCanvas.prototype.convertToBlob
+  ) {
     const toBlob = OffscreenCanvas.prototype.convertToBlob
     OffscreenCanvas.prototype.convertToBlob = function (...a) {
       S.maps++
@@ -156,8 +169,14 @@ const INIT = () => {
 
 function gitDescribe() {
   try {
-    return execSync('git rev-parse --short HEAD', { cwd: repo }).toString().trim() +
-      (execSync('git status --porcelain -- src electron', { cwd: repo }).toString().trim() ? '+dirty' : '')
+    return (
+      execSync('git rev-parse --short HEAD', { cwd: repo }).toString().trim() +
+      (execSync('git status --porcelain -- src electron', { cwd: repo })
+        .toString()
+        .trim()
+        ? '+dirty'
+        : '')
+    )
   } catch {
     return 'unknown'
   }
@@ -177,7 +196,9 @@ async function runLaunch(theme, scale) {
   await win.reload()
   await win.waitForLoadState('domcontentloaded')
   await sleep(3000)
-  await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false)).catch(() => {})
+  await win
+    .evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+    .catch(() => {})
   await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), theme)
   await sleep(800)
   const scen = {}
@@ -187,11 +208,18 @@ async function runLaunch(theme, scale) {
     await sleep(wait)
   }
   const perfColours = (
-    await api('search3', { query: 'Perf Song', songCount: 10, albumCount: 0, artistCount: 0 })
+    await api('search3', {
+      query: 'Perf Song',
+      songCount: 10,
+      albumCount: 0,
+      artistCount: 0,
+    })
   ).searchResult3.song
     .filter((x) => x.artist === 'Perf Rig')
     .sort((a, b) => a.title.localeCompare(b.title))
-  const threeHours = (await api('getAlbum', { id: (await findAlbum('Three Hours')).id })).album.song
+  const threeHours = (
+    await api('getAlbum', { id: (await findAlbum('Three Hours')).id })
+  ).album.song
   const p10k = await findPlaylist('Big Playlist 10000')
   const faultAlbum = await findAlbum('Fault Test')
 
@@ -211,9 +239,14 @@ async function runLaunch(theme, scale) {
   await play(threeHours)
   const cdp = await win.context().newCDPSession(win)
   const measure = async (name, fn) => {
-    if (ONLY && !ONLY.includes(Number(name.split(' ')[0]))) return
+    if (ONLY && !ONLY.includes(Number.parseInt(name, 10))) return
     // Settle, then take counters.
-    await win.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await win.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r)),
+        ),
+    )
     await sleep(500)
     const before = await win.evaluate(() => ({
       ...window.__perf,
@@ -225,13 +258,18 @@ async function runLaunch(theme, scale) {
     const events = []
     const onData = (e) => events.push(...e.value)
     cdp.on('Tracing.dataCollected', onData)
-    await cdp.send('Tracing.start', { categories: TRACE_CATEGORIES, transferMode: 'ReportEvents' })
+    await cdp.send('Tracing.start', {
+      categories: TRACE_CATEGORIES,
+      transferMode: 'ReportEvents',
+    })
     const t0 = Date.now()
     let failure = null
     try {
       await fn()
     } catch (e) {
-      failure = String(e.message ?? e).split('\n')[0].slice(0, 200)
+      failure = String(e.message ?? e)
+        .split('\n')[0]
+        .slice(0, 200)
       console.log(`${theme} ${scale}x | ${name} FAILED: ${failure}`)
       await win.keyboard.press('Escape').catch(() => {})
     }
@@ -254,14 +292,23 @@ async function runLaunch(theme, scale) {
       const d = v - (before.lsKeys[k] || 0)
       if (d) lsKeys[k] = d
     }
-    const top = Object.fromEntries(Object.entries(byName).sort((a, b) => b[1] - a[1]).slice(0, 15))
+    const top = Object.fromEntries(
+      Object.entries(byName)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15),
+    )
     scen[name] = {
       ms,
       ...(failure ? { failure } : {}),
       loaf: {
         count: loafs.length,
         worst: Math.max(0, ...loafs.map((l) => l.d)),
-        list: loafs.slice(0, 12).map((l) => `${l.d} ms: ${l.s.map((x) => `${x.f}@${x.u}:${x.p} ${x.d}ms`).join(', ') || 'no script'}`),
+        list: loafs
+          .slice(0, 12)
+          .map(
+            (l) =>
+              `${l.d} ms: ${l.s.map((x) => `${x.f}@${x.u}:${x.p} ${x.d}ms`).join(', ') || 'no script'}`,
+          ),
       },
       frames: framesFromTrace(events),
       react: {
@@ -270,7 +317,11 @@ async function runLaunch(theme, scale) {
         rerenders: after.rerenders - before.rerenders,
         top,
       },
-      storage: { writes: after.ls - before.ls, chars: after.lsChars - before.lsChars, keys: lsKeys },
+      storage: {
+        writes: after.ls - before.ls,
+        chars: after.lsChars - before.lsChars,
+        keys: lsKeys,
+      },
       maps: after.maps - before.maps,
     }
     const r = scen[name]
@@ -328,9 +379,14 @@ async function runLaunch(theme, scale) {
   await go('/', 2500)
   await measure('4 fullscreen', async () => {
     for (let k = 0; k < 3; k++) {
-      await win.locator('[data-testid="track-fullscreen-button"]').first().click()
+      await win
+        .locator('[data-testid="track-fullscreen-button"]')
+        .first()
+        .click()
       await sleep(1600)
-      await win.evaluate(() => window.__cp.player.getState().fullscreen.setIsFullscreen(false))
+      await win.evaluate(() =>
+        window.__cp.player.getState().fullscreen.setIsFullscreen(false),
+      )
       await sleep(1200)
     }
   })
@@ -364,19 +420,30 @@ async function runLaunch(theme, scale) {
     ]
     for (const id of ids) {
       // The mouse itself, as a user would (a disabled button too).
-      const b = await win.locator(`[data-testid="${id}"]`).first().boundingBox().catch(() => null)
+      const b = await win
+        .locator(`[data-testid="${id}"]`)
+        .first()
+        .boundingBox()
+        .catch(() => null)
       if (b) {
-        await win.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
+        await win.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {
+          steps: 4,
+        })
         await sleep(900)
       }
       await win.mouse.move(5, 5)
       await sleep(150)
     }
-    await win.locator('[data-test-id="table-row"]').nth(1).click({ button: 'right', timeout: 5000 })
+    await win
+      .locator('[data-test-id="table-row"]')
+      .nth(1)
+      .click({ button: 'right', timeout: 5000 })
     await sleep(700)
     await win.keyboard.press('Escape')
     await sleep(400)
-    const more = win.locator('[data-testid="album-more-button"], button[aria-label*="ore"]').first()
+    const more = win
+      .locator('[data-testid="album-more-button"], button[aria-label*="ore"]')
+      .first()
     if (await more.count()) {
       await more.click()
       await sleep(700)
@@ -384,7 +451,10 @@ async function runLaunch(theme, scale) {
       await sleep(400)
     }
     await go('/library/albums', 2500)
-    await win.locator('[data-testid="card-image-link"]').first().click({ button: 'right', timeout: 5000 })
+    await win
+      .locator('[data-testid="card-image-link"]')
+      .first()
+      .click({ button: 'right', timeout: 5000 })
     await sleep(700)
     await win.keyboard.press('Escape')
     await sleep(400)
@@ -393,23 +463,20 @@ async function runLaunch(theme, scale) {
   // 7. Resizing the window by its edge for 3 s (width 1600 → 1300 → 1600).
   await go('/library/albums', 3000)
   await measure('7 resize', async () => {
-    await app.evaluate(
-      async ({ BrowserWindow, webContents }, [w, h]) => {
-        const bw = webContents
-          .getAllWebContents()
-          .map((c) => BrowserWindow.fromWebContents(c))
-          .find(Boolean)
-        const t0 = Date.now()
-        while (Date.now() - t0 < 3000) {
-          const p = (Date.now() - t0) / 3000
-          const k = p < 0.5 ? p * 2 : 2 - p * 2
-          bw.setSize(Math.round(w - 300 * k), h)
-          await new Promise((r) => setTimeout(r, 16))
-        }
-        bw.setSize(w, h)
-      },
-      DIP,
-    )
+    await app.evaluate(async ({ BrowserWindow, webContents }, [w, h]) => {
+      const bw = webContents
+        .getAllWebContents()
+        .map((c) => BrowserWindow.fromWebContents(c))
+        .find(Boolean)
+      const t0 = Date.now()
+      while (Date.now() - t0 < 3000) {
+        const p = (Date.now() - t0) / 3000
+        const k = p < 0.5 ? p * 2 : 2 - p * 2
+        bw.setSize(Math.round(w - 300 * k), h)
+        await new Promise((r) => setTimeout(r, 16))
+      }
+      bw.setSize(w, h)
+    }, DIP)
     await sleep(500)
   })
 
@@ -442,10 +509,18 @@ for (const theme of THEMES)
     const scen = {}
     for (const name of Object.keys(runs[0].scen)) {
       const all = runs.map((r) => r.scen[name]).filter(Boolean)
-      all.sort((a, b) => (a.frames?.work.total ?? 0) - (b.frames?.work.total ?? 0))
-      scen[name] = { ...all[Math.floor((all.length - 1) / 2)], runs: all.length }
+      all.sort(
+        (a, b) => (a.frames?.work.total ?? 0) - (b.frames?.work.total ?? 0),
+      )
+      scen[name] = {
+        ...all[Math.floor((all.length - 1) / 2)],
+        runs: all.length,
+      }
     }
-    report.runs[key] = { scenarios: scen, errors: runs.flatMap((r) => r.errors) }
+    report.runs[key] = {
+      scenarios: scen,
+      errors: runs.flatMap((r) => r.errors),
+    }
   }
 const out = process.env.OUT
   ? path.resolve(process.env.OUT)

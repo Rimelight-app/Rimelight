@@ -74,6 +74,10 @@ export enum IpcChannels {
   PerfRecordTrace = 'perf-record-trace',
   /** Performance info: show the saved trace in the file manager. */
   PerfShowTrace = 'perf-show-trace',
+  /** Player progress for resuming (0.7.1): written to a file by main. */
+  ProgressSave = 'progress-save',
+  /** Player progress for resuming: read once at start (sync). */
+  ProgressLoad = 'progress-load',
 }
 
 /** Settings → About → Performance info (0.7.1), read-only. */
@@ -318,6 +322,16 @@ export interface IRimelightAPI {
   onUpdateDownloaded: (callback: (info: UpdateDownloadedEvent) => void) => void
   /** Settings → About: versions the renderer can't read itself. */
   appVersions: () => Promise<AppVersions>
+  /**
+   * Where the song was, for resuming after a restart (0.7.1). Kept in a file
+   * by the main process: localStorage reaches the disk only every few
+   * seconds, so a killed app lost the last of it.
+   */
+  progress: {
+    save: (json: string) => void
+    /** Sync: read once while the player store loads. */
+    load: () => string | null
+  }
   /** Performance info (0.7.1). */
   perf: {
     systemInfo: () => Promise<PerfSystemInfo>

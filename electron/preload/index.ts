@@ -102,6 +102,10 @@ const api: IRimelightAPI = {
     ipcRenderer.on(IpcChannels.UpdateDownloaded, (_, info) => callback(info))
   },
   appVersions: () => ipcRenderer.invoke(IpcChannels.AppVersions),
+  progress: {
+    save: (json) => ipcRenderer.send(IpcChannels.ProgressSave, json),
+    load: () => ipcRenderer.sendSync(IpcChannels.ProgressLoad),
+  },
   perf: {
     systemInfo: () => ipcRenderer.invoke(IpcChannels.PerfSystemInfo),
     recordTrace: () => ipcRenderer.invoke(IpcChannels.PerfRecordTrace),

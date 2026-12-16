@@ -50,6 +50,8 @@ function Image({ src, alt }: ImageProps) {
       effect="opacity"
       width="100%"
       height="100%"
+      // Decoded off the main thread while scrolling (0.7.1).
+      decoding="async"
       className="aspect-square object-cover w-full h-full absolute inset-0 z-0"
       data-testid="card-image"
     />

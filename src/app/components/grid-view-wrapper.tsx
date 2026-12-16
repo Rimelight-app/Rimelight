@@ -33,6 +33,9 @@ const GridItem = memo(function GridItem<T>({
   return render(child)
 }) as <T>(props: { child: T; render: (child: T) => ReactNode }) => ReactNode
 
+/** The grid's scroll position is saved once scrolling pauses this long. */
+const GRID_SAVE_PAUSE_MS = 250
+
 function liquidPage(scroll: HTMLElement) {
   return scroll.querySelector<HTMLElement>('.lg-page')
 }
@@ -217,7 +220,20 @@ export function GridViewWrapper<T>({
     isScrollingSaved.current = true
   }, [routeKey, rowVirtualizer, type])
 
-  // Saving scroll position
+  // Saving the scroll position: when scrolling pauses and when leaving the
+  // page (0.7.1). Until 0.7.0 it was written to localStorage on every
+  // frame of a scroll.
+  const pendingSave = useRef<{ offsetTop: number; routeKey: string } | null>(
+    null,
+  )
+  const saveTimer = useRef(0)
+  const flushSave = useCallback(() => {
+    window.clearTimeout(saveTimer.current)
+    const p = pendingSave.current
+    pendingSave.current = null
+    if (p) saveGridClickedItem({ name: type, ...p })
+  }, [type])
+
   useEffect(() => {
     if (isScrollingSaved.current || !initialScrollRestored.current || !routeKey)
       return
@@ -225,12 +241,19 @@ export function GridViewWrapper<T>({
     const offsetTop = rowVirtualizer.scrollOffset ?? 0
     if (offsetTop <= 0) return
 
-    saveGridClickedItem({
-      name: type,
-      offsetTop,
-      routeKey,
-    })
-  }, [routeKey, rowVirtualizer.scrollOffset, type])
+    pendingSave.current = { offsetTop, routeKey }
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(flushSave, GRID_SAVE_PAUSE_MS)
+  }, [routeKey, rowVirtualizer.scrollOffset, flushSave])
+
+  // Leaving the page (or the route changing under the same grid) saves what
+  // is still waiting.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: routeKey: also flush when the route changes
+  useEffect(() => flushSave, [flushSave, routeKey])
+  useEffect(() => {
+    window.addEventListener('pagehide', flushSave)
+    return () => window.removeEventListener('pagehide', flushSave)
+  }, [flushSave])
 
   return (
     <div
