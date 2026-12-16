@@ -9,6 +9,7 @@ import {
 import { useSongGraph } from '@/app/hooks/use-song-graph'
 import { serverAnswers } from '@/service/connection'
 import { HtmlSongElement } from '@/service/html-song-player'
+import { followMedia } from '@/service/playback-clock'
 import { handleSongError as handlePlaybackError } from '@/service/playback-errors'
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx, useSleepTimer } from '@/store/audio-fx.store'
@@ -193,7 +194,10 @@ export function HtmlSongAudio({
       on('loadstart', () => handlers.current.onLoadStart?.()),
       on('error', () => errorRef.current()),
     ]
+    // The progress bars and lyrics follow the playing element (0.7.1).
+    const offClock = followMedia(element)
     return () => {
+      offClock()
       for (const off of offs) off()
       element.detach()
       for (const el of element.elements) el.remove()

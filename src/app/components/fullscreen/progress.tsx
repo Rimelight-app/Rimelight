@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ProgressSlider } from '@/app/components/ui/slider'
+import { jumpClock } from '@/service/playback-clock'
 import {
   usePlayerActions,
   usePlayerDuration,
@@ -37,6 +38,8 @@ export function FullscreenProgress() {
       updateAudioCurrentTime(amount)
       setProgress(amount)
       setLocalProgress(amount)
+      // The bar shows the new place at once (the engine confirms it later).
+      jumpClock(amount)
     },
     [setProgress, updateAudioCurrentTime],
   )
@@ -45,6 +48,7 @@ export function FullscreenProgress() {
     if (localProgress !== progress) {
       updateAudioCurrentTime(localProgress)
       setProgress(localProgress)
+      jumpClock(localProgress)
     }
   }, [localProgress, progress, setProgress, updateAudioCurrentTime])
 
@@ -60,6 +64,7 @@ export function FullscreenProgress() {
         variant="secondary"
         defaultValue={[0]}
         value={isSeeking ? [localProgress] : [progress]}
+        live={{ duration: currentDuration, seeking: isSeeking }}
         tooltipTransformer={convertSecondsToTime}
         max={currentDuration}
         step={1}

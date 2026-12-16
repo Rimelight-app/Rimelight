@@ -73,7 +73,11 @@ export function categoryOf(name) {
 export function rendererMain(events) {
   const names = new Map()
   for (const e of events)
-    if (e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain')
+    if (
+      e.ph === 'M' &&
+      e.name === 'thread_name' &&
+      e.args?.name === 'CrRendererMain'
+    )
       names.set(`${e.pid}:${e.tid}`, { pid: e.pid, tid: e.tid, n: 0 })
   for (const e of events) {
     const k = names.get(`${e.pid}:${e.tid}`)
@@ -86,7 +90,9 @@ export function rendererMain(events) {
 
 function quantile(sorted, q) {
   if (!sorted.length) return 0
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))]
+  return sorted[
+    Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))
+  ]
 }
 
 const r1 = (x) => Math.round(x * 10) / 10
@@ -107,11 +113,18 @@ export function framesFromTrace(events) {
   const complete = []
   const open = []
   for (const e of mine) {
-    if (e.ph === 'X' && e.dur != null) complete.push({ name: e.name, ts: e.ts, dur: e.dur, args: e.args })
+    if (e.ph === 'X' && e.dur != null)
+      complete.push({ name: e.name, ts: e.ts, dur: e.dur, args: e.args })
     else if (e.ph === 'B') open.push(e)
     else if (e.ph === 'E') {
       const b = open.pop()
-      if (b) complete.push({ name: b.name, ts: b.ts, dur: e.ts - b.ts, args: { ...b.args, ...e.args } })
+      if (b)
+        complete.push({
+          name: b.name,
+          ts: b.ts,
+          dur: e.ts - b.ts,
+          args: { ...b.args, ...e.args },
+        })
     }
   }
   complete.sort((a, b) => a.ts - b.ts || b.dur - a.dur)
@@ -120,13 +133,24 @@ export function framesFromTrace(events) {
   const stack = []
   for (let i = 0; i < complete.length; i++) {
     const e = complete[i]
-    while (stack.length && complete[stack[stack.length - 1]].ts + complete[stack[stack.length - 1]].dur <= e.ts)
+    while (
+      stack.length &&
+      complete[stack[stack.length - 1]].ts +
+        complete[stack[stack.length - 1]].dur <=
+        e.ts
+    )
       stack.pop()
     if (stack.length) self[stack[stack.length - 1]] -= e.dur
     stack.push(i)
   }
   const nF = Math.max(1, frameStarts.length)
-  const per = Array.from({ length: nF }, () => ({ script: 0, style: 0, layout: 0, paint: 0, other: 0 }))
+  const per = Array.from({ length: nF }, () => ({
+    script: 0,
+    style: 0,
+    layout: 0,
+    paint: 0,
+    other: 0,
+  }))
   const totals = { script: 0, style: 0, layout: 0, paint: 0, other: 0 }
   const counters = {
     styleRecalcs: 0,
@@ -151,15 +175,18 @@ export function framesFromTrace(events) {
     }
     return ans
   }
+  const byName = {}
   for (let i = 0; i < complete.length; i++) {
     const e = complete[i]
     const c = categoryOf(e.name)
     const ms = Math.max(0, self[i]) / 1000
+    byName[e.name] = (byName[e.name] ?? 0) + ms
     per[frameOf(e.ts)][c] += ms
     totals[c] += ms
     if (e.name === 'UpdateLayoutTree') {
       counters.styleRecalcs++
-      counters.styleElements += e.args?.elementCount ?? e.args?.data?.elementCount ?? 0
+      counters.styleElements +=
+        e.args?.elementCount ?? e.args?.data?.elementCount ?? 0
     } else if (e.name === 'Layout') {
       counters.layouts++
       counters.layoutObjects += e.args?.beginData?.dirtyObjects ?? 0
@@ -171,16 +198,31 @@ export function framesFromTrace(events) {
   const sorted = [...work].sort((a, b) => a - b)
   const cat = (k) => {
     const s = per.map((f) => f[k]).sort((a, b) => a - b)
-    return { p99: r1(quantile(s, 0.99)), worst: r1(s[s.length - 1] ?? 0), total: r1(totals[k]) }
+    return {
+      p99: r1(quantile(s, 0.99)),
+      worst: r1(s[s.length - 1] ?? 0),
+      total: r1(totals[k]),
+    }
   }
   return {
     frames: frameStarts.length,
-    work: { p99: r1(quantile(sorted, 0.99)), worst: r1(sorted[sorted.length - 1] ?? 0), total: r1(work.reduce((a, b) => a + b, 0)) },
+    work: {
+      p99: r1(quantile(sorted, 0.99)),
+      worst: r1(sorted[sorted.length - 1] ?? 0),
+      total: r1(work.reduce((a, b) => a + b, 0)),
+    },
     script: cat('script'),
     style: cat('style'),
     layout: cat('layout'),
     paint: cat('paint'),
     other: { total: r1(totals.other) },
     counters,
+    // Main-thread self time by event name, the biggest first.
+    top: Object.fromEntries(
+      Object.entries(byName)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 14)
+        .map(([k, v]) => [k, r1(v)]),
+    ),
   }
 }

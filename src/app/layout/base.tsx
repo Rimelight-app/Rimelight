@@ -4,6 +4,7 @@ import { FullscreenMode } from '@/app/components/fullscreen/page'
 import { useFullscreenStage } from '@/app/components/fullscreen/stage'
 import { AppBackdrop } from '@/app/components/glass/app-backdrop'
 import { NavRail } from '@/app/components/glass/nav-rail'
+import { usePanelMotion } from '@/app/components/glass/panel-motion'
 import { SidePanel } from '@/app/components/glass/side-panel'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Player } from '@/app/components/player/player'
@@ -62,7 +63,9 @@ export default function BaseLayout() {
   const { mainDrawerState } = useMainDrawerState()
   const { lyricsState } = useLyricsState()
   const { queueState } = useQueueState()
-  const panelOpen = mainDrawerState && (lyricsState || queueState)
+  // The page narrows together with the panel's slide (panel-motion.ts).
+  const panelShown = usePanelMotion((s) => s.shown)
+  const panelOpen = mainDrawerState && (lyricsState || queueState) && panelShown
   const { isFullscreen } = usePlayerFullscreen()
   const liquid = useIsLiquid()
   // Liquid Glass: the page behind the fullscreen player is hidden only while

@@ -2,6 +2,7 @@ import { MutableRefObject, RefObject, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import { MpvMediaElement } from '@/service/mpv-player'
+import { followMedia } from '@/service/playback-clock'
 import { handleSongError } from '@/service/playback-errors'
 import {
   usePlayerActions,
@@ -106,7 +107,11 @@ export function MpvAudio({
         setPlayingState(false)
       }),
     ]
+    // The progress bars and lyrics follow the playing element (0.7.1); a
+    // radio stream has no position to show.
+    const offClock = live ? () => undefined : followMedia(element)
     return () => {
+      offClock()
       for (const off of offs) off()
       element.detach()
       if (positionSource === element) positionSource = null
@@ -114,7 +119,7 @@ export function MpvAudio({
         ;(audioRef as MutableRefObject<unknown>).current = null
       }
     }
-  }, [audioRef, element, setPlayingState, t])
+  }, [audioRef, element, live, setPlayingState, t])
 
   element.song = song
   element.live = live

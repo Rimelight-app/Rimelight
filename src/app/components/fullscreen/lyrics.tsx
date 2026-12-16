@@ -86,7 +86,6 @@ function SyncedLyrics({ lyrics, compact }: LyricProps) {
   const { langCode } = useLang()
   const resolvedLang = resolveLyricsLang(lyrics.lang, langCode)
 
-  const getTime = useCallback(() => playerRef?.currentTime ?? 0, [playerRef])
   const onSeek = useCallback(
     (ms: number) => {
       if (playerRef) playerRef.currentTime = ms / 1000
@@ -97,7 +96,6 @@ function SyncedLyrics({ lyrics, compact }: LyricProps) {
   return (
     <SmoothLyrics
       lrc={lyrics.value ?? ''}
-      getTime={getTime}
       onSeek={onSeek}
       lang={resolvedLang}
       compact={compact}

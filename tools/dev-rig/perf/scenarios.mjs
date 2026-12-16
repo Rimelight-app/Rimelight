@@ -67,7 +67,31 @@ const INIT = () => {
     lsKeys: {},
     maps: 0,
     loafs: [],
+    // Components that were on screen when the scenario began, and how often
+    // they rendered again (the 0.7.1 pass rule for scrolling).
+    roots: new Set(),
+    old: new WeakSet(),
+    oldRerenders: 0,
+    oldByName: {},
   })
+  S.markOld = () => {
+    S.old = new WeakSet()
+    S.oldRerenders = 0
+    S.oldByName = {}
+    for (const root of S.roots) {
+      const stack = [root.current]
+      while (stack.length) {
+        const f = stack.pop()
+        S.old.add(f)
+        if (f.alternate) S.old.add(f.alternate)
+        let c = f.child
+        while (c) {
+          stack.push(c)
+          c = c.sibling
+        }
+      }
+    }
+  }
   const PERFORMED_WORK = 1
   // Function, class, forwardRef, memo, simple memo components.
   const COMPONENT = new Set([0, 1, 11, 14, 15])
@@ -90,6 +114,10 @@ const INIT = () => {
           S.rerenders++
           const n = nameOf(f)
           S.byName[n] = (S.byName[n] || 0) + 1
+          if (S.old.has(f) || S.old.has(alt)) {
+            S.oldRerenders++
+            S.oldByName[n] = (S.oldByName[n] || 0) + 1
+          }
         }
       }
       // A subtree that bailed out keeps its old child list: nothing in it ran.
@@ -113,6 +141,7 @@ const INIT = () => {
     },
     onCommitFiberRoot(_id, root) {
       S.commits++
+      S.roots.add(root)
       try {
         walk(root.current)
       } catch {}
@@ -248,8 +277,12 @@ async function runLaunch(theme, scale) {
         ),
     )
     await sleep(500)
+    await win.evaluate(() => window.__perf.markOld())
     const before = await win.evaluate(() => ({
       ...window.__perf,
+      roots: undefined,
+      old: undefined,
+      markOld: undefined,
       byName: { ...window.__perf.byName },
       lsKeys: { ...window.__perf.lsKeys },
       loafN: window.__perf.loafs.length,
@@ -280,7 +313,12 @@ async function runLaunch(theme, scale) {
     await cdp.send('Tracing.end')
     await done
     cdp.off('Tracing.dataCollected', onData)
-    const after = await win.evaluate(() => window.__perf)
+    const after = await win.evaluate(() => ({
+      ...window.__perf,
+      roots: undefined,
+      old: undefined,
+      markOld: undefined,
+    }))
     const loafs = after.loafs.slice(before.loafN)
     const byName = {}
     for (const [k, v] of Object.entries(after.byName)) {
@@ -316,6 +354,13 @@ async function runLaunch(theme, scale) {
         mounts: after.mounts - before.mounts,
         rerenders: after.rerenders - before.rerenders,
         top,
+        // Of those: components that were already on screen when it began.
+        onScreen: after.oldRerenders,
+        onScreenTop: Object.fromEntries(
+          Object.entries(after.oldByName)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 12),
+        ),
       },
       storage: {
         writes: after.ls - before.ls,
@@ -326,7 +371,7 @@ async function runLaunch(theme, scale) {
     }
     const r = scen[name]
     console.log(
-      `${theme} ${scale}x | ${name.padEnd(22)} loaf ${r.loaf.count} (worst ${r.loaf.worst}) | work p99 ${r.frames?.work.p99} worst ${r.frames?.work.worst} total ${r.frames?.work.total} | style el ${r.frames?.counters.styleElements} | rerenders ${r.react.rerenders} | ls ${r.storage.writes} | maps ${r.maps}`,
+      `${theme} ${scale}x | ${name.padEnd(22)} loaf ${r.loaf.count} (worst ${r.loaf.worst}) | work p99 ${r.frames?.work.p99} worst ${r.frames?.work.worst} total ${r.frames?.work.total} | style el ${r.frames?.counters.styleElements} | rerenders ${r.react.rerenders} (on screen ${r.react.onScreen}) | ls ${r.storage.writes} | maps ${r.maps}`,
     )
   }
 

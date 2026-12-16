@@ -3,6 +3,7 @@ import { clsx } from 'clsx'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
+import { LiveFill, LiveThumb } from './live-progress'
 import {
   Tooltip,
   TooltipContent,
@@ -12,17 +13,26 @@ import {
 
 type Variant = 'default' | 'secondary'
 
+/**
+ * A progress bar that glides with the playback clock (0.7.1): the song's
+ * duration, and whether the user is dragging it (then the slider's own fill
+ * and thumb follow the pointer, as before).
+ */
+export type LiveProgress = { duration: number; seeking: boolean }
+
 type SliderProps = React.ComponentPropsWithoutRef<
   typeof SliderPrimitive.Root
 > & {
   variant?: Variant
   tooltipValue?: string
+  live?: LiveProgress
 }
 
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
   SliderProps
->(({ className, tooltipValue, variant = 'default', ...props }, ref) => {
+>(({ className, tooltipValue, variant = 'default', live, ...props }, ref) => {
+  const glide = live && !live.seeking
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault()
   }
@@ -53,9 +63,17 @@ const Slider = React.forwardRef<
             'absolute h-full select-none rounded',
             variant === 'default' && 'bg-primary',
             variant === 'secondary' && 'bg-secondary-foreground',
+            glide && 'opacity-0',
           )}
           onContextMenu={handleContextMenu}
         />
+        {live && (
+          <LiveFill
+            duration={live.duration}
+            variant={variant}
+            hidden={live.seeking}
+          />
+        )}
       </SliderPrimitive.Track>
 
       <SliderTooltip
@@ -70,7 +88,7 @@ const Slider = React.forwardRef<
             'border-2 ring-offset-background transition-[background-color,opacity]',
             'focus-visible:outline-none focus-visible:ring-transparent',
             'disabled:pointer-events-none disabled:opacity-50 transform-gpu',
-            showTooltip && 'opacity-100',
+            showTooltip && !glide && 'opacity-100',
             variant === 'default' && 'bg-foreground border-foreground',
             variant === 'secondary' &&
               'bg-secondary-foreground border-secondary-foreground',
@@ -78,6 +96,15 @@ const Slider = React.forwardRef<
           onKeyDown={(e) => e.preventDefault()}
         />
       </SliderTooltip>
+      {live && (
+        <LiveThumb
+          duration={live.duration}
+          variant={variant}
+          hidden={live.seeking}
+          visible={showTooltip}
+          thumbClassName="ring-offset-background"
+        />
+      )}
     </SliderPrimitive.Root>
   )
 })
@@ -145,6 +172,7 @@ type ProgressSliderProps = React.ComponentPropsWithoutRef<
   variant?: Variant
   tooltipValue?: string
   tooltipTransformer?: (value: number) => string
+  live?: LiveProgress
 }
 
 export function ProgressSlider(props: ProgressSliderProps) {
@@ -154,8 +182,10 @@ export function ProgressSlider(props: ProgressSliderProps) {
     tooltipTransformer,
     variant = 'default',
     onValueChange,
+    live,
     ...rest
   } = props
+  const glide = live && !live.seeking
 
   const sliderRef = React.useRef<HTMLSpanElement | null>(null)
   const frameId = React.useRef<number | null>(null)
@@ -311,9 +341,18 @@ export function ProgressSlider(props: ProgressSliderProps) {
               variant === 'default' && 'bg-primary',
               variant === 'secondary' && 'bg-secondary-foreground',
               showTooltip ? 'rounded-none' : 'rounded',
+              glide && 'opacity-0',
             )}
             onContextMenu={handleContextMenu}
           />
+          {live && (
+            <LiveFill
+              duration={live.duration}
+              variant={variant}
+              hidden={live.seeking}
+              square={showTooltip}
+            />
+          )}
         </SliderPrimitive.Track>
       </SliderTooltip>
 
@@ -323,13 +362,21 @@ export function ProgressSlider(props: ProgressSliderProps) {
           'border-2 transition-[background-color,opacity]',
           'focus-visible:outline-none focus-visible:ring-transparent',
           'disabled:pointer-events-none disabled:opacity-50 transform-gpu',
-          showTooltip && 'opacity-100',
+          showTooltip && !glide && 'opacity-100',
           variant === 'default' && 'bg-foreground border-foreground',
           variant === 'secondary' &&
             'bg-secondary-foreground border-secondary-foreground',
         )}
         onKeyDown={(e) => e.preventDefault()}
       />
+      {live && (
+        <LiveThumb
+          duration={live.duration}
+          variant={variant}
+          hidden={live.seeking}
+          visible={showTooltip}
+        />
+      )}
     </SliderPrimitive.Root>
   )
 }

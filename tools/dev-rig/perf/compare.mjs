@@ -18,6 +18,7 @@ const cols = [
   ['script', (s) => Math.round(s.frames?.script.total ?? 0)],
   ['style el', (s) => s.frames?.counters.styleElements],
   ['re-renders', (s) => s.react.rerenders],
+  ['on-screen re-renders', (s) => s.react.onScreen ?? '–'],
   ['LS writes', (s) => s.storage.writes],
   ['maps', (s) => s.maps],
 ]

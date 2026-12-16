@@ -7,11 +7,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { playbackClock } from '@/service/playback-clock'
+import { positionAt, timeToReach } from '@/service/playback-clock-rules'
 import { parseLrc } from './lrc'
 
 interface SmoothLyricsProps {
   lrc: string
-  getTime: () => number // seconds
   onSeek: (ms: number) => void
   lang?: string
   sizeClass: string
@@ -27,7 +28,6 @@ interface SmoothLyricsProps {
  */
 export function SmoothLyrics({
   lrc,
-  getTime,
   onSeek,
   lang,
   sizeClass,
@@ -41,11 +41,15 @@ export function SmoothLyrics({
   const lineRefs = useRef<(HTMLParagraphElement | null)[]>([])
   const manualTimer = useRef<number>()
 
-  // Follow playback on animation frames; only re-render when the line changes.
+  // Follow playback (0.7.1): the line is worked out from the playback clock,
+  // and one timer is set for when the next line starts (set again whenever
+  // the clock changes: seek, pause, play, a correction). Until 0.7.0 this
+  // polled every 100 ms against a time up to 200 ms old, so lines changed up
+  // to ~0.3 s late and unevenly. Re-renders only when the line changes.
   useEffect(() => {
     let last = -2
-    const tick = () => {
-      const ms = getTime() * 1000 + 150 // show a line a moment before it is sung
+    let timer = 0
+    const lineAt = (ms: number) => {
       let lo = 0
       let hi = lines.length - 1
       let idx = -1
@@ -56,15 +60,30 @@ export function SmoothLyrics({
           lo = mid + 1
         } else hi = mid - 1
       }
+      return idx
+    }
+    const update = () => {
+      window.clearTimeout(timer)
+      const seg = playbackClock.segment()
+      const now = performance.now()
+      const idx = lineAt(positionAt(seg, now) * 1000)
       if (idx !== last) {
         last = idx
         setActive(idx)
       }
+      const next = lines[idx + 1]
+      if (!next) return
+      const at = timeToReach(seg, next.time / 1000, now)
+      if (Number.isFinite(at))
+        timer = window.setTimeout(update, Math.max(0, at - now))
     }
-    tick()
-    const id = window.setInterval(tick, 100)
-    return () => window.clearInterval(id)
-  }, [lines, getTime])
+    update()
+    const off = playbackClock.subscribe(update)
+    return () => {
+      off()
+      window.clearTimeout(timer)
+    }
+  }, [lines])
 
   const recenter = useCallback(() => {
     const box = boxRef.current
