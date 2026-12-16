@@ -7,7 +7,7 @@
 //   - rAF frame times in the renderer over the switch (mean, p95, worst),
 //   - whether the song kept playing and Settings stayed on Appearance.
 // Usage (from tools/dev-rig):
-//   SIZE=1440x900 RIMELIGHT_GPU=on perf/xrun.sh node perf/theme-switch.mjs <out dir>
+//   SIZE=1440x900 perf/xrun.sh node perf/theme-switch.mjs <out dir>
 import fs from 'node:fs'
 import path from 'node:path'
 import { findAlbum, launch, RIG, sleep } from './lib.mjs'

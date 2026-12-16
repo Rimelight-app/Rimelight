@@ -1,7 +1,7 @@
 // 0.7.0: switching between Glass and Liquid Glass (and back) without a
 // restart: the layout changes at once, playback goes on (the audio element is
 // the same one), and the root classes are right for each theme.
-// Usage (from tools/dev-rig): RIMELIGHT_GPU=on perf/xrun.sh node e2e-theme-switch.mjs
+// Usage (from tools/dev-rig): perf/xrun.sh node e2e-theme-switch.mjs
 import path from 'node:path'
 import { findAlbum, go, launch, RIG, sleep } from './perf/lib.mjs'
 

@@ -21,7 +21,6 @@ const api: IRimelightAPI = {
     ipcRenderer.removeAllListeners(IpcChannels.FullscreenStatus)
   },
   isMaximized: () => ipcRenderer.invoke(IpcChannels.IsMaximized),
-  gpuAcceleration: () => ipcRenderer.invoke(IpcChannels.GpuAcceleration),
   maximizedStatusListener: (func) => {
     ipcRenderer.on(IpcChannels.MaximizedStatus, (_, status: boolean) =>
       func(status),

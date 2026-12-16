@@ -8,7 +8,7 @@
 //   - mean / max: time between those frames (16.7 ms = 60 fps)
 //   - bigStep: the largest jump between two frames, in % of the window height
 // Usage (from tools/dev-rig): SIZE=1440x900 perf/xrun.sh node perf/fs-slide.mjs
-//   THEME=glass|liquid-glass   RUNS=6   RIMELIGHT_GPU=on (Liquid Glass lens)
+//   THEME=glass|liquid-glass   RUNS=6
 import { findAlbum, launch, sleep } from './lib.mjs'
 
 const RUNS = Number(process.env.RUNS || 6)

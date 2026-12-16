@@ -26,7 +26,7 @@ export function ThemeObserver() {
     )
   }, [theme])
 
-  // Plain frosted glass instead of bending: Reduce effects, or no GPU.
+  // Plain frosted glass instead of bending: Reduce effects (0.7.1).
   useLayoutEffect(() => {
     const root = window.document.documentElement
     root.classList.toggle('lg-full', liquid === 'full')

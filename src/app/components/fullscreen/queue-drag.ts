@@ -34,6 +34,39 @@ export function queueDragPosition(p: {
   return { offset, to }
 }
 
+/**
+ * Edge auto-scroll speed while dragging, in px a second (0.7.1: time-based).
+ * 0.6.8 moved the list a quarter of the pointer's depth into the edge zone
+ * (rounded up) every frame, so it scrolled 3.3× faster at 200 Hz than at
+ * 60 Hz. Now it is that 60 Hz speed on every screen. Negative = up, 0
+ * outside the edge zones.
+ */
+export const AUTO_SCROLL_REFERENCE_HZ = 60
+
+export function queueAutoScrollSpeed(p: {
+  pointerY: number
+  top: number
+  bottom: number
+  edge: number
+}): number {
+  const perFrame = (depth: number) => Math.ceil(depth / 4)
+  if (p.pointerY < p.top + p.edge)
+    return -AUTO_SCROLL_REFERENCE_HZ * perFrame(p.top + p.edge - p.pointerY)
+  if (p.pointerY > p.bottom - p.edge)
+    return AUTO_SCROLL_REFERENCE_HZ * perFrame(p.pointerY - (p.bottom - p.edge))
+  return 0
+}
+
+/**
+ * px to scroll for one frame `dtMs` after the last one, at `speed` px/s. A
+ * frame after a long pause (a stall, the window hidden) moves at most as
+ * much as a 50 ms frame, so the list never jumps.
+ */
+export function queueAutoScrollStep(speed: number, dtMs: number): number {
+  const dt = Math.min(50, Math.max(0, dtMs))
+  return (speed * dt) / 1000
+}
+
 /** The list's scroll position after one auto-scroll step, never past it. */
 export function queueAutoScroll(p: {
   scrollTop: number

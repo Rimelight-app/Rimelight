@@ -12,7 +12,12 @@ import {
   usePlayerIsPlaying,
   usePlayerSonglist,
 } from '@/store/player.store'
-import { queueAutoScroll, queueDragPosition } from './queue-drag'
+import {
+  queueAutoScroll,
+  queueAutoScrollSpeed,
+  queueAutoScrollStep,
+  queueDragPosition,
+} from './queue-drag'
 import { QueueItem } from './queue-item'
 
 const ROW = 64
@@ -112,36 +117,55 @@ export function FullscreenSongQueue() {
     [count, getScrollElement, setDrag],
   )
 
-  // While dragging near the top or bottom edge, scroll the list.
-  const autoScroll = useCallback(() => {
-    const press = pressRef.current
-    const viewport = getScrollElement()
-    if (!press?.active || !viewport) return
-    const rect = viewport.getBoundingClientRect()
-    let speed = 0
-    if (press.lastY < rect.top + EDGE) {
-      speed = -Math.ceil((rect.top + EDGE - press.lastY) / 4)
-    } else if (press.lastY > rect.bottom - EDGE) {
-      speed = Math.ceil((press.lastY - (rect.bottom - EDGE)) / 4)
-    }
-    // Never past the songs (the list's own height, not whatever is drawn).
-    const next = queueAutoScroll({
-      scrollTop: viewport.scrollTop,
-      speed,
-      count,
-      row: ROW,
-      viewportHeight: viewport.clientHeight,
-    })
-    if (speed !== 0 && next !== viewport.scrollTop) {
-      viewport.scrollTop = next
-      update(press.lastY)
-    }
-    scrollFrame.current = requestAnimationFrame(autoScroll)
-  }, [count, getScrollElement, update])
+  // While dragging near the top or bottom edge, scroll the list: time-based
+  // (0.7.1), the same speed on a 60 Hz and a 200 Hz screen. `pos` keeps the
+  // fractional position (a 200 Hz frame moves less than a pixel at the
+  // slowest speed); `last` is the previous frame's time.
+  const autoPos = useRef<{ pos: number; last: number } | null>(null)
+  const autoScroll = useCallback(
+    (now: number) => {
+      const press = pressRef.current
+      const viewport = getScrollElement()
+      if (!press?.active || !viewport) {
+        autoPos.current = null
+        return
+      }
+      const rect = viewport.getBoundingClientRect()
+      const speed = queueAutoScrollSpeed({
+        pointerY: press.lastY,
+        top: rect.top,
+        bottom: rect.bottom,
+        edge: EDGE,
+      })
+      const st = autoPos.current
+      // Start from where the list is (or was moved to by the wheel).
+      const pos =
+        st && Math.abs(st.pos - viewport.scrollTop) < 2
+          ? st.pos
+          : viewport.scrollTop
+      const step = st ? queueAutoScrollStep(speed, now - st.last) : 0
+      // Never past the songs (the list's own height, not whatever is drawn).
+      const next = queueAutoScroll({
+        scrollTop: pos,
+        speed: step,
+        count,
+        row: ROW,
+        viewportHeight: viewport.clientHeight,
+      })
+      autoPos.current = { pos: next, last: now }
+      if (speed !== 0 && Math.round(next) !== Math.round(viewport.scrollTop)) {
+        viewport.scrollTop = next
+        update(press.lastY)
+      }
+      scrollFrame.current = requestAnimationFrame(autoScroll)
+    },
+    [count, getScrollElement, update],
+  )
 
   const endDrag = useCallback(
     (commit: boolean) => {
       cancelAnimationFrame(scrollFrame.current)
+      autoPos.current = null
       const press = pressRef.current
       const current = dragRef.current
       pressRef.current = null
