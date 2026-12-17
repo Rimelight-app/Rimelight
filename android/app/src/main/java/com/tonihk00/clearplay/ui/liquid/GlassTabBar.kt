@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -194,7 +196,7 @@ internal fun GlassTabBar(
         if (!dragged || index != current) navigate(index)
     }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(62.dp)
+        Modifier.fillMaxWidth().height(TabSnap.barHeight.dp)
             .liquidGlass(Piece.BarRegular, haze, CircleShape, page = true,
                 performance = HazePerformanceMode.Performance)
             .selectableGroup()
@@ -204,11 +206,10 @@ internal fun GlassTabBar(
                     val width = size.width.toFloat()
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
-                    val localWidth = width / 4f - 4.dp.toPx()
                     val bounds = state.lens(width / density, rtl)
                     val x = ((down.position.x - bounds.x * density) / (bounds.width * density) + .5f)
-                    state.down(Offset(x.coerceIn(0f, 1f) * localWidth,
-                        (down.position.y - 8.dp.toPx()).coerceIn(0f, 46.dp.toPx())),
+                    state.down(Offset(x.coerceIn(0f, 1f) * bounds.width * density,
+                        (down.position.y - bounds.inset * density).coerceIn(0f, bounds.height * density)),
                         grab = if (x in 0f..1f) TabSnap.raw(down.position.x, width, rtl) else null)
                     var previousRaw = TabSnap.raw(down.position.x, width, rtl)
                     var previousTime = down.uptimeMillis
@@ -263,19 +264,29 @@ internal fun GlassTabBar(
         contentAlignment = Alignment.Center,
     ) {
         val width = maxWidth.value
-        val chip = Modifier.width((maxWidth / 4 - 4.dp).coerceAtLeast(1.dp)).height(46.dp)
-        fun Modifier.transform(lens: Boolean) = graphicsLayer {
-            val bounds = state.lens(width, rtl)
-            translationX = (bounds.x - width / 2) * density
-            scaleX = bounds.width * density / size.width
-            scaleY = bounds.height * density / size.height
-            val progress = (state.press.value * 3f).coerceIn(0f, 1f)
-            alpha = if (lens) progress else 1f - progress
+        // A non-uniform layer scale would turn the circular glass caps into ellipses.
+        // Keep the host fixed. Only the lens child changes size on deformation.
+        fun Modifier.transform(lens: Boolean) = fillMaxSize().layout { measurable, constraints ->
+            val w = constraints.maxWidth
+            val h = constraints.maxHeight
+            val shape = TabSnap.bounds(width, 0f, state.press.value, state.stretch.value, false)
+            val child = measurable.measure(Constraints.fixed(
+                shape.width.dp.roundToPx().coerceIn(0, w),
+                shape.height.dp.roundToPx().coerceIn(0, h),
+            ))
+            layout(w, h) {
+                child.placeWithLayer(0, 0) {
+                    translationX = state.lens(width, rtl).x * density - size.width / 2
+                    translationY = (h - size.height) / 2
+                    val progress = (state.press.value * 3f).coerceIn(0f, 1f)
+                    alpha = if (lens) progress else 1f - progress
+                }
+            }
         }
-        Box(chip.transform(false).background(LiquidTokens.active, CircleShape))
+        Box(Modifier.transform(false).background(LiquidTokens.active, CircleShape))
         val active by remember(state) { derivedStateOf { state.press.value > 0f } }
         if (active) {
-            Box(chip.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
+            Box(Modifier.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
                 interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
         }
         Row(Modifier.fillMaxSize().drawWithCache {
@@ -286,10 +297,10 @@ internal fun GlassTabBar(
                 } else {
                     val b = state.lens(width, rtl)
                     val pivot = Offset(b.x * density, size.height / 2)
-                    val mask = Rect(pivot, b.width * density / 2f)
-                    val top = pivot.y - b.height * density / 2f
+                    val halfWidth = b.width.dp.roundToPx() / 2f
+                    val radius = b.height.dp.roundToPx() / 2f
                     path.rewind()
-                    path.addRoundRect(RoundRect(Rect(mask.left, top, mask.right, size.height - top), CornerRadius(b.height * density / 2f)))
+                    path.addRoundRect(RoundRect(Rect(pivot.x - halfWidth, pivot.y - radius, pivot.x + halfWidth, pivot.y + radius), CornerRadius(radius)))
                     clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() }
                     clipPath(path) {
                         scale(1f + .14f * state.press.value.coerceIn(0f, 1f), pivot) { this@onDrawWithContent.drawContent() }

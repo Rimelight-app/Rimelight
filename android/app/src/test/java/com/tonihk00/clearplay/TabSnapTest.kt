@@ -52,6 +52,21 @@ class TabSnapTest {
         }
     }
 
+    @Test fun bothEndsShareTheOuterCapCentreEvenAtMaximumStretch() {
+        for (bar in listOf(192f, 250f, 360f, 392f, 720f)) for (rtl in listOf(false, true)) {
+            for (press in listOf(-.36f, 0f, .5f, 1f, 1.3f)) for (stretch in listOf(0f, .09f, .18f)) {
+                val a = TabSnap.bounds(bar, 0f, press, stretch, rtl)
+                val b = TabSnap.bounds(bar, 3f, press, stretch, rtl)
+                val gap = (62f - a.height) / 2
+                assertEquals(gap, minOf(a.x, b.x) - a.width / 2, .001f)
+                assertEquals(gap, bar - maxOf(a.x, b.x) - b.width / 2, .001f)
+                assertEquals(bar, a.x + b.x, .001f)
+                assertTrue(a.width >= a.height)
+                assertTrue(gap >= 4f)
+            }
+        }
+    }
+
     @Test fun transformedCapsuleFitsEvenDuringOvershoot() = with(TabSnap) {
         for (bar in listOf(192f, 250f, 392f, 720f)) for (rtl in listOf(false, true)) {
             for (p in -50..350) for (press in listOf(-.4f, 0f, .5f, 1f, 1.3f)) {
