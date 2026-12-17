@@ -1,5 +1,8 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.liquid.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,11 +49,13 @@ fun SongMenu(song: Song, onDismiss: () -> Unit) {
 fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
     val song = raw.edited()
     val actions = LocalActions.current
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp)) {
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    Column(Modifier.fillMaxWidth().navigationBarsPadding()
+        .then(if (liquid) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(vertical = 12.dp)) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(song.coverArt, Modifier.size(52.dp), RoundedCornerShape(12.dp), 150)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(song.artist, song.album).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = LocalSheetFaint.current, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -82,10 +87,11 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
 @Composable
 private fun MenuItem(icon: Int, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
+        if (LocalLiquidMode.current != LiquidMode.Off) Modifier.fillMaxWidth().liquidMenuItem(onClick)
+        else Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CpIcon(icon, size = 20.dp, tint = Cp.TextSoft)
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium.playerText(LocalLiquidMode.current != LiquidMode.Off), modifier = Modifier.padding(start = 16.dp))
     }
 }

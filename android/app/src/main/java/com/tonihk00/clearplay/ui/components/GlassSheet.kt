@@ -1,5 +1,9 @@
 package com.tonihk00.clearplay.ui.components
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.graphicsLayer
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -40,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -161,7 +168,9 @@ fun GlassSheetLayout(
     backdrop: ImageBitmap? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
     val reduce = LocalReduceMotion.current
+    val entrance = remember { Animatable(if (liquid && !reduce) 1f else 0f) }
     val scope = rememberCoroutineScope()
     // 1 = hidden below the screen edge, 0 = fully up.
     val hidden = remember { Animatable(1f) }
@@ -170,19 +179,26 @@ fun GlassSheetLayout(
     val dismiss by rememberUpdatedState(onDismiss)
     val focus = remember { FocusRequester() }
 
-    fun close() {
+    fun close(velocity: Float = 0f) {
         if (closing) return
         closing = true
         scope.launch {
             // Back, the scrim, a swipe down: BackMotion's timing (as before: 300 ms, EaseOutSoft).
-            if (reduce) hidden.snapTo(1f) else hidden.animateTo(1f, com.tonihk00.clearplay.ui.BackMotion.spec())
+            when {
+                reduce -> hidden.snapTo(1f)
+                liquid && velocity != 0f -> hidden.animateTo(1f, LiquidTokens.Motion.Sheet, velocity / heightPx)
+                else -> hidden.animateTo(1f, com.tonihk00.clearplay.ui.BackMotion.spec())
+            }
             dismiss()
         }
     }
 
     LaunchedEffect(heightPx > 0) {
         if (heightPx == 0) return@LaunchedEffect
-        if (reduce) hidden.snapTo(0f) else hidden.animateTo(0f, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
+        if (liquid) {
+            hidden.snapTo(0f)
+            if (!reduce) entrance.animateTo(0f, LiquidTokens.Motion.Sheet)
+        } else if (reduce) hidden.snapTo(0f) else hidden.animateTo(0f, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // Overlay priority: the sheet is on top of everything, so it takes Back before the full player
@@ -226,7 +242,7 @@ fun GlassSheetLayout(
             Modifier
                 .fillMaxSize()
                 .testTag("sheetScrim")
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * (1f - hidden.value))) }
+                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * (1f - hidden.value).coerceIn(0f, 1f) * (1f - entrance.value).coerceIn(0f, 1f))) }
                 .pointerInput(Unit) { detectTapGestures { close() } }
                 .semantics {
                     traversalIndex = 1f
@@ -237,14 +253,54 @@ fun GlassSheetLayout(
         val drag = rememberDraggableState { dy ->
             if (heightPx > 0 && !closing) scope.launch { hidden.snapTo((hidden.value + dy / heightPx).coerceIn(0f, 1f)) }
         }
+        fun settle(velocity: Float) {
+            if (closing) return
+            if (hidden.value > .25f || velocity > 1500f) close(velocity)
+            else scope.launch {
+                when {
+                    !liquid -> hidden.animateTo(0f, tween(Cp.ControlMs, easing = Cp.EaseOutSoft))
+                    reduce -> hidden.snapTo(0f)
+                    else -> hidden.animateTo(0f, LiquidTokens.Motion.Sheet, velocity / heightPx.coerceAtLeast(1))
+                }
+            }
+        }
+        // A scrollable menu consumes the gesture first. Only take over at its top edge.
+        val scroll = remember(drag, reduce) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                    drag.dispatchRawDelta(available.y)
+                    return Offset(0f, available.y)
+                }
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y >= 0f || hidden.value <= 0f) return Offset.Zero
+                    val dy = maxOf(available.y, -hidden.value * heightPx)
+                    drag.dispatchRawDelta(dy)
+                    return Offset(0f, dy)
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (hidden.value <= 0f) return Velocity.Zero
+                    settle(available.y)
+                    return Velocity(0f, available.y)
+                }
+            }
+        }
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
+                .then(if (liquid) Modifier.navigationBarsPadding().padding(sheetGap) else Modifier)
                 .fillMaxWidth()
                 .onSizeChanged { heightPx = it.height }
                 .offset { IntOffset(0, (hidden.value * heightPx).roundToInt()) }
                 // Not drawn until measured, so it never flashes at the top before sliding up.
                 .alpha(if (heightPx == 0) 0f else 1f)
+                .then(if (liquid) Modifier.graphicsLayer {
+                    val amount = entrance.value.coerceIn(0f, 1f)
+                    translationY = 24.dp.toPx() * amount
+                    scaleX = 1f - .04f * amount
+                    scaleY = scaleX
+                    alpha = (1f - amount) * (1f - hidden.value).coerceIn(0f, 1f)
+                } else Modifier)
                 .testTag("sheet")
                 .semantics {
                     this.paneTitle = paneTitle
@@ -254,20 +310,18 @@ fun GlassSheetLayout(
                 }
                 .draggable(
                     drag, Orientation.Vertical,
-                    onDragStopped = { velocity ->
-                        if (closing) return@draggable
-                        if (hidden.value > 0.25f || velocity > 1500f) {
-                            close()
-                        } else {
-                            hidden.animateTo(0f, tween(Cp.ControlMs, easing = Cp.EaseOutSoft))
-                        }
-                    },
+                    onDragStopped = { velocity -> settle(velocity) },
                 )
+                .then(if (liquid) Modifier.nestedScroll(scroll) else Modifier)
                 // The page behind is dimmed like the scrim and more: text over a white cover
                 // stays readable (white 7:1, the faint line 3:1 over pure white).
                 .then(
-                    if (menu) {
-                        Modifier.menuGlass(haze!!, { menuDim.value }, belowFullPlayer = overFullPlayer)
+                    if (liquid) {
+                        Modifier.liquidGlass(LiquidTokens.Piece.ThickClear, haze, sheetShape,
+                            belowFullPlayer = overFullPlayer,
+                            minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f)
+                    } else if (menu) {
+                        Modifier.menuGlass(haze, { menuDim.value }, belowFullPlayer = overFullPlayer)
                     } else {
                         Modifier.liveGlass(haze, SheetShape, dim = SheetDim, belowFullPlayer = overFullPlayer)
                     },

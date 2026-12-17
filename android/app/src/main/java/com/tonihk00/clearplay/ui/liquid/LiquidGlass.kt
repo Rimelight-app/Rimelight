@@ -31,6 +31,7 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.*
 
+private val belowPlayer = HazeSourceSelection.Behind.where { it.zIndex < 2f }
 private val pageOnly = HazeSourceSelection.Behind.where { it.zIndex < 1f }
 
 private fun shadow(y: Int, radius: Int, spread: Int, alpha: Float, color: Color = Color.Black) =
@@ -77,6 +78,7 @@ internal fun Modifier.liquidGlass(
     haze: HazeState?,
     shape: CornerBasedShape,
     page: Boolean = false,
+    belowFullPlayer: Boolean = false,
     interaction: InteractionSource? = null,
     fill: Color? = null,
     minFill: Float = 0f,
@@ -89,8 +91,12 @@ internal fun Modifier.liquidGlass(
     val density = LocalDensity.current.density
     val base = if (shadows) depth(piece, shape) else this
     if (haze == null) return base.liveGlass(null, shape, opaque = true, tint = GlassTint.Neutral)
-    val input = remember(haze, page) {
-        if (page) HazeInput.Sources(haze, selection = pageOnly) else HazeInput.Sources(haze)
+    val input = remember(haze, page, belowFullPlayer) {
+        when {
+            page -> HazeInput.Sources(haze, selection = pageOnly)
+            belowFullPlayer -> HazeInput.Sources(haze, selection = belowPlayer)
+            else -> HazeInput.Sources(haze)
+        }
     }
     val full = mode == LiquidMode.Full && !frosted
     val material = if (full) {
