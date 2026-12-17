@@ -16,6 +16,9 @@ import { api, launch, RIG, sleep } from './lib.mjs'
 
 const MINUTES = Number(process.env.MINUTES || 40)
 const THEME = process.env.THEME || 'liquid-glass'
+// SKIP=playlist,panels,… leaves parts of the minute's use out (to find
+// what makes memory grow); SKIP=all only plays.
+const SKIP = new Set((process.env.SKIP || '').split(',').filter(Boolean))
 
 const s = await launch({
   userData: path.join(RIG, `userdata-soak-${THEME}`),
@@ -66,10 +69,11 @@ const wheel = async (n, dy) => {
 }
 /** About 40 s of use. */
 async function exercise(minute) {
+  if (SKIP.has('all')) return
   await go('/library/albums')
   await wheel(30, 300)
   await wheel(30, -300)
-  if (playlist) {
+  if (playlist && !SKIP.has('playlist')) {
     await go(`/library/playlists/${playlist.id}`, 3000)
     await wheel(30, 300)
   }
@@ -163,6 +167,11 @@ for (let minute = 1; minute <= MINUTES; minute++) {
   await sleep(Math.max(0, 60_000 - (Date.now() - t0) - 1000))
   rows.push(await sample(minute))
 }
+// What of the renderer's memory is cache Chromium gives back when asked
+// (memory pressure), and what stays.
+await cdp.send('Memory.simulatePressureNotification', { level: 'critical' })
+await sleep(5000)
+const afterPressure = await sample(MINUTES + 0.5)
 await s.close()
 
 const avg = (xs, f) => xs.reduce((a, r) => a + f(r), 0) / xs.length
@@ -181,6 +190,7 @@ const summary = {
     gpuMB: growth((r) => r.processMB.GPU ?? 0),
     lensBytes: growth((r) => r.lens?.bytes ?? 0),
   },
+  rendererMBAfterPressure: afterPressure.processMB.Tab ?? null,
   maxLensEntries: Math.max(...rows.map((r) => r.lens?.entries ?? 0)),
   maxLensMB:
     Math.round(
