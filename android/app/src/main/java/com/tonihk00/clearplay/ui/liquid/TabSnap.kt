@@ -24,6 +24,9 @@ internal object TabSnap {
         return edge + ((x - edge) * .3f).coerceIn(-.25f, .25f)
     }
 
+    // A least-squares fit can reverse sign on stationary samples at the end of a drag.
+    fun releaseVelocity(estimate: Float, lastMotion: Float) = if (estimate * lastMotion > 0) estimate else 0f
+
     fun projectFling(raw: Float, velocity: Float) = nearest(raw + velocity * .15f)
     fun stretch(velocity: Float) = (abs(velocity) / 6f).coerceAtMost(.18f)
 

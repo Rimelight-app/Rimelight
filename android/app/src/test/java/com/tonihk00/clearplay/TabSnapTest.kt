@@ -21,6 +21,8 @@ class TabSnapTest {
         assertEquals(0, projectFling(2.4f, -20f))
         assertEquals(2, projectFling(1.35f, 1.1f))
         assertEquals(3f, raw(45f, 360f, true), 0f)
+        assertEquals(4f, releaseVelocity(4f, .1f), 0f)
+        assertEquals(-4f, releaseVelocity(-4f, -.1f), 0f)
         assertEquals(.18f, stretch(-12f), 0f)
     }
 
@@ -37,6 +39,20 @@ class TabSnapTest {
                     assertTrue(dx + lens.height / 2 <= 31.001f)
                 }
             }
+        }
+    }
+
+    @Test fun returnDragCannotFlingAwayFromItsEndpointOnStationaryUp() {
+        for (interval in 8..32 step 2) for (last in 1..interval) for (delay in 1..40) for (hold in listOf(0, 10, 20, 30)) {
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            fun point(t: Int, x: Float) = tracker.addPosition(t.toLong(), androidx.compose.ui.geometry.Offset(x * 257, 0f))
+            for (age in (last..100 step interval).reversed()) point(100 - age, .08f + (age - hold).coerceAtLeast(0) * .007f)
+            point(100, .08f)
+            point(100 + delay, .08f)
+            val velocity = tracker.calculateVelocity().x / 257
+            assertEquals("interval=$interval last=$last delay=$delay hold=$hold v=$velocity", 0,
+                TabSnap.projectFling(.08f, TabSnap.releaseVelocity(velocity, -1f)))
+            assertEquals(3, TabSnap.projectFling(2.92f, TabSnap.releaseVelocity(-velocity, 1f)))
         }
     }
 }
