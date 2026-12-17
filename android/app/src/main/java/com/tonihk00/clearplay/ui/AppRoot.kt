@@ -1,6 +1,10 @@
 package com.tonihk00.clearplay.ui
 
 import androidx.compose.foundation.layout.isImeVisible
+import com.tonihk00.clearplay.data.AppTheme
+import com.tonihk00.clearplay.ui.liquid.LiquidMode
+import com.tonihk00.clearplay.ui.liquid.LiquidTheme
+import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -131,28 +135,30 @@ fun AppRoot() {
         }
     }
     CompositionLocalProvider(LocalBackdropMode provides settings.backdrop) {
-        when (val s = session) {
-            Session.Loading -> BackdropLayer(null)
-            Session.LoggedOut -> Box(Modifier.fillMaxSize()) {
-                BackdropLayer(null)
-                LoginScreen(onLoggedIn = { app.servers.saveAndActivate(it) }, onUsePhone = usePhone)
-            }
-            is Session.Active -> CompositionLocalProvider(LocalClient provides s.client, LocalEdits provides app.edits) {
-                MainScaffold(app.player, s.client) {
-                    scope.launch {
-                        app.player.reset()
-                        app.queueStore.clear()
-                        app.libraryCache.clear(s.client.server)
-                        app.servers.remove(s.client.server)
+        LiquidTheme(settings.theme, settings.liveBlur) {
+            when (val s = session) {
+                Session.Loading -> BackdropLayer(null)
+                Session.LoggedOut -> Box(Modifier.fillMaxSize()) {
+                    BackdropLayer(null)
+                    LoginScreen(onLoggedIn = { app.servers.saveAndActivate(it) }, onUsePhone = usePhone)
+                }
+                is Session.Active -> CompositionLocalProvider(LocalClient provides s.client, LocalEdits provides app.edits) {
+                    MainScaffold(app.player, s.client) {
+                        scope.launch {
+                            app.player.reset()
+                            app.queueStore.clear()
+                            app.libraryCache.clear(s.client.server)
+                            app.servers.remove(s.client.server)
+                        }
                     }
                 }
-            }
-            Session.Local -> CompositionLocalProvider(LocalClient provides null, LocalEdits provides app.edits) {
-                MainScaffold(app.player, null) {
-                    scope.launch {
-                        app.player.reset()
-                        app.queueStore.clear()
-                        app.servers.setLocalMode(false)
+                Session.Local -> CompositionLocalProvider(LocalClient provides null, LocalEdits provides app.edits) {
+                    MainScaffold(app.player, null) {
+                        scope.launch {
+                            app.player.reset()
+                            app.queueStore.clear()
+                            app.servers.setLocalMode(false)
+                        }
                     }
                 }
             }
@@ -966,11 +972,14 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             }
         }
     }
+    // The Settings choice stays on the outgoing theme until its frame has been captured.
+    val shown = if (LocalLiquidMode.current == LiquidMode.Off) AppTheme.Glass else AppTheme.LiquidGlass
     SettingsScreen(
         com.tonihk00.clearplay.ui.settings.SettingsUi(
             appIcon = appIcon,
             widgetsPlaced = widgetsPlaced,
-            servers = servers, active = client?.server, latency = latency, settings = settings,
+            servers = servers, active = client?.server, latency = latency,
+            settings = if (shown == settings.theme) settings else settings.copy(theme = shown),
             downloadCount = dlSongs.size, downloadBytes = dlBytes, imageCacheBytes = imageBytes,
             sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
             versionCode = com.tonihk00.clearplay.BuildConfigInfo.versionCode,

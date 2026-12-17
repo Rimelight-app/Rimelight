@@ -54,7 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
+import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.data.Backdrop
+import com.tonihk00.clearplay.ui.liquid.supportsRefraction
 import com.tonihk00.clearplay.data.Settings
 import com.tonihk00.clearplay.data.LiveCoverSettings
 import com.tonihk00.clearplay.ui.components.summary
@@ -269,9 +271,19 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
 
         // Appearance ------------------------------------------------------------
         Group("Appearance", null) {
+            val liquid = s.theme == AppTheme.LiquidGlass
+            val note = if (liquid && s.liveBlur && !supportsRefraction()) {
+                "This phone can't bend glass, so Liquid Glass shows frosted glass."
+            } else null
+            ChoiceRow(R.drawable.ic_moon, "Theme", AppTheme.entries, s.theme, { it.label }, note) { theme ->
+                actions.update { it.copy(theme = theme) }
+            }
+            Divider()
             ChoiceRow(R.drawable.ic_palette, "Background", Backdrop.entries, s.backdrop, { it.label }) { b -> actions.update { it.copy(backdrop = b) } }
             Divider()
-            SwitchRow(R.drawable.ic_sparkles, "Live glass blur", "Frosted mini player and tab bar. Turn off on slower phones.", s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
+            val blurNote = if (liquid) "Liquid glass on the bars, pills and menus. Turn off on slower phones."
+                else "Frosted mini player and tab bar. Turn off on slower phones."
+            SwitchRow(R.drawable.ic_sparkles, "Live glass blur", blurNote, s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
             Divider()
             ActionRow(R.drawable.ic_film, "Live covers", s.liveCovers.summary()) { actions.openLiveCovers() }
             Divider()
