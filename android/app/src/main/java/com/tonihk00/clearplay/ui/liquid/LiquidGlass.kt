@@ -1,0 +1,128 @@
+package com.tonihk00.clearplay.ui.liquid
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.tonihk00.clearplay.ui.components.GlassTint
+import com.tonihk00.clearplay.ui.components.liveGlass
+import com.tonihk00.clearplay.ui.liquid.LiquidTokens.Piece
+import com.tonihk00.clearplay.ui.theme.Cp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeSourceSelection
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.*
+
+private val pageOnly = HazeSourceSelection.Behind.where { it.zIndex < 1f }
+
+private fun shadow(y: Int, radius: Int, spread: Int, alpha: Float, color: Color = Color.Black) =
+    Shadow(radius.dp, color.copy(alpha = alpha), spread.dp, DpOffset(0.dp, y.dp))
+
+private fun Modifier.depth(piece: Piece, shape: CornerBasedShape): Modifier = when {
+    piece.thin -> dropShadow(shape, shadow(6, 16, -8, .45f))
+    piece.thick -> dropShadow(shape, shadow(24, 60, -18, .65f)).dropShadow(shape, shadow(4, 14, -4, .3f))
+    else -> dropShadow(shape, shadow(10, 30, -10, .5f)).dropShadow(shape, shadow(2, 8, -2, .25f))
+}
+
+internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float) = GlassStyle {
+    when (outline) {
+        is ContinuousRoundedCornerShape -> shape(outline)
+        is RoundedCornerShape -> shape(outline)
+        else -> error("Unsupported glass shape")
+    }
+    optics((if (piece.clear) GlassOptics.clear else GlassOptics.regular).copy(
+        refractionProfile = RefractionProfile.Edge(piece.bezel.dp),
+        refractionDisplacement = piece.displacement.dp,
+        depth = OpticalSizeValue.Fixed(1f),
+        refractionDetailIntensity = 0f,
+        refractionStrength = 1f,
+        blurRadius = OpticalSizeValue.Fixed(piece.radius(density).dp),
+    ))
+    surfaceProfile(SurfaceProfile.Circle)
+    chromaticAberrationStrength(piece.split)
+    chromaMultiplier(piece.saturation)
+    contrast(0f)
+    whitePoint(0f)
+    specularIntensity(.12f)
+    ambientResponse(0f)
+    edgeShadow(Color.Transparent)
+    edgeOutline(Color.Transparent, 0.dp)
+    rimHighlight(0f, 0.dp, 0f)
+    tint(Color.Transparent)
+    backgroundColor(Cp.Base)
+    pressed { lightingIntensity(.5f) }
+}
+
+@Composable
+internal fun Modifier.liquidGlass(
+    piece: Piece,
+    haze: HazeState?,
+    shape: CornerBasedShape,
+    page: Boolean = false,
+    interaction: InteractionSource? = null,
+    fill: Color? = null,
+    minFill: Float = 0f,
+    shadows: Boolean = true,
+    frosted: Boolean = false,
+): Modifier {
+    val mode = LocalLiquidMode.current
+    check(mode != LiquidMode.Off)
+    val density = LocalDensity.current.density
+    val base = if (shadows) depth(piece, shape) else this
+    if (haze == null) return base.liveGlass(null, shape, opaque = true, tint = GlassTint.Neutral)
+    val input = remember(haze, page) {
+        if (page) HazeInput.Sources(haze, selection = pageOnly) else HazeInput.Sources(haze)
+    }
+    val full = mode == LiquidMode.Full && !frosted
+    val material = if (full) {
+        val style = remember(piece, shape, density) { glassStyle(piece, shape, density) }
+        base.hazeGlass(input, style, interactionSource = interaction)
+    } else {
+        val style = remember(piece) {
+            HazeBlurStyle {
+                blurRadius(if (piece.clear) 8.dp else 22.dp)
+                backgroundColor(Cp.Base)
+                noiseFactor(0f)
+                if (!piece.clear) colorEffects(listOf(HazeColorEffect.colorFilter(
+                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) }),
+                )))
+            }
+        }
+        base.clip(shape).hazeBlur(input, style)
+    }
+    val color = when {
+        !full && piece.clear -> Color.Black.copy(alpha = .32f)
+        !full -> Color(16, 16, 22).copy(alpha = if (piece.thick) .66f else .56f)
+        fill != null -> fill
+        piece.clear -> Color(10, 10, 14).copy(alpha = piece.fill)
+        else -> Color(14, 14, 20).copy(alpha = piece.fill)
+    }
+    val dim = if (!full && piece.clear) .38f else 1f - piece.brightness
+    val glow = when {
+        piece.thick -> shadow(0, 26, -8, .14f, Color.White)
+        piece.thin -> shadow(0, 10, -4, .12f, Color.White)
+        else -> shadow(0, 18, -6, .12f, Color.White)
+    }
+    return material.clip(shape)
+        .then(if (dim > 0) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
+        .background(color.copy(alpha = maxOf(minFill, color.alpha)))
+        .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
+        .innerShadow(shape, glow)
+}

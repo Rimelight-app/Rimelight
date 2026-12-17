@@ -1,0 +1,52 @@
+package com.tonihk00.clearplay.ui.liquid
+
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.dp
+
+internal object LiquidTokens {
+    enum class Piece(
+        val bezel: Int, val displacement: Int, val sigma: Float, val split: Float,
+        val saturation: Float, val brightness: Float, val fill: Float,
+    ) {
+        TipClear(12, 24, 0f, .10f, 1.25f, .62f, .30f),
+        ThinRegular(14, 28, 2.4f, .10f, 1.5f, 1f, .32f),
+        BarRegular(18, 44, 3.5f, .11f, 1.6f, 1f, .36f),
+        BarClear(18, 36, 0f, .11f, 1.25f, .62f, .30f),
+        ThickRegular(26, 62, 8f, .12f, 1.7f, 1f, .42f),
+        ThickClear(24, 52, .6f, .12f, 1.3f, .58f, .34f);
+
+        val clear get() = brightness < 1f
+        val thick get() = this == ThickRegular || this == ThickClear
+        val thin get() = this == ThinRegular || this == TipClear
+
+        // Inverse of Haze's SemanticBlurKernel in physical pixels.
+        fun radius(density: Float): Float {
+            val px = sigma * density
+            return (if (px <= 1.07735f) px / 1.07735f else (px - .5f) / .57735f) / density
+        }
+    }
+
+    val rim = Brush.linearGradient(
+        0f to Color.White.copy(alpha = .55f), .22f to Color.White.copy(alpha = .12f),
+        .48f to Color.White.copy(alpha = .04f), .76f to Color.White.copy(alpha = .10f),
+        1f to Color.White.copy(alpha = .38f),
+    )
+    val active = Color.White.copy(alpha = .16f)
+    val pressed = Color.White.copy(alpha = .08f)
+    val card = Color.White.copy(alpha = .045f)
+    val stroke = Color.White.copy(alpha = .06f)
+    val about = Color(20, 20, 26).copy(alpha = .62f)
+    val textHalo = Shadow(Color.Black.copy(alpha = .6f), blurRadius = 7f)
+    val iconHalo = Shadow(Color.Black.copy(alpha = .55f), blurRadius = 3f)
+    val rimWidth = 1.dp
+
+    object Motion {
+        val Snap = spring<Float>(.78f, 520f)
+        val Press = spring<Float>(.62f, 600f)
+        val Sheet = spring<Float>(.86f, 380f)
+        val Lift = spring<Float>(.7f, 700f)
+    }
+}
