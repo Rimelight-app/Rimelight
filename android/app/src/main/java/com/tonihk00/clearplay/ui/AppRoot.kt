@@ -97,6 +97,7 @@ import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeInputSharing
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -464,7 +465,13 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             val skipDraw = Modifier.drawWithContent { if (!covered) drawContent() }
             val pageBackdrop = com.tonihk00.clearplay.ui.components.rememberBlurredCover(current?.coverArt)
             sheetHost.backdrop = pageBackdrop
-            Box(Modifier.fillMaxSize().then(skipDraw).hazeSource(hazeState).then(hidden)) {
+            // Keep the full-page input allocated across press/release. Auto would tear down
+            // the shared layer every time the active lens (second consumer) disappears.
+            @OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
+            val pageSource = if (LocalLiquidMode.current != LiquidMode.Off && haze != null) {
+                Modifier.hazeSource(hazeState, inputSharing = HazeInputSharing.Always)
+            } else Modifier.hazeSource(hazeState)
+            Box(Modifier.fillMaxSize().then(skipDraw).then(pageSource).then(hidden)) {
                 com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop)
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {
                     AppNavHost(nav, pages)
