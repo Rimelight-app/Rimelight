@@ -82,15 +82,28 @@ function PanelBody() {
   const [refreshMs, setRefreshMs] = useState(Number.NaN)
   const [now, setNow] = useState(Date.now())
 
+  // Measured when shown, and again when the window changes size or scale
+  // (e.g. moved to another screen).
   useEffect(() => {
     let alive = true
-    window.api?.perf
-      ?.systemInfo()
-      .then((i) => alive && setInfo(i))
-      .catch(() => undefined)
-    measureRefresh(1000).then((ms) => alive && setRefreshMs(ms))
+    let timer = 0
+    const load = () => {
+      window.api?.perf
+        ?.systemInfo()
+        .then((i) => alive && setInfo(i))
+        .catch(() => undefined)
+      measureRefresh(1000).then((ms) => alive && setRefreshMs(ms))
+    }
+    const later = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(load, 600)
+    }
+    load()
+    window.addEventListener('resize', later)
     return () => {
       alive = false
+      window.clearTimeout(timer)
+      window.removeEventListener('resize', later)
     }
   }, [])
 

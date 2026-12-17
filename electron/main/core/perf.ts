@@ -1,5 +1,5 @@
 import { open, rename, unlink } from 'node:fs/promises'
-import { homedir, userInfo } from 'node:os'
+import { homedir, type, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
@@ -68,6 +68,7 @@ export function perfSystemInfo(): PerfSystemInfo {
     ? screen.getDisplayMatching(win.getBounds())
     : screen.getPrimaryDisplay()
   const status = app.getGPUFeatureStatus()
+  const displays = screen.getAllDisplays()
   return {
     displayHz: Math.round(display.displayFrequency || 0),
     scaleFactor: display.scaleFactor,
@@ -79,6 +80,11 @@ export function perfSystemInfo(): PerfSystemInfo {
       process.platform === 'darwin'
         ? process.platform
         : 'other',
+    os: `${type()} ${process.getSystemVersion()}`,
+    electron: process.versions.electron,
+    chromium: process.versions.chrome,
+    displayIndex: displays.findIndex((d) => d.id === display.id) + 1,
+    displayCount: displays.length,
   }
 }
 

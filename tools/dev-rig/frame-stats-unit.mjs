@@ -78,6 +78,12 @@ t('two slow frames in 100 show in p99 and worst', () => {
   assert.equal(s.p99, 40)
   assert.equal(s.late, 2)
 })
+t('missed intervals: a 3-interval gap = 2 missed; median and p95', () => {
+  const s = frameStats([5, 5, 15, 5, 10, 5.2], 5)
+  assert.equal(s.missed, 3)
+  assert.equal(s.median, 5) // nearest rank
+  assert.ok(s.p95 > 10 && s.p95 <= 15)
+})
 t('no frames: no numbers, no crash', () => {
   const s = frameStats([], 5)
   assert.equal(s.frames, 0)

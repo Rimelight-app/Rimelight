@@ -1,4 +1,6 @@
 import i18n from '@/i18n'
+import { isMpvSession } from '@/store/bitperfect.store'
+import { useEffectsStore } from '@/store/effects.store'
 import { usePerfStore } from '@/store/perf.store'
 import { getAppInfo } from '@/utils/appName'
 import {
@@ -77,20 +79,25 @@ async function report() {
   const info = await window.api?.perf?.systemInfo().catch(() => null)
   const lines = [
     `Rimelight ${getAppInfo().version}`,
-    `Refresh rate (measured): ${formatHz(refreshMs)}`,
     info
-      ? `System: ${info.platform}${info.displayServer ? ` (${info.displayServer})` : ''}, display ${info.displayHz || '?'} Hz, scale ${info.scaleFactor}, GPU compositing: ${info.gpuCompositing}`
+      ? `Electron ${info.electron}, Chromium ${info.chromium}, ${info.os}${info.displayServer ? ` (${info.displayServer})` : ''}`
       : '',
-    `Theme: ${document.documentElement.classList.contains('liquid-glass') ? `Liquid Glass (${document.documentElement.classList.contains('lg-frosted') ? 'frosted' : 'full'})` : 'Glass'}`,
+    info
+      ? `Screen: ${info.displayIndex} of ${info.displayCount}, reported ${info.displayHz ? `${info.displayHz} Hz` : 'refresh unknown'}, scale ${info.scaleFactor}; GPU compositing: ${info.gpuCompositing}`
+      : '',
+    `Frame cadence (measured): ${formatHz(refreshMs)}`,
+    `Theme: ${document.documentElement.classList.contains('liquid-glass') ? `Liquid Glass (${document.documentElement.classList.contains('lg-frosted') ? 'frosted' : 'full'})` : 'Glass'}; Reduce effects: ${useEffectsStore.getState().reduceEffects ? 'on' : 'off'}`,
+    `Audio engine: ${isMpvSession() ? 'mpv' : 'built-in'}`,
     `Window: ${window.innerWidth}×${window.innerHeight} CSS px, devicePixelRatio ${window.devicePixelRatio}`,
     `Since reset: ${((performance.now() - since) / 1000).toFixed(1)} s, ${stats.frames} frames`,
-    `On time: ${fmt(stats.onTimePct)} % (late = over ${fmt(refreshMs * 1.5)} ms; ${stats.late} late)`,
-    `Frame time p99: ${fmt(stats.p99)} ms, worst: ${fmt(stats.worst)} ms`,
+    `On time: ${fmt(stats.onTimePct)} % (late = over ${fmt(refreshMs * 1.5)} ms; ${stats.late} late; about ${stats.missed} refresh intervals missed)`,
+    `Frame time median ${fmt(stats.median)} ms, p95 ${fmt(stats.p95)} ms, p99 ${fmt(stats.p99)} ms, worst ${fmt(stats.worst)} ms`,
     `Long animation frames (over 50 ms): ${loafCount}`,
     ...loafs.map(
       (l) =>
         `  ${Math.round(l.duration)} ms (blocking ${Math.round(l.blockingDuration)} ms): ${l.culprit}`,
     ),
+    'Frame times are when the app drew (requestAnimationFrame), not when the screen showed it; a trace shows that.',
   ].filter(Boolean)
   await navigator.clipboard.writeText(lines.join('\n')).catch(() => undefined)
 }

@@ -160,6 +160,15 @@ await t('Copy report puts a report on the clipboard', async () => {
   assert.match(clip, /Rimelight \d+\.\d+\.\d+/)
   assert.match(clip, /On time: /)
   assert.match(clip, /Long animation frames \(over 50 ms\): \d+/)
+  assert.match(clip, /Electron \d+\.\d+\.\d+, Chromium \d+/)
+  assert.match(clip, /Screen: 1 of \d+, reported/)
+  assert.match(clip, /Reduce effects: (on|off)/)
+  assert.match(clip, /Audio engine: (mpv|built-in)/)
+  assert.match(clip, /median [\d.]+ ms, p95 [\d.]+ ms, p99 [\d.]+ ms, worst/)
+  assert.match(clip, /refresh intervals missed/)
+  // Nothing private: no server address, no home folder.
+  assert.ok(!clip.includes(new URL(ND).host), 'server address in the report')
+  console.log(clip.split('\n').map((l) => `       ${l}`).join('\n'))
 })
 await t('Reset starts the counts again', async () => {
   await win.locator('[data-testid="perf-overlay-reset"]').click()

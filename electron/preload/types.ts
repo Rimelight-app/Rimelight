@@ -91,6 +91,13 @@ export type PerfSystemInfo = {
   /** Linux only: how the window is shown. */
   displayServer: 'wayland' | 'x11' | null
   platform: 'linux' | 'win32' | 'darwin' | 'other'
+  /** e.g. "Linux 6.12.4" / "Windows 10.0.26100". */
+  os: string
+  electron: string
+  chromium: string
+  /** The screen holding the window: its place among the screens, and how many. */
+  displayIndex: number
+  displayCount: number
 }
 
 /** Why the main process asks for the queue to be saved right away. */

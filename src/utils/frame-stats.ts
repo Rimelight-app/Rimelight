@@ -46,8 +46,16 @@ export interface FrameStats {
   frames: number
   /** % of frames that came within LATE_FACTOR × the refresh interval. */
   onTimePct: number
-  /** 99th-percentile frame time (ms). */
+  /** Median, 95th- and 99th-percentile frame time (ms). */
+  median: number
+  p95: number
   p99: number
+  /**
+   * Refresh intervals that passed without a new frame, estimated from the
+   * gaps (a 3-interval gap = 2 missed). With variable refresh this is only an
+   * estimate.
+   */
+  missed: number
   worst: number
   late: number
 }
@@ -58,22 +66,30 @@ export function frameStats(intervals: number[], refreshMs: number): FrameStats {
     return {
       frames: n,
       onTimePct: Number.NaN,
+      median: Number.NaN,
+      p95: Number.NaN,
       p99: Number.NaN,
+      missed: 0,
       worst: Number.NaN,
       late: 0,
     }
   const limit = refreshMs * LATE_FACTOR
   let late = 0
   let worst = 0
+  let missed = 0
   for (const x of intervals) {
     if (x > limit) late++
     if (x > worst) worst = x
+    missed += Math.max(0, Math.round(x / refreshMs) - 1)
   }
   const sorted = [...intervals].sort((a, b) => a - b)
   return {
     frames: n,
     onTimePct: ((n - late) / n) * 100,
+    median: quantile(sorted, 0.5),
+    p95: quantile(sorted, 0.95),
     p99: quantile(sorted, 0.99),
+    missed,
     worst,
     late,
   }
