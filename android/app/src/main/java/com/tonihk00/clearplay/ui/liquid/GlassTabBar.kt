@@ -227,7 +227,7 @@ internal fun GlassTabBar(
         val active by remember(state) { derivedStateOf { state.press.value > 0f } }
         if (active) {
             Box(chip.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
-                interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
+                interaction = state.interactionSource, shadows = false, frosted = true))
         }
         Row(Modifier.fillMaxSize().drawWithCache {
             val path = Path()
