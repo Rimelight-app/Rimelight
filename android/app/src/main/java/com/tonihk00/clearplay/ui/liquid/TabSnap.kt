@@ -18,7 +18,15 @@ internal object TabSnap {
         return t
     }
 
-    fun lean(raw: Float, springPosition: Float) = (raw - springPosition) * .22f
+    // Continuous across midpoints. The slope stays positive even at tab centres.
+    private const val pull = .42
+    private const val turn = 2 * kotlin.math.PI
+    fun magnetic(raw: Float) = raw - (pull / turn * kotlin.math.sin(turn * raw)).toFloat()
+
+    // Carry the derivative of the visible path into the release spring.
+    fun lensVelocity(raw: Float, velocity: Float) =
+        velocity * (1 - pull * kotlin.math.cos(turn * raw)).toFloat()
+
     fun rubber(x: Float): Float {
         val edge = x.coerceIn(0f, 3f)
         return edge + ((x - edge) * .3f).coerceIn(-.25f, .25f)

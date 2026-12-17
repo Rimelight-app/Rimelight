@@ -1,6 +1,7 @@
 package com.tonihk00.clearplay.ui.liquid
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,6 +38,7 @@ import dev.chrisbanes.haze.HazePerformanceMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 @Stable
@@ -52,14 +54,12 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
     }
     var dragging = false
     var target = initial
-    // A discrete target change would flip the lean by .22 tabs in one frame.
-    // Follow the spring through the crossing and keep the same lean at rest.
-    private var dragRaw by mutableFloatStateOf(Float.NaN)
-    private fun displayedPosition(): Float {
-        val x = position.value
-        val raw = dragRaw
-        return if (raw.isNaN()) x else x + TabSnap.lean(raw, x)
-    }
+    private var dragOffset by mutableFloatStateOf(0f)
+    private var anchor = initial.toFloat()
+    private var idleStretch: Job? = null
+    private var lastMove = 0L
+    private fun displayedPosition() = position.value + dragOffset
+
     private var travel: Job? = null
     private var growth: Job? = null
     private var speed: Job? = null
@@ -70,30 +70,57 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
         TabSnap.bounds(width, displayedPosition(), press.value, stretch.value, rtl)
 
     private fun grow(to: Float) {
+        val carried = press.velocity
         growth?.cancel()
-        growth = scope.launch { press.animateTo(to, Motion.Press) }
+        growth = scope.launch { press.animateTo(to, Motion.Press, initialVelocity = carried) }
     }
 
     private fun speed(to: Float) {
         if (to == speedTarget) return
         speedTarget = to
+        val carried = stretch.velocity
         speed?.cancel()
-        speed = scope.launch { stretch.animateTo(to, Motion.Press) }
+        speed = scope.launch { stretch.animateTo(to, Motion.Press, initialVelocity = carried) }
     }
 
-    fun down(point: Offset) {
+    fun down(point: Offset, grab: Float? = null) {
+        val carried = position.velocity
+        val catching = position.isRunning && !reduce
+        anchor = if (catching && grab != null) TabSnap.magnetic(grab) else position.value
         travel?.cancel()
+        if (catching) {
+            // Let residual motion decay under the finger. Pointer displacement is
+            // added directly, so reversing never restarts this spring.
+            travel = scope.launch { position.animateTo(anchor, Motion.DockSnap, initialVelocity = carried) }
+            speed(0f)
+        }
         finger = PressInteraction.Press(point).also { presses.tryEmit(it) }
         if (!reduce) grow(1f)
     }
 
-    fun preview(raw: Float, tick: () -> Unit) {
+    fun preview(raw: Float, velocity: Float = 0f, tick: () -> Unit) {
         dragging = true
         val next = TabSnap.withHysteresis(raw, target)
-        if (!reduce) dragRaw = raw
+        if (!reduce) {
+            dragOffset = TabSnap.magnetic(raw) - anchor
+            val wanted = TabSnap.stretch(TabSnap.lensVelocity(raw, velocity) + position.velocity)
+            if (abs(wanted - speedTarget) > .025f) speed(wanted)
+            // A stationary finger sends no more MOVE events.
+            lastMove = SystemClock.uptimeMillis()
+            if (speedTarget > 0f && idleStretch?.isActive != true) {
+                idleStretch = scope.launch {
+                    var remaining = 64L
+                    while (remaining > 0) {
+                        delay(remaining)
+                        remaining = lastMove + 64L - SystemClock.uptimeMillis()
+                    }
+                    speed(0f)
+                }
+            }
+        }
         if (next != target) {
             tick()
-            move(next, position.velocity, preview = true)
+            if (reduce) move(next, 0f, preview = true) else target = next
         }
     }
 
@@ -102,11 +129,13 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
         finger = null
         val wasDragging = dragging
         dragging = false
-        move(index, velocity, preview = pulse, shrinkAt = if (wasDragging) .6f else 1f)
+        idleStretch?.cancel()
+        move(index, velocity + position.velocity, preview = pulse, shrinkAt = if (wasDragging) .6f else 1f)
         if (pulse && !reduce) {
+            val carried = press.velocity
             growth?.cancel()
             growth = scope.launch {
-                press.animateTo(-.353f, Motion.Press)
+                press.animateTo(-.353f, Motion.Press, initialVelocity = carried)
                 press.animateTo(0f, Motion.Press)
             }
         }
@@ -125,13 +154,13 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
                 position.snapTo(end)
                 return@launch
             }
-            if (!dragging && !dragRaw.isNaN()) {
+            if (dragOffset != 0f) {
                 position.snapTo(displayedPosition())
-                dragRaw = Float.NaN
+                dragOffset = 0f
             }
             val distance = abs(position.value - end)
             var shrink = !preview
-            position.animateTo(end, Motion.Snap, initialVelocity = velocity) {
+            position.animateTo(end, Motion.DockSnap, initialVelocity = velocity) {
                 val nextSpeed = TabSnap.stretch(this.velocity)
                 if (abs(nextSpeed - speedTarget) > .025f) speed(nextSpeed)
                 if (shrink && abs(value - end) <= distance * (1f - shrinkAt)) {
@@ -179,7 +208,10 @@ internal fun GlassTabBar(
                     val bounds = state.lens(width / density, rtl)
                     val x = ((down.position.x - bounds.x * density) / (bounds.width * density) + .5f)
                     state.down(Offset(x.coerceIn(0f, 1f) * localWidth,
-                        (down.position.y - 8.dp.toPx()).coerceIn(0f, 46.dp.toPx())))
+                        (down.position.y - 8.dp.toPx()).coerceIn(0f, 46.dp.toPx())),
+                        grab = if (x in 0f..1f) TabSnap.raw(down.position.x, width, rtl) else null)
+                    var previousRaw = TabSnap.raw(down.position.x, width, rtl)
+                    var previousTime = down.uptimeMillis
                     val motion = TabSnap.RecentMotion()
                     motion.add(down.uptimeMillis, down.position.x)
                     var finished = false
@@ -195,12 +227,16 @@ internal fun GlassTabBar(
                                 abs(delta.y) > abs(delta.x)) break
                             val raw = TabSnap.raw(p.position.x, width, rtl)
                             if (state.dragging || abs(delta.x) > viewConfiguration.touchSlop) {
-                                state.preview(raw) {
+                                val dt = p.uptimeMillis - previousTime
+                                val speed = if (dt > 0) (raw - previousRaw) * 1000f / dt else 0f
+                                state.preview(raw, speed) {
                                     haptic.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34)
                                         HapticFeedbackType.SegmentFrequentTick else HapticFeedbackType.TextHandleMove)
                                 }
                                 p.consume()
                             }
+                            previousRaw = raw
+                            previousTime = p.uptimeMillis
                             if (!p.pressed) {
                                 val drag = state.dragging
                                 val v = if (drag) {
@@ -209,7 +245,13 @@ internal fun GlassTabBar(
                                 } else 0f
                                 p.consume()
                                 finished = true
-                                select(if (drag) TabSnap.projectFling(raw, v) else TabSnap.nearest(raw), v, drag)
+                                val index = if (drag) TabSnap.projectFling(raw, v) else TabSnap.nearest(raw)
+                                val edgeFactor = when {
+                                    raw <= -.25f || raw >= 3.25f -> 0f
+                                    raw !in 0f..3f -> .3f
+                                    else -> 1f
+                                }
+                                select(index, TabSnap.lensVelocity(raw, v * edgeFactor), drag)
                                 break
                             }
                         }
@@ -234,7 +276,7 @@ internal fun GlassTabBar(
         val active by remember(state) { derivedStateOf { state.press.value > 0f } }
         if (active) {
             Box(chip.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
-                interaction = state.interactionSource, shadows = false, frosted = true))
+                interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
         }
         Row(Modifier.fillMaxSize().drawWithCache {
             val path = Path()

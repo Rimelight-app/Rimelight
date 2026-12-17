@@ -132,7 +132,7 @@ class GlassTabBarTest {
         val after = preview(1.621f)
         assertTrue("rightward snap $before -> $after", after in before..(before + 1f))
         rule.mainClock.advanceTimeBy(600)
-        assertEquals(225f + 90f * TabSnap.lean(1.621f, 2f), preview(1.621f), .1f)
+        assertEquals(90f * (.5f + TabSnap.magnetic(1.621f)), preview(1.621f), .1f)
         val returning = preview(1.381f)
         val reversed = preview(1.379f)
         assertTrue("leftward snap $returning -> $reversed", reversed in (returning - 1f)..returning)
@@ -140,6 +140,95 @@ class GlassTabBarTest {
         rule.runOnUiThread { state.release(1, 0f, pulse = false) }
         rule.mainClock.advanceTimeBy(900)
         rule.runOnUiThread { assertEquals(135f, state.lens(360f, false).x, .1f) }
+    }
+
+    @Test fun lensFollowsFingerImmediatelyAcrossSlowFastAndReversingDrags() {
+        lateinit var state: TabBarState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            state = remember { TabBarState(1, scope, false) }
+        }
+        rule.runOnUiThread {
+            state.down(Offset.Zero)
+            var previous = 1f
+            var last = 1f
+            for (step in (100..200) + (199 downTo 100) + listOf(175, 125, 185, 140)) {
+                val raw = step / 100f
+                state.preview(raw) {}
+                val shown = state.lens(360f, false).x / 90f - .5f
+                assertTrue("finger=$raw lens=$shown", kotlin.math.abs(raw - shown) < .07f)
+                if (raw != previous) {
+                    val gain = (shown - last) / (raw - previous)
+                    assertTrue("gain=$gain", gain in .57f..1.43f)
+                }
+                last = shown
+                previous = raw
+            }
+            state.release(1, 0f, false)
+            assertEquals(last, state.lens(360f, false).x / 90f - .5f, .001f)
+        }
+        rule.mainClock.advanceTimeBy(300)
+        rule.runOnUiThread { assertEquals(135f, state.lens(360f, false).x, 1f) }
+    }
+
+    @Test fun grabDuringSettleKeepsPositionAndMomentumAndCanReverse() {
+        lateinit var state: TabBarState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            state = remember { TabBarState(1, scope, false) }
+        }
+        fun center() = state.lens(360f, false).x
+        rule.runOnUiThread {
+            state.down(Offset.Zero)
+            state.preview(1.55f, 1.5f) {}
+            state.release(2, TabSnap.lensVelocity(1.55f, 1.5f), false)
+        }
+        rule.mainClock.advanceTimeBy(80)
+        val before = rule.runOnUiThread {
+            val x = center()
+            assertTrue(state.position.velocity > 0f)
+            state.down(Offset.Zero, x / 90f - .5f)
+            assertEquals(x, center(), .001f)
+            x
+        }
+        rule.mainClock.advanceTimeBy(32)
+        rule.runOnUiThread {
+            val carried = center()
+            assertTrue(carried > before)
+            state.preview(before / 90f - .6f, -2f) {}
+            assertTrue(center() < carried)
+            state.release(1, -2f, false)
+        }
+        rule.mainClock.advanceTimeBy(900)
+        rule.runOnUiThread {
+            assertEquals(135f, center(), .001f)
+            assertEquals(0f, state.stretch.value, .001f)
+        }
+    }
+
+    @Test fun fiveRoundTripsStayOnLibraryAndMidpointReleaseCommitsOnce() {
+        show()
+        repeat(5) {
+            touch {
+                down(Offset(width / 8f, centerY))
+                for (i in 1..12) moveTo(Offset(width * (.125f + i / 16f), centerY), 64)
+                for (i in 11 downTo 0) moveTo(Offset(width * (.125f + i / 16f), centerY), 12)
+                up()
+            }
+            rule.waitForIdle()
+            rule.onNodeWithText("Tab 0").assertIsSelected()
+            assertTrue(navigation.isEmpty())
+        }
+        assertEquals(30, ticks.size)
+        touch {
+            down(Offset(width / 8f, centerY))
+            moveTo(Offset(width * .26f, centerY), 150)
+            advanceEventTime(150)
+            up()
+        }
+        assertEquals(listOf(1), navigation)
     }
 
     @Test fun lensMountedAfterDownReceivesPressAndCurrentTabPulses() {

@@ -13,7 +13,9 @@ class TabSnapTest {
         assertEquals(1, withHysteresis(1.379f, 2))
         assertEquals(3, withHysteresis(3.2f, 0))
         assertEquals(0, withHysteresis(-.2f, 3))
-        assertEquals(-.11f, lean(.5f, 1f), .00001f)
+        assertEquals(.5f, magnetic(.5f), .00001f)
+        assertEquals(.183155f, magnetic(.25f), .00001f)
+        assertEquals(.816845f, magnetic(.75f), .00001f)
         assertEquals(-.15f, rubber(-.5f), .00001f)
         assertEquals(-.25f, rubber(-10f), 0f)
         assertEquals(3.25f, rubber(15f), 0f)
@@ -24,6 +26,30 @@ class TabSnapTest {
         assertEquals(4f, releaseVelocity(4f, .1f), 0f)
         assertEquals(-4f, releaseVelocity(-4f, -.1f), 0f)
         assertEquals(.18f, stretch(-12f), 0f)
+    }
+
+    @Test fun magneticVelocityMatchesTravelOnBothSidesOfEveryBoundary() {
+        for (i in 0..300) {
+            val raw = i / 100f
+            val slope = (TabSnap.magnetic(raw + .001f) - TabSnap.magnetic(raw - .001f)) / .002f
+            for (v in listOf(-5f, 0f, 5f)) {
+                assertEquals(v * slope, TabSnap.lensVelocity(raw, v), .002f)
+            }
+        }
+    }
+
+    @Test fun dockSpringSettlesTypicalReleasesWithoutVisibleBounce() {
+        val spec = com.tonihk00.clearplay.ui.liquid.LiquidTokens.Motion.DockSnap
+        val spring = androidx.compose.animation.core.FloatSpringSpec(spec.dampingRatio, spec.stiffness)
+        for ((gap, velocity) in listOf(.25f to 0f, .35f to -1f, .4f to -2f, .5f to 0f)) {
+            var settled = 0
+            for (ms in 0..700) {
+                val x = spring.getValueFromNanos(ms * 1_000_000L, gap, 0f, velocity)
+                if (kotlin.math.abs(x) > .01f) settled = ms + 1
+                assertTrue(x >= -.001f)
+            }
+            assertTrue("gap=$gap velocity=$velocity settled=$settled", settled in 220..300)
+        }
     }
 
     @Test fun transformedCapsuleFitsEvenDuringOvershoot() = with(TabSnap) {
