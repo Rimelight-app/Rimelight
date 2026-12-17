@@ -1,5 +1,8 @@
 package com.tonihk00.clearplay.ui.library
 
+import com.tonihk00.clearplay.ui.liquid.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +71,10 @@ import kotlinx.coroutines.coroutineScope
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.statusBarsPadding().padding(12.dp)) {
-        Box(Modifier.glassPanel(CircleShape, strong = true)) {
+        // Liquid over a page that is its glass source (LiquidPageSurface); elsewhere the old panel.
+        if (LocalLiquidMode.current != LiquidMode.Off && LocalSurface.current != null) {
+            LiquidRoundButton(R.drawable.ic_arrow_left, "Back", onBack)
+        } else Box(Modifier.glassPanel(CircleShape, strong = true)) {
             IconButtonCp(R.drawable.ic_arrow_left, "Back", onBack, size = 40.dp, iconSize = 20.dp, tint = Cp.TextStrong)
         }
     }
@@ -81,7 +87,9 @@ fun StartRadioButton(seed: com.tonihk00.clearplay.player.Radio.Seed) {
     val actions = LocalActions.current
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.statusBarsPadding().padding(12.dp)) {
-            Box(Modifier.glassPanel(CircleShape, strong = true)) {
+            if (LocalLiquidMode.current != LiquidMode.Off && LocalSurface.current != null) {
+                LiquidRoundButton(R.drawable.ic_radio, "Start radio", { actions.startRadio(seed) })
+            } else Box(Modifier.glassPanel(CircleShape, strong = true)) {
                 IconButtonCp(R.drawable.ic_radio, "Start radio", { actions.startRadio(seed) }, size = 40.dp, iconSize = 20.dp, tint = Cp.TextStrong)
             }
         }
@@ -161,7 +169,21 @@ fun DetailHeader(
         if (songs.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (albumId != null) {
+                if (LocalLiquidMode.current != LiquidMode.Off) {
+                    // Liquid: the only tinted button on the page, in the cover's main colour.
+                    val tint = rememberPlayTint(coverArt)
+                    if (albumId != null) {
+                        val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
+                        val active = now.albumId == albumId
+                        val playing = active && now.playing
+                        TintedPill(tint, { if (active) actions.togglePlay() else actions.play(songs) },
+                            Modifier.animateContentSize(tween(if (com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft))) { ink ->
+                            TintedPillLabel(if (playing) R.drawable.ic_pause_filled else R.drawable.ic_play_filled, if (playing) "Pause" else "Play", ink)
+                        }
+                    } else {
+                        TintedPill(tint, { actions.play(songs, queue = queue) }) { ink -> TintedPillLabel(R.drawable.ic_play_filled, "Play", ink) }
+                    }
+                } else if (albumId != null) {
                     // Like the desktop: while a song from this album is loaded, the pill pauses and
                     // resumes it; otherwise it plays the album from the start.
                     val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
@@ -188,7 +210,7 @@ private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, action
             topStart = if (first) Cp.Radius else 0.dp, topEnd = if (first) Cp.Radius else 0.dp,
             bottomStart = if (last) Cp.Radius else 0.dp, bottomEnd = if (last) Cp.Radius else 0.dp,
         )
-        Box(Modifier.padding(horizontal = 12.dp).background(Cp.GlassFill, shape).padding(horizontal = 6.dp).padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp)) {
+        Box(Modifier.padding(horizontal = 12.dp).background(if (LocalLiquidMode.current == LiquidMode.Off) Cp.GlassFill else LiquidTokens.card, shape).padding(horizontal = 6.dp).padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp)) {
             val song = raw.edited()
             SongRow(
                 song,
@@ -206,9 +228,12 @@ private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, action
 fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
     val state by rememberLoad(id) { album(id) }
     PullDownToGoBack(onBack) {
-        LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { a -> AlbumContent(a, bottomPadding, playingId) }
-        BackButton(onBack)
-        (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfAlbum(a.id, a.name)) }
+        LiquidPageSurface({
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { a -> AlbumContent(a, bottomPadding, playingId) }
+        }) {
+            BackButton(onBack)
+            (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfAlbum(a.id, a.name)) }
+        }
     }
 }
 
@@ -234,15 +259,18 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: ()
     val actions = LocalActions.current
     val state by rememberLoad(id) { playlist(id) }
     PullDownToGoBack(onBack) {
-        LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { p: Playlist ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-                item {
-                    DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner, queue = p.name)
+        LiquidPageSurface({
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { p: Playlist ->
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+                    item {
+                        DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner, queue = p.name)
+                    }
+                    songCard(p.entry, playingId, actions, numbered = false, queue = p.name)
                 }
-                songCard(p.entry, playingId, actions, numbered = false, queue = p.name)
             }
+        }) {
+            BackButton(onBack)
         }
-        BackButton(onBack)
     }
 }
 
@@ -251,13 +279,16 @@ fun GenreScreen(name: String, bottomPadding: Dp, playingId: String?, onBack: () 
     val actions = LocalActions.current
     val state by rememberLoad(name) { songsByGenre(name, 300) }
     PullDownToGoBack(onBack) {
-        LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { songs: List<Song> ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-                item { DetailHeader("Genre", name, songs.firstOrNull()?.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")), songs) }
-                songCard(songs, playingId, actions, numbered = false)
+        LiquidPageSurface({
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { songs: List<Song> ->
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+                    item { DetailHeader("Genre", name, songs.firstOrNull()?.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")), songs) }
+                    songCard(songs, playingId, actions, numbered = false)
+                }
             }
+        }) {
+            BackButton(onBack)
         }
-        BackButton(onBack)
     }
 }
 
@@ -273,27 +304,30 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
         artist to songs
     }
     PullDownToGoBack(onBack) {
-        LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { (a: Artist, songs: List<Song>) ->
-            LazyVerticalGrid(
-                GridCells.Adaptive(150.dp),
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    DetailHeader(
-                        "Artist", a.name, a.coverArt,
-                        listOf(com.tonihk00.clearplay.ui.components.countOf(a.albumCount, "album"), com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")),
-                        songs, roundCover = true,
-                    )
+        LiquidPageSurface({
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { (a: Artist, songs: List<Song>) ->
+                LazyVerticalGrid(
+                    GridCells.Adaptive(150.dp),
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DetailHeader(
+                            "Artist", a.name, a.coverArt,
+                            listOf(com.tonihk00.clearplay.ui.components.countOf(a.albumCount, "album"), com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")),
+                            songs, roundCover = true,
+                        )
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 8.dp)) }
+                    items(a.album.sortedByDescending { it.year ?: 0 }, key = { it.id }) { AlbumCard(it, { actions.openAlbum(it.id) }) }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 8.dp)) }
-                items(a.album.sortedByDescending { it.year ?: 0 }, key = { it.id }) { AlbumCard(it, { actions.openAlbum(it.id) }) }
             }
+        }) {
+            BackButton(onBack)
+            (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.first?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfArtist(a.id, a.name)) }
         }
-        BackButton(onBack)
-        (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.first?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfArtist(a.id, a.name)) }
     }
 }
 
@@ -302,28 +336,31 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
 fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
     val state by rememberLoad(start) { albumsByYear(start, start + 9) }
     PullDownToGoBack(onBack) {
-        LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { albums: List<Album> ->
-            LazyVerticalGrid(
-                GridCells.Adaptive(150.dp),
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, top = 64.dp, bottom = 8.dp)) {
-                        SectionLabel("Decade")
-                        Text("${start}s", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
-                        Text(
-                            "${albums.size} album${if (albums.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.titleMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 4.dp),
-                        )
+        LiquidPageSurface({
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { albums: List<Album> ->
+                LazyVerticalGrid(
+                    GridCells.Adaptive(150.dp),
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, top = 64.dp, bottom = 8.dp)) {
+                            SectionLabel("Decade")
+                            Text("${start}s", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
+                            Text(
+                                "${albums.size} album${if (albums.size == 1) "" else "s"}",
+                                style = MaterialTheme.typography.titleMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
+                    items(albums, key = { it.id }) { SelectableAlbum(it, null) }
                 }
-                items(albums, key = { it.id }) { SelectableAlbum(it, null) }
             }
+        }) {
+            BackButton(onBack)
         }
-        BackButton(onBack)
     }
 }
 

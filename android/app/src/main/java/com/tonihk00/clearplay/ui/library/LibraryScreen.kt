@@ -49,6 +49,11 @@ import com.tonihk00.clearplay.ui.components.glassPanel
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.api.Album
@@ -95,19 +100,22 @@ fun LibraryScreen(
     val sel = remember(selection) { AlbumSelection(selection) { visible = it } }
     androidx.activity.compose.BackHandler(selection.isNotEmpty()) { selection.clear() }
     LaunchedEffect(current) { selection.clear() }
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    val selectAll = { visible.forEach { a -> selection[a.id] = a } }
     Column(modifier.fillMaxSize()) {
         AnimatedContent(
             selection.isNotEmpty(),
             transitionSpec = { fadeIn(tween(Cp.ControlMs)) togetherWith fadeOut(tween(120)) },
             label = "libheader",
         ) { selecting ->
-            if (selecting) SelectionBar(selection.values.toList(), { visible.forEach { a -> selection[a.id] = a } }, { selection.clear() })
+            if (selecting && liquid) SelectionTitle(selection.size, selectAll, { selection.clear() }, liquid = true)
+            else if (selecting) SelectionBar(selection.values.toList(), selectAll, { selection.clear() })
             else LibraryHeader()
         }
         PinnedControl(header = {
-            if (LocalLiquidMode.current == LiquidMode.Off) {
+            if (!liquid) {
                 PillTabs(LibraryTabs, current, { select(it) }, Modifier.padding(bottom = 8.dp))
-            } else LibrarySegments(LibraryTabs, current, ::select)
+            } else LiquidLibraryControl(selection.values.toList(), current, ::select) { selection.clear() }
         }) { inset ->
             AnimatedContent(
                 current,
@@ -261,37 +269,93 @@ fun Modifier.dragSelect(grid: androidx.compose.foundation.lazy.grid.LazyGridStat
 
 @Composable
 private fun SelectionBar(albums: List<Album>, onSelectAll: () -> Unit, onClose: () -> Unit) {
-    val actions = LocalActions.current
-    val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
-    val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.isRemote != false
-    fun run(a: com.tonihk00.clearplay.ui.AlbumBulk) { actions.albums(albums, a); onClose() }
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButtonCp(R.drawable.ic_x, "Cancel", onClose, size = 42.dp)
-            Text(
-                "${albums.size} selected",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f).padding(start = 6.dp),
-            )
-            Text(
-                "Select all",
-                Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onSelectAll).padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = Cp.TextSoft,
-            )
-        }
+        SelectionTitle(albums.size, onSelectAll, onClose)
         Row(
             Modifier.fillMaxWidth().padding(top = 6.dp).glassPanel(androidx.compose.foundation.shape.CircleShape).padding(4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
-            IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
-            IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
-            IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
-            if (remote) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
-            if (states.isNotEmpty()) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
+            SelectionActions(albums, onClose, 42.dp)
         }
     }
+}
+
+/**
+ * Liquid: the title row takes the Library header's place (same height), and the actions are a
+ * floating Thick glass capsule that slides down over the Library tabs (same height, so the list
+ * under them never moves). 48 dp buttons 4 dp in: concentric with the capsule.
+ */
+@Composable
+private fun LiquidLibraryControl(albums: List<Album>, current: Int, select: (Int) -> Unit, onClose: () -> Unit) {
+    val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
+    val selecting = albums.isNotEmpty()
+    val tabs by androidx.compose.animation.core.animateFloatAsState(if (selecting) 0f else 1f,
+        tween(if (reduce) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft), label = "segments")
+    // The last selection stays drawn while the capsule leaves.
+    var shown by remember { mutableStateOf(albums) }
+    if (selecting) shown = albums
+    Box {
+        Box(Modifier.graphicsLayer { alpha = tabs }
+            .then(if (selecting) Modifier.clearAndSetSemantics {} else Modifier)) {
+            LibrarySegments(LibraryTabs, current, select)
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            selecting,
+            Modifier.matchParentSize(),
+            enter = fadeIn(tween(160)) + (if (reduce) androidx.compose.animation.EnterTransition.None
+                else androidx.compose.animation.slideInVertically(LiquidTokens.Motion.SheetOffset) { -it }),
+            exit = fadeOut(tween(160)) + (if (reduce) androidx.compose.animation.ExitTransition.None
+                else androidx.compose.animation.slideOutVertically(LiquidTokens.Motion.SheetOffset) { -it }),
+        ) {
+            Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
+                Row(
+                    Modifier.fillMaxSize().testTag("selection-actions")
+                        .liquidGlass(LiquidTokens.Piece.ThickRegular, LocalSurface.current, androidx.compose.foundation.shape.CircleShape)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SelectionActions(shown, onClose, 48.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionTitle(count: Int, onSelectAll: () -> Unit, onClose: () -> Unit, liquid: Boolean = false) {
+    Row(
+        if (liquid) Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).heightIn(min = 44.dp)
+        else Modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButtonCp(R.drawable.ic_x, "Cancel", onClose, size = 42.dp)
+        Text(
+            "$count selected",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f).padding(start = 6.dp),
+        )
+        Text(
+            "Select all",
+            Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onSelectAll).padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = Cp.TextSoft,
+        )
+    }
+}
+
+@Composable
+private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp) {
+    val actions = LocalActions.current
+    val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
+    val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.isRemote != false
+    fun run(a: com.tonihk00.clearplay.ui.AlbumBulk) { actions.albums(albums, a); onClose() }
+    IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    if (remote) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    if (states.isNotEmpty()) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
 }
 
 @Composable

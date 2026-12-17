@@ -1,5 +1,7 @@
 package com.tonihk00.clearplay.ui.settings
 
+import com.tonihk00.clearplay.ui.liquid.liquidGlass
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -157,7 +159,9 @@ fun AboutDialog(about: AboutInfo, onClose: () -> Unit) {
 @Composable
 fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBackdrop: androidx.compose.ui.graphics.ImageBitmap?, onClose: () -> Unit) {
     val context = LocalContext.current
-    val shape = Cp.Shape
+    // Liquid with live blur: Thick glass with the desktop's lg-settings fill. Blur off: as before.
+    val liquid = com.tonihk00.clearplay.ui.liquid.LocalLiquidMode.current != com.tonihk00.clearplay.ui.liquid.LiquidMode.Off && haze != null
+    val shape = if (liquid) androidx.compose.foundation.shape.RoundedCornerShape(com.tonihk00.clearplay.ui.liquid.LiquidGeometry.aboutRadius) else Cp.Shape
     val focus = remember { FocusRequester() }
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -196,8 +200,10 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                     isTraversalGroup = true
                     traversalIndex = 0f
                 }
+                .then(if (liquid) Modifier.liquidGlass(com.tonihk00.clearplay.ui.liquid.LiquidTokens.Piece.ThickRegular, haze,
+                    shape, fill = com.tonihk00.clearplay.ui.liquid.LiquidTokens.about) else Modifier)
                 .clip(shape)
-                .then(if (haze != null) Modifier.appBlur(haze) else Modifier)
+                .then(if (haze != null && !liquid) Modifier.appBlur(haze) else Modifier)
                 // A focused node gets the Back key before the back dispatcher: the card takes it itself.
                 .onPreviewKeyEvent { e ->
                     if (e.key == Key.Back || e.key == Key.Escape) {
@@ -220,7 +226,7 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                     },
                 ) { BackdropLayer(pageBackdrop) }
             }
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = AboutDim)).glassPanel(shape))
+            if (!liquid) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = AboutDim)).glassPanel(shape))
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

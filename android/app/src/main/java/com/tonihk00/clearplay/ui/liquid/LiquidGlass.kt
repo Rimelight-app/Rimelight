@@ -135,3 +135,19 @@ internal fun Modifier.liquidGlass(
         .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
         .innerShadow(shape, glow)
 }
+
+/**
+ * The Liquid material without live sampling (fill, rim, shadow, inner glow), for a piece with
+ * nothing moving behind it but the static backdrop (login card).
+ */
+internal fun Modifier.liquidPlate(piece: Piece, shape: CornerBasedShape, fill: Color? = null): Modifier {
+    val color = fill ?: if (piece.clear) Color(10, 10, 14).copy(alpha = piece.fill) else Color(14, 14, 20).copy(alpha = piece.fill)
+    val glow = when {
+        piece.thick -> shadow(0, 26, -8, .14f, Color.White)
+        piece.thin -> shadow(0, 10, -4, .12f, Color.White)
+        else -> shadow(0, 18, -6, .12f, Color.White)
+    }
+    return depth(piece, shape).clip(shape).background(color)
+        .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
+        .innerShadow(shape, glow)
+}

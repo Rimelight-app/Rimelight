@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.login
 
+import com.tonihk00.clearplay.ui.liquid.liquidPlate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -97,7 +98,12 @@ fun LoginScreen(
         )
         Spacer(Modifier.height(28.dp))
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().glassPanel().padding(18.dp),
+            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .then(if (com.tonihk00.clearplay.ui.liquid.LocalLiquidMode.current != com.tonihk00.clearplay.ui.liquid.LiquidMode.Off) {
+                    // Liquid: Thick material, corners concentric with the 14 dp fields 18 dp in.
+                    Modifier.liquidPlate(com.tonihk00.clearplay.ui.liquid.LiquidTokens.Piece.ThickRegular,
+                        androidx.compose.foundation.shape.RoundedCornerShape(com.tonihk00.clearplay.ui.liquid.LiquidGeometry.loginRadius))
+                } else Modifier.glassPanel()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             GlassField(

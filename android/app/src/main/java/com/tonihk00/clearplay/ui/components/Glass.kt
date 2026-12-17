@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -42,11 +43,20 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.blur.hazeBlur
 import com.tonihk00.clearplay.ui.theme.Cp
 
-/** `.glass-panel`: faint white fill, hairline stroke, rounded 16 dp. */
+/**
+ * `.glass-panel`: faint white fill, hairline stroke, rounded 16 dp. In Liquid Glass a plain content
+ * card (not [strong]) takes the desktop's quieter card fill and stroke: glass is only for controls.
+ */
 fun Modifier.glassPanel(shape: Shape = Cp.Shape, strong: Boolean = false): Modifier =
-    this.clip(shape)
-        .background(if (strong) Cp.GlassFillStrong else Cp.GlassFill, shape)
-        .border(1.dp, Cp.GlassStroke, shape)
+    if (strong) panel(shape, Cp.GlassFillStrong, Cp.GlassStroke)
+    else composed {
+        if (com.tonihk00.clearplay.ui.liquid.LocalLiquidMode.current == com.tonihk00.clearplay.ui.liquid.LiquidMode.Off) {
+            panel(shape, Cp.GlassFill, Cp.GlassStroke)
+        } else panel(shape, LiquidTokens.card, LiquidTokens.stroke)
+    }
+
+private fun Modifier.panel(shape: Shape, fill: Color, stroke: Color): Modifier =
+    this.clip(shape).background(fill, shape).border(1.dp, stroke, shape)
 
 /** Pressed controls dip slightly, like the desktop player bar buttons. */
 @Composable

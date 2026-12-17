@@ -31,6 +31,12 @@ internal object LiquidGeometry {
     val queueCoverInset = 8.dp
     val queueRowRadius = queueCoverRadius + queueCoverInset
 
+    // Login card: 14 dp fields 18 dp in. About uses the same floating-panel radius.
+    val loginFieldRadius = 14.dp
+    val loginInset = 18.dp
+    val loginRadius = loginFieldRadius + loginInset
+    val aboutRadius = sheetRadius
+
     // Queue ⋮ pop-over.
     val popoverRadius = 18.dp
     val popoverInset = 6.dp
