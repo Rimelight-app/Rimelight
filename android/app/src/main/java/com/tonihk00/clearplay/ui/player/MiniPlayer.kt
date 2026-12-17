@@ -38,10 +38,12 @@ import dev.chrisbanes.haze.HazeState
 
 private val MiniShape = RoundedCornerShape(20.dp)
 
-private val miniRadius = 28.dp
-private val artInset = 8.dp
-private val LiquidMiniShape = ContinuousRoundedCornerShape(miniRadius)
-private val LiquidCoverShape = ContinuousRoundedCornerShape(miniRadius - artInset)
+private val LiquidMiniShape = ContinuousRoundedCornerShape(LiquidGeometry.miniRadius)
+private val LiquidCoverShape = ContinuousRoundedCornerShape(LiquidGeometry.miniCoverRadius)
+// Liquid: the same 68 dp bar, the cover filling it at an equal inset (concentric corners); the
+// progress line runs under the text instead of under the cover.
+private val LiquidCoverSize = 52.dp
+private val LiquidTextStart = 12.dp
 
 @Composable
 fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier) {
@@ -54,10 +56,11 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press)
         else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
     Box(surface.clickable(press, null, onClick = onOpen)) {
+        val inset = LiquidGeometry.miniCoverInset
         Column {
-            Row(Modifier.padding(start = artInset, end = 8.dp, top = artInset, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = if (liquid) inset else 8.dp, end = 8.dp, top = if (liquid) inset else 8.dp, bottom = if (liquid) inset else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
-                Cover(song.coverArt, Modifier.size(46.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
+                Cover(song.coverArt, Modifier.size(if (liquid) LiquidCoverSize else 46.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
                     // Paused while the mini player is hidden (full player open, keyboard up).
                     LiveCoverLayer(
                         com.tonihk00.clearplay.live.LivePlace.NowPlayingBar,
@@ -65,7 +68,7 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                         if (scene.barShown) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
                     )
                 })
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Column(Modifier.weight(1f).padding(start = if (liquid) LiquidTextStart else 12.dp)) {
                     Text(song.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium.playerText(liquid), color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -74,8 +77,13 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                 PlayButton(state.isPlaying, controls::togglePlay, size = 42.dp)
                 IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, halo = liquid, tint = Cp.TextStrong)
             }
-            MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)))
-            Spacer(Modifier.size(6.dp))
+            if (!liquid) {
+                MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)))
+                Spacer(Modifier.size(6.dp))
+            }
         }
+        if (liquid) MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id,
+            Modifier.align(Alignment.BottomStart).padding(start = inset + LiquidCoverSize + LiquidTextStart, end = 14.dp, bottom = 6.dp)
+                .clip(RoundedCornerShape(1.dp)))
     }
 }

@@ -1,0 +1,52 @@
+package com.tonihk00.clearplay
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.tonihk00.clearplay.ui.components.SheetHost
+import com.tonihk00.clearplay.ui.liquid.*
+import com.tonihk00.clearplay.ui.player.PlayerControls
+import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class LiquidQueueMenuTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun actionsAreExplicitAndDismissTheInWindowMenu() {
+        val host = SheetHost()
+        val calls = mutableListOf<String>()
+        val fake = object : PlayerControls {
+            override fun loadQueueFromServer() { calls.add("Load") }
+            override fun saveQueueToServer() { calls.add("Save") }
+        }
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = false) {
+                CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted) {
+                    Box(Modifier.fillMaxSize()) {
+                        LiquidQueueMenu(fake, host)
+                        host.Overlay()
+                    }
+                }
+            }
+        }
+        for (action in listOf("Load", "Save")) {
+            rule.onNodeWithContentDescription("Queue menu").performClick()
+            rule.mainClock.advanceTimeBy(800)
+            rule.onNodeWithText(if (action == "Load") "Load queue from server" else "Save queue to server")
+                .assertIsDisplayed().performClick()
+            rule.mainClock.advanceTimeBy(800)
+            rule.runOnIdle { assertFalse(host.showing) }
+        }
+        assertEquals(listOf("Load", "Save"), calls)
+    }
+}

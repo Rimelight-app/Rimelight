@@ -51,9 +51,10 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
     val actions = LocalActions.current
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     Column(Modifier.fillMaxWidth().navigationBarsPadding()
-        .then(if (liquid) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(vertical = 12.dp)) {
+        .then(if (liquid) Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = LiquidGeometry.sheetRowInset)
+            else Modifier.padding(vertical = 12.dp))) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(song.coverArt, Modifier.size(52.dp), RoundedCornerShape(12.dp), 150)
+            Cover(song.coverArt, Modifier.size(52.dp), RoundedCornerShape(if (liquid) LiquidGeometry.sheetCoverRadius else 12.dp), 150)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -80,7 +81,7 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         }
         song.albumId?.let { id -> MenuItem(R.drawable.ic_disc_3, "Go to album") { onDismiss(); actions.openAlbum(id) } }
         song.artistId?.let { id -> MenuItem(R.drawable.ic_user, "Go to artist") { onDismiss(); actions.openArtist(id) } }
-        Spacer(Modifier.height(4.dp))
+        if (!liquid) Spacer(Modifier.height(4.dp))
     }
 }
 

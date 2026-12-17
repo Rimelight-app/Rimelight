@@ -1,5 +1,7 @@
 package com.tonihk00.clearplay.ui.player
 
+import androidx.compose.foundation.layout.Box
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -142,6 +144,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     val actions = LocalActions.current
     val haptic = LocalHapticFeedback.current
     val reduce = LocalReduceMotion.current
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val list = rememberLazyListState(initialFirstVisibleItemIndex = state.index.coerceAtLeast(0))
@@ -327,7 +330,10 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
         ) {
             items(rows, key = { it.key }) { entry ->
                 val held = drag.key == entry.key
-                val lift by animateFloatAsState(if (held) 1f else 0f, tween(if (reduce) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft), label = "lift")
+                val liftState = animateFloatAsState(if (held) 1f else 0f,
+                    if (liquid && !reduce) LiquidTokens.Motion.Lift else tween(if (reduce) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft),
+                    label = "lift")
+                val lift = liftState.value.coerceAtLeast(0f)
                 // Frosted from the lift until it has eased out after the drop.
                 val frosted = lift > 0f && (held || drag.lastKey == entry.key)
                 if (!held && lift == 0f && drag.lastKey == entry.key) SideEffect { drag.lastKey = null }
@@ -452,47 +458,76 @@ private fun QueueRow(
     glass: QueueGlass? = null,
     frosted: Boolean = false,
 ) {
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    val reduce = LocalReduceMotion.current
     val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val s = 1f + 0.03f * lift
-                scaleX = s; scaleY = s
+    @Composable
+    fun content(base: Modifier) {
+        Row(
+            base
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val s = if (liquid) 1f else 1f + 0.03f * lift
+                    scaleX = s; scaleY = s
+                }
+                // A lifted row is frosted glass (1.6.7 §5): the rows and the cover behind it blurred, a
+                // little black, the glass fill and border. Blur off: more black instead of the blur.
+                .then(
+                    when {
+                        liquid || !frosted -> Modifier
+                        glass != null -> Modifier.clip(shape)
+                            .hazeBlur(
+                                HazeInput.Sources(glass.haze),
+                                HazeBlurStyle {
+                                    blurRadius(HeldBlur)
+                                    backgroundColor(Cp.Base)
+                                    noiseFactor(0f)
+                                },
+                                performanceMode = HazePerformanceMode.Fixed(HeldGlass.QUALITY),
+                            )
+                            .background(Color.Black.copy(alpha = HeldGlass.OVERLAY * lift), shape)
+                        else -> Modifier.background(Color.Black.copy(alpha = HeldDimNoBlur * lift), shape)
+                    },
+                )
+                .then(if ((current || lift > 0f) && !liquid) Modifier.glassPanel(shape, strong = true) else Modifier)
+                .clickable(onClick = onClick)
+                .padding(horizontal = QueueRowPadH, vertical = QueueRowPadV),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(song.coverArt, Modifier.size(44.dp), RoundedCornerShape(LiquidGeometry.queueCoverRadius), 120)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                val c = when { current -> Cp.TextStrong; past -> Cp.TextFaint; else -> Cp.TextStrong.copy(alpha = 0.88f) }
+                Text(song.title, style = MaterialTheme.typography.titleMedium, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // A lifted row is frosted glass (1.6.7 §5): the rows and the cover behind it blurred, a
-            // little black, the glass fill and border. Blur off: more black instead of the blur.
-            .then(
-                when {
-                    !frosted -> Modifier
-                    glass != null -> Modifier.clip(shape)
-                        .hazeBlur(
-                            HazeInput.Sources(glass.haze),
-                            HazeBlurStyle {
-                                blurRadius(HeldBlur)
-                                backgroundColor(Cp.Base)
-                                noiseFactor(0f)
-                            },
-                            performanceMode = HazePerformanceMode.Fixed(HeldGlass.QUALITY),
-                        )
-                        .background(Color.Black.copy(alpha = HeldGlass.OVERLAY * lift), shape)
-                    else -> Modifier.background(Color.Black.copy(alpha = HeldDimNoBlur * lift), shape)
-                },
-            )
-            .then(if (current || lift > 0f) Modifier.glassPanel(shape, strong = true) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Cover(song.coverArt, Modifier.size(44.dp), RoundedCornerShape(10.dp), 120)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            val c = when { current -> Cp.TextStrong; past -> Cp.TextFaint; else -> Cp.TextStrong.copy(alpha = 0.88f) }
-            Text(song.title, style = MaterialTheme.typography.titleMedium, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!current) IconButtonCp(R.drawable.ic_x, "Remove", onRemove, size = 34.dp, iconSize = 16.dp, tint = Cp.TextFaint)
         }
-        if (!current) IconButtonCp(R.drawable.ic_x, "Remove", onRemove, size = 34.dp, iconSize = 16.dp, tint = Cp.TextFaint)
+    }
+    if (!liquid) {
+        content(modifier)
+        return
+    }
+    // Liquid: the row's surface reaches out to an equal 8 dp around the cover, so its corners are
+    // concentric with the cover's. Drawn behind the row, so the layout and text never move.
+    val liquidShape = RoundedCornerShape(LiquidGeometry.queueRowRadius)
+    val outH = LiquidGeometry.queueCoverInset - QueueRowPadH
+    val outV = LiquidGeometry.queueCoverInset - QueueRowPadV
+    Box(modifier.fillMaxWidth().graphicsLayer {
+        val scale = if (frosted && !reduce) 1f + .04f * lift else 1f
+        scaleX = scale
+        scaleY = scale
+    }) {
+        when {
+            frosted -> Box(Modifier.matchParentSize().outset(outH, outV).graphicsLayer { alpha = lift.coerceIn(0f, 1f) }
+                .liquidGlass(LiquidTokens.Piece.BarClear, glass?.haze, liquidShape, minFill = playerFill))
+            current -> Box(Modifier.matchParentSize().outset(outH, outV).glassPanel(liquidShape, strong = true))
+        }
+        content(Modifier)
     }
 }
+
+private val QueueRowPadH = 8.dp
+private val QueueRowPadV = 6.dp
 
 /** The held row's blur radius (the app's blur is 28 dp; a row is small). */
 private val HeldBlur = 24.dp
@@ -507,6 +542,11 @@ private const val HeldDimNoBlur = 0.75f
 /** ⋮ next to Clear: Load queue from server / Save queue to server (Continue on other devices). */
 @Composable
 private fun QueueServerMenu(controls: PlayerControls) {
+    val host = com.tonihk00.clearplay.ui.components.LocalSheetHost.current
+    if (LocalLiquidMode.current != LiquidMode.Off && host != null) {
+        LiquidQueueMenu(controls, host)
+        return
+    }
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
         IconButtonCp(R.drawable.ic_ellipsis_vertical, "Queue menu", { open = true }, size = 36.dp, iconSize = 18.dp)

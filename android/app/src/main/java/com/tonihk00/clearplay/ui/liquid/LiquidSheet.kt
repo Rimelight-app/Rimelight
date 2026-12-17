@@ -12,16 +12,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 
-internal val sheetShape = ContinuousRoundedCornerShape(32.dp)
+internal val sheetShape = ContinuousRoundedCornerShape(LiquidGeometry.sheetRadius)
 internal val sheetGap = 10.dp
 
 @Composable
 internal fun Modifier.liquidMenuItem(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
-    return padding(horizontal = 6.dp)
-        .clip(ContinuousRoundedCornerShape(14.dp))
+    return padding(horizontal = LiquidGeometry.sheetRowInset)
+        .clip(ContinuousRoundedCornerShape(LiquidGeometry.sheetRowRadius))
         .background(if (down) LiquidTokens.pressed else Color.Transparent)
         .clickable(source, null, onClick = onClick)
-        .padding(horizontal = 16.dp, vertical = 14.dp)
+        .padding(horizontal = 14.dp, vertical = 14.dp)
 }

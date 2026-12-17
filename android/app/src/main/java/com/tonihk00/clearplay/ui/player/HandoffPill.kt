@@ -88,7 +88,8 @@ fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Un
     val surface = if (liquid) bar.playerGlass(haze, CircleShape)
         else bar.liveGlass(haze, RoundedCornerShape(20.dp))
     Row(
-        surface.then(contentMotion).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        // Liquid: × sits an equal 6 dp in from the capsule, so its pressed circle is concentric.
+        surface.then(contentMotion).padding(start = 16.dp, end = if (liquid) 6.dp else 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
