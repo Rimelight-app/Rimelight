@@ -1,0 +1,637 @@
+{
+ "meta": {
+  "label": "",
+  "commit": "8876e22+dirty",
+  "date": "2026-12-17T01:20:06.649Z",
+  "dip": [
+   1600,
+   900
+  ],
+  "note": "Main-thread work on a rig without a GPU (2 cores, Xvfb). ms are noisy; counts are not."
+ },
+ "runs": {
+  "liquid-glass@1": {
+   "scenarios": {
+    "1 albums-scroll": {
+     "ms": 16317,
+     "loaf": {
+      "count": 121,
+      "worst": 112,
+      "list": [
+       "50 ms: no script",
+       "75 ms: no script",
+       "75 ms: no script",
+       "52 ms: no script",
+       "56 ms: no script",
+       "69 ms: no script",
+       "53 ms: no script",
+       "81 ms: no script",
+       "61 ms: no script",
+       "64 ms: no script",
+       "82 ms: no script",
+       "51 ms: no script"
+      ]
+     },
+     "frames": {
+      "frames": 322,
+      "work": {
+       "p99": 38.6,
+       "worst": 47.5,
+       "total": 3699.4
+      },
+      "script": {
+       "p99": 23.6,
+       "worst": 46.1,
+       "total": 1393.1
+      },
+      "style": {
+       "p99": 7.3,
+       "worst": 11.8,
+       "total": 551.2
+      },
+      "layout": {
+       "p99": 3.8,
+       "worst": 14.2,
+       "total": 307.2
+      },
+      "paint": {
+       "p99": 13.1,
+       "worst": 15.1,
+       "total": 1448
+      },
+      "other": {
+       "total": 2960.2
+      },
+      "counters": {
+       "styleRecalcs": 773,
+       "styleElements": 22344,
+       "layouts": 384,
+       "layoutObjects": 26756,
+       "paints": 3148,
+       "rafCallbacks": 239,
+       "timers": 340
+      },
+      "top": {
+       "RunTask": 2205.8,
+       "FunctionCall": 1211.6,
+       "UpdateLayoutTree": 551.2,
+       "Commit": 543.2,
+       "Layerize": 504.1,
+       "v8.callFunction": 320.2,
+       "Layout": 264.8,
+       "HitTest": 236.6,
+       "Paint": 187.9,
+       "ScrollLayer": 180.9,
+       "PrePaint": 175.9,
+       "IntersectionObserverController::computeIntersections": 42.3,
+       "EventDispatch": 33.9,
+       "V8.GC_SCAVENGER_SCAVENGE_PARALLEL": 31.9
+      }
+     },
+     "react": {
+      "commits": 583,
+      "mounts": 13760,
+      "rerenders": 4237,
+      "top": {
+       "s2": 1362,
+       "GridItem2": 840,
+       "u3": 674,
+       "GridViewWrapper": 281,
+       "anonymous": 99,
+       "Primitive.span": 76,
+       "TooltipProvider": 38,
+       "SliderProvider": 38,
+       "TooltipContent": 38,
+       "Primitive.div": 33,
+       "Popper": 26,
+       "PopperProvider": 26,
+       "Presence": 26,
+       "PopperAnchor": 26,
+       "Primitive.div.Slot": 26
+      },
+      "onScreen": 1559,
+      "onScreenTop": {
+       "GridViewWrapper": 281,
+       "anonymous": 99,
+       "s2": 95,
+       "Primitive.span": 76,
+       "GridItem2": 56,
+       "u3": 47,
+       "SliderProvider": 38,
+       "TooltipProvider": 38,
+       "TooltipContent": 38,
+       "Primitive.div": 33,
+       "Popper": 26,
+       "PopperProvider": 26
+      }
+     },
+     "storage": {
+      "writes": 9,
+      "chars": 1318,
+      "keys": {
+       "player_progress": 5,
+       "grid_albums_last_row_index": 4
+      }
+     },
+     "maps": 0,
+     "runs": 1
+    },
+    "3a panels": {
+     "ms": 18048,
+     "loaf": {
+      "count": 147,
+      "worst": 227,
+      "list": [
+       "54 ms: no script",
+       "68 ms: no script",
+       "60 ms: no script",
+       "109 ms: no script",
+       "63 ms: no script",
+       "52 ms: no script",
+       "116 ms: no script",
+       "73 ms: no script",
+       "204 ms: no script",
+       "74 ms: no script",
+       "134 ms: no script",
+       "70 ms: no script"
+      ]
+     },
+     "frames": {
+      "frames": 221,
+      "work": {
+       "p99": 71.9,
+       "worst": 116.5,
+       "total": 4954.3
+      },
+      "script": {
+       "p99": 51,
+       "worst": 102,
+       "total": 1575.8
+      },
+      "style": {
+       "p99": 27.1,
+       "worst": 32.7,
+       "total": 1182.2
+      },
+      "layout": {
+       "p99": 9.1,
+       "worst": 13.9,
+       "total": 561.9
+      },
+      "paint": {
+       "p99": 19.6,
+       "worst": 24.5,
+       "total": 1634.4
+      },
+      "other": {
+       "total": 1804.5
+      },
+      "counters": {
+       "styleRecalcs": 486,
+       "styleElements": 98091,
+       "layouts": 356,
+       "layoutObjects": 68154,
+       "paints": 4054,
+       "rafCallbacks": 173,
+       "timers": 118
+      },
+      "top": {
+       "RunTask": 1528.3,
+       "FunctionCall": 1362.6,
+       "UpdateLayoutTree": 1182.2,
+       "Layout": 515,
+       "Layerize": 478.7,
+       "Paint": 403.3,
+       "PrePaint": 389.7,
+       "Commit": 280.5,
+       "v8.callFunction": 169.5,
+       "HitTest": 65.8,
+       "PaintImage": 65.3,
+       "IntersectionObserverController::computeIntersections": 46.9,
+       "V8.GC_SCAVENGER_SCAVENGE_PARALLEL": 43.1,
+       "V8.GC_MC_INCREMENTAL": 42.8
+      }
+     },
+     "react": {
+      "commits": 289,
+      "mounts": 50261,
+      "rerenders": 8020,
+      "top": {
+       "s2": 1630,
+       "u3": 805,
+       "anonymous": 470,
+       "TooltipProvider": 380,
+       "Presence": 289,
+       "Primitive.div": 241,
+       "Popper": 200,
+       "PopperProvider": 200,
+       "PopperAnchor": 200,
+       "Primitive.div.Slot": 200,
+       "Primitive.div.SlotClone": 200,
+       "TooltipProviderProvider": 200,
+       "Tooltip": 180,
+       "TooltipTrigger": 180,
+       "Primitive.button": 180
+      },
+      "onScreen": 3070,
+      "onScreenTop": {
+       "anonymous": 325,
+       "Presence": 164,
+       "TooltipProvider": 160,
+       "TooltipProviderProvider": 100,
+       "MicVocal": 90,
+       "Primitive.div": 86,
+       "Popper": 80,
+       "PopperProvider": 80,
+       "PopperAnchor": 80,
+       "Primitive.div.Slot": 80,
+       "Primitive.div.SlotClone": 80,
+       "Primitive.span": 80
+      }
+     },
+     "storage": {
+      "writes": 5,
+      "chars": 278,
+      "keys": {
+       "player_progress": 5
+      }
+     },
+     "maps": 1,
+     "runs": 1
+    },
+    "3b panels": {
+     "ms": 16649,
+     "loaf": {
+      "count": 123,
+      "worst": 191,
+      "list": [
+       "56 ms: no script",
+       "81 ms: no script",
+       "63 ms: no script",
+       "54 ms: no script",
+       "74 ms: no script",
+       "74 ms: no script",
+       "68 ms: no script",
+       "143 ms: no script",
+       "92 ms: no script",
+       "64 ms: no script",
+       "140 ms: no script",
+       "89 ms: no script"
+      ]
+     },
+     "frames": {
+      "frames": 227,
+      "work": {
+       "p99": 54.7,
+       "worst": 85.3,
+       "total": 1998.1
+      },
+      "script": {
+       "p99": 49.4,
+       "worst": 79,
+       "total": 573.1
+      },
+      "style": {
+       "p99": 14.1,
+       "worst": 16.3,
+       "total": 374.7
+      },
+      "layout": {
+       "p99": 7.6,
+       "worst": 10.2,
+       "total": 237.8
+      },
+      "paint": {
+       "p99": 10.7,
+       "worst": 24.7,
+       "total": 812.4
+      },
+      "other": {
+       "total": 1205.9
+      },
+      "counters": {
+       "styleRecalcs": 374,
+       "styleElements": 23781,
+       "layouts": 253,
+       "layoutObjects": 4860,
+       "paints": 876,
+       "rafCallbacks": 80,
+       "timers": 84
+      },
+      "top": {
+       "RunTask": 922.5,
+       "UpdateLayoutTree": 374.7,
+       "FunctionCall": 334.7,
+       "Commit": 248.6,
+       "Paint": 227.2,
+       "Layout": 224.6,
+       "PrePaint": 180.6,
+       "Layerize": 150,
+       "Major concurrent marking rescheduled": 144,
+       "v8.callFunction": 102.2,
+       "V8.GC_MC_INCREMENTAL": 91.2,
+       "HitTest": 34.3,
+       "V8.GC_MC_SWEEP": 20.4,
+       "V8.GC_MC_EVACUATE_COPY_PARALLEL": 14.7
+      }
+     },
+     "react": {
+      "commits": 182,
+      "mounts": 660,
+      "rerenders": 5497,
+      "top": {
+       "anonymous": 449,
+       "TooltipProvider": 376,
+       "Presence": 283,
+       "Primitive.div": 233,
+       "Popper": 198,
+       "PopperProvider": 198,
+       "PopperAnchor": 198,
+       "Primitive.div.Slot": 198,
+       "Primitive.div.SlotClone": 198,
+       "TooltipProviderProvider": 198,
+       "Tooltip": 178,
+       "TooltipTrigger": 178,
+       "Primitive.button": 178,
+       "Primitive.button.Slot": 178,
+       "Primitive.button.SlotClone": 178
+      },
+      "onScreen": 2908,
+      "onScreenTop": {
+       "anonymous": 304,
+       "Presence": 158,
+       "TooltipProvider": 156,
+       "TooltipProviderProvider": 98,
+       "MicVocal": 90,
+       "Popper": 78,
+       "PopperProvider": 78,
+       "PopperAnchor": 78,
+       "Primitive.div": 78,
+       "Primitive.div.Slot": 78,
+       "Primitive.div.SlotClone": 78,
+       "Primitive.span": 72
+      }
+     },
+     "storage": {
+      "writes": 5,
+      "chars": 280,
+      "keys": {
+       "player_progress": 5
+      }
+     },
+     "maps": 0,
+     "runs": 1
+    },
+    "3c panels": {
+     "ms": 17050,
+     "loaf": {
+      "count": 126,
+      "worst": 203,
+      "list": [
+       "67 ms: no script",
+       "60 ms: no script",
+       "85 ms: no script",
+       "70 ms: no script",
+       "164 ms: no script",
+       "84 ms: no script",
+       "195 ms: no script",
+       "94 ms: no script",
+       "100 ms: no script",
+       "141 ms: no script",
+       "74 ms: no script",
+       "75 ms: no script"
+      ]
+     },
+     "frames": {
+      "frames": 232,
+      "work": {
+       "p99": 42.9,
+       "worst": 87.3,
+       "total": 2784.2
+      },
+      "script": {
+       "p99": 20.3,
+       "worst": 40.5,
+       "total": 654
+      },
+      "style": {
+       "p99": 23.9,
+       "worst": 27.6,
+       "total": 534.1
+      },
+      "layout": {
+       "p99": 10.3,
+       "worst": 10.8,
+       "total": 430.5
+      },
+      "paint": {
+       "p99": 13.3,
+       "worst": 18.1,
+       "total": 1165.7
+      },
+      "other": {
+       "total": 975.1
+      },
+      "counters": {
+       "styleRecalcs": 673,
+       "styleElements": 27649,
+       "layouts": 494,
+       "layoutObjects": 11010,
+       "paints": 3087,
+       "rafCallbacks": 211,
+       "timers": 207
+      },
+      "top": {
+       "RunTask": 846.9,
+       "FunctionCall": 578.2,
+       "UpdateLayoutTree": 534.1,
+       "Layout": 388.8,
+       "Commit": 318.6,
+       "PrePaint": 293.5,
+       "Paint": 265.5,
+       "Layerize": 213.3,
+       "v8.callFunction": 99,
+       "PaintImage": 47.4,
+       "IntersectionObserverController::computeIntersections": 41.6,
+       "HitTest": 29,
+       "EventDispatch": 23.6,
+       "V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE": 20.7
+      }
+     },
+     "react": {
+      "commits": 198,
+      "mounts": 669,
+      "rerenders": 5890,
+      "top": {
+       "anonymous": 470,
+       "TooltipProvider": 396,
+       "Presence": 297,
+       "Primitive.div": 247,
+       "Popper": 209,
+       "PopperProvider": 209,
+       "PopperAnchor": 209,
+       "Primitive.div.Slot": 209,
+       "Primitive.div.SlotClone": 209,
+       "TooltipProviderProvider": 208,
+       "Primitive.button": 189,
+       "Primitive.button.Slot": 189,
+       "Primitive.button.SlotClone": 189,
+       "Tooltip": 188,
+       "TooltipTrigger": 188
+      },
+      "onScreen": 3255,
+      "onScreenTop": {
+       "anonymous": 322,
+       "TooltipProvider": 176,
+       "Presence": 171,
+       "TooltipProviderProvider": 108,
+       "MicVocal": 90,
+       "Popper": 89,
+       "PopperProvider": 89,
+       "PopperAnchor": 89,
+       "Primitive.div": 89,
+       "Primitive.div.Slot": 89,
+       "Primitive.div.SlotClone": 89,
+       "Primitive.span": 80
+      }
+     },
+     "storage": {
+      "writes": 10,
+      "chars": 5960,
+      "keys": {
+       "player_progress": 5,
+       "clearplay_scrobble": 1,
+       "player_store": 4
+      }
+     },
+     "maps": 1,
+     "runs": 1
+    },
+    "7 resize": {
+     "ms": 3518,
+     "loaf": {
+      "count": 26,
+      "worst": 298,
+      "list": [
+       "98 ms: no script",
+       "298 ms: no script",
+       "77 ms: no script",
+       "276 ms: no script",
+       "103 ms: no script",
+       "120 ms: no script",
+       "64 ms: no script",
+       "99 ms: no script",
+       "98 ms: no script",
+       "54 ms: no script",
+       "91 ms: no script",
+       "73 ms: no script"
+      ]
+     },
+     "frames": {
+      "frames": 46,
+      "work": {
+       "p99": 192.9,
+       "worst": 192.9,
+       "total": 1223.4
+      },
+      "script": {
+       "p99": 151.2,
+       "worst": 151.2,
+       "total": 501.3
+      },
+      "style": {
+       "p99": 53.1,
+       "worst": 53.1,
+       "total": 258.7
+      },
+      "layout": {
+       "p99": 12.8,
+       "worst": 12.8,
+       "total": 129.1
+      },
+      "paint": {
+       "p99": 15.9,
+       "worst": 15.9,
+       "total": 334.3
+      },
+      "other": {
+       "total": 598.2
+      },
+      "counters": {
+       "styleRecalcs": 103,
+       "styleElements": 12301,
+       "layouts": 94,
+       "layoutObjects": 15480,
+       "paints": 500,
+       "rafCallbacks": 74,
+       "timers": 7
+      },
+      "top": {
+       "RunTask": 408.1,
+       "FunctionCall": 392.8,
+       "UpdateLayoutTree": 258.7,
+       "Layout": 124.7,
+       "v8.callFunction": 109.5,
+       "Commit": 100.5,
+       "Major concurrent marking rescheduled": 75.6,
+       "Paint": 75.4,
+       "Layerize": 72.2,
+       "PrePaint": 65.8,
+       "V8.GC_MC_INCREMENTAL": 28.4,
+       "V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE": 19.5,
+       "PaintImage": 16.9,
+       "V8.GCIncrementalMarking": 8.1
+      }
+     },
+     "react": {
+      "commits": 79,
+      "mounts": 6160,
+      "rerenders": 3608,
+      "top": {
+       "LinkWithRef": 432,
+       "s2": 422,
+       "u3": 282,
+       "Root": 163,
+       "anonymous": 161,
+       "Button": 144,
+       "ImageLoader": 144,
+       "AlbumCard": 144,
+       "InfoWrapper": 144,
+       "Subtitle": 144,
+       "Title": 144,
+       "ImageWrapper": 144,
+       "PlayButton": 144,
+       "CardButton": 144,
+       "Play": 144
+      },
+      "onScreen": 1608,
+      "onScreenTop": {
+       "LinkWithRef": 180,
+       "s2": 92,
+       "Root": 79,
+       "anonymous": 77,
+       "u3": 76,
+       "GridItem2": 60,
+       "AlbumCard": 60,
+       "InfoWrapper": 60,
+       "Subtitle": 60,
+       "Title": 60,
+       "ImageWrapper": 60,
+       "PlayButton": 60
+      }
+     },
+     "storage": {
+      "writes": 1,
+      "chars": 56,
+      "keys": {
+       "player_progress": 1
+      }
+     },
+     "maps": 18,
+     "runs": 1
+    }
+   },
+   "errors": []
+  }
+ }
+}

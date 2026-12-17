@@ -27,7 +27,7 @@ const s = await launch({
 })
 const { win } = s
 // Fixed order instead of random lists.
-await win.context().route(/\/rest\/getAlbumList2?\b.*type=random/, (route) =>
+await win.context().route(/\/rest\/getAlbumList2?\b.*type=(random|recent|frequent|highest)/, (route) =>
   route.continue({
     url: route
       .request()

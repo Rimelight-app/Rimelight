@@ -1,5 +1,6 @@
 import { useGrid, useVirtualizer } from '@virtual-grid/react'
 import {
+  CSSProperties,
   Fragment,
   memo,
   ReactNode,
@@ -36,6 +37,82 @@ const GridItem = memo(function GridItem<T>({
 /** The grid's scroll position is saved once scrolling pauses this long. */
 const GRID_SAVE_PAUSE_MS = 250
 
+/**
+ * 0.7.1: while the page's width changes (the right-hand panel sliding, the
+ * window being dragged) the cards are placed by CSS from one variable, --gw
+ * (a card's width), written straight to the grid on each frame. React and the
+ * virtualizers catch up once the width has been still this long. Until 0.7.0
+ * the grid rendered again on every frame of it. Same positions: the CSS
+ * below is @virtual-grid's own layout (padding, gaps, the gap on the leading
+ * side of every card but the first in a row or column).
+ */
+const GRID_SETTLE_MS = 150
+
+/** The row virtualizer only needs the scroll area's height. */
+function observeHeightOnly(
+  instance: { scrollElement: Element | Window | null },
+  cb: (rect: { width: number; height: number }) => void,
+) {
+  const el = instance.scrollElement
+  if (!(el instanceof Element)) return
+  let height = -1
+  const report = () => {
+    const h = el.clientHeight
+    if (h === height) return
+    height = h
+    cb({ width: el.clientWidth, height: h })
+  }
+  report()
+  const ro = new ResizeObserver(report)
+  ro.observe(el)
+  return () => ro.disconnect()
+}
+
+/** Columns are all drawn (8 at most): no need to follow the width. */
+function observeAllColumns(
+  _instance: unknown,
+  cb: (rect: { width: number; height: number }) => void,
+) {
+  cb({ width: 1e7, height: 1 })
+  return () => undefined
+}
+
+const px = (n: number) => `${n}px`
+
+function itemStyle(
+  row: number,
+  col: number,
+  {
+    padding,
+    gap,
+    titleHeight,
+  }: { padding: number; gap: number; titleHeight: number },
+): CSSProperties {
+  const x =
+    col === 0
+      ? px(padding)
+      : `calc(${px(padding)} + ${col} * var(--gw) + ${px((col - 1) * gap)})`
+  const y =
+    row === 0
+      ? '0px'
+      : `calc(${row} * (var(--gw) + ${px(titleHeight)}) + ${px((row - 1) * gap)})`
+  return {
+    // --gw is registered as not inherited (index.css): only these boxes take it.
+    '--gw': 'inherit',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: col === 0 ? 'var(--gw)' : `calc(var(--gw) + ${px(gap)})`,
+    height:
+      row === 0
+        ? `calc(var(--gw) + ${px(titleHeight)})`
+        : `calc(var(--gw) + ${px(titleHeight + gap)})`,
+    transform: `translateX(${x}) translateY(${y})`,
+    padding: `${row === 0 ? 0 : gap}px 0px 0px ${col === 0 ? 0 : gap}px`,
+    boxSizing: 'border-box',
+  } as CSSProperties
+}
+
 function liquidPage(scroll: HTMLElement) {
   return scroll.querySelector<HTMLElement>('.lg-page')
 }
@@ -68,6 +145,7 @@ export function GridViewWrapper<T>({
   type,
 }: GridViewWrapperProps<T>) {
   const scrollDivRef = useRef<HTMLDivElement | null>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
   const [gridColumnsSize, setGridColumnsSize] = useState(4)
   const [size, setSize] = useState({
     width: defaultWidth,
@@ -116,19 +194,24 @@ export function GridViewWrapper<T>({
   useLayoutEffect(() => {
     scrollDivRef.current = getMainScrollElement()
 
+    let settleTimer = 0
+    let first = true
     const handleResize = () => {
       const width = window.innerWidth
-
-      if (width >= 1536) {
-        setGridColumnsSize(8) // 2xl breakpoint
-      } else if (width >= 1024) {
-        setGridColumnsSize(6) // lg breakpoint
-      } else {
-        setGridColumnsSize(4) // default size
-      }
+      const columns = width >= 1536 ? 8 : width >= 1024 ? 6 : 4 // 2xl, lg, default
 
       const newSize = calculateSize()
-      setSize(newSize)
+      // The cards follow at once (CSS); React and the virtualizers once the
+      // width is still, or at once when the number of columns changes.
+      gridRef.current?.style.setProperty('--gw', px(newSize.width))
+      window.clearTimeout(settleTimer)
+      if (first || columns !== gridColumnsSize) {
+        first = false
+        setGridColumnsSize(columns)
+        setSize(newSize)
+      } else {
+        settleTimer = window.setTimeout(() => setSize(newSize), GRID_SETTLE_MS)
+      }
     }
 
     let animationFrameId: number
@@ -154,9 +237,10 @@ export function GridViewWrapper<T>({
     return () => {
       window.removeEventListener('resize', resizeHandler)
       cancelAnimationFrame(animationFrameId)
+      window.clearTimeout(settleTimer)
       resizeObserver.disconnect()
     }
-  }, [calculateSize])
+  }, [calculateSize, gridColumnsSize])
 
   const grid = useGrid({
     scrollRef: scrollDivRef,
@@ -172,8 +256,15 @@ export function GridViewWrapper<T>({
     overscan: 5,
   })
 
-  const rowVirtualizer = useVirtualizer(grid.rowVirtualizer)
-  const columnVirtualizer = useVirtualizer(grid.columnVirtualizer)
+  const rowVirtualizer = useVirtualizer({
+    ...grid.rowVirtualizer,
+    observeElementRect: observeHeightOnly,
+  })
+  const columnVirtualizer = useVirtualizer({
+    ...grid.columnVirtualizer,
+    observeElementRect: observeAllColumns,
+  })
+  const layout = { padding, gap, titleHeight }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initial grid measurement
   useLayoutEffect(() => {
@@ -257,11 +348,18 @@ export function GridViewWrapper<T>({
 
   return (
     <div
-      style={{
-        width: columnVirtualizer.getTotalSize(),
-        height: rowVirtualizer.getTotalSize(),
-        position: 'relative',
-      }}
+      ref={gridRef}
+      style={
+        {
+          '--gw': px(size.width),
+          width: `calc(${px(2 * padding + (gridColumnsSize - 1) * gap)} + ${gridColumnsSize} * var(--gw))`,
+          height:
+            rows > 0
+              ? `calc(${rows} * (var(--gw) + ${px(titleHeight)}) + ${px((rows - 1) * gap)})`
+              : 0,
+          position: 'relative',
+        } as CSSProperties
+      }
     >
       {rowVirtualizer.getVirtualItems().map((virtualRow) => (
         <Fragment key={virtualRow.key}>
@@ -276,7 +374,10 @@ export function GridViewWrapper<T>({
             const child = list[item.index]
 
             return (
-              <div key={virtualColumn.key} style={item.style}>
+              <div
+                key={virtualColumn.key}
+                style={itemStyle(virtualRow.index, virtualColumn.index, layout)}
+              >
                 <GridItem child={child} render={children} />
               </div>
             )
