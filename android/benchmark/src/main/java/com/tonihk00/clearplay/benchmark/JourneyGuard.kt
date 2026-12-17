@@ -1,0 +1,144 @@
+package com.tonihk00.clearplay.benchmark
+
+import android.app.KeyguardManager
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.view.MotionEvent
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+
+/** Physical tests enter only through the dedicated, host-paired rule-free test. */
+internal object JourneyGuard {
+    const val APP = "com.tonihk00.clearplay.rtest"
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val device get() = UiDevice.getInstance(instrumentation)
+    private fun shell(command: String) = device.executeShellCommand(command).trim()
+    val emulator by lazy {
+        Build.HARDWARE in setOf("ranchu", "goldfish") &&
+            (shell("getprop ro.kernel.qemu") == "1" || shell("getprop ro.boot.qemu") == "1")
+    }
+    private var armed = false
+    private var gestureWindow: Int? = null
+
+    fun arm() {
+        check(!emulator && !armed)
+        val serial = arg("serial", "")
+        JourneyPolicy.session(serial, shell("getprop ro.serialno"), arg("target", ""), arg("fixture", ""))
+        check(arg("class", "") == PhoneBenchmarks::class.java.name + "#journey")
+        check(arg("queueAlbums", "") == "" && arg("queuePlaylist", "") == "")
+        check(arg("pauseQueue", "") == "true")
+        check(Regex("""\bvolume is 0\b""").containsMatchIn(shell("cmd media_session volume --stream 3 --get")))
+        armed = true
+        before()
+    }
+
+    fun disarm() {
+        gestureWindow = null
+        armed = false
+    }
+
+    /** Fresh UIAutomator root for each injected event, including while a finger is down. */
+    private fun active(): Int {
+        check(armed)
+        val ctx = instrumentation.context
+        val root = checkNotNull(instrumentation.uiAutomation.rootInActiveWindow)
+        JourneyPolicy.screen(
+            ctx.getSystemService(PowerManager::class.java)?.isInteractive == true,
+            ctx.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false,
+            device.displayRotation, device.displayWidth, device.displayHeight,
+            root.packageName?.toString(), root.isVisibleToUser,
+        )
+        return root.windowId
+    }
+
+    fun before(node: UiObject2? = null): Int {
+        if (emulator) return -1
+        check(armed)
+        if (node != null) check(node.applicationPackage == APP)
+        if (arg("journey", "") != "continueTen") {
+            check(!device.hasObject(By.pkg(APP).text(java.util.regex.Pattern.compile("Continue here|Continue|Pause here"))))
+        }
+        // UiDevice.executeShellCommand passes a pipe as a literal argument. Filter
+        // inside a fixed shell script so other activity records never enter the test.
+        check(Build.VERSION.SDK_INT >= 31)
+        val pipes = instrumentation.uiAutomation.executeShellCommandRw("sh")
+        ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { output ->
+            ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { input ->
+                input.write("dumpsys activity activities | grep topResumedActivity\nexit\n".toByteArray())
+            }
+            JourneyPolicy.top(output.bufferedReader().readText().trim())
+        }
+        return active()
+    }
+
+    fun touch(action: Int) {
+        if (emulator) return
+        if (action == MotionEvent.ACTION_DOWN) gestureWindow = before()
+        check(active() == gestureWindow)
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) gestureWindow = null
+    }
+}
+
+internal fun UiObject2.checkedClick() {
+    JourneyGuard.before(this)
+    click()
+}
+
+internal fun UiObject2.checkedLongClick() {
+    JourneyGuard.before(this)
+    longClick()
+}
+
+internal fun UiObject2.checkedScroll(direction: Direction, amount: Float) {
+    JourneyGuard.before(this)
+    scroll(direction, amount)
+}
+
+internal fun UiObject2.checkedFling(direction: Direction, speed: Int? = null) {
+    JourneyGuard.before(this)
+    if (speed == null) fling(direction) else fling(direction, speed)
+}
+
+internal fun UiDevice.checkedClick(x: Int, y: Int) {
+    JourneyGuard.before()
+    check(click(x, y))
+}
+
+internal fun UiDevice.checkedBack() {
+    JourneyGuard.before()
+    check(pressBack())
+}
+
+internal fun UiObject2.checkedText(value: String) {
+    JourneyGuard.before(this)
+    text = value
+}
+
+
+/** Pure predicates shared by the device guard and offline failure simulations. */
+internal object JourneyPolicy {
+    private const val BASE = "com.tonihk00.clearplay"
+    private val permitted = setOf("$BASE.MainActivity", "$BASE.icon.Original", "$BASE.icon.Inverted")
+
+    fun session(expected: String, actual: String, target: String, fixture: String) {
+        check(expected.isNotBlank() && expected == actual && !actual.startsWith("emulator-"))
+        check(target == JourneyGuard.APP && fixture == "loopback-4534")
+    }
+
+    fun screen(on: Boolean, locked: Boolean, rotation: Int, width: Int, height: Int, pkg: String?, visible: Boolean) {
+        check(on && !locked && rotation == 0 && width > 0 && width < height)
+        check(pkg == JourneyGuard.APP && visible)
+    }
+
+    fun top(line: String) {
+        check(line.lines().size == 1 && "topResumedActivity=" in line)
+        val component = line.split(Regex("""\s+""")).single { '/' in it }
+        check(component.substringBefore('/') == JourneyGuard.APP)
+        val name = component.substringAfter('/')
+        check((if (name.startsWith('.')) BASE + name else name) in permitted)
+    }
+}

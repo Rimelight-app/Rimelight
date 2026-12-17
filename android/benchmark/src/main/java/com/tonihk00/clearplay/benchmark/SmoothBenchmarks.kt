@@ -23,9 +23,9 @@ import org.junit.runner.RunWith
 
 /**
  * 1.6.7's smoothness benchmarks (FrameTimingMetric: frameDurationCpuMs, frameOverrunMs), written
- * so they run on 1.6.6 and 1.6.7 alike. On the owner's phone they run with `am instrument` only
- * (never Gradle: its connected tasks install the real app's package), with the arguments
- *   target=com.tonihk00.clearplay.rtest  compilation=ignore (the build is speed-profile compiled by hand)
+ * so they run on 1.6.6 and 1.6.7 alike. These AndroidX rules are for isolated emulators.
+ * On hardware use only the guarded PhoneBenchmarks runner via the verified host harness.
+ * Emulator arguments include
  *   menuAlbumA / menuAlbumB  (the album pages the song menu opens over; rig defaults White / Red Cover)
  *   queuePlaylist or queueAlbums  (the queue for the drag; rig default the album "Big Album"; pauseQueue=true on the rig (6-second songs))
  *   loopSeconds  (dragQueueLoop's length, default 180: one iteration per minute)
@@ -92,7 +92,7 @@ class SmoothBenchmarks {
             openQueue()
             // Paused: the rig's songs are seconds long, and a song ending while the row is held moves
             // the queue under the finger (no menu opens; 1.6.7 run 2, twice in eight runs).
-            device.findObject(By.desc("Pause"))?.click()
+            device.findObject(By.desc("Pause"))?.checkedClick()
             SystemClock.sleep(500)
         },
     ) {
