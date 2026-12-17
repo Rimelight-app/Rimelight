@@ -101,7 +101,7 @@ class V167HeldRowTest {
         rule.onNodeWithTag("box").performTouchInput { down(Offset(t.center.x, t.center.y)) }
         frames(40)
         val held = pixel(at.x, at.y)
-        rule.onRoot().captureRoboImage("build/screens/v167-held-row-solid.png")
+        rule.onRoot().captureHeldAfterRipple("build/screens/v167-held-row-solid.png", title(24))
         // Grey 128 under black 0.75 and the glass fill (0.09 white): about 52, and no blue (1.6.6's
         // nearly solid Popover, 20,20,26 at 0.94, gave about 47,47,52 here). 0.35 (run 1) gave about 92.
         assertTrue("neutral: $held", abs(held.first - held.third) <= 1 && abs(held.second - held.third) <= 1)
