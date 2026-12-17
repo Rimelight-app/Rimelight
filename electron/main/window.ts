@@ -72,6 +72,9 @@ export function createWindow(): void {
       query: {
         ...(process.env.RIMELIGHT_E2E === '1' ? { e2e: '1' } : {}),
         ...(process.env.RIMELIGHT_FPS === '1' ? { fps: '1' } : {}),
+        // RIMELIGHT_LENS=rim: the rim-only Liquid Glass filter (0.7.1, for
+        // comparing on real hardware).
+        ...(process.env.RIMELIGHT_LENS === 'rim' ? { lens: 'rim' } : {}),
       },
     })
   }
