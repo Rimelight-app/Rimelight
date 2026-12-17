@@ -251,4 +251,101 @@ t('progress keyframes: paused or unknown duration', () => {
   assert.equal(progressKeyframes(p, 0, 0), null)
 })
 
+// followMedia with a stand-in media element and a fake clock and timers.
+{
+  let nowMs = 1000
+  const timers = []
+  globalThis.window ??= globalThis
+  const realNow = performance.now.bind(performance)
+  performance.now = () => nowMs
+  const realSet = globalThis.setTimeout
+  const realClear = globalThis.clearTimeout
+  globalThis.setTimeout = (fn, ms) => timers.push({ fn, at: nowMs + ms })
+  globalThis.clearTimeout = (id) => {
+    if (id) timers[id - 1] = null
+  }
+  const advance = (ms) => {
+    const end = nowMs + ms
+    for (;;) {
+      const i = timers.findIndex((x) => x && x.at <= end)
+      if (i < 0) break
+      const x = timers[i]
+      timers[i] = null
+      nowMs = x.at
+      x.fn()
+    }
+    nowMs = end
+  }
+  // The app imports without extensions (bundler style): load a copy whose
+  // import names the .ts file, next to a copy of the rules.
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-clock-'))
+  const svc = path.join(root, 'src/service')
+  fs.copyFileSync(
+    path.join(svc, 'playback-clock-rules.ts'),
+    path.join(dir, 'playback-clock-rules.ts'),
+  )
+  fs.writeFileSync(
+    path.join(dir, 'playback-clock.ts'),
+    fs
+      .readFileSync(path.join(svc, 'playback-clock.ts'), 'utf8')
+      .replace("'./playback-clock-rules'", "'./playback-clock-rules.ts'"),
+  )
+  const { followMedia, playbackClock, STALL_MS } = await import(
+    pathToFileURL(path.join(dir, 'playback-clock.ts')).href
+  )
+  fs.rmSync(dir, { recursive: true })
+  const media = Object.assign(new EventTarget(), {
+    currentTime: 10,
+    paused: false,
+    playbackRate: 1,
+  })
+  const emit = (type, time) => {
+    if (time !== undefined) media.currentTime = time
+    media.dispatchEvent(new Event(type))
+  }
+  const off = followMedia(media)
+  emit('playing')
+  for (let i = 1; i <= 8; i++) {
+    advance(250)
+    emit('timeupdate', 10 + i * 0.25)
+  }
+  t('reports every 250 ms: the clock runs', () => {
+    assert.ok(playbackClock.segment().rate > 0)
+    near(playbackClock.now(), 12, 0.05)
+  })
+  t(
+    `no report for ${STALL_MS} ms while playing: the bars stop where it was`,
+    () => {
+      advance(STALL_MS + 100)
+      assert.equal(playbackClock.segment().rate, 0)
+      near(playbackClock.now(), 12, 0.05)
+    },
+  )
+  t('the same position again does not restart it, a new one does', () => {
+    emit('timeupdate', 12)
+    assert.equal(playbackClock.segment().rate, 0)
+    advance(250)
+    emit('timeupdate', 12.25)
+    assert.ok(playbackClock.segment().rate > 0)
+  })
+  t('paused: no stall (nothing reports while paused)', () => {
+    media.paused = true
+    emit('pause')
+    advance(5000)
+    assert.equal(playbackClock.segment().rate, 0)
+    near(playbackClock.now(), 12.25, 0.05)
+  })
+  t('after stopping to follow, no timer is left', () => {
+    media.paused = false
+    emit('play')
+    off()
+    assert.equal(timers.filter(Boolean).length, 0)
+  })
+  performance.now = realNow
+  globalThis.setTimeout = realSet
+  globalThis.clearTimeout = realClear
+}
+
 console.log(`\n${passed} passed, ${failed} failed`)
