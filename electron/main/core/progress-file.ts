@@ -37,9 +37,15 @@ function valid(text: unknown): text is string {
 }
 
 export function initProgressFileIpc() {
+  // A save older than the last one written is dropped (two windows, or a
+  // late message), so an older position never replaces a newer one.
+  let newest = 0
   ipcMain.removeAllListeners(IpcChannels.ProgressSave)
   ipcMain.on(IpcChannels.ProgressSave, (_, text: unknown) => {
     if (!valid(text)) return
+    const savedAt = JSON.parse(text).savedAt as number
+    if (savedAt < newest) return
+    newest = savedAt
     try {
       const tmp = `${file()}.tmp`
       writeFileSync(tmp, text)

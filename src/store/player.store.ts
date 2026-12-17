@@ -51,6 +51,14 @@ const PROGRESS_SAVE_MS = 4000
 
 type SavedProgress = { progress: number; accumulated: number; savedAt: number }
 
+/**
+ * The position as 0.7.0 and older read it (in this store, playerProgress and
+ * listenTime), so going back to an older version still resumes the song. It
+ * changes only when playback stops or starts, on a seek, a song change and
+ * when the app closes, so the store is not written every second for it.
+ */
+let resumeForOlder = { progress: 0, accumulated: 0 }
+
 function parseProgress(text: string | null | undefined): SavedProgress | null {
   try {
     const v = JSON.parse(text ?? 'null')
@@ -1176,6 +1184,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             merged.playerProgress.progress = saved.progress
             merged.listenTime.accumulated = saved.accumulated
           }
+          resumeForOlder = {
+            progress: merged.playerProgress.progress,
+            accumulated: merged.listenTime.accumulated,
+          }
 
           idbStorage.getItem<ISongList>(miniStores.songlist, (value) => {
             if (!value) return
@@ -1207,7 +1219,11 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             'listenTime',
           ])
 
-          return appStore
+          return {
+            ...appStore,
+            playerProgress: { progress: resumeForOlder.progress },
+            listenTime: { accumulated: resumeForOlder.accumulated },
+          }
         },
       },
     ),
@@ -1255,6 +1271,9 @@ usePlayerStore.subscribe((state, prev) => {
   // A seek: more than a normal second's step.
   if (songChanged || playChanged || Math.abs(p - pp) > 2) {
     saveProgressNow()
+    // Written with this same change (persist saves the store right after
+    // its subscribers run).
+    resumeForOlder = { progress: p, accumulated: state.listenTime.accumulated }
     return
   }
   const wait = PROGRESS_SAVE_MS - (Date.now() - progressSavedAt)
@@ -1263,7 +1282,19 @@ usePlayerStore.subscribe((state, prev) => {
     progressTimer = window.setTimeout(saveProgressNow, wait)
 })
 
-window.addEventListener('pagehide', saveProgressNow)
+/** On the way out: the position under its own key and in the store. */
+export function saveProgressOnClose() {
+  saveProgressNow()
+  const s = usePlayerStore.getState()
+  resumeForOlder = {
+    progress: s.playerProgress.progress,
+    accumulated: s.listenTime.accumulated,
+  }
+  // An empty change makes persist write the store with it.
+  usePlayerStore.setState({})
+}
+
+window.addEventListener('pagehide', saveProgressOnClose)
 
 usePlayerStore.subscribe(
   (state) => [state.songlist],
