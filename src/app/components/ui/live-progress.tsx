@@ -17,7 +17,16 @@ import { progressKeyframes } from '@/service/playback-clock-rules'
 
 type Variant = 'default' | 'secondary'
 
-/** Moves `ref`'s element with the clock: `frame(fraction)` → transform. */
+/**
+ * Moves `ref`'s element with the clock: `frame(fraction)` → transform.
+ *
+ * The motion advances in whole device pixels (a `steps()` easing per
+ * keyframe, one step per pixel of travel), so a frame is produced only when
+ * the bar really moves: at the refresh rate while it crosses pixels, and not
+ * at all in between. On a normal song a bar crawls a few pixels a second,
+ * so a sub-pixel glide would re-draw the bar — and in Liquid Glass the
+ * whole bent glass under it — every frame for no visible change.
+ */
 function useClockMotion(
   ref: React.RefObject<HTMLElement>,
   duration: number,
@@ -27,12 +36,10 @@ function useClockMotion(
     const el = ref.current
     if (!el) return
     let anim: Animation | null = null
+    let width = 0
     const apply = () => {
-      const k = progressKeyframes(
-        playbackClock.segment(),
-        duration,
-        performance.now(),
-      )
+      const now = performance.now()
+      const k = progressKeyframes(playbackClock.segment(), duration, now)
       anim?.cancel()
       anim = null
       if (!k) {
@@ -40,16 +47,44 @@ function useClockMotion(
         return
       }
       el.style.transform = frame(k.frames[0][1])
-      if (k.ms <= 0) return
+      if (k.ms <= 0 || !width) return
+      const px = width
       anim = el.animate(
-        k.frames.map(([offset, f]) => ({ offset, transform: frame(f) })),
+        k.frames.map(([offset, f], i) => {
+          const next = k.frames[i + 1]
+          const steps = next ? Math.round(Math.abs(next[1] - f) * px) : 0
+          return {
+            offset,
+            transform: frame(f),
+            easing: steps >= 1 ? `steps(${steps}, jump-end)` : 'linear',
+          }
+        }),
         { duration: k.ms, easing: 'linear', fill: 'forwards' },
       )
+      // Anchored to now, not to the next frame: when frames are held back
+      // (window minimized or hidden) a new animation would otherwise start
+      // only when they come back, from where the song was when it was made.
+      anim.startTime = now
     }
-    apply()
+    // Its width in device pixels: also changes when the window moves to a
+    // screen with another scale.
+    const ro = new ResizeObserver(([entry]) => {
+      const w =
+        entry.devicePixelContentBoxSize?.[0]?.inlineSize ??
+        Math.round(entry.contentRect.width * (window.devicePixelRatio || 1))
+      if (w === width) return
+      width = w
+      apply()
+    })
+    try {
+      ro.observe(el, { box: 'device-pixel-content-box' })
+    } catch {
+      ro.observe(el)
+    }
     const off = playbackClock.subscribe(apply)
     return () => {
       off()
+      ro.disconnect()
       anim?.cancel()
     }
   }, [ref, duration, frame])

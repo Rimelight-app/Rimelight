@@ -77,10 +77,16 @@ export function SmoothLyrics({
       if (Number.isFinite(at))
         timer = window.setTimeout(update, Math.max(0, at - now))
     }
+    // Back from the background: timers there may have been held back.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') update()
+    }
     update()
     const off = playbackClock.subscribe(update)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       off()
+      document.removeEventListener('visibilitychange', onVisible)
       window.clearTimeout(timer)
     }
   }, [lines])

@@ -1,7 +1,7 @@
 // 0.7.1 step 5: the progress bars glide, and synced lyrics change on time.
 // Checks, with the engine set by ENGINE=html|mpv (both, by default):
-//   progress  glides while playing (a new position on most frames, never
-//             backwards); stops exactly on pause; jumps to the right place on
+//   progress  glides while playing (moves a whole device pixel at a time,
+//             as often as its speed asks, never backwards or by more); stops exactly on pause; jumps to the right place on
 //             a click seek and after a drag; on a song change and a gapless
 //             one; right at 1.5x; the time text matches the bar
 //   lyrics    each line becomes the current one within 50 ms of its LRC time
@@ -119,16 +119,34 @@ for (const engine of ENGINES) {
   if (!ONLY || ONLY.includes('progress')) {
     await play(perf, 0)
     await t(
-      `${E} progress: glides while playing (new position on most frames, never back)`,
+      `${E} progress: glides while playing (pixel by pixel, never back, never a jump)`,
       async () => {
-        const xs = await frames(1500)
-        const moved = xs.filter((x, i) => i && x > xs[i - 1] + 1e-7).length
-        const back = xs.filter((x, i) => i && x < xs[i - 1] - 1e-6).length
+        const r = await win.evaluate(() => {
+          const el = document.querySelector(
+            '[data-testid="player-progress-slider"] [data-testid="live-progress-fill"]',
+          )
+          return {
+            px: el.offsetWidth * devicePixelRatio,
+            dur: window.__cp.player.getState().playerState.currentDuration,
+          }
+        })
+        const ms = 1500
+        const xs = await frames(ms)
+        const steps = xs
+          .map((x, i) => (i ? (x - xs[i - 1]) * r.px : 0))
+          .filter((d, i) => i && Math.abs(d) > 1e-3)
+        const back = steps.filter((d) => d < 0).length
+        const big = steps.filter((d) => d > 1.5).length
+        const want = (ms / 1000 / r.dur) * r.px
         console.log(
-          `       ${xs.length} frames, ${moved} moved, ${back} backwards`,
+          `       ${xs.length} frames, ${steps.length} moves (expected ~${want.toFixed(1)} px), ${back} backwards, ${big} bigger than 1.5 px`,
         )
         assert.equal(back, 0)
-        assert.ok(moved >= xs.length * 0.8, `${moved}/${xs.length}`)
+        assert.equal(big, 0)
+        assert.ok(
+          Math.abs(steps.length - want) <= 2,
+          `${steps.length} vs ${want}`,
+        )
       },
     )
     await t(
