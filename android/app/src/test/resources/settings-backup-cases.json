@@ -117,6 +117,12 @@
       "desktop": null
     },
     {
+      "key": "android.appearance.theme",
+      "values": ["glass", "liquid-glass"],
+      "android": "theme",
+      "desktop": null
+    },
+    {
       "key": "android.liveBlur",
       "values": "bool",
       "android": "liveBlur",
@@ -510,6 +516,7 @@
     "shared.liveCovers.fullPlayer": true,
     "android.downloadMaxBitRate": 0,
     "android.downloadWifiOnly": true,
+    "android.appearance.theme": "glass",
     "android.liveBlur": true,
     "android.phoneMusic": true,
     "android.playbackSource": "auto",
@@ -576,6 +583,135 @@
     "desktop.lrclib.customUrl": "https://lrclib.net"
   },
   "cases": [
+    {
+      "name": "Android appearance, Liquid Glass",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "liquid-glass"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [
+          "android.appearance.theme"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "Android appearance, return to Glass",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "glass"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "glass"
+        },
+        "changed": [
+          "android.appearance.theme"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "Android appearance, unknown theme",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "blue"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [],
+        "skipped": [
+          "android.appearance.theme"
+        ]
+      }
+    },
+    {
+      "name": "Android appearance, wrong theme type",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": true
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "glass"
+        },
+        "changed": [],
+        "skipped": [
+          "android.appearance.theme"
+        ]
+      }
+    },
+    {
+      "name": "Android appearance, legacy file keeps theme",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {}
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [],
+        "skipped": []
+      }
+    },
     {
       "name": "export: Android, signed in",
       "appliesTo": [
@@ -648,6 +784,7 @@
         "android": {
           "downloadMaxBitRate": 192,
           "downloadWifiOnly": false,
+          "appearance": { "theme": "glass" },
           "liveBlur": false,
           "phoneMusic": false,
           "playbackSource": "downloads",

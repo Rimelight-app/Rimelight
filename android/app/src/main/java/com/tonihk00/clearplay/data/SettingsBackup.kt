@@ -131,6 +131,7 @@ object SettingsBackup {
             putJsonObject("android") {
                 put("downloadMaxBitRate", s.downloadBitrate)
                 put("downloadWifiOnly", s.downloadWifiOnly)
+                putJsonObject("appearance") { put("theme", themeKey(s.theme)) }
                 put("liveBlur", s.liveBlur)
                 put("phoneMusic", s.phoneMusic)
                 put("playbackSource", sourceKey(s.playbackSource))
@@ -157,6 +158,11 @@ object SettingsBackup {
         val port = if (u.port >= 0) ":${u.port}" else ""
         val path = (u.rawPath ?: "").trimEnd('/')
         return "$scheme://$host$port$path"
+    }
+
+    private fun themeKey(theme: AppTheme) = when (theme) {
+        AppTheme.Glass -> "glass"
+        AppTheme.LiquidGlass -> "liquid-glass"
     }
 
     private fun backdropKey(b: Backdrop) = when (b) {
@@ -213,6 +219,7 @@ object SettingsBackup {
         val android = r.section(root, "android")
         r.int(android, "downloadMaxBitRate", BITRATES) { s, v -> s.copy(downloadBitrate = v) }
         r.bool(android, "downloadWifiOnly") { s, v -> s.copy(downloadWifiOnly = v) }
+        r.choice(r.section(android, "appearance"), "theme", AppTheme.entries.associateBy(::themeKey)) { s, v -> s.copy(theme = v) }
         r.bool(android, "liveBlur") { s, v -> s.copy(liveBlur = v) }
         r.bool(android, "phoneMusic") { s, v -> s.copy(phoneMusic = v) }
         r.choice(android, "playbackSource", PlaybackSource.entries.associateBy(::sourceKey)) { s, v -> s.copy(playbackSource = v) }
@@ -343,6 +350,7 @@ object SettingsBackup {
         add("shared.scrobbling.enabled", "Scrobble plays", onOff(a.scrobble), onOff(b.scrobble))
         add("shared.playback.continueOnOtherDevices", "Continue on other devices", onOff(a.syncQueue), onOff(b.syncQueue))
         add("shared.playback.similarMusic", "Keep playing similar music", onOff(a.similarMusic), onOff(b.similarMusic))
+        add("android.appearance.theme", "Theme", a.theme.label, b.theme.label)
         add("shared.appearance.backdrop", "Background", a.backdrop.label, b.backdrop.label)
         add("android.liveBlur", "Live glass blur", onOff(a.liveBlur), onOff(b.liveBlur))
         add("shared.liveCovers.albumPage", "Live covers: album page", onOff(a.liveCovers.albumPage), onOff(b.liveCovers.albumPage))

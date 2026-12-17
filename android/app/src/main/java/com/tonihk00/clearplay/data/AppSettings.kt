@@ -18,6 +18,8 @@ private val Context.settingsStore by preferencesDataStore("settings")
 
 private val handledJson = kotlinx.serialization.json.Json
 
+enum class AppTheme(val label: String) { Glass("Glass"), LiquidGlass("Liquid Glass") }
+
 enum class Backdrop(val label: String) { Vivid("Vivid"), Balanced("Balanced"), Dim("Dim"), Off("Off") }
 
 /** Formats Navidrome can transcode to when a bitrate cap applies (same as the desktop). */
@@ -63,6 +65,7 @@ data class Settings(
     val similarMusic: Boolean = false,
     /** Live album covers, per place (Settings → Live covers). No master switch: all off = off. */
     val liveCovers: LiveCoverSettings = LiveCoverSettings(),
+    val theme: AppTheme = AppTheme.Glass,
 ) {
     /**
      * Whether something in the app would change the samples. Bit-perfect output is only honest
@@ -109,6 +112,7 @@ class AppSettings(
         val dlBitrate = intPreferencesKey("download_bitrate")
         val dlWifi = booleanPreferencesKey("download_wifi_only")
         val scrobble = booleanPreferencesKey("scrobble")
+        val theme = stringPreferencesKey("theme")
         val backdrop = stringPreferencesKey("backdrop")
         val liveBlur = booleanPreferencesKey("live_blur")
         val phoneMusic = booleanPreferencesKey("phone_music")
@@ -132,6 +136,7 @@ class AppSettings(
         downloadBitrate = p[K.dlBitrate] ?: 0,
         downloadWifiOnly = p[K.dlWifi] ?: true,
         scrobble = p[K.scrobble] ?: true,
+        theme = AppTheme.entries.firstOrNull { it.name == p[K.theme] } ?: AppTheme.Glass,
         backdrop = p[K.backdrop]?.let { runCatching { Backdrop.valueOf(it) }.getOrNull() } ?: Backdrop.Balanced,
         liveBlur = p[K.liveBlur] ?: blurDefault,
         phoneMusic = p[K.phoneMusic] ?: true,
@@ -164,6 +169,7 @@ class AppSettings(
             p[K.dlBitrate] = s.downloadBitrate
             p[K.dlWifi] = s.downloadWifiOnly
             p[K.scrobble] = s.scrobble
+            p[K.theme] = s.theme.name
             p[K.backdrop] = s.backdrop.name
             p[K.liveBlur] = s.liveBlur
             p[K.phoneMusic] = s.phoneMusic

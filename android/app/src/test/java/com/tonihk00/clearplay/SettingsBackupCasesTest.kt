@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay
 
+import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.LiveCoverSettings
 import com.tonihk00.clearplay.data.PlaybackSource
@@ -48,6 +49,11 @@ class SettingsBackupCasesTest {
             scrobble = b("shared.scrobbling.enabled"),
             downloadBitrate = i("android.downloadMaxBitRate"),
             downloadWifiOnly = b("android.downloadWifiOnly"),
+            theme = when (keys["android.appearance.theme"]?.jsonPrimitive?.content) {
+                null, "glass" -> AppTheme.Glass
+                "liquid-glass" -> AppTheme.LiquidGlass
+                else -> error("Unknown expected Android theme")
+            },
             liveBlur = b("android.liveBlur"),
             phoneMusic = b("android.phoneMusic"),
             playbackSource = mapOf("auto" to PlaybackSource.Auto, "server" to PlaybackSource.Server, "downloads" to PlaybackSource.Downloads).getValue(s("android.playbackSource")),
@@ -184,7 +190,7 @@ class SettingsBackupCasesTest {
         // Every allowed value of every key survives export → parse.
         val variants = listOf(
             Settings(),
-            Settings(wifiBitrate = 320, mobileBitrate = 96, format = StreamFormat.Aac, backdrop = Backdrop.Off, playbackSource = PlaybackSource.Server,
+            Settings(theme = AppTheme.LiquidGlass, wifiBitrate = 320, mobileBitrate = 96, format = StreamFormat.Aac, backdrop = Backdrop.Off, playbackSource = PlaybackSource.Server,
                 liveCovers = LiveCoverSettings(albumPage = false, nowPlayingBar = false, fullPlayer = false, albumsGrid = true, gridCount = 1, mobileData = true)),
             Settings(wifiBitrate = 128, mobileBitrate = 256, format = StreamFormat.Mp3, backdrop = Backdrop.Dim, downloadBitrate = 96,
                 downloadWifiOnly = false, scrobble = false, liveBlur = false, phoneMusic = false, bitPerfect = true, syncQueue = true, similarMusic = true,
