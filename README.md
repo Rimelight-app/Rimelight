@@ -196,6 +196,8 @@ pnpm electron:build && pnpm build:linux   # AppImage, deb, rpm (rpm needs rpmbui
 pnpm build:win                            # Windows installer (best on Windows or CI)
 ```
 
+How the desktop app keeps motion smooth, and how to measure it: [docs/performance.md](docs/performance.md).
+
 Every push builds Linux and Windows packages in GitHub Actions. Bumping `version` in `package.json` publishes a release automatically.
 
 The Android app lives on the [`android` branch](https://github.com/Rimelight-app/Rimelight/tree/android/android) (Kotlin, Jetpack Compose, Media3); its README has the build steps.

@@ -25,6 +25,7 @@ import { useMpvRuntime } from '@/store/bitperfect.store'
 import { getAppInfo } from '@/utils/appName'
 import { isDesktop } from '@/utils/desktop'
 import { queryKeys } from '@/utils/queryKeys'
+import { PerformanceInfo } from './performance-info'
 
 /** Read once, at build time (the licence text is bundled). */
 const LICENCE = licenceSummary(licenceText)
@@ -210,6 +211,9 @@ export function About() {
           </ContentItem>
         </Content>
       </Root>
+
+      {/* 0.7.1: tucked away at the very bottom. */}
+      <PerformanceInfo />
     </div>
   )
 }

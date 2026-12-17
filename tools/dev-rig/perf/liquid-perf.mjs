@@ -8,7 +8,7 @@
 //     (frames over the animation: mean, p95, worst)
 // Usage (from tools/dev-rig):
 //   THEME=glass|liquid-glass PROFILE=swgpu SIZE=1920x1080 perf/xrun.sh node perf/liquid-perf.mjs
-//   ONLY=scroll|open|anim   RIMELIGHT_GPU=on (Liquid Glass with its lens)
+//   ONLY=scroll|open|anim
 import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './lib.mjs'
 
 const THEME = process.env.THEME || 'glass'

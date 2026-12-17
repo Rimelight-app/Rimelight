@@ -2,7 +2,13 @@ import { produce } from 'immer'
 import clamp from 'lodash/clamp'
 import merge from 'lodash/merge'
 import omit from 'lodash/omit'
-import { devtools, persist, subscribeWithSelector } from 'zustand/middleware'
+import {
+  createJSONStorage,
+  devtools,
+  persist,
+  StateStorage,
+  subscribeWithSelector,
+} from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { shallow } from 'zustand/shallow'
 import { createWithEqualityFn } from 'zustand/traditional'
@@ -16,7 +22,6 @@ import {
 } from '@/types/playerContext'
 import { ISong } from '@/types/responses/song'
 import { isAudioGraphFallbackActive } from '@/utils/audio-graph-fallback'
-import { useSleepTimer } from './audio-fx.store'
 import { areSongListsEqual } from '@/utils/compareSongLists'
 import { isDesktop } from '@/utils/desktop'
 import { discordRpc } from '@/utils/discordRpc'
@@ -27,6 +32,7 @@ import {
   placeAtEnd,
   shuffleSongList,
 } from '@/utils/songListFunctions'
+import { useSleepTimer } from './audio-fx.store'
 import { idbStorage } from './idb'
 
 const miniStores = {
@@ -37,6 +43,72 @@ const blurSettings = {
   min: 20,
   max: 100,
   step: 10,
+}
+
+// Read while the store loads (persist's merge), so defined before it.
+const PROGRESS_KEY = 'player_progress'
+const PROGRESS_SAVE_MS = 4000
+
+type SavedProgress = { progress: number; accumulated: number; savedAt: number }
+
+/**
+ * The position as 0.7.0 and older read it (in this store, playerProgress and
+ * listenTime), so going back to an older version still resumes the song. It
+ * changes only when playback stops or starts, on a seek, a song change and
+ * when the app closes, so the store is not written every second for it.
+ */
+let resumeForOlder = { progress: 0, accumulated: 0 }
+
+function parseProgress(text: string | null | undefined): SavedProgress | null {
+  try {
+    const v = JSON.parse(text ?? 'null')
+    if (v && Number.isFinite(v.progress))
+      return {
+        progress: Math.max(0, v.progress),
+        accumulated: Number.isFinite(v.accumulated) ? v.accumulated : 0,
+        savedAt: Number.isFinite(v.savedAt) ? v.savedAt : 0,
+      }
+  } catch {
+    /* nothing saved */
+  }
+  return null
+}
+
+/** The newest of the desktop's file (see saveProgressNow) and localStorage. */
+function readSavedProgress(): SavedProgress | null {
+  let fromFile: SavedProgress | null = null
+  try {
+    fromFile = parseProgress(window.api?.progress?.load?.())
+  } catch {
+    /* the web build, or an older main process */
+  }
+  const fromStorage = parseProgress(localStorage.getItem(PROGRESS_KEY))
+  if (!fromFile) return fromStorage
+  if (!fromStorage) return fromFile
+  return fromFile.savedAt >= fromStorage.savedAt ? fromFile : fromStorage
+}
+
+/**
+ * localStorage for the persisted store that skips a write when nothing that
+ * is saved changed (0.7.1): persist writes the whole store on every change,
+ * also of the parts it doesn't save (the progress, every second).
+ */
+const lastWritten = new Map<string, string>()
+const dedupedStorage: StateStorage = {
+  getItem: (name) => {
+    const v = localStorage.getItem(name)
+    if (v !== null) lastWritten.set(name, v)
+    return v
+  },
+  setItem: (name, value) => {
+    if (lastWritten.get(name) === value) return
+    lastWritten.set(name, value)
+    localStorage.setItem(name, value)
+  },
+  removeItem: (name) => {
+    lastWritten.delete(name)
+    localStorage.removeItem(name)
+  },
 }
 
 export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
@@ -698,6 +770,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
             },
             setProgress: (progress) => {
+              // The engines report the time several times a second; the
+              // store keeps whole seconds. Setting the same value again
+              // still wrote the whole persisted store (0.7.1).
+              if (get().playerProgress.progress === progress) return
               set((state) => {
                 state.playerProgress.progress = progress
               })
@@ -1076,6 +1152,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
       ),
       {
         name: 'player_store',
+        storage: createJSONStorage(() => dedupedStorage),
         version: 2,
         migrate: (persisted, version) => {
           const state = persisted as {
@@ -1100,6 +1177,17 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
           merged.playerState.hasSyncedTheCurrentTrack = false
           // The no-CORS fallback (EQ/visualizer off) is per session only.
           merged.settings.replayGain.values.error = isAudioGraphFallbackActive()
+          // Progress is kept under its own key since 0.7.1 (0.7.0 kept it in
+          // this store, which then comes in through the merge above).
+          const saved = readSavedProgress()
+          if (saved) {
+            merged.playerProgress.progress = saved.progress
+            merged.listenTime.accumulated = saved.accumulated
+          }
+          resumeForOlder = {
+            progress: merged.playerProgress.progress,
+            accumulated: merged.listenTime.accumulated,
+          }
 
           idbStorage.getItem<ISongList>(miniStores.songlist, (value) => {
             if (!value) return
@@ -1125,15 +1213,99 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             'playerState.lyricsState',
             'fullscreen.isFullscreen',
             'state.settings.colors.bigPlayer.blur.settings',
+            // Saved on their own (player_progress, below): they change every
+            // second while playing, and the whole store was written each time.
+            'playerProgress',
+            'listenTime',
           ])
 
-          return appStore
+          return {
+            ...appStore,
+            playerProgress: { progress: resumeForOlder.progress },
+            listenTime: { accumulated: resumeForOlder.accumulated },
+          }
         },
       },
     ),
   ),
   shallow,
 )
+
+// ---------------------------------------------------------------- progress
+// Where the song was (and how long it has been listened to), for resuming
+// after a restart (0.7.1). Saved every 4 s while playing (the store keeps
+// whole seconds, so a killed app resumes less than 5 s back), and at once on
+// pause, a seek, a song change and when the app closes.
+let progressSavedAt = 0
+let progressTimer = 0
+
+export function saveProgressNow() {
+  window.clearTimeout(progressTimer)
+  progressTimer = 0
+  progressSavedAt = Date.now()
+  const s = usePlayerStore.getState()
+  const text = JSON.stringify({
+    progress: s.playerProgress.progress,
+    accumulated: s.listenTime.accumulated,
+    savedAt: Date.now(),
+  })
+  // The desktop app's file survives the app being killed (localStorage
+  // reaches the disk only every few seconds).
+  window.api?.progress?.save(text)
+  try {
+    localStorage.setItem(PROGRESS_KEY, text)
+  } catch {
+    /* storage full or unavailable: the next save tries again */
+  }
+}
+
+usePlayerStore.subscribe((state, prev) => {
+  const p = state.playerProgress.progress
+  const pp = prev.playerProgress.progress
+  const songChanged =
+    state.songlist.currentSong?.id !== prev.songlist.currentSong?.id
+  const playChanged = state.playerState.isPlaying !== prev.playerState.isPlaying
+  const accChanged =
+    state.listenTime.accumulated !== prev.listenTime.accumulated
+  if (p === pp && !songChanged && !playChanged && !accChanged) return
+  // A seek: more than a normal second's step.
+  if (songChanged || playChanged || Math.abs(p - pp) > 2) {
+    saveProgressNow()
+    // Written with this same change (persist saves the store right after
+    // its subscribers run).
+    resumeForOlder = { progress: p, accumulated: state.listenTime.accumulated }
+    return
+  }
+  const wait = PROGRESS_SAVE_MS - (Date.now() - progressSavedAt)
+  if (wait <= 0) saveProgressNow()
+  else if (!progressTimer)
+    progressTimer = window.setTimeout(saveProgressNow, wait)
+})
+
+/** On the way out: the position under its own key and in the store. */
+export function saveProgressOnClose() {
+  saveProgressNow()
+  const s = usePlayerStore.getState()
+  resumeForOlder = {
+    progress: s.playerProgress.progress,
+    accumulated: s.listenTime.accumulated,
+  }
+  // Written straight through persist's own storage: a store change here
+  // would wake every subscriber (the playback reporter among them) while
+  // the app quits.
+  const o = usePlayerStore.persist.getOptions()
+  if (!o.storage || !o.partialize || !o.name) return
+  try {
+    o.storage.setItem(o.name, {
+      state: o.partialize(s),
+      version: o.version,
+    })
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+
+window.addEventListener('pagehide', saveProgressOnClose)
 
 usePlayerStore.subscribe(
   (state) => [state.songlist],

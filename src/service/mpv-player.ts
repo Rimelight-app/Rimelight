@@ -528,6 +528,7 @@ export class MpvMediaElement extends EventTarget {
     if (v === this._rate) return
     this._rate = v
     api().setSpeed(v)
+    this.dispatchEvent(new Event('ratechange'))
   }
 
   set defaultPlaybackRate(_v: number) {}

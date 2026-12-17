@@ -187,6 +187,27 @@ album("Audit Test", "Comment Injection", 2026, ["Injected Comment", "Normal Comm
           'Liner notes <img src="x" onerror="document.title=\'CP-INJECTED\'">',
           "Recorded live in Sofia, 2019.\nMore at https://example.com/live?a=1&b=2\n\nContact: info@example.com",
       ])
+# 0.7.1: "Perf Colours" – 5 albums by "Perf Rig", one 60-second song each, with
+# very different solid covers (white, black, red, blue, green) and a synced
+# .lrc next to every song (a line every 2.5 s, "Line N at m:ss.xx"), for the
+# song-change and lyrics-timing scenarios.
+PERF_COLOURS = [("White", (246, 244, 238)), ("Black", (8, 8, 10)), ("Red", (214, 28, 36)),
+                ("Blue", (24, 70, 220)), ("Green", (40, 190, 80))]
+PERF_SONG = mp3_template(60, 262, os.path.join(tmp, "perf.mp3"), 44100, 64)
+for i, (name, rgb) in enumerate(PERF_COLOURS):
+    rel = album("Perf Rig", f"Perf Colours {i + 1} {name}", 2026, [f"Perf Song {i + 1} {name}"], 91000 + i,
+                with_cover=False, audio=PERF_SONG, genre="Electronic")
+    folder = os.path.dirname(os.path.join(MUSIC, rel[0]))
+    if not args.no_covers:
+        from PIL import Image
+        Image.new("RGB", (600, 600), rgb).save(os.path.join(folder, "cover.jpg"), quality=90)
+    lrc = []
+    for n in range(24):
+        t = 1.0 + n * 2.5
+        lrc.append(f"[{int(t // 60):02d}:{t % 60:05.2f}]Line {n + 1} at {int(t // 60)}:{t % 60:05.2f}")
+    with open(os.path.join(MUSIC, rel[0])[:-4] + ".lrc", "w", encoding="utf-8") as f:
+        f.write("\n".join(lrc) + "\n")
+
 long_name = ("A very long title that keeps going " * 10)[:300]
 album("Нощна смяна", "Names", 2023,
       ["Велосипед", "夜の街を歩く", "שיר ערש", "أغنية الليل", "Emoji 🎧🌙✨", long_name], 90006)
@@ -199,7 +220,7 @@ def m3u(name, rel_paths):
             f.write(p + "\n")
 
 
-bulk = [p for p in all_songs if not p.startswith(("Long Player", "Rig", "Audit Test"))]
+bulk = [p for p in all_songs if not p.startswith(("Long Player", "Rig", "Audit Test", "Perf Rig"))]
 m3u("Big Playlist 10000", bulk[:10000])
 m3u("Playlist 300", random.Random(3).sample(bulk, 300))
 

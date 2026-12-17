@@ -1,6 +1,13 @@
 import { Cell, flexRender, Row } from '@tanstack/react-table'
 import clsx from 'clsx'
-import { ComponentPropsWithoutRef, memo, ReactNode, useMemo } from 'react'
+import {
+  MouseEvent,
+  memo,
+  ReactNode,
+  TouchEvent,
+  useCallback,
+  useMemo,
+} from 'react'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { ColumnDefType } from '@/types/react-table/columnDef'
@@ -10,10 +17,27 @@ export const TABLE_ROW_SIZES = {
   WITH_DISK: 112,
 }
 
-interface RowProps<TData> extends ComponentPropsWithoutRef<'div'> {
+/**
+ * The table's event handlers, one stable object for every row (0.7.1): the
+ * row binds them to itself. Until 0.7.0 each row got new arrow functions and
+ * a newly built menu on every render of the table, so every visible row
+ * rendered again on every frame of a scroll.
+ */
+export interface RowHandlers<TData> {
+  onClick: (e: MouseEvent<HTMLDivElement>, row: Row<TData>) => void
+  onDoubleClick: (e: MouseEvent<HTMLDivElement>, row: Row<TData>) => void
+  onTouchStart: () => void
+  onTouchMove: () => void
+  onTouchEnd: (e: TouchEvent<HTMLDivElement>, row: Row<TData>) => void
+  onTouchCancel: () => void
+}
+
+interface RowProps<TData> {
   index: number
   row: Row<TData>
-  contextMenuOptions: ReactNode
+  /** Builds the row's menu when it opens; undefined = no menu. */
+  contextMenu?: (row: Row<TData>) => ReactNode
+  handlers: RowHandlers<TData>
   isPrevRowSelected: (rowIndex: number) => boolean
   isNextRowSelected: (rowIndex: number) => boolean
   variant?: 'classic' | 'modern'
@@ -27,13 +51,12 @@ const MemoTableCell = memo(TableCell) as typeof TableCell
 export function TableRow<TData>({
   index,
   row,
-  contextMenuOptions,
-  variant,
+  contextMenu,
+  handlers,
   dataType,
   clickable,
   isPrevRowSelected,
   isNextRowSelected,
-  ...props
 }: RowProps<TData>) {
   const currentSong = usePlayerCurrentSong()
 
@@ -44,10 +67,21 @@ export function TableRow<TData>({
     return row.original.id === currentSong.id
   }, [currentSong.id, dataType, row.original])
 
+  const buildMenu = useCallback(
+    () => (contextMenu ? contextMenu(row) : null),
+    [contextMenu, row],
+  )
+
   return (
-    <MemoContextMenuProvider options={contextMenuOptions}>
+    <MemoContextMenuProvider options={contextMenu ? buildMenu : undefined}>
       <div
-        {...props}
+        onClick={(e) => handlers.onClick(e, row)}
+        onDoubleClick={(e) => handlers.onDoubleClick(e, row)}
+        onTouchStart={handlers.onTouchStart}
+        onTouchMove={handlers.onTouchMove}
+        onTouchEnd={(e) => handlers.onTouchEnd(e, row)}
+        onTouchCancel={handlers.onTouchCancel}
+        onContextMenu={(e) => handlers.onClick(e, row)}
         role="row"
         data-test-id="table-row"
         data-state={row.getIsSelected() && 'selected'}

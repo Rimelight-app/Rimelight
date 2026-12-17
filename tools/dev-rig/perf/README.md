@@ -55,6 +55,7 @@ an older version (e.g. a `git worktree` of `v0.6.0`).
 
 | Script | Measures / checks | Command |
 |---|---|---|
+| `scenarios.mjs` (0.7.1) | The 8 speed scenarios of 0.7.1 (Albums grid and 10 000-song playlist scrolling, Queue/Lyrics panels, fullscreen, song changes, tooltips and menus, window resize, 30 s idle) in Glass and Liquid Glass at 100 % and 150 %: long animation frames, main-thread time per frame (script / style / layout / paint, from the trace), React renders, localStorage writes, lens maps. One JSON report. Build with `RIMELIGHT_PERF_NAMES=1 pnpm electron:build` so components keep their names. `THEMES`, `SCALES`, `ONLY=1,2`, `REPEAT`, `OUT` | `OUT=perf/run.json perf/xrun-scenarios.sh` |
 | `bigopen.mjs` | Opening a big table: ms until rows show, longest task, rows rendered at most, renderer peak memory. `TARGET=playlist` (10 000), `album500`, `playlist300`, `multidisc`; `FROM=home|albums|genres`; `OPENS=3` | `TARGET=playlist perf/xrun.sh node perf/bigopen.mjs` |
 | `tables.mjs` | The 10 000-song playlist scrolls to its end; Back/Forward scroll; search in a playlist; disc headers; row context menu; selection | `perf/xrun.sh node perf/tables.mjs` |
 | `fullscreen.mjs` | Fullscreen player: frames per second, CPU of each process (GPU process included, % of one core). `VARIANT=asis|noblur|blur` | `SIZE=1920x1080 perf/xrun.sh node perf/fullscreen.mjs` |

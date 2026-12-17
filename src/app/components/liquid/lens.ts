@@ -10,6 +10,14 @@
  * the size changes.
  */
 
+import {
+  drawDisplacement,
+  type MapRequest,
+  mapKey,
+  mapScale,
+  mapsToDrop,
+} from './lens-map'
+
 export type GlassThickness = 'tip' | 'thin' | 'bar' | 'thick'
 export type GlassVariant = 'regular' | 'clear'
 
@@ -75,7 +83,6 @@ const SPECS: Record<GlassThickness, Record<GlassVariant, LensSpec>> = {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
-const maps = new Map<string, string>()
 let defs: SVGDefsElement | null = null
 let seq = 0
 
@@ -94,93 +101,203 @@ function defsElement(): SVGDefsElement {
   return defs
 }
 
-/**
- * Displacement map for a rounded rectangle: red = x, green = y, 128 = no
- * shift. Inside the rim zone each pixel points inward along the edge normal,
- * by an amount that falls off from the rim to the flat middle (a convex,
- * squircle-like glass edge). Made at CSS-pixel size; the filter scales it.
- */
-function displacementMap(w: number, h: number, r: number, bezel: number) {
-  const key = `${w}x${h}r${r}b${bezel}`
-  const cached = maps.get(key)
-  if (cached) return cached
+// ---------------------------------------------------------------- maps
+// Displacement maps (lens-map.ts), made once per size and shared by every
+// piece of that size. 0.7.1: drawn and PNG-encoded by a worker
+// (lens-map.worker.ts) instead of on the main thread; a piece keeps the map
+// it has while a new size is made (a window resize), and a new piece borrows
+// a map of another size for the frames until its own is ready.
 
-  // Big pieces get a half-size map (the filter stretches it smoothly; the
-  // map is a soft gradient): a quarter of the work and of the PNG to encode
-  // when a panel, menu or Settings opens at a new size (follow-up 2).
-  const k = w * h > 40_000 ? 0.5 : 1
-  const cw = Math.max(1, Math.round(w * k))
-  const ch = Math.max(1, Math.round(h * k))
+interface MapEntry extends MapRequest {
+  url: string
+  /** Lenses showing it. */
+  users: number
+  used: number
+  /** A blob: URL (worker) to revoke when dropped; data: URLs need not. */
+  blob: boolean
+  /** Rough memory: the decoded map (4 bytes a pixel) plus its PNG. */
+  bytes: number
+}
+
+/** The cache's limits: maps kept for reuse when nothing shows them. */
+export const MAP_CACHE_MAX_ENTRIES = 48
+export const MAP_CACHE_MAX_BYTES = 24 * 1024 * 1024
+/** The worker is shut down after this long without work. */
+const WORKER_IDLE_MS = 30_000
+/** A piece that keeps changing size gets its new map once it is still. */
+export const MAP_SETTLE_MS = 100
+
+const maps = new Map<string, MapEntry>()
+const pending = new Map<string, Promise<MapEntry | null>>()
+let worker: Worker | null | undefined
+let workerFailed = false
+let workerIdle = 0
+let nextId = 0
+const waiting = new Map<number, (r: { blob?: Blob; error?: string }) => void>()
+
+function stopWorkerWhenIdle() {
+  window.clearTimeout(workerIdle)
+  workerIdle = window.setTimeout(() => {
+    if (waiting.size || !worker) return
+    worker.terminate()
+    worker = undefined
+  }, WORKER_IDLE_MS)
+}
+
+function getWorker(): Worker | null {
+  if (worker !== undefined) return worker
+  if (workerFailed) return null
+  try {
+    if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined')
+      throw new Error('no worker')
+    worker = new Worker(new URL('./lens-map.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker.onmessage = (
+      e: MessageEvent<{ id: number; blob?: Blob; error?: string }>,
+    ) => {
+      waiting.get(e.data.id)?.(e.data)
+      waiting.delete(e.data.id)
+    }
+    worker.onerror = () => {
+      // Draw on the main thread from now on.
+      worker?.terminate()
+      worker = null
+      workerFailed = true
+      for (const [, done] of waiting) done({ error: 'worker failed' })
+      waiting.clear()
+    }
+  } catch {
+    worker = null
+  }
+  return worker
+}
+
+/** The same picture on the main thread (no worker): a data: URL. */
+function drawHere(req: MapRequest): string {
+  const { data, cw, ch } = drawDisplacement(req)
   const canvas = document.createElement('canvas')
   canvas.width = cw
   canvas.height = ch
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
-  const img = ctx.createImageData(cw, ch)
-  const data = img.data
-  // Everything starts flat (128 = no shift); only the rim zone is worked out.
-  new Uint32Array(data.buffer).fill(
-    new Uint32Array(new Uint8Array([128, 128, 128, 255]).buffer)[0],
-  )
-  const hx = w / 2
-  const hy = h / 2
-  const ix = hx - r
-  const iy = hy - r
-  // Rows near the top and bottom (corners included) are done in full; the
-  // rows between only near the left and right edges.
-  const m = Math.max(r, bezel) + 1
-  const pixel = (x: number, y: number) => {
-    const px = (x + 0.5) / k - hx
-    const py = (y + 0.5) / k - hy
-    const ax = Math.abs(px)
-    const ay = Math.abs(py)
-    // Signed distance to the rounded rectangle and its outward normal.
-    const qx = ax - ix
-    const qy = ay - iy
-    let dist: number
-    let nx: number
-    let ny: number
-    if (qx > 0 && qy > 0) {
-      const len = Math.hypot(qx, qy)
-      dist = r - len
-      nx = qx / (len || 1)
-      ny = qy / (len || 1)
-    } else if (qx > qy) {
-      dist = r - qx
-      nx = 1
-      ny = 0
-    } else {
-      dist = r - qy
-      nx = 0
-      ny = 1
-    }
-    if (!(dist >= 0 && dist < bezel)) return
-    nx *= Math.sign(px) || 1
-    ny *= Math.sign(py) || 1
-    const t = dist / bezel
-    // Steep at the rim, zero where the flat middle starts.
-    const mag = (1 - t) ** 2.2
-    const i = (y * cw + x) * 4
-    data[i] = Math.round(128 - 127 * nx * mag)
-    data[i + 1] = Math.round(128 - 127 * ny * mag)
-  }
-  const mk = Math.ceil(m * k)
-  for (let y = 0; y < ch; y++) {
-    if (y < mk || y >= ch - mk) {
-      for (let x = 0; x < cw; x++) pixel(x, y)
-    } else {
-      const edge = Math.min(Math.ceil(m * k), cw)
-      for (let x = 0; x < edge; x++) pixel(x, y)
-      for (let x = Math.max(edge, cw - edge); x < cw; x++) pixel(x, y)
-    }
-  }
-  ctx.putImageData(img, 0, 0)
-  const url = canvas.toDataURL('image/png')
-  // A handful of sizes at a time (window resizes add new ones).
-  if (maps.size > 48) maps.delete(maps.keys().next().value as string)
-  maps.set(key, url)
-  return url
+  ctx.putImageData(new ImageData(data, cw, ch), 0, 0)
+  return canvas.toDataURL('image/png')
 }
+
+let cacheBytes = 0
+
+/**
+ * Drops maps that nothing shows, the least recently used first, until the
+ * cache is within its entry and memory limits (a shown map is never dropped).
+ */
+function trimCache() {
+  const drop = mapsToDrop(
+    [...maps.entries()].map(([key, e]) => ({
+      key,
+      users: e.users,
+      used: e.used,
+      bytes: e.bytes,
+    })),
+    MAP_CACHE_MAX_ENTRIES,
+    MAP_CACHE_MAX_BYTES,
+  )
+  for (const key of drop) {
+    const e = maps.get(key)
+    if (!e) continue
+    maps.delete(key)
+    cacheBytes -= e.bytes
+    if (e.blob) URL.revokeObjectURL(e.url)
+  }
+}
+
+function store(
+  req: MapRequest,
+  url: string,
+  blob: boolean,
+  encoded: number,
+): MapEntry {
+  const k = mapScale(req.w, req.h)
+  const bytes = Math.round(req.w * k) * Math.round(req.h * k) * 4 + encoded
+  const entry: MapEntry = {
+    ...req,
+    url,
+    users: 0,
+    used: performance.now(),
+    blob,
+    bytes,
+  }
+  maps.set(mapKey(req), entry)
+  cacheBytes += bytes
+  trimCache()
+  return entry
+}
+
+/** For the tests and the soak run: what the cache holds. */
+export function lensMapStats() {
+  let blobUrls = 0
+  let inUse = 0
+  for (const e of maps.values()) {
+    if (e.blob) blobUrls++
+    if (e.users > 0) inUse++
+  }
+  return {
+    entries: maps.size,
+    bytes: cacheBytes,
+    blobUrls,
+    inUse,
+    pending: pending.size,
+    worker: worker ? 'running' : workerFailed ? 'failed' : 'stopped',
+  }
+}
+
+function requestMap(req: MapRequest): Promise<MapEntry | null> {
+  const key = mapKey(req)
+  const have = maps.get(key)
+  if (have) return Promise.resolve(have)
+  const already = pending.get(key)
+  if (already) return already
+  const w = getWorker()
+  const here = () => {
+    const url = drawHere(req)
+    return store(req, url, false, url.length)
+  }
+  // One worker: maps are made one at a time, in order.
+  const p: Promise<MapEntry | null> = w
+    ? new Promise<{ blob?: Blob; error?: string }>((resolve) => {
+        const id = ++nextId
+        waiting.set(id, resolve)
+        w.postMessage({ id, ...req })
+      }).then((r) => {
+        stopWorkerWhenIdle()
+        return r.blob
+          ? store(req, URL.createObjectURL(r.blob), true, r.blob.size)
+          : here()
+      })
+    : Promise.resolve(here())
+  pending.set(key, p)
+  p.finally(() => pending.delete(key))
+  return p
+}
+
+/** Any finished map with the same corner and rim, for a new piece to borrow. */
+function borrow(req: MapRequest): MapEntry | null {
+  let best: MapEntry | null = null
+  for (const e of maps.values()) {
+    if (e.r !== req.r || e.bezel !== req.bezel) continue
+    const d = Math.abs(e.w - req.w) + Math.abs(e.h - req.h)
+    if (!best || d < Math.abs(best.w - req.w) + Math.abs(best.h - req.h))
+      best = e
+  }
+  return best
+}
+
+/**
+ * Map sizes are rounded up to 4 px above 64 px (the filter stretches the map
+ * to the piece): tooltips and menus of nearly the same size share one, and a
+ * window resize needs a quarter as many. The rim moves by less than a pixel.
+ */
+const quantize = (n: number) => (n > 64 ? Math.ceil(n / 4) * 4 : n)
 
 function el<K extends string>(name: K, attrs: Record<string, string | number>) {
   const node = document.createElementNS(SVG_NS, name)
@@ -257,9 +374,6 @@ export function createLens(
       yChannelSelector: 'G',
       result,
     })
-  const dR = displace(1 + spec.split, 'dr')
-  const dG = displace(1, 'dg')
-  const dB = displace(1 - spec.split, 'db')
   const pick = (input: string, c: 0 | 1 | 2, result: string) =>
     el('feColorMatrix', {
       in: input,
@@ -278,11 +392,15 @@ export function createLens(
       k4: 0,
       ...(result ? { result } : {}),
     })
+  // The bending: displace R, G, B → keep a channel each → add up.
+  const dr = displace(1 + spec.split, 'dr')
+  const dg = displace(1, 'dg')
+  const db = displace(1 - spec.split, 'db')
   filter.append(
     image,
-    dR,
-    dG,
-    dB,
+    dr,
+    dg,
+    db,
     pick('dr', 0, 'cr'),
     pick('dg', 1, 'cg'),
     pick('db', 2, 'cb'),
@@ -293,13 +411,31 @@ export function createLens(
 
   let last = ''
   let amount = 1
+  let shown: MapEntry | null = null
+  let wanted = ''
+  let removed = false
+  let settle = 0
+  const release = () => {
+    if (!shown) return
+    shown.users--
+    if (shown.users === 0) trimCache()
+    shown = null
+  }
+  const show = (entry: MapEntry) => {
+    if (shown === entry) return
+    release()
+    shown = entry
+    entry.users++
+    entry.used = performance.now()
+    image.setAttribute('href', entry.url)
+  }
   const setScales = () => {
-    dR.setAttribute(
+    dr.setAttribute(
       'scale',
       String(2 * spec.strength * (1 + spec.split) * amount),
     )
-    dG.setAttribute('scale', String(2 * spec.strength * amount))
-    dB.setAttribute(
+    dg.setAttribute('scale', String(2 * spec.strength * amount))
+    db.setAttribute(
       'scale',
       String(2 * spec.strength * (1 - spec.split) * amount),
     )
@@ -326,7 +462,31 @@ export function createLens(
       filter.setAttribute('height', String(H))
       image.setAttribute('width', String(W))
       image.setAttribute('height', String(H))
-      image.setAttribute('href', displacementMap(W, H, R, bezel))
+      const req = { w: quantize(W), h: quantize(H), r: R, bezel }
+      const mk = mapKey(req)
+      wanted = mk
+      window.clearTimeout(settle)
+      const ready = maps.get(mk)
+      if (ready) {
+        show(ready)
+        return true
+      }
+      // A result that arrives after a newer size was asked for is dropped.
+      const fetch = () =>
+        requestMap(req).then((entry) => {
+          if (entry && !removed && wanted === mk) show(entry)
+        })
+      if (shown) {
+        // Changing size (a window drag, a panel sliding): the map it has is
+        // stretched to the new size; the new one is made once it is still.
+        settle = window.setTimeout(fetch, MAP_SETTLE_MS)
+        return true
+      }
+      // A new piece: a map of another size for the frames until its own is
+      // ready.
+      const near = borrow(req)
+      if (near) show(near)
+      fetch()
       return true
     },
     setAmount(a) {
@@ -334,6 +494,9 @@ export function createLens(
       setScales()
     },
     remove() {
+      removed = true
+      window.clearTimeout(settle)
+      release()
       filter.remove()
     },
   }

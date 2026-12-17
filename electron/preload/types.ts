@@ -12,7 +12,6 @@ export enum IpcChannels {
   ToggleFullscreen = 'toggle-fullscreen',
   IsFullScreen = 'is-fullscreen',
   IsMaximized = 'is-maximized',
-  GpuAcceleration = 'gpu-acceleration',
   MaximizedStatus = 'maximized-status',
   ToggleMaximize = 'toggle-maximize',
   ToggleMinimize = 'toggle-minimize',
@@ -69,6 +68,36 @@ export enum IpcChannels {
   SettingsBackupSave = 'settings-backup-save',
   /** Settings backup: main asks which file, checks its size, returns its text. */
   SettingsBackupOpen = 'settings-backup-open',
+  /** Settings → About → Performance info (0.7.1): display and GPU facts. */
+  PerfSystemInfo = 'perf-system-info',
+  /** Performance info: record a 10-second trace; resolves with its path. */
+  PerfRecordTrace = 'perf-record-trace',
+  /** Performance info: show the saved trace in the file manager. */
+  PerfShowTrace = 'perf-show-trace',
+  /** Player progress for resuming (0.7.1): written to a file by main. */
+  ProgressSave = 'progress-save',
+  /** Player progress for resuming: read once at start (sync). */
+  ProgressLoad = 'progress-load',
+}
+
+/** Settings → About → Performance info (0.7.1), read-only. */
+export type PerfSystemInfo = {
+  /** The display's refresh rate as the system reports it (0 = unknown). */
+  displayHz: number
+  /** Screen scale factor (1 = 100 %). */
+  scaleFactor: number
+  /** Chromium's gpu_compositing status, as it reports it. */
+  gpuCompositing: string
+  /** Linux only: how the window is shown. */
+  displayServer: 'wayland' | 'x11' | null
+  platform: 'linux' | 'win32' | 'darwin' | 'other'
+  /** e.g. "Linux 6.12.4" / "Windows 10.0.26100". */
+  os: string
+  electron: string
+  chromium: string
+  /** The screen holding the window: its place among the screens, and how many. */
+  displayIndex: number
+  displayCount: number
 }
 
 /** Why the main process asks for the queue to be saved right away. */
@@ -264,8 +293,6 @@ export interface IRimelightAPI {
   fullscreenStatusListener: (func: (status: boolean) => void) => void
   removeFullscreenStatusListener: () => void
   isMaximized: () => Promise<boolean>
-  /** Whether the window is drawn with GPU acceleration (Liquid Glass, 0.7.0). */
-  gpuAcceleration: () => Promise<boolean>
   maximizedStatusListener: (func: (status: boolean) => void) => void
   removeMaximizedStatusListener: () => void
   toggleMaximize: (isMaximized: boolean) => void
@@ -302,6 +329,23 @@ export interface IRimelightAPI {
   onUpdateDownloaded: (callback: (info: UpdateDownloadedEvent) => void) => void
   /** Settings → About: versions the renderer can't read itself. */
   appVersions: () => Promise<AppVersions>
+  /**
+   * Where the song was, for resuming after a restart (0.7.1). Kept in a file
+   * by the main process: localStorage reaches the disk only every few
+   * seconds, so a killed app lost the last of it.
+   */
+  progress: {
+    save: (json: string) => void
+    /** Sync: read once while the player store loads. */
+    load: () => string | null
+  }
+  /** Performance info (0.7.1). */
+  perf: {
+    systemInfo: () => Promise<PerfSystemInfo>
+    /** Records 10 s; resolves with the saved file's path. */
+    recordTrace: () => Promise<string>
+    showTrace: (file: string) => Promise<void>
+  }
   /** The app menu's About: open Settings → About. Returns an unsubscribe. */
   onOpenAbout: (func: () => void) => () => void
   settingsBackup: {

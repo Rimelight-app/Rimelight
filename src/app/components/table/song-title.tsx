@@ -3,7 +3,7 @@ import { CoverImage } from '@/app/components/table/cover-image'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
-import { useMainDrawerState } from '@/store/player.store'
+import { usePlayerStore } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 
 export function TableSongTitle({ song }: { song: ISong }) {
@@ -81,17 +81,21 @@ type ArtistLinkProps = {
   disableTooltip?: boolean
 }
 
-function ArtistLink({ id, name, disableTooltip = false }: ArtistLinkProps) {
-  const { mainDrawerState, closeDrawer } = useMainDrawerState()
+/** Closes the Lyrics/Queue drawer when an artist is opened from a row. */
+function closeDrawerOnNavigate() {
+  const { playerState, actions } = usePlayerStore.getState()
+  if (playerState.mainDrawerState) actions.closeDrawer()
+}
 
+function ArtistLink({ id, name, disableTooltip = false }: ArtistLinkProps) {
+  // The drawer's state is read when clicked (0.7.1): subscribing to it made
+  // every visible row render again each time the panel opened or closed.
   return (
     <Link
       to={ROUTES.ARTIST.PAGE(id ?? '')}
       className={cn('w-fit inline-flex', !id && 'pointer-events-none')}
       data-testid="track-artist-url"
-      onClick={() => {
-        if (mainDrawerState) closeDrawer()
-      }}
+      onClick={closeDrawerOnNavigate}
     >
       <SimpleTooltip text={name} delay={1000} disabled={disableTooltip}>
         <span

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Slider } from '@/app/components/ui/slider'
+import { jumpClock } from '@/service/playback-clock'
 import {
   usePlayerActions,
   usePlayerDuration,
@@ -37,6 +38,8 @@ export function MiniPlayerProgress() {
       updateAudioCurrentTime(amount)
       setProgress(amount)
       setLocalProgress(amount)
+      // The bar shows the new place at once (the engine confirms it later).
+      jumpClock(amount)
     },
     [setProgress, updateAudioCurrentTime],
   )
@@ -45,6 +48,7 @@ export function MiniPlayerProgress() {
     if (localProgress !== progress) {
       updateAudioCurrentTime(localProgress)
       setProgress(localProgress)
+      jumpClock(localProgress)
     }
   }, [localProgress, progress, setProgress, updateAudioCurrentTime])
 
@@ -66,6 +70,7 @@ export function MiniPlayerProgress() {
         variant="secondary"
         defaultValue={[0]}
         value={isSeeking ? [localProgress] : [progress]}
+        live={{ duration: currentDuration, seeking: isSeeking }}
         max={currentDuration}
         step={1}
         className="w-full h-4"

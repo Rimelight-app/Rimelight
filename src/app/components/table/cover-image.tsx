@@ -41,6 +41,7 @@ export function CoverImage({
             effect="opacity"
             width={size}
             height={size}
+            decoding="async"
             className="aspect-square object-cover bg-center"
           />
         )}

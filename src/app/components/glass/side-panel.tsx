@@ -10,6 +10,7 @@ import {
   useMainDrawerState,
   useQueueState,
 } from '@/store/player.store'
+import { usePanelMotion } from './panel-motion'
 import { QueueActions } from './queue-actions'
 
 const MemoLyrics = memo(LyricsTab)
@@ -74,6 +75,23 @@ export function SidePanel() {
   const glass = useGlass(ref, { thickness: 'thick', disabled: hidden })
   const liquid = glass !== 'off'
 
+  // Prepared first, then it slides (panel-motion.ts): `shown` follows `open`
+  // two frames later when opening, at once when closing.
+  const shown = usePanelMotion((s) => s.shown)
+  useEffect(() => {
+    if (!open) {
+      usePanelMotion.setState({ shown: false })
+      return
+    }
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() =>
+        usePanelMotion.setState({ shown: true }),
+      )
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [open])
+  const slidIn = open && shown
+
   const show = (tab: 'lyrics' | 'queue') => {
     setLyricsState(tab === 'lyrics')
     setQueueState(tab === 'queue')
@@ -114,6 +132,7 @@ export function SidePanel() {
     <aside
       ref={ref}
       aria-hidden={!open}
+      data-shown={slidIn || undefined}
       className={clsx(
         liquid
           ? `${glassClass(glass, 'thick')} lg-side-panel rounded-[28px]`
@@ -123,14 +142,14 @@ export function SidePanel() {
         liquid
           ? clsx(
               'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-              open
+              slidIn
                 ? 'translate-x-0'
                 : 'pointer-events-none translate-x-[calc(100%+24px)]',
               hidden && 'invisible',
             )
           : clsx(
               'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-              open
+              slidIn
                 ? 'translate-x-0 opacity-100'
                 : 'pointer-events-none translate-x-6 opacity-0',
             ),

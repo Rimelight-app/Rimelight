@@ -132,6 +132,18 @@ jobs:
       - name: Unit checks (frosted pop-ups, tooltips, pop-overs, update window)
         run: node tools/dev-rig/frost-unit.mjs
 
+      - name: Unit checks (Performance info frame numbers, trace parsing)
+        run: node tools/dev-rig/frame-stats-unit.mjs
+
+      - name: Unit checks (saved traces keep no server address, sign-in or private paths)
+        run: node tools/dev-rig/trace-scrub-unit.mjs
+
+      - name: Unit checks (Liquid Glass map cache stays within its limits)
+        run: node tools/dev-rig/lens-cache-unit.mjs
+
+      - name: Unit checks (playback clock - pause, seek, rate, late reports, never backwards)
+        run: node tools/dev-rig/playback-clock-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 

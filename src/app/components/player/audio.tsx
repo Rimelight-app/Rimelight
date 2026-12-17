@@ -9,9 +9,10 @@ import {
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import { useAudioContext } from '@/app/hooks/use-audio-context'
-import { useAudioFx } from '@/store/audio-fx.store'
 import { serverAnswers } from '@/service/connection'
+import { followMedia } from '@/service/playback-clock'
 import { handleSongError as handlePlaybackError } from '@/service/playback-errors'
+import { useAudioFx } from '@/store/audio-fx.store'
 import {
   usePlayerActions,
   usePlayerIsPlaying,
@@ -62,6 +63,14 @@ export function AudioPlayer({
   }, [replayGain, replayGainEnabled, volume])
 
   const { resumeContext, setupGain } = useAudioContext(audioRef.current)
+
+  // Podcasts: the progress bars follow the element (0.7.1). Radio has no
+  // position to show.
+  useEffect(() => {
+    const el = audioRef.current
+    if (!el || isRadio) return
+    return followMedia(el)
+  }, [audioRef, isRadio])
 
   const ignoreGain = !isSong || replayGainError
 

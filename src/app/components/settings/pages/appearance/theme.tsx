@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { Check, Minus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useGpuStore, useLiquidMode } from '@/app/components/liquid/use-glass'
+import { useLiquidMode } from '@/app/components/liquid/use-glass'
 import {
   Content,
   ContentSeparator,
@@ -27,13 +27,12 @@ export const themeName = (theme: Theme) =>
 /**
  * Theme picker at the top of Settings → Appearance: a preview tile for each
  * Rimelight theme. Switching takes effect at once (no restart). Liquid Glass
- * says so when it shows plain frosted glass instead of bending.
+ * says so when Reduce effects makes it plain frosted glass instead of bending.
  */
 export function ThemeSettings() {
   const { t } = useTranslation()
   const { theme: currentTheme } = useTheme()
   const mode = useLiquidMode()
-  const gpu = useGpuStore((s) => s.gpu)
   const reduceEffects = useEffectsStore((s) => s.reduceEffects)
 
   if (APP_HIDE_THEMES) return null
@@ -41,13 +40,10 @@ export function ThemeSettings() {
   // Only Rimelight's own two themes here (Hristo, 15 Dec 2026).
   const themes: Theme[] = [...RIMELIGHT_THEMES]
 
+  // Liquid Glass is frosted only with Reduce effects on (0.7.1).
   const note =
-    mode === 'frosted'
-      ? gpu === false
-        ? t('rimelight.liquidGlass.noGpu')
-        : reduceEffects
-          ? t('rimelight.liquidGlass.reduced')
-          : null
+    mode === 'frosted' && reduceEffects
+      ? t('rimelight.liquidGlass.reduced')
       : null
 
   return (

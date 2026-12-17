@@ -732,3 +732,13 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
     animation-duration: 1ms;
   }
 }
+
+/* The grids' card width while the page's width changes (0.7.1,
+   grid-view-wrapper.tsx). Not inherited: the card boxes take it explicitly,
+   so a change restyles the boxes and not everything inside the cards. */
+@property --gw {
+  /* "*": kept as written (a typed <length> rounds it, moving cards by a
+     fraction of a pixel). */
+  syntax: "*";
+  inherits: false;
+}

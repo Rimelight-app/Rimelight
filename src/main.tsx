@@ -17,12 +17,12 @@ import App from '@/App'
 import { queryClient } from '@/lib/queryClient'
 import { initMpvEngine } from '@/service/mpv-player'
 import { blockFeatures } from '@/utils/browser'
-import { installFpsMeter } from '@/utils/fps-meter'
+import { installFrameOverlay } from '@/utils/frame-overlay'
 import { installTestHook } from '@/utils/test-hook'
 
 blockFeatures()
 installTestHook()
-installFpsMeter()
+installFrameOverlay()
 
 // The audio engine (built-in or mpv) must be known before the player renders.
 const engineReady = Promise.race([

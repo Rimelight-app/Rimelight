@@ -43,7 +43,7 @@ import { ISong } from '@/types/responses/song'
 import { MouseButton } from '@/utils/browser'
 import { computeMultiSelectedRows } from '@/utils/dataTable'
 import { AlbumDiscNumber } from '../album/disc-number'
-import { TABLE_ROW_SIZES, TableRow } from './data-table-row'
+import { RowHandlers, TABLE_ROW_SIZES, TableRow } from './data-table-row'
 
 const MemoTableRow = memo(TableRow) as typeof TableRow
 
@@ -82,6 +82,22 @@ interface DataTableProps<TData, TValue> {
 let isTap = false
 let tapTimeout: NodeJS.Timeout
 
+function handleTouchStart() {
+  isTap = true
+  tapTimeout = setTimeout(() => {
+    isTap = false
+  }, 500)
+}
+
+function handleTouchMove() {
+  isTap = false
+}
+
+function handleTouchCancel() {
+  clearTimeout(tapTimeout)
+  isTap = false
+}
+
 export function DataTable<TData, TValue>({
   columns,
   data,
@@ -101,9 +117,15 @@ export function DataTable<TData, TValue>({
   enableVirtualization = false,
 }: DataTableProps<TData, TValue>) {
   const { t } = useTranslation()
-  const newColumns = columns.filter((column) => {
-    return columnFilter?.includes(column.id as ColumnFilter)
-  })
+  // Stable between renders (0.7.1): new columns every render made the table
+  // rebuild every row and cell on every frame of a scroll.
+  const newColumns = useMemo(
+    () =>
+      columns.filter((column) => {
+        return columnFilter?.includes(column.id as ColumnFilter)
+      }),
+    [columns, columnFilter],
+  )
 
   const [columnSearch, setColumnSearch] = useState<ColumnFiltersState>([])
   const [sorting, setSorting] = useState<SortingState>([])
@@ -256,6 +278,8 @@ export function DataTable<TData, TValue>({
 
   const virtualRows = virtualizer.getVirtualItems()
 
+  // A row's menu is built when it opens (0.7.1), so the selection it shows
+  // (one song or the selected ones) is the one at that moment.
   const getContextMenuOptions = useCallback(
     (row: Row<TData>) => {
       if (!showContextMenu) return undefined
@@ -378,21 +402,21 @@ export function DataTable<TData, TValue>({
     [handlePlaySong],
   )
 
-  function handleTouchStart() {
-    isTap = true
-    tapTimeout = setTimeout(() => {
-      isTap = false
-    }, 500)
-  }
-
-  function handleTouchMove() {
-    isTap = false
-  }
-
-  function handleTouchCancel() {
-    clearTimeout(tapTimeout)
-    isTap = false
-  }
+  const rowHandlers = useMemo<RowHandlers<TData>>(
+    () => ({
+      onClick: handleClicks,
+      onDoubleClick: handleRowDbClick,
+      onTouchStart: handleTouchStart,
+      onTouchMove: handleTouchMove,
+      onTouchEnd: handleRowTap,
+      onTouchCancel: handleTouchCancel,
+    }),
+    [handleClicks, handleRowDbClick, handleRowTap],
+  )
+  const rowMenu =
+    showContextMenu && (dataType === 'song' || dataType === 'playlist')
+      ? getContextMenuOptions
+      : undefined
 
   function handleDiscNumber(index: number) {
     return showDiscNumber && !isSingleDisk && discNumberIndexes.includes(index)
@@ -525,19 +549,13 @@ export function DataTable<TData, TValue>({
                             <MemoTableRow
                               index={index}
                               row={row}
-                              contextMenuOptions={getContextMenuOptions(row)}
+                              contextMenu={rowMenu}
+                              handlers={rowHandlers}
                               isPrevRowSelected={isPrevRowSelected}
                               isNextRowSelected={isNextRowSelected}
                               variant={variant}
                               dataType={dataType}
                               clickable={!!onRowClick}
-                              onClick={(e) => handleClicks(e, row)}
-                              onDoubleClick={(e) => handleRowDbClick(e, row)}
-                              onTouchStart={handleTouchStart}
-                              onTouchMove={handleTouchMove}
-                              onTouchEnd={(e) => handleRowTap(e, row)}
-                              onTouchCancel={handleTouchCancel}
-                              onContextMenu={(e) => handleClicks(e, row)}
                             />
                           </Fragment>
                         </div>
@@ -560,19 +578,13 @@ export function DataTable<TData, TValue>({
                         <MemoTableRow
                           index={index}
                           row={row}
-                          contextMenuOptions={getContextMenuOptions(row)}
+                          contextMenu={rowMenu}
+                          handlers={rowHandlers}
                           isPrevRowSelected={isPrevRowSelected}
                           isNextRowSelected={isNextRowSelected}
                           variant={variant}
                           dataType={dataType}
                           clickable={!!onRowClick}
-                          onClick={(e) => handleClicks(e, row)}
-                          onDoubleClick={(e) => handleRowDbClick(e, row)}
-                          onTouchStart={handleTouchStart}
-                          onTouchMove={handleTouchMove}
-                          onTouchEnd={(e) => handleRowTap(e, row)}
-                          onTouchCancel={handleTouchCancel}
-                          onContextMenu={(e) => handleClicks(e, row)}
                         />
                       </Fragment>
                     )

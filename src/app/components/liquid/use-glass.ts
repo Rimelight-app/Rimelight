@@ -1,59 +1,31 @@
 import { RefObject, useLayoutEffect, useState } from 'react'
-import { create } from 'zustand'
 import { useFullscreenStage } from '@/app/components/fullscreen/stage'
 import { useEffectsStore } from '@/store/effects.store'
 import { useThemeStore } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
-import { isDesktop } from '@/utils/desktop'
 import { createLens, GlassThickness, GlassVariant } from './lens'
 
 /**
- * Liquid Glass (0.7.0) runs in one of three modes:
+ * Liquid Glass runs in one of three modes:
  *  - off: another theme is on (nothing here touches the page),
- *  - full: real bending, rainbow rim and light (needs GPU acceleration),
- *  - frosted: plain frosted glass (blur only) — with Reduce effects on, or
- *    when the computer draws without GPU acceleration.
+ *  - full: real bending, rainbow rim and light,
+ *  - frosted: plain frosted glass (blur only), with Reduce effects on.
+ * 0.7.1: it bends on every computer; 0.7.0 asked whether the window was drawn
+ * with GPU acceleration, and that check was wrong on Windows (Hristo removed
+ * it, with its note and the RIMELIGHT_GPU override). Without acceleration
+ * the bending still works, only slower.
  */
 export type LiquidMode = 'off' | 'full' | 'frosted'
 
-/** null until the main process answered. */
-export const useGpuStore = create<{ gpu: boolean | null }>()(() => ({
-  gpu: null,
-}))
-
-let asked = false
-function askGpu() {
-  if (asked) return
-  asked = true
-  if (!isDesktop() || !window.api?.gpuAcceleration) {
-    // The web build: Chromium draws with the GPU when it can.
-    useGpuStore.setState({ gpu: true })
-    return
-  }
-  window.api
-    .gpuAcceleration()
-    .then((gpu) => useGpuStore.setState({ gpu }))
-    .catch(() => useGpuStore.setState({ gpu: false }))
-}
-
-export function liquidMode(
-  theme: Theme,
-  reduceEffects: boolean,
-  gpu: boolean | null,
-): LiquidMode {
+export function liquidMode(theme: Theme, reduceEffects: boolean): LiquidMode {
   if (theme !== Theme.LiquidGlass) return 'off'
-  if (reduceEffects || gpu === false) return 'frosted'
-  return gpu ? 'full' : 'frosted'
+  return reduceEffects ? 'frosted' : 'full'
 }
 
 export function useLiquidMode(): LiquidMode {
   const theme = useThemeStore((s) => s.theme)
   const reduce = useEffectsStore((s) => s.reduceEffects)
-  const gpu = useGpuStore((s) => s.gpu)
-  // Asked once at start in either theme, so switching to Liquid Glass knows
-  // at once whether it can bend (no frosted frame first; follow-up 4).
-  askGpu()
-  return liquidMode(theme, reduce, gpu)
+  return liquidMode(theme, reduce)
 }
 
 export const useIsLiquid = () =>

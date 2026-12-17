@@ -21,7 +21,6 @@ const api: IRimelightAPI = {
     ipcRenderer.removeAllListeners(IpcChannels.FullscreenStatus)
   },
   isMaximized: () => ipcRenderer.invoke(IpcChannels.IsMaximized),
-  gpuAcceleration: () => ipcRenderer.invoke(IpcChannels.GpuAcceleration),
   maximizedStatusListener: (func) => {
     ipcRenderer.on(IpcChannels.MaximizedStatus, (_, status: boolean) =>
       func(status),
@@ -103,6 +102,15 @@ const api: IRimelightAPI = {
     ipcRenderer.on(IpcChannels.UpdateDownloaded, (_, info) => callback(info))
   },
   appVersions: () => ipcRenderer.invoke(IpcChannels.AppVersions),
+  progress: {
+    save: (json) => ipcRenderer.send(IpcChannels.ProgressSave, json),
+    load: () => ipcRenderer.sendSync(IpcChannels.ProgressLoad),
+  },
+  perf: {
+    systemInfo: () => ipcRenderer.invoke(IpcChannels.PerfSystemInfo),
+    recordTrace: () => ipcRenderer.invoke(IpcChannels.PerfRecordTrace),
+    showTrace: (file) => ipcRenderer.invoke(IpcChannels.PerfShowTrace, file),
+  },
   onOpenAbout: (func) => {
     const listener = () => func()
     ipcRenderer.on(IpcChannels.OpenAbout, listener)

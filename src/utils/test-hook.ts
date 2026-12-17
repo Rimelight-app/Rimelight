@@ -1,3 +1,4 @@
+import { lensMapStats } from '@/app/components/liquid/lens'
 import { audioEngine } from '@/app/hooks/use-audio-context'
 import { useConnectionStore } from '@/service/connection'
 import { currentHtmlElement } from '@/service/html-song-player'
@@ -122,6 +123,7 @@ export function installTestHook() {
       theme: useThemeStore,
       effects: useEffectsStore,
       levelProbe: createLevelProbe(),
+      lensMapStats,
     },
   })
 }
