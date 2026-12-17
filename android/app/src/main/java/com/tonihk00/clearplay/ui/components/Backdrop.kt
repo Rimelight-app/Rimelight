@@ -76,8 +76,8 @@ val LocalPageBackdrop = androidx.compose.runtime.compositionLocalOf<ImageBitmap?
 
 /** A page with its own backdrop: an opaque sheet, so pages can slide over each other cleanly. */
 @Composable
-fun Page(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
+fun Page(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize()) {
         BackdropLayer(LocalPageBackdrop.current)
         content()
     }

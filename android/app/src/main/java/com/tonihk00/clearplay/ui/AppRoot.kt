@@ -601,10 +601,10 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
             else slideOutHorizontally(gestureSpec(fingerDown)) { it }
         },
     ) {
-        composable(Tab.Library.route) { com.tonihk00.clearplay.ui.components.Page { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
-        composable(Tab.Search.route) { com.tonihk00.clearplay.ui.components.Page { SearchScreen(p.bottom, p.playingId) } }
-        composable(Tab.Stats.route) { com.tonihk00.clearplay.ui.components.Page { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { com.tonihk00.clearplay.ui.components.Page { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
+        composable(Tab.Library.route) { TabPage { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
+        composable(Tab.Search.route) { TabPage { SearchScreen(p.bottom, p.playingId) } }
+        composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
+        composable(Tab.Settings.route) { TabPage { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
         composable("settings/appicon") {
             com.tonihk00.clearplay.ui.components.Page {
                 val app = ClearPlayApp.instance
@@ -790,6 +790,23 @@ private class TransitionBackHandler(private val back: () -> Unit) :
 }
 
 /** Mini player and tab bar, both frosted glass floating over the page. */
+// Distinguish the first draw of the destination from unrelated in-flight frames.
+@Composable
+private fun TabPage(content: @Composable () -> Unit) {
+    val marker = remember {
+        var pending = true
+        Modifier.drawWithContent {
+            if (pending) {
+                pending = false
+                android.os.Trace.beginSection("Rimelight.tab.draw")
+                android.os.Trace.endSection()
+            }
+            drawContent()
+        }
+    }
+    com.tonihk00.clearplay.ui.components.Page(marker, content)
+}
+
 @Composable
 private fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerControls, haze: HazeState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     // The active tab is the last tab in the history (an album opened from Search belongs to Search).
@@ -806,6 +823,8 @@ private fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerCon
                 // Tapping the current tab goes back to its first page.
                 nav.popBackStack(t.route, inclusive = false)
             } else {
+                android.os.Trace.beginSection("Rimelight.tab.switch")
+                android.os.Trace.endSection()
                 nav.navigate(t.route) {
                     popUpTo(Tab.Library.route) { saveState = true }
                     launchSingleTop = true
@@ -829,11 +848,19 @@ private fun DockContent(
 ) {
     Column(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
         MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
-        Row(
-            Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral).padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-        ) {
-            Tab.entries.forEach { t -> TabItem(t, t == selected) { onTab(t) } }
+        if (LocalLiquidMode.current != LiquidMode.Off) {
+            com.tonihk00.clearplay.ui.liquid.GlassTabBar(selected?.ordinal ?: 0, haze, { onTab(Tab.entries[it]) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TabLabel(Tab.entries[it], Color.White)
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral).padding(horizontal = 6.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+            ) {
+                Tab.entries.forEach { t -> TabItem(t, t == selected) { onTab(t) } }
+            }
         }
     }
 }
@@ -849,17 +876,22 @@ private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CpIcon(tab.icon, size = 22.dp, tint = color)
-        // One line always: at a large font size "Settings" wrapped letter by letter (2.0×); the
-        // label shrinks just enough to fit instead. At normal sizes it fits, so nothing changes.
-        Text(
-            tab.label, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(top = 3.dp),
-            maxLines = 1, softWrap = false,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp,
-            ),
-        )
+        TabLabel(tab, color)
     }
+}
+
+@Composable
+private fun TabLabel(tab: Tab, color: Color) {
+    CpIcon(tab.icon, size = 22.dp, tint = color)
+    // One line always: at a large font size "Settings" wrapped letter by letter (2.0×); the
+    // label shrinks just enough to fit instead. At normal sizes it fits, so nothing changes.
+    Text(
+        tab.label, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(top = 3.dp),
+        maxLines = 1, softWrap = false,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+            minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp,
+        ),
+    )
 }
 
 /** For screenshot tests: the dock without navigation. */
