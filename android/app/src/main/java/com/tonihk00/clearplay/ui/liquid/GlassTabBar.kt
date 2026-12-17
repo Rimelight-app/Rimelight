@@ -1,7 +1,6 @@
 package com.tonihk00.clearplay.ui.liquid
 
 import android.os.Build
-import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -59,7 +58,7 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
     private var dragOffset by mutableFloatStateOf(0f)
     private var anchor = initial.toFloat()
     private var idleStretch: Job? = null
-    private var lastMove = 0L
+    private var moves = 0
     private fun displayedPosition() = position.value + dragOffset
 
     private var travel: Job? = null
@@ -107,14 +106,16 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
             dragOffset = TabSnap.magnetic(raw) - anchor
             val wanted = TabSnap.stretch(TabSnap.lensVelocity(raw, velocity) + position.velocity)
             if (abs(wanted - speedTarget) > .025f) speed(wanted)
-            // A stationary finger sends no more MOVE events.
-            lastMove = SystemClock.uptimeMillis()
+            // A stationary finger sends no more MOVE events: relax after 64 ms without one. Counted on
+            // the coroutine's own clock (not SystemClock), checked once a frame while stretched.
+            moves++
             if (speedTarget > 0f && idleStretch?.isActive != true) {
                 idleStretch = scope.launch {
-                    var remaining = 64L
-                    while (remaining > 0) {
-                        delay(remaining)
-                        remaining = lastMove + 64L - SystemClock.uptimeMillis()
+                    var quiet = 0L
+                    var seen = moves
+                    while (quiet < 64L) {
+                        delay(16L)
+                        if (moves == seen) quiet += 16L else { quiet = 0L; seen = moves }
                     }
                     speed(0f)
                 }
