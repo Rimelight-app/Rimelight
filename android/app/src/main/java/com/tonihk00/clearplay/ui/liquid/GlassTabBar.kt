@@ -173,7 +173,8 @@ internal fun GlassTabBar(
                     val x = ((down.position.x - bounds.x * density) / (bounds.width * density) + .5f)
                     state.down(Offset(x.coerceIn(0f, 1f) * localWidth,
                         (down.position.y - 8.dp.toPx()).coerceIn(0f, 46.dp.toPx())))
-                    var lastMotion = 0f
+                    val motion = TabSnap.RecentMotion()
+                    motion.add(down.uptimeMillis, down.position.x)
                     var finished = false
                     try {
                         while (true) {
@@ -181,8 +182,7 @@ internal fun GlassTabBar(
                             val p = event.changes.singleOrNull() ?: break
                             if (p.id != down.id || p.isConsumed) break
                             tracker.addPosition(p.uptimeMillis, p.position)
-                            val dx = p.position.x - p.previousPosition.x
-                            if (dx != 0f) lastMotion = dx
+                            motion.add(p.uptimeMillis, p.position.x)
                             val delta = p.position - down.position
                             if (!state.dragging && abs(delta.y) > viewConfiguration.touchSlop &&
                                 abs(delta.y) > abs(delta.x)) break
@@ -197,7 +197,7 @@ internal fun GlassTabBar(
                             if (!p.pressed) {
                                 val drag = state.dragging
                                 val v = if (drag) {
-                                    val px = TabSnap.releaseVelocity(tracker.calculateVelocity().x, lastMotion)
+                                    val px = TabSnap.releaseVelocity(tracker.calculateVelocity().x, motion.delta())
                                     px * (if (rtl) -4f else 4f) / width
                                 } else 0f
                                 p.consume()

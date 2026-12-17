@@ -55,4 +55,18 @@ class TabSnapTest {
             assertEquals(3, TabSnap.projectFling(2.92f, TabSnap.releaseVelocity(-velocity, 1f)))
         }
     }
+
+    @Test fun smallCorrectionAfterBrakingDoesNotCountAsAReversal() {
+        // A 1 px correction on an otherwise leftward 30 px stroke must not
+        // turn a stationary release into a large rightward fling.
+        val points = listOf(180f, 170f, 160f, 150f, 151f)
+        val history = TabSnap.RecentMotion()
+        points.forEachIndexed { i, x -> history.add(i * 10L, x) }
+        val direction = history.delta()
+        assertEquals(0f, TabSnap.releaseVelocity(4f, direction), 0f)
+        for (i in 5..20) history.add(i * 10L, 151f + (i - 4) * 10f)
+        assertEquals(4f, TabSnap.releaseVelocity(4f, history.delta()), 0f)
+        history.add(300L, 311f)
+        assertEquals(0f, history.delta(), 0f)
+    }
 }

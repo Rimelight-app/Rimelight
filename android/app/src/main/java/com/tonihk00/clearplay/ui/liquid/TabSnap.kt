@@ -24,6 +24,31 @@ internal object TabSnap {
         return edge + ((x - edge) * .3f).coerceIn(-.25f, .25f)
     }
 
+    // Estimate direction over a short window. The final UP may correct a resampled
+    // MOVE by a pixel even when the finger has never actually reversed.
+    class RecentMotion {
+        private val times = LongArray(16)
+        private val samples = FloatArray(16)
+        private var count = 0
+
+        fun add(time: Long, x: Float) {
+            val i = count++ % samples.size
+            times[i] = time
+            samples[i] = x
+        }
+
+        fun delta(): Float {
+            val end = (count - 1) % samples.size
+            var start = end
+            for (age in 1 until minOf(count, samples.size)) {
+                val i = (end - age + samples.size) % samples.size
+                if (times[end] - times[i] > 55L) break
+                start = i
+            }
+            return samples[end] - samples[start]
+        }
+    }
+
     // A least-squares fit can reverse sign on stationary samples at the end of a drag.
     fun releaseVelocity(estimate: Float, lastMotion: Float) = if (estimate * lastMotion > 0) estimate else 0f
 
