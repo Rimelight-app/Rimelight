@@ -45,7 +45,10 @@ internal object TabSnap {
                 if (times[end] - times[i] > 55L) break
                 start = i
             }
-            return samples[end] - samples[start]
+            // After braking, a one-pixel UP correction can be the only motion
+            // left here while VelocityTracker still fits the earlier stroke.
+            val dx = samples[end] - samples[start]
+            return if (abs(dx) <= 1f) 0f else dx
         }
     }
 

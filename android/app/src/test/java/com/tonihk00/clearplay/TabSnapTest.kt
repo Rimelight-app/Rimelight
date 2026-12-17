@@ -56,6 +56,27 @@ class TabSnapTest {
         }
     }
 
+    @Test fun releaseCorrectionAfterTheDragLeavesTheDirectionWindow() {
+        // The fit still sees the initial stroke when only a 1 px UP correction
+        // remains in the last 55 ms. Exercise both physical directions.
+        for (sign in listOf(1f, -1f)) {
+            val history = TabSnap.RecentMotion()
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            fun point(t: Long, x: Float) {
+                history.add(t, x)
+                tracker.addPosition(t, androidx.compose.ui.geometry.Offset(x, 0f))
+            }
+            for (age in (1..100 step 8).reversed()) {
+                point(100L - age, 148f + sign * (age - 45).coerceAtLeast(0) * .007f * 257)
+            }
+            point(100L, 148f)
+            point(108L, 148f + sign)
+            val velocity = TabSnap.releaseVelocity(tracker.calculateVelocity().x, history.delta())
+            assertEquals(0f, velocity, 0f)
+            assertEquals(0, TabSnap.projectFling(.08f, sign * velocity / 257))
+        }
+    }
+
     @Test fun smallCorrectionAfterBrakingDoesNotCountAsAReversal() {
         // A 1 px correction on an otherwise leftward 30 px stroke must not
         // turn a stationary release into a large rightward fling.
