@@ -278,7 +278,7 @@ async function runLaunch(theme, scale) {
     )
     await sleep(500)
     await win.evaluate(() => window.__perf.markOld())
-    const before = await win.evaluate(() => ({
+    let before = await win.evaluate(() => ({
       ...window.__perf,
       roots: undefined,
       old: undefined,
@@ -319,6 +319,20 @@ async function runLaunch(theme, scale) {
       old: undefined,
       markOld: undefined,
     }))
+    // The page loaded again during the scenario (13): its counts began at 0.
+    if (after.commits < before.commits)
+      before = {
+        ...before,
+        commits: 0,
+        mounts: 0,
+        rerenders: 0,
+        ls: 0,
+        lsChars: 0,
+        maps: 0,
+        loafN: 0,
+        byName: {},
+        lsKeys: {},
+      }
     const loafs = after.loafs.slice(before.loafN)
     const byName = {}
     for (const [k, v] of Object.entries(after.byName)) {
@@ -529,6 +543,56 @@ async function runLaunch(theme, scale) {
   await play(threeHours)
   await go('/', 4000)
   await measure('8 idle', () => sleep(30_000))
+
+  // 9. Fast direction changes: 3 wheel steps down, 2 up, 20 times, on the
+  //    Albums grid and on the big playlist (0.7.1 follow-up §15).
+  const zigzag = async () => {
+    for (let k = 0; k < 20; k++) {
+      await wheel(3, 360, 25)
+      await wheel(2, -360, 25)
+    }
+  }
+  await go('/library/albums', 3500)
+  await measure('9a direction-changes', zigzag)
+  await go(`/library/playlists/${p10k.id}`, 4000)
+  await measure('9b direction-changes', zigzag)
+
+  // 10. Nine skips 90 ms apart in fullscreen (covers, colours, lyrics);
+  //     measured until 2.5 s after the last.
+  await play(perfColours, 0)
+  await win.evaluate(() =>
+    window.__cp.player.getState().fullscreen.setIsFullscreen(true),
+  )
+  await sleep(1500)
+  await measure('10 rapid-skips', async () => {
+    for (let k = 0; k < 9; k++) {
+      await win.evaluate(() =>
+        window.__cp.player.getState().actions.playNextSong?.(),
+      )
+      await sleep(90)
+    }
+    await sleep(2500)
+  })
+  await win.evaluate(() =>
+    window.__cp.player.getState().fullscreen.setIsFullscreen(false),
+  )
+  await sleep(800)
+
+  // 13. First use after start-up: the page loads again, then at once Albums,
+  //     the Queue panel and a song (11, 12 and 14 have their own tools:
+  //     e2e-panel-interrupt.mjs, perf/background.mjs, soak.mjs).
+  await measure('13 first-use', async () => {
+    await win.reload()
+    await win.waitForLoadState('domcontentloaded')
+    await win.waitForSelector('[data-testid="player-queue-button"]', {
+      timeout: 15_000,
+    })
+    await go('/library/albums', 1200)
+    await win.locator('[data-testid="player-queue-button"]').click()
+    await sleep(900)
+    await play(perfColours, 2)
+    await sleep(1000)
+  })
 
   const errors = s.errors.slice(0, 10)
   await s.close()
