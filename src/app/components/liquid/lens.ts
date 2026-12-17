@@ -311,26 +311,6 @@ function el<K extends string>(name: K, attrs: Record<string, string | number>) {
  * filter needs no separate passes for them (follow-up 2: every pass runs over
  * the whole piece on every frame while the page scrolls under it).
  */
-/**
- * RIMELIGHT_LENS=rim (0.7.1, for comparing on real hardware before one is
- * kept): the red, green and blue bending runs only in four strips along the
- * edges, where the map bends anything; the flat middle gets the same colour
- * treatment in one pass. Same picture, fewer pixels through the three
- * displacement passes on big pieces. Not on by default until measured on a
- * GPU (an SVG filter's cost on the GPU doesn't follow its primitive count).
- */
-const RIM_ONLY =
-  typeof location !== 'undefined' &&
-  new URLSearchParams(location.search).get('lens') === 'rim'
-
-/** All three channels' rows of pickRow at once (the flat middle). */
-function fullMatrix(saturate: number, dim: number) {
-  return [0, 1, 2]
-    .map((c) => pickRow(c as 0 | 1 | 2, saturate, dim).split('  ')[c])
-    .concat('0 0 0 1 0')
-    .join('  ')
-}
-
 function pickRow(c: 0 | 1 | 2, saturate: number, dim: number) {
   const s = saturate
   const rows = [
@@ -412,69 +392,21 @@ export function createLens(
       k4: 0,
       ...(result ? { result } : {}),
     })
-  // One bending chain: displace R, G, B → keep a channel each → add up.
-  const chain = (tag: string) => {
-    const dr = displace(1 + spec.split, `dr${tag}`)
-    const dg = displace(1, `dg${tag}`)
-    const db = displace(1 - spec.split, `db${tag}`)
-    const prims = [
-      dr,
-      dg,
-      db,
-      pick(`dr${tag}`, 0, `cr${tag}`),
-      pick(`dg${tag}`, 1, `cg${tag}`),
-      pick(`db${tag}`, 2, `cb${tag}`),
-      add(`cr${tag}`, `cg${tag}`, `rg${tag}`),
-      add(`rg${tag}`, `cb${tag}`, `out${tag}`),
-    ]
-    return { dr, dg, db, prims }
-  }
-  const chains = RIM_ONLY ? [0, 1, 2, 3].map((i) => chain(`${i}`)) : [chain('')]
-  filter.append(image)
-  if (RIM_ONLY) {
-    filter.append(
-      el('feColorMatrix', {
-        in: source,
-        type: 'matrix',
-        values: fullMatrix(spec.saturate, spec.dim ?? 1),
-        result: 'mid',
-      }),
-    )
-    for (const c of chains) filter.append(...c.prims)
-    const merge = el('feMerge', {})
-    for (const r of ['mid', 'out0', 'out1', 'out2', 'out3'])
-      merge.appendChild(el('feMergeNode', { in: r }))
-    filter.append(merge)
-  } else {
-    filter.append(...chains[0].prims)
-  }
-  /** The four strips' boxes (x, y, w, h); the whole piece when too thin. */
-  const placeStrips = (W: number, H: number, m: number) => {
-    if (!RIM_ONLY) return
-    const thin = 2 * m >= Math.min(W, H)
-    const boxes = thin
-      ? [
-          [0, 0, W, H],
-          [0, 0, 0, 0],
-          [0, 0, 0, 0],
-          [0, 0, 0, 0],
-        ]
-      : [
-          [0, 0, W, m],
-          [0, H - m, W, m],
-          [0, m, m, H - 2 * m],
-          [W - m, m, m, H - 2 * m],
-        ]
-    chains.forEach((c, i) => {
-      const [x, y, w, h] = boxes[i]
-      for (const p of c.prims) {
-        p.setAttribute('x', String(x))
-        p.setAttribute('y', String(y))
-        p.setAttribute('width', String(w))
-        p.setAttribute('height', String(h))
-      }
-    })
-  }
+  // The bending: displace R, G, B → keep a channel each → add up.
+  const dr = displace(1 + spec.split, 'dr')
+  const dg = displace(1, 'dg')
+  const db = displace(1 - spec.split, 'db')
+  filter.append(
+    image,
+    dr,
+    dg,
+    db,
+    pick('dr', 0, 'cr'),
+    pick('dg', 1, 'cg'),
+    pick('db', 2, 'cb'),
+    add('cr', 'cg', 'rg'),
+    add('rg', 'cb'),
+  )
   defsElement().appendChild(filter)
 
   let last = ''
@@ -498,17 +430,15 @@ export function createLens(
     image.setAttribute('href', entry.url)
   }
   const setScales = () => {
-    for (const { dr, dg, db } of chains) {
-      dr.setAttribute(
-        'scale',
-        String(2 * spec.strength * (1 + spec.split) * amount),
-      )
-      dg.setAttribute('scale', String(2 * spec.strength * amount))
-      db.setAttribute(
-        'scale',
-        String(2 * spec.strength * (1 - spec.split) * amount),
-      )
-    }
+    dr.setAttribute(
+      'scale',
+      String(2 * spec.strength * (1 + spec.split) * amount),
+    )
+    dg.setAttribute('scale', String(2 * spec.strength * amount))
+    db.setAttribute(
+      'scale',
+      String(2 * spec.strength * (1 - spec.split) * amount),
+    )
   }
 
   return {
@@ -532,7 +462,6 @@ export function createLens(
       filter.setAttribute('height', String(H))
       image.setAttribute('width', String(W))
       image.setAttribute('height', String(H))
-      placeStrips(W, H, Math.max(R, bezel) + 1)
       const req = { w: quantize(W), h: quantize(H), r: R, bezel }
       const mk = mapKey(req)
       wanted = mk

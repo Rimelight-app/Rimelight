@@ -67,8 +67,8 @@ reports through the player store – never the clock's prediction.
   While a piece resizes it keeps stretching its current map and asks for a new
   one 100 ms after the size settles; a new piece borrows the nearest cached
   map until its own arrives.
-- `RIMELIGHT_LENS=rim` swaps in a rim-only filter for comparison on real
-  hardware; not used by default (slower in software rendering).
+- A rim-only variant (bending only in strips along the edges) was tried in
+  0.7.1 and dropped: slower in software rendering and on an Iris Xe laptop.
 - Damage under the glass is expensive: anything that changes every frame on
   top of a bent piece makes Chromium filter the piece again. Hence the
   per-pixel progress steps.
@@ -126,8 +126,8 @@ judged on real hardware (Performance info overlay, trace).
    the stored keys; `frames.counters` style/layout.
 3. Time up with counts equal: record a trace (`perf/trace-frames.mjs top`)
    and look at the main thread self time by function.
-4. Glass/LG cost: compare with `RIMELIGHT_LENS=rim`, and on real hardware
-   with the overlay; the rig's software compositor exaggerates filter cost.
+4. Glass/LG cost: judge on real hardware with the overlay; the rig's
+   software compositor exaggerates filter cost.
 
 CI runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
 stalls and timer cleanup), queue auto-scroll speed, frame statistics, trace
