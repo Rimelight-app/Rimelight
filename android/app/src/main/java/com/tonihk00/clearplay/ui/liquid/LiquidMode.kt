@@ -104,7 +104,7 @@ internal fun LiquidTheme(theme: AppTheme, liveBlur: Boolean, content: @Composabl
             drawLayer(layer)
         }
     }
-    CompositionLocalProvider(LocalLiquidMode provides mode) {
+    CompositionLocalProvider(LocalLiquidMode provides mode, LocalLiquidBlur provides (mode != LiquidMode.Off && liveBlur)) {
         Box(Modifier.fillMaxSize().then(overlay), propagateMinConstraints = true) { content() }
     }
 }

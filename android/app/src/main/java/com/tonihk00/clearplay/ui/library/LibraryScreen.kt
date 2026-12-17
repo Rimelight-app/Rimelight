@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.library
 
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -103,21 +104,26 @@ fun LibraryScreen(
             if (selecting) SelectionBar(selection.values.toList(), { visible.forEach { a -> selection[a.id] = a } }, { selection.clear() })
             else LibraryHeader()
         }
-        PillTabs(LibraryTabs, current, { select(it) }, Modifier.padding(bottom = 8.dp))
-        AnimatedContent(
-            current,
-            transitionSpec = { fadeIn(tween(200, easing = Cp.EaseOutSoft)) togetherWith fadeOut(tween(90)) },
-            label = "libtab",
-        ) { t ->
-            val pad = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = bottomPadding + 12.dp)
-            when (t) {
-                0 -> AlbumsTab(pad, sel) { select(DownloadsTabIndex) }
-                1 -> ArtistsTab(pad)
-                2 -> SongsTab(pad, playingId)
-                3 -> PlaylistsTab(pad)
-                4 -> FavoritesTab(pad, playingId)
-                5 -> GenresTab(pad)
-                else -> DownloadsTab(pad, sel)
+        PinnedControl(header = {
+            if (LocalLiquidMode.current == LiquidMode.Off) {
+                PillTabs(LibraryTabs, current, { select(it) }, Modifier.padding(bottom = 8.dp))
+            } else LibrarySegments(LibraryTabs, current, ::select)
+        }) { inset ->
+            AnimatedContent(
+                current,
+                transitionSpec = { fadeIn(tween(200, easing = Cp.EaseOutSoft)) togetherWith fadeOut(tween(90)) },
+                label = "libtab",
+            ) { t ->
+                val pad = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 4.dp, bottom = bottomPadding + 12.dp)
+                when (t) {
+                    0 -> AlbumsTab(pad, sel) { select(DownloadsTabIndex) }
+                    1 -> ArtistsTab(pad)
+                    2 -> SongsTab(pad, playingId)
+                    3 -> PlaylistsTab(pad)
+                    4 -> FavoritesTab(pad, playingId)
+                    5 -> GenresTab(pad)
+                    else -> DownloadsTab(pad, sel)
+                }
             }
         }
     }

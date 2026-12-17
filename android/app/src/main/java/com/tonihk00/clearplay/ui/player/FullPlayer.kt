@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.liquid.*
 import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -145,11 +146,12 @@ fun FullPlayer(
             .nestedScroll(pull.connection)
             .draggable(pull.draggable, Orientation.Vertical, onDragStopped = { v -> pull.settle(v) }),
     ) {
+        val headerHaze = surfaceHaze()
         val queueHaze = dev.chrisbanes.haze.rememberHazeState()
         val queueGlass = remember(queueHaze, liveBlur) { if (liveBlur) QueueGlass(queueHaze) else null }
         // The cover behind a held queue row (a Haze source only while a row is lifted).
         Box(
-            Modifier.fillMaxSize().then(
+            Modifier.fillMaxSize().surfaceSource(headerHaze).then(
                 if (queueGlass != null && queueGlass.sourcesOn) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
             ),
         ) { backdrop() }
@@ -162,7 +164,22 @@ fun FullPlayer(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButtonCp(R.drawable.ic_chevron_down, "Close", onClose, size = 40.dp, tint = Cp.TextSoft)
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.glassPanel(CircleShape, strong = true).padding(2.dp)) {
+                if (LocalLiquidMode.current != LiquidMode.Off) {
+                    val active = when {
+                        sleepSheet -> 2
+                        panel == Panel.Lyrics -> 0
+                        panel == Panel.Queue -> 1
+                        sleep != null -> 2
+                        else -> -1
+                    }
+                    GlassSegmented(3, active, headerHaze) { i ->
+                        when (i) {
+                            0 -> IconButtonCp(R.drawable.ic_mic_vocal, "Lyrics", { toggle(Panel.Lyrics) }, size = 48.dp, iconSize = 18.dp)
+                            1 -> IconButtonCp(R.drawable.ic_list_music, "Queue", { toggle(Panel.Queue) }, size = 48.dp, iconSize = 18.dp)
+                            else -> IconButtonCp(R.drawable.ic_moon, "Sleep timer", { sleepSheet = true }, size = 48.dp, iconSize = 18.dp)
+                        }
+                    }
+                } else Row(Modifier.glassPanel(CircleShape, strong = true).padding(2.dp)) {
                     IconButtonCp(R.drawable.ic_mic_vocal, "Lyrics", { toggle(Panel.Lyrics) }, size = 38.dp, iconSize = 18.dp, active = panel == Panel.Lyrics)
                     IconButtonCp(R.drawable.ic_list_music, "Queue", { toggle(Panel.Queue) }, size = 38.dp, iconSize = 18.dp, active = panel == Panel.Queue)
                     IconButtonCp(R.drawable.ic_moon, "Sleep timer", { sleepSheet = true }, size = 38.dp, iconSize = 18.dp, active = sleep != null)

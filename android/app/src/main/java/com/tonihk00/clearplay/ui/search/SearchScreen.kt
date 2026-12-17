@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.search
 
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,18 +78,23 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
 
     Column(Modifier.fillMaxSize()) {
         Text("Search", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.statusBarsPadding().padding(start = 20.dp, top = 12.dp, bottom = 12.dp))
-        GlassField(
-            query, { query = it }, "Songs, albums, artists",
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
-            leadingIcon = R.drawable.ic_search,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        )
-        SearchResults(result, query, failed, bottomPadding, playingId, onRetry = { failed = false; attempt++ })
+        PinnedControl(header = {
+            GlassField(
+                query, { query = it }, "Songs, albums, artists",
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
+                pinned = LocalLiquidMode.current != LiquidMode.Off,
+                leadingIcon = R.drawable.ic_search,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }) { inset ->
+            SearchResults(result, query, failed, bottomPadding, playingId, topInset = inset,
+                onRetry = { failed = false; attempt++ })
+        }
     }
 }
 
 @Composable
-fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomPadding: Dp, playingId: String?, onRetry: (() -> Unit)? = null) {
+fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomPadding: Dp, playingId: String?, topInset: Dp = 0.dp, onRetry: (() -> Unit)? = null) {
     val actions = LocalActions.current
     when {
         query.isBlank() -> return EmptyState(R.drawable.ic_search, "Find something to play", "Search your whole library as you type.")
@@ -98,7 +104,7 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
             return EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
     }
     val r = result!!
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottomPadding + 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topInset + 12.dp, bottom = bottomPadding + 16.dp)) {
         if (r.artists.isNotEmpty()) {
             item { SectionLabel("Artists", Modifier.padding(start = 8.dp, bottom = 6.dp)) }
             items(r.artists.take(4), key = { "ar" + it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }

@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.components
 
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ fun GlassField(
     password: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    pinned: Boolean = false,
 ) {
     BasicTextField(
         value = value,
@@ -46,7 +48,9 @@ fun GlassField(
         keyboardActions = keyboardActions,
         decorationBox = { inner ->
             Row(
-                Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true).padding(horizontal = 14.dp, vertical = 13.dp),
+                (if (pinned) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current,
+                    androidx.compose.foundation.shape.CircleShape)
+                else Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true)).padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (leadingIcon != null) {
