@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
@@ -88,8 +85,8 @@ class V167HeldRowFallbackTest {
             rule.mainClock.advanceTimeByFrame()
         }
         repeat(30) { rule.mainClock.advanceTimeByFrame() }
-        val img = rule.onNodeWithTag("box").captureToImage().asAndroidBitmap()
-        rule.onNodeWithTag("box").captureRoboImage("build/screens/v167-held-row-noblur-over-white.png")
+        val moving = rule.onAllNodesWithText("Ab").fetchSemanticsNodes().first().boundsInRoot
+        val img = rule.onNodeWithTag("box").captureHeldAfterRipple("build/screens/v167-held-row-noblur-over-white.png", moving)
         // Inside the held row, right of its own text, where the long title below now lies under it.
         val x0 = (heldText.right + 16 * px).toInt()
         val x1 = min(under.right, held.right - 60 * px).toInt()

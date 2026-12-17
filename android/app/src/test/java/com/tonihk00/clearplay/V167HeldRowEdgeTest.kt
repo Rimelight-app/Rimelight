@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -9,16 +10,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
@@ -59,8 +57,7 @@ class V167HeldRowEdgeTest {
      * One pixel was not enough: under the row's 0.75 black a quarter of what lies beneath shows, and the
      * list scrolls under it while it is held at an edge (1.6.7 run 2: 47 vs 52 once in a full suite run).
      */
-    private fun band(x0: Float, x1: Float, y: Float): Triple<Int, Int, Int> {
-        val bmp = rule.onNodeWithTag("box").captureToImage().asAndroidBitmap()
+    private fun band(bmp: Bitmap, x0: Float, x1: Float, y: Float): Triple<Int, Int, Int> {
         val seen = HashMap<Int, Int>()
         for (x in x0.toInt() until x1.toInt()) { val c = bmp.getPixel(x, y.toInt()) and 0xFFFFFF; seen[c] = (seen[c] ?: 0) + 1 }
         val c = seen.maxByOrNull { it.value }!!.key
@@ -110,9 +107,9 @@ class V167HeldRowEdgeTest {
         // (Run 2: a mid-list reading taken earlier was not a fair reference: what lies under the glass differs.)
         val x0 = at.left + 240 * px
         val x1 = at.right - 64 * px
-        val nearEdge = band(x0, x1, if (top) at.top + 5 * px else at.bottom - 5 * px)
-        val middle = band(x0, x1, at.center.y)
-        rule.onNodeWithTag("box").captureRoboImage("build/screens/$name.png")
+        val settled = rule.onNodeWithTag("box").captureHeldAfterRipple("build/screens/$name.png", at)
+        val nearEdge = band(settled, x0, x1, if (top) at.top + 5 * px else at.bottom - 5 * px)
+        val middle = band(settled, x0, x1, at.center.y)
         touch { up() }
         frames(60)
         assertTrue("held at the ${if (top) "top" else "bottom"} edge it is drawn as fully near its edge as along its middle: $nearEdge vs $middle", near(nearEdge, middle))
