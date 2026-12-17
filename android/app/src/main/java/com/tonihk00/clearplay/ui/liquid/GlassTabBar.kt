@@ -33,6 +33,7 @@ import com.tonihk00.clearplay.ui.liquid.LiquidTokens.Motion
 import com.tonihk00.clearplay.ui.liquid.LiquidTokens.Piece
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazePerformanceMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -158,7 +159,8 @@ internal fun GlassTabBar(
     }
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(62.dp)
-            .liquidGlass(Piece.BarRegular, haze, CircleShape, page = true)
+            .liquidGlass(Piece.BarRegular, haze, CircleShape, page = true,
+                performance = HazePerformanceMode.Performance)
             .selectableGroup()
             .pointerInput(state) {
                 awaitEachGesture {
@@ -219,7 +221,7 @@ internal fun GlassTabBar(
         val active by remember(state) { derivedStateOf { state.press.value > 0f } }
         if (active) {
             Box(chip.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
-                interaction = state.interactionSource, shadows = false))
+                interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
         }
         Row(Modifier.fillMaxSize().drawWithCache {
             val path = Path()

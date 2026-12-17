@@ -23,6 +23,7 @@ import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.liquid.LiquidTokens.Piece
 import com.tonihk00.clearplay.ui.theme.Cp
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -81,6 +82,7 @@ internal fun Modifier.liquidGlass(
     minFill: Float = 0f,
     shadows: Boolean = true,
     frosted: Boolean = false,
+    performance: HazePerformanceMode? = null,
 ): Modifier {
     val mode = LocalLiquidMode.current
     check(mode != LiquidMode.Off)
@@ -93,7 +95,7 @@ internal fun Modifier.liquidGlass(
     val full = mode == LiquidMode.Full && !frosted
     val material = if (full) {
         val style = remember(piece, shape, density) { glassStyle(piece, shape, density) }
-        base.hazeGlass(input, style, interactionSource = interaction)
+        base.hazeGlass(input, style, performanceMode = performance, interactionSource = interaction)
     } else {
         val style = remember(piece) {
             HazeBlurStyle {
