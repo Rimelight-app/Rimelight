@@ -140,6 +140,18 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                 SystemClock.sleep(65)
                 send(MotionEvent.ACTION_UP, point.x.toFloat(), point.y.toFloat(), down)
                 SystemClock.sleep(500)
+                if (label == "Search") {
+                    // Autofocus can obscure the entire dock. Verify the app search field
+                    // before dismissing the keyboard, then require Search to remain open.
+                    val field = By.pkg(JourneyGuard.APP).clazz("android.widget.EditText")
+                    val stats = By.pkg(JourneyGuard.APP).text("Stats")
+                    check(device.wait(Until.hasObject(field), 2_000))
+                    if (!device.hasObject(stats)) {
+                        device.checkedBack()
+                        check(device.wait(Until.hasObject(stats), 2_000))
+                        check(device.hasObject(field))
+                    }
+                }
             }
         }
     }
