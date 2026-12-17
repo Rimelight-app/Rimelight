@@ -114,6 +114,34 @@ class GlassTabBarTest {
         assertEquals(1, navigation.size)
     }
 
+    @Test fun crossingSnapThresholdDoesNotKickTheLensBackwards() {
+        lateinit var state: TabBarState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            state = remember { TabBarState(1, scope, false) }
+        }
+        var crossings = 0
+        fun preview(raw: Float): Float = rule.runOnUiThread {
+            state.preview(raw) { crossings++ }
+            state.lens(360f, rtl = false).x
+        }
+        rule.runOnUiThread { state.down(Offset.Zero) }
+        rule.mainClock.advanceTimeBy(500)
+        val before = preview(1.619f)
+        val after = preview(1.621f)
+        assertTrue("rightward snap $before -> $after", after in before..(before + 1f))
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(225f + 90f * TabSnap.lean(1.621f, 2f), preview(1.621f), .1f)
+        val returning = preview(1.381f)
+        val reversed = preview(1.379f)
+        assertTrue("leftward snap $returning -> $reversed", reversed in (returning - 1f)..returning)
+        assertEquals(2, crossings)
+        rule.runOnUiThread { state.release(1, 0f, pulse = false) }
+        rule.mainClock.advanceTimeBy(900)
+        rule.runOnUiThread { assertEquals(135f, state.lens(360f, false).x, .1f) }
+    }
+
     @Test fun lensMountedAfterDownReceivesPressAndCurrentTabPulses() {
         lateinit var state: TabBarState
         var event: Any? = null

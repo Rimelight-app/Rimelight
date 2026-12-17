@@ -13,7 +13,7 @@ class TabSnapTest {
         assertEquals(1, withHysteresis(1.379f, 2))
         assertEquals(3, withHysteresis(3.2f, 0))
         assertEquals(0, withHysteresis(-.2f, 3))
-        assertEquals(-.11f, lean(.5f, 1), .00001f)
+        assertEquals(-.11f, lean(.5f, 1f), .00001f)
         assertEquals(-.15f, rubber(-.5f), .00001f)
         assertEquals(-.25f, rubber(-10f), 0f)
         assertEquals(3.25f, rubber(15f), 0f)

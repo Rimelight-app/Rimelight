@@ -18,7 +18,7 @@ internal object TabSnap {
         return t
     }
 
-    fun lean(raw: Float, target: Int) = (raw - target) * .22f
+    fun lean(raw: Float, springPosition: Float) = (raw - springPosition) * .22f
     fun rubber(x: Float): Float {
         val edge = x.coerceIn(0f, 3f)
         return edge + ((x - edge) * .3f).coerceIn(-.25f, .25f)

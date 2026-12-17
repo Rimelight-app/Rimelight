@@ -52,7 +52,14 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
     }
     var dragging = false
     var target = initial
-    private var lean by mutableFloatStateOf(0f)
+    // A discrete target change would flip the lean by .22 tabs in one frame.
+    // Follow the spring through the crossing and keep the same lean at rest.
+    private var dragRaw by mutableFloatStateOf(Float.NaN)
+    private fun displayedPosition(): Float {
+        val x = position.value
+        val raw = dragRaw
+        return if (raw.isNaN()) x else x + TabSnap.lean(raw, x)
+    }
     private var travel: Job? = null
     private var growth: Job? = null
     private var speed: Job? = null
@@ -60,7 +67,7 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
     private var speedTarget = 0f
 
     fun lens(width: Float, rtl: Boolean) =
-        TabSnap.bounds(width, position.value + lean, press.value, stretch.value, rtl)
+        TabSnap.bounds(width, displayedPosition(), press.value, stretch.value, rtl)
 
     private fun grow(to: Float) {
         growth?.cancel()
@@ -83,7 +90,7 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
     fun preview(raw: Float, tick: () -> Unit) {
         dragging = true
         val next = TabSnap.withHysteresis(raw, target)
-        if (!reduce) lean = TabSnap.lean(raw, next)
+        if (!reduce) dragRaw = raw
         if (next != target) {
             tick()
             move(next, position.velocity, preview = true)
@@ -118,9 +125,9 @@ internal class TabBarState(initial: Int, private val scope: CoroutineScope, val 
                 position.snapTo(end)
                 return@launch
             }
-            if (!dragging && lean != 0f) {
-                position.snapTo(position.value + lean)
-                lean = 0f
+            if (!dragging && !dragRaw.isNaN()) {
+                position.snapTo(displayedPosition())
+                dragRaw = Float.NaN
             }
             val distance = abs(position.value - end)
             var shrink = !preview
