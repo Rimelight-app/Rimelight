@@ -62,6 +62,16 @@ class GlassTabBarTest {
         rule.waitForIdle()
     }
 
+    /**
+     * End at rest: a spring still running when the rule disposes left later compose tests in the
+     * same JVM unable to see state written from the test thread (V164LiveCoverUiTest timed out).
+     */
+    private fun settle() {
+        rule.mainClock.autoAdvance = true
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+    }
+
     private fun touch(block: TouchInjectionScope.() -> Unit) =
         rule.onNodeWithTag("tabs").performTouchInput(block)
 
@@ -170,6 +180,7 @@ class GlassTabBarTest {
         }
         rule.mainClock.advanceTimeBy(300)
         rule.runOnUiThread { assertEquals(135f, state.lens(360f, false).x, 1f) }
+        settle()
     }
 
     @Test fun grabDuringSettleKeepsPositionAndMomentumAndCanReverse() {
@@ -229,6 +240,7 @@ class GlassTabBarTest {
             up()
         }
         assertEquals(listOf(1), navigation)
+        settle()
     }
 
     @Test fun lensMountedAfterDownReceivesPressAndCurrentTabPulses() {
