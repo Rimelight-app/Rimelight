@@ -143,7 +143,7 @@ fun StarRating(rating: Int, onRate: (Int) -> Unit, modifier: Modifier = Modifier
 
 /** Heart that pops when filled. */
 @Composable
-fun LikeButton(liked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, iconSize: Dp = 22.dp) {
+fun LikeButton(liked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, iconSize: Dp = 22.dp, halo: Boolean = false) {
     val reduce = LocalReduceMotion.current
     val pop = remember { Animatable(1f) }
     LaunchedEffect(liked) {
@@ -159,6 +159,7 @@ fun LikeButton(liked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
             onClick,
             size = size,
             iconSize = iconSize,
+            halo = halo,
             tint = if (liked) Cp.TextStrong else Cp.TextSoft,
         )
     }

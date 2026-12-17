@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,14 +82,18 @@ const val CONTINUE_FAILED = "Couldn't continue. Try again."
 
 /** The glass pill: text, a white button, and ×. Stays until acted on. */
 @Composable
-fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier) {
+fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier, contentMotion: Modifier = Modifier) {
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    val bar = modifier.fillMaxWidth()
+    val surface = if (liquid) bar.playerGlass(haze, CircleShape)
+        else bar.liveGlass(haze, RoundedCornerShape(20.dp))
     Row(
-        modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        surface.then(contentMotion).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text.text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.playerText(liquid),
             color = Cp.TextStrong,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -103,7 +108,7 @@ fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Un
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
-        IconButtonCp(R.drawable.ic_x, "Dismiss", onDismiss, size = 40.dp, iconSize = 18.dp)
+        IconButtonCp(R.drawable.ic_x, "Dismiss", onDismiss, size = 40.dp, iconSize = 18.dp, halo = liquid)
     }
 }
 
@@ -145,23 +150,25 @@ fun HandoffPills(handoff: Handoff, haze: HazeState?, onError: (String) -> Unit, 
             .collect { h -> if (h >= 0 && h != last) { last = h; report(h) } }
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { report(0) } }
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
     AnimatedVisibility(
         visible,
         modifier,
-        enter = fadeIn(tween(if (reduce) 0 else 180)) + slideInVertically(tween(if (reduce) 0 else 240, easing = Cp.EaseOutSoft)) { it / 2 },
-        exit = fadeOut(tween(if (reduce) 0 else 180)) + slideOutVertically(tween(if (reduce) 0 else 200)) { it / 3 },
+        enter = if (liquid) pillEnter(reduce) else fadeIn(tween(if (reduce) 0 else 180)) + slideInVertically(tween(if (reduce) 0 else 240, easing = Cp.EaseOutSoft)) { it / 2 },
+        exit = if (liquid) pillExit(reduce) else fadeOut(tween(if (reduce) 0 else 180)) + slideOutVertically(tween(if (reduce) 0 else 200)) { it / 3 },
     ) {
         val last = lastText.value ?: return@AnimatedVisibility
         val measure = Modifier.onSizeChanged { height.intValue = it.height }
+        val motion = pillContentMotion(liquid && !reduce)
         if (left != null) {
-            HandoffPill(last, onAction = { handoff.pauseHere() }, onDismiss = { handoff.closeLeftBehind() }, haze = haze, modifier = measure)
+            HandoffPill(last, onAction = { handoff.pauseHere() }, onDismiss = { handoff.closeLeftBehind() }, haze = haze, modifier = measure, contentMotion = motion)
         } else {
             HandoffPill(
                 last,
                 onAction = { scope.launch { if (!handoff.continueOffer()) onError(CONTINUE_FAILED) } },
                 onDismiss = { handoff.dismissOffer() },
                 haze = haze,
-                modifier = measure,
+                modifier = measure, contentMotion = motion,
             )
         }
     }

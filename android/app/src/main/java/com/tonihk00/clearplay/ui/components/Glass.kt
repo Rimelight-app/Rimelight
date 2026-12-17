@@ -1,5 +1,8 @@
 package com.tonihk00.clearplay.ui.components
 
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import com.tonihk00.clearplay.ui.liquid.LiquidTokens
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -54,8 +57,15 @@ fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.92f
 }
 
 @Composable
-fun CpIcon(@DrawableRes id: Int, modifier: Modifier = Modifier, size: Dp = 22.dp, tint: Color = Cp.TextStrong, contentDescription: String? = null) {
-    Icon(painterResource(id), contentDescription, modifier.size(size), tint = tint)
+fun CpIcon(@DrawableRes id: Int, modifier: Modifier = Modifier, size: Dp = 22.dp, tint: Color = Cp.TextStrong, contentDescription: String? = null, halo: Boolean = false) {
+    val painter = painterResource(id)
+    if (halo && android.os.Build.VERSION.SDK_INT >= 31) {
+        val shadow = LiquidTokens.iconHalo
+        Box(modifier.size(size)) {
+            Icon(painter, null, Modifier.size(size).blur(shadow.blurRadius.dp, BlurredEdgeTreatment.Unbounded), shadow.color)
+            Icon(painter, contentDescription, Modifier.size(size), tint)
+        }
+    } else Icon(painter, contentDescription, modifier.size(size), tint = tint)
 }
 
 /** Round icon button: quiet by default, white-tinted when [active]. */
@@ -71,6 +81,7 @@ fun IconButtonCp(
     outlined: Boolean = false,
     tint: Color = if (active) Cp.TextStrong else Cp.TextSoft,
     enabled: Boolean = true,
+    halo: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -99,7 +110,7 @@ fun IconButtonCp(
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.4f }),
         contentAlignment = Alignment.Center,
     ) {
-        CpIcon(icon, size = iconSize, tint = tint, contentDescription = contentDescription)
+        CpIcon(icon, size = iconSize, tint = tint, contentDescription = contentDescription, halo = halo)
     }
 }
 

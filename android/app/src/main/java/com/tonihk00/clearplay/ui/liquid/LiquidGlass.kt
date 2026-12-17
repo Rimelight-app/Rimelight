@@ -95,7 +95,8 @@ internal fun Modifier.liquidGlass(
     val full = mode == LiquidMode.Full && !frosted
     val material = if (full) {
         val style = remember(piece, shape, density) { glassStyle(piece, shape, density) }
-        base.hazeGlass(input, style, performanceMode = performance, interactionSource = interaction)
+        base.hazeGlass(input, style, performanceMode = performance, interactionSource = interaction,
+            memberTransition = GlassMemberTransition.None)
     } else {
         val style = remember(piece) {
             HazeBlurStyle {

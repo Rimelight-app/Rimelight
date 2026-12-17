@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.components
 
+import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.ui.theme.Cp
+import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
 
 @Stable
@@ -59,20 +61,24 @@ fun ToastHost(state: ToastState, haze: dev.chrisbanes.haze.HazeState?, modifier:
             state.hide()
         }
     }
+    val reduce = LocalReduceMotion.current
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
     AnimatedVisibility(
         state.visible,
         modifier,
-        enter = fadeIn(tween(160)) + slideInVertically(tween(220, easing = Cp.EaseOutSoft)) { it / 2 } + scaleIn(tween(220, easing = Cp.EaseOutSoft), 0.92f),
-        exit = fadeOut(tween(220)) + slideOutVertically(tween(220)) { it / 3 } + scaleOut(tween(220), 0.96f),
+        enter = if (liquid) pillEnter(reduce) else fadeIn(tween(160)) + slideInVertically(tween(220, easing = Cp.EaseOutSoft)) { it / 2 } + scaleIn(tween(220, easing = Cp.EaseOutSoft), 0.92f),
+        exit = if (liquid) pillExit(reduce) else fadeOut(tween(220)) + slideOutVertically(tween(220)) { it / 3 } + scaleOut(tween(220), 0.96f),
     ) {
         Row(
-            Modifier.liveGlass(haze, CircleShape).padding(horizontal = 16.dp, vertical = 10.dp),
+            (if (liquid) Modifier.playerGlass(haze, CircleShape) else Modifier.liveGlass(haze, CircleShape))
+                .then(pillContentMotion(liquid && !reduce))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CpIcon(R.drawable.ic_check, size = 16.dp, tint = Cp.TextStrong)
+            CpIcon(R.drawable.ic_check, size = 16.dp, tint = Cp.TextStrong, halo = liquid)
             Text(
                 state.message.orEmpty(),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.playerText(liquid),
                 color = Cp.TextStrong,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

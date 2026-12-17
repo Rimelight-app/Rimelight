@@ -95,6 +95,7 @@ import com.tonihk00.clearplay.ui.settings.SettingsScreen
 import com.tonihk00.clearplay.ui.stats.StatsScreen
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.HazeInputSharing
@@ -407,7 +408,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     // slide-out left the slide unfinished, so Back and the tabs stopped working).
     val pages = remember(nav) { PageArgs() }
     val logoutNow by androidx.compose.runtime.rememberUpdatedState(onLogout)
-    pages.bottom = dockHeight + pillInset
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    var miniHeight by remember { mutableStateOf(0.dp) }
+    pages.bottom = dockHeight + pillInset + (if (liquid && current != null) miniHeight else 0.dp)
     pages.playingId = playingId
     pages.client = client
     pages.sleep = sleep
@@ -481,17 +484,27 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // height only once it has settled (shown, then gone: twice per pill). The toast and the
             // pill's animations must not change the padding (and with it the NavHost) every frame,
             // which left a page transition unfinished: Back and the tabs then did nothing.
+            // Keep the regular navigation bar and its mobile lens outside the clear cluster.
+            val cluster = if (LocalLiquidMode.current == LiquidMode.Full && !reduce && current != null) {
+                Modifier.hazeGlassContainer(mergeDistance = PillGap)
+            } else Modifier
             Column(
-                Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).padding(bottom = dockHeight),
+                Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f)
+                    .then(hidden).padding(bottom = dockHeight).then(cluster),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ToastHost(toast, haze, Modifier.padding(bottom = 8.dp))
                 if (client != null) {
                     com.tonihk00.clearplay.ui.player.HandoffPills(
                         app.handoff, haze, onError = toast::show,
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp).padding(bottom = if (liquid) PillGap else 0.dp),
                         onSettledHeight = { px -> pillInset = if (px == 0) 0.dp else with(density) { px.toDp() } + PillGap },
                     )
+                }
+                if (liquid) {
+                    MiniPlayer(state, controls, { fullOpen = true }, haze,
+                        Modifier.onSizeChanged { miniHeight = with(density) { it.height.toDp() } }
+                            .padding(horizontal = 10.dp).padding(bottom = PillGap))
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).onSizeChanged { dockHeight = with(density) { it.height.toDp() } }) {
@@ -854,7 +867,7 @@ private fun DockContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
-        MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
+        if (LocalLiquidMode.current == LiquidMode.Off) MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
         if (LocalLiquidMode.current != LiquidMode.Off) {
             com.tonihk00.clearplay.ui.liquid.GlassTabBar(selected?.ordinal ?: 0, haze, { onTab(Tab.entries[it]) }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -1,8 +1,8 @@
 package com.tonihk00.clearplay.ui.player
 
+import com.tonihk00.clearplay.ui.liquid.*
 import com.tonihk00.clearplay.ui.components.LiveCoverLayer
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
@@ -35,32 +34,30 @@ import com.tonihk00.clearplay.ui.components.PlayButton
 import com.tonihk00.clearplay.ui.components.GlassTint
 import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.theme.Cp
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
 
 private val MiniShape = RoundedCornerShape(20.dp)
 
-/**
- * The one live blur in the app (Haze), like the desktop player bar: a small floating
- * glass card over the page content. Without a [haze] state it uses a solid glass fill.
- */
+private val miniRadius = 28.dp
+private val artInset = 8.dp
+private val LiquidMiniShape = ContinuousRoundedCornerShape(miniRadius)
+private val LiquidCoverShape = ContinuousRoundedCornerShape(miniRadius - artInset)
+
 @Composable
 fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier) {
     val raw = state.current ?: return
     val song = raw.edited()
     val actions = LocalActions.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onOpen),
-    ) {
+    val liquid = LocalLiquidMode.current != LiquidMode.Off
+    val press = remember { MutableInteractionSource() }
+    val bar = modifier.fillMaxWidth()
+    val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press)
+        else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
+    Box(surface.clickable(press, null, onClick = onOpen)) {
         Column {
-            Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = artInset, end = 8.dp, top = artInset, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
-                Cover(song.coverArt, Modifier.size(46.dp), RoundedCornerShape(12.dp), 150, overlay = {
+                Cover(song.coverArt, Modifier.size(46.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
                     // Paused while the mini player is hidden (full player open, keyboard up).
                     LiveCoverLayer(
                         com.tonihk00.clearplay.live.LivePlace.NowPlayingBar,
@@ -69,13 +66,13 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                     )
                 })
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium.playerText(liquid), color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp)
+                if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp, halo = liquid)
                 Spacer(Modifier.width(2.dp))
                 PlayButton(state.isPlaying, controls::togglePlay, size = 42.dp)
-                IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, tint = Cp.TextStrong)
+                IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, halo = liquid, tint = Cp.TextStrong)
             }
             MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)))
             Spacer(Modifier.size(6.dp))

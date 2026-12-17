@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 
 internal object LiquidTokens {
     enum class Piece(
@@ -47,7 +48,9 @@ internal object LiquidTokens {
         val DockSnap = spring<Float>(dampingRatio = .92f, stiffness = 340f)
         val Snap = spring<Float>(.78f, 520f)
         val Press = spring<Float>(.62f, 600f)
-        val Sheet = spring<Float>(.86f, 380f)
+        private fun <T> sheetSpring() = spring<T>(.86f, 380f)
+        val Sheet = sheetSpring<Float>()
+        val SheetOffset = sheetSpring<IntOffset>()
         val Lift = spring<Float>(.7f, 700f)
     }
 }
