@@ -4,24 +4,77 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.7.1] - 2026-12-17
 
-Rimelight 0.7.1 is about smoothness. Motion follows your screen's own refresh rate – 60 Hz, 144 Hz, 200 Hz or more – in Glass and Liquid Glass, the app does much less work while you scroll, open panels and change songs, and Liquid Glass prepares its glass in the background. Both themes look as in 0.7.0.
+Rimelight 0.7.1 is a speed release. Everything that moves now follows your screen's own refresh rate – 60 Hz, 144 Hz, 200 Hz or more – in both Glass and Liquid Glass, and the app does far less work while you scroll, open panels, change songs and resize the window. Nothing looks different: Glass looks exactly as in 0.7.0, and Liquid Glass keeps its bending, rainbow rim and Cover background looks.
+
+### Faster, by the numbers
+
+Measured with the same automated tests on 0.7.0 and 0.7.1, on the same deliberately slow test computer (2 CPU cores, no graphics card, a library of 5 000 albums and a 10 000-song playlist), at 100 % and 150 % screen scale. "Work" is the time the app's main thread spent drawing and running code during each test – less work means more frames on time and less power. On a normal computer with a graphics card everything is faster; the differences are what matters.
+
+**Work during each test, 0.7.0 → 0.7.1**
+
+| What you do | Glass 100 % | Glass 150 % | Liquid Glass 100 % | Liquid Glass 150 % |
+|---|---|---|---|---|
+| Scroll a 10 000-song playlist | 4.7 → 2.9 s (−38 %) | 20.4 → 3.2 s (−84 %) | 11.0 → 3.4 s (−69 %) | 24.8 → 2.9 s (−88 %) |
+| Scroll the Albums grid | 2.8 → 2.6 s (−8 %) | 6.0 → 3.4 s (−44 %) | 10.4 → 4.1 s (−61 %) | 17.4 → 4.3 s (−76 %) |
+| Change songs (5 different covers) | 0.78 → 0.67 s (−14 %) | 0.94 → 0.57 s (−40 %) | 3.7 → 0.6 s (−84 %) | 2.4 → 0.8 s (−66 %) |
+| Open and close the Queue/Lyrics panel | 7.0 → 5.7 s (−18 %) | 8.2 → 5.5 s (−32 %) | 6.1 → 5.1 s (−16 %) | 10.7 → 4.9 s (−54 %) |
+| Fullscreen player | 1.57 → 1.54 s (−2 %) | 4.7 → 1.4 s (−69 %) | 2.3 → 1.5 s (−32 %) | 1.6 → 1.4 s (−13 %) |
+| Point at buttons, open menus | 1.30 → 1.12 s (−14 %) | 3.3 → 1.4 s (−58 %) | 1.9 → 1.5 s (−21 %) | 1.8 → 1.7 s (−9 %) |
+| Resize the window | 1.9 → 1.5 s (−22 %) | 2.0 → 1.5 s (−23 %) | 2.2 → 1.5 s (−30 %) | 1.32 → 1.20 s (−9 %) |
+
+**Less redrawing**
+
+| | 0.7.0 | 0.7.1 |
+|---|---|---|
+| Parts of the screen redrawn while scrolling the 10 000-song playlist | 190 177 – 343 831 | 35 523 – 39 337 (−81 to −89 %) |
+| …while scrolling the Albums grid | 5 919 – 9 123 | 2 855 – 4 623 (about −50 %) |
+| …while opening and closing the panel 10 times | 20 941 – 27 692 | 7 996 – 9 234 (−60 to −67 %) |
+| Page elements re-styled when the song changes in Liquid Glass | 162 504 | 9 598 (−94 %) |
+| Moments the app stopped for more than 50 ms while scrolling the playlist (Glass 100 %) | 44 | 7 |
+
+**Less writing to disk**
+
+| | 0.7.0 | 0.7.1 |
+|---|---|---|
+| Writes in 30 seconds of just playing | 148 | 8 |
+| Writes during the other tests | 22 – 310 | 1 – 60 (−78 to −97 %) |
+
+**Timing**
+
+| | 0.7.0 | 0.7.1 |
+|---|---|---|
+| Synced lyrics: when a line lights up, compared with the music | up to 136 ms early (built-in engine), 113 ms early to 87 ms late (mpv) | 12 ms early to 34 ms late, both engines |
+| Progress bar | jumps once a second | moves a screen pixel at a time, as often as it needs to |
+| Queue drag edge scrolling on a 60 Hz / 200 Hz screen | 181 / 349 px per second | 179 / 180 px per second |
+| Liquid Glass shapes prepared on the main thread while you use the app | up to 14 per test | 0 (prepared in the background) |
+
+Start-up time is the same as 0.7.0 (the player bar is on screen in about 0.9 s on the test computer). In a 40-minute session of constant use the app's own memory grew by 1.4 MB, and the Liquid Glass cache never went above 1 MB.
+
+A few things are not faster on the test computer: Liquid Glass at 150 % has more long frames than 0.7.0 in some tests even though its work went down in all of them (there its cost is mostly drawing the glass, which a real graphics card does much faster), and an idle Home page with its moving carousels does about the same work as in 0.7.0.
 
 ### Changed
-- **Progress bars move smoothly.** The bar in the player bar, in fullscreen and in the mini player moves continuously instead of jumping once a second, a screen pixel at a time. The time next to it still changes once a second; dragging, clicking and the time shown when you point at the bar work as before.
-- **Synced lyrics change on time** – each line lights up within a few hundredths of a second of its time with both audio engines (before, it could be off by up to about a tenth of a second), and the right line shows as soon as you come back to a window that was minimized.
-- **Smoother scrolling** of long song lists (playlists, Songs, Favorites) and album grids: visible rows and cards are no longer redrawn while you scroll, and menus are built when you open them.
-- **The Queue/Lyrics panel and the page beside it need less work to open and close**, in both themes. However fast you click, the panel ends the way your last click left it.
-- **Resizing the window** takes less work in both themes.
-- **Liquid Glass does its heavy preparation in the background**: the shapes that make the glass bend are prepared off the main thread and kept in a limited memory cache, so opening menus, tooltips and panels doesn't stall the app. Changing songs in Liquid Glass needs far less work.
-- **Fewer writes to disk while playing** (the playing position was saved twice a second; now every few seconds and at once when you pause, seek, change song or quit). After a crash, Rimelight resumes within a few seconds of where you were; going back to 0.7.0 still resumes your song.
-- **If the stream stops sending audio** (a slow server or network), the progress bar and lyrics stop with it instead of running ahead.
+- **Smooth progress bars.** The bar in the player bar, in fullscreen and in the mini player moves continuously instead of jumping once a second – a screen pixel at a time, so it costs nothing between pixels. The time next to it still changes once a second. Dragging, clicking and the time shown when you point at the bar work as before.
+- **Synced lyrics change on time**, with both audio engines, and show the right line as soon as you come back to a window that was minimized or in the tray.
+- **One clock for everything that follows the song.** The three progress bars and the lyrics share one playback clock, so they always agree. It never runs backwards, takes small corrections out smoothly, follows pause, seeking, song changes, gapless transitions and 1.5× podcast speed, and stops when the stream stops sending audio (a slow server or network) instead of running ahead.
+- **Smoother scrolling** of long song lists (playlists, Songs, Favorites) and album grids: rows and cards already on screen are no longer redrawn while you scroll, right-click menus are built only when you open them, covers decode in the background, and your scroll position is saved once you stop instead of on every step.
+- **The Queue/Lyrics panel and the page beside it need much less work to open and close**, in both themes. However fast you click, the panel always ends the way your last click left it – also when you switch tabs, change songs, resize the window or open fullscreen while it slides.
+- **Resizing the window and the page narrowing for the panel** recalculate the album grids once the size settles instead of on every step, with the same look.
+- **Liquid Glass does its heavy preparation in the background.** The shapes that make the glass bend are prepared off the main thread, shared between pieces of the same size, kept in a cache of at most 48 shapes / 24 MB, and the background worker stops after 30 seconds of not being needed. Opening menus, tooltips and panels no longer waits for them.
+- **Liquid Glass colour changes are cheaper.** When the song changes, only the coloured layers fade to the new cover colour, instead of the whole window being re-styled.
+- **Next to nothing happens while the window is hidden.** When Rimelight is minimized or in the tray, animations stop and the app uses about 2–3 % CPU on the test computer while playing; playback, gapless, scrobbling, Continue on other devices, media keys, the sleep timer and Discord are not affected.
+- **Far fewer writes to disk while playing.** The playing position is saved every 4 seconds and at once when you pause, seek, change song or quit (0.7.0: twice a second, together with all player settings). After a crash Rimelight resumes within a few seconds of where you were, and going back to 0.7.0 still resumes your song. Profiles, queues and settings backups from 0.7.0 work unchanged.
 
 ### Added
-- **Performance info** at the very bottom of Settings → About: your screen's measured refresh rate, Wayland or X11 on Linux, graphics acceleration, theme, scale and version; a switch to show a frame-rate readout (off by default, off again after a restart); **Copy report** for sending numbers when something feels slow; and **Record 10-second trace**, which saves a detailed timing file to your Downloads folder (it opens in ui.perfetto.dev). Server addresses, sign-in details, your user name and your music folders are removed from the file before it is saved, and nothing is ever sent anywhere. For testing: `RIMELIGHT_FPS=1` shows the readout at start, `RIMELIGHT_TRACE=1` records a trace from start-up.
+- **Performance info** at the very bottom of Settings → About:
+  - your screen's measured refresh rate (and what the system reports), Wayland or X11 on Linux, graphics acceleration, theme, scale and version;
+  - **Show frame-rate overlay** – a small readout in the bottom-left corner: refresh rate, % of frames on time, the slowest frames, and long pauses with what caused the last one. Off by default, and off again after a restart;
+  - **Copy report** – everything above plus Rimelight, Electron and Chromium versions, your system, which screen the window is on, Reduce effects, the audio engine and detailed frame times, ready to paste when something feels slow;
+  - **Record 10-second trace** – saves a detailed timing file to your Downloads folder (open it at ui.perfetto.dev). Server addresses, sign-in details, your user name, your home folder and your music folders are removed from the file before it is saved, and nothing is ever sent anywhere.
+  - For testing: start Rimelight with `RIMELIGHT_FPS=1` to show the overlay from the start, or `RIMELIGHT_TRACE=1` to record a trace of start-up.
 
 ### Fixed
 - **Liquid Glass bends on every computer.** On some Windows PCs it showed plain frosted glass with a note about graphics acceleration. The check and the note are gone; Liquid Glass shows frosted glass only when Reduce effects is on. The `RIMELIGHT_GPU` start option is gone too.
-- **Dragging a song in the queue to the top or bottom edge scrolls at the same speed on every screen.** On fast screens (e.g. 200 Hz) it scrolled more than three times as fast as on 60 Hz.
+- **Dragging a song in the queue to the top or bottom edge scrolls at the same speed on every screen.** On fast screens it scrolled about twice as fast at 200 Hz as at 60 Hz.
 
 ## [0.7.0] - 2026-12-16
 
