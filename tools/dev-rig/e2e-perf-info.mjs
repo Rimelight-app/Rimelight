@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { launch, RIG, sleep } from './perf/lib.mjs'
+import { go, launch, ND, RIG, sleep } from './perf/lib.mjs'
 
 const SHOTS = process.env.SHOTS
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true })
@@ -22,17 +22,48 @@ const t = async (name, fn) => {
     console.log(`PASS  ${name}`)
   } catch (e) {
     failed++
-    console.log(`FAIL  ${name}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`)
+    console.log(
+      `FAIL  ${name}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`,
+    )
     process.exitCode = 1
   }
 }
 
 const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-dl-'))
+/** A saved trace must hold no server address, sign-in parameter or home
+ * folder (Performance info cleans it before it is shown). */
+function leaks(bytes) {
+  const text = bytes.toString('latin1')
+  const host = new URL(ND).host
+  assert.ok(!text.includes(host), `the server address ${host} is in the trace`)
+  // A cleaned value is all "x"; count the ones seen, so the check is known
+  // to have looked at real requests.
+  let seen = 0
+  for (const m of text.matchAll(/[?&](u|t|s|p|apiKey)=([\w%.~+-]*)/g)) {
+    seen++
+    assert.ok(/^x*$/.test(m[2]), `${m[1]}=${m[2].slice(0, 3)}… is in the trace`)
+  }
+  const home = os.homedir()
+  if (home.length > 4)
+    assert.ok(!text.includes(home), 'the home folder is in the trace')
+  console.log(
+    `       no server address, sign-in parameters (${seen} seen, all cleaned) or home folder in it`,
+  )
+}
 const userData = `${RIG}/userdata-perfinfo`
 const open = async (env = {}) => {
-  const s = await launch({ userData, size: [1440, 900], env: { XDG_DOWNLOAD_DIR: downloads, ...env } })
-  await s.app.evaluate(({ app }, dir) => app.setPath('downloads', dir), downloads)
-  await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false)).catch(() => {})
+  const s = await launch({
+    userData,
+    size: [1440, 900],
+    env: { XDG_DOWNLOAD_DIR: downloads, ...env },
+  })
+  await s.app.evaluate(
+    ({ app }, dir) => app.setPath('downloads', dir),
+    downloads,
+  )
+  await s.win
+    .evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+    .catch(() => {})
   return s
 }
 const openAbout = async (win) => {
@@ -58,7 +89,11 @@ for (const theme of ['glass', 'liquid-glass']) {
   await t(`${theme}: the link is the last thing on About`, async () => {
     const last = await win.evaluate(() => {
       const page = document.querySelector('[data-testid="about-page"]')
-      return page.lastElementChild.querySelector('[data-testid="perf-info-link"]') !== null
+      return (
+        page.lastElementChild.querySelector(
+          '[data-testid="perf-info-link"]',
+        ) !== null
+      )
     })
     assert.ok(last)
   })
@@ -69,7 +104,11 @@ for (const theme of ['glass', 'liquid-glass']) {
   await t(`${theme}: every field shows a sensible value`, async () => {
     const v = await win.evaluate(() =>
       Object.fromEntries(
-        [...document.querySelectorAll('[data-testid="perf-info-panel"] [data-testid^="perf-"]')]
+        [
+          ...document.querySelectorAll(
+            '[data-testid="perf-info-panel"] [data-testid^="perf-"]',
+          ),
+        ]
           .filter((e) => e.tagName === 'SPAN')
           .map((e) => [e.dataset.testid, e.textContent]),
       ),
@@ -78,13 +117,19 @@ for (const theme of ['glass', 'liquid-glass']) {
     assert.match(v['perf-refresh'], /^\d+(\.\d+)? Hz/)
     assert.match(v['perf-display-server'], /^(Wayland|X11)$/)
     assert.ok(v['perf-gpu'] && v['perf-gpu'] !== '…')
-    assert.match(v['perf-theme'], theme === 'glass' ? /^Glass$/ : /^Liquid Glass – (bending|frosted)/)
+    assert.match(
+      v['perf-theme'],
+      theme === 'glass' ? /^Glass$/ : /^Liquid Glass – (bending|frosted)/,
+    )
     assert.match(v['perf-scale'], /^\d+ %$/)
     assert.match(v['perf-version'], /^\d+\.\d+\.\d+/)
   })
-  if (SHOTS) await win.screenshot({ path: path.join(SHOTS, `perf-panel-${theme}.png`) })
+  if (SHOTS)
+    await win.screenshot({ path: path.join(SHOTS, `perf-panel-${theme}.png`) })
   await t(`${theme}: the panel looks like the theme's pop-overs`, async () => {
-    const cls = await win.locator('[data-testid="perf-info-panel"]').getAttribute('class')
+    const cls = await win
+      .locator('[data-testid="perf-info-panel"]')
+      .getAttribute('class')
     if (theme === 'glass') assert.match(cls, /cp-frost/)
     else assert.match(cls, /lg-glass/)
   })
@@ -124,35 +169,65 @@ await t('Reset starts the counts again', async () => {
   const since = Number(clip.match(/Since reset: ([\d.]+) s/)[1])
   assert.ok(since < 3, clip)
 })
-await t('the trace button records 10 s and saves a trace with frames', async () => {
-  // Clicking the overlay closed the panel: open it again.
-  if (!(await win.locator('[data-testid="perf-trace-button"]').count())) {
-    if (!(await win.locator('[data-testid="perf-info-link"]').count())) await openAbout(win)
-    await win.locator('[data-testid="perf-info-link"]').click()
-  }
-  await win.locator('[data-testid="perf-trace-button"]').click()
-  await sleep(1500)
-  if (SHOTS) await win.screenshot({ path: path.join(SHOTS, 'perf-recording.png') })
-  assert.match(await win.locator('[data-testid="perf-trace-button"]').innerText(), /Recording/)
-  await win.waitForSelector('[data-testid="perf-trace-saved"]', { timeout: 30000 })
-  const shown = await win.locator('[data-testid="perf-trace-saved"]').innerText()
-  const file = fs.readdirSync(downloads).find((f) => /^rimelight-trace-.*\.(json|perfetto-trace)$/.test(f))
-  assert.ok(file, 'no trace file in Downloads')
-  assert.ok(shown.includes(file), 'the panel does not show the file')
-  const bytes = fs.readFileSync(path.join(downloads, file))
-  console.log(`       ${file}: ${Math.round(bytes.length / 1024)} KB`)
-  assert.ok(bytes.length > 100_000, 'the trace is nearly empty')
-  if (file.endsWith('.json')) {
-    const trace = JSON.parse(bytes.toString('utf8'))
-    const ev = trace.traceEvents ?? trace
-    assert.ok(ev.some((e) => e.name === 'BeginMainThreadFrame' || e.name === 'BeginFrame'), 'no frames in it')
-  } else {
-    // Perfetto's binary format: event names are stored as plain strings.
-    const text = bytes.toString('latin1')
-    for (const name of ['BeginMainThreadFrame', 'UpdateLayoutTree', 'Paint', 'CrRendererMain'])
-      assert.ok(text.includes(name), `no ${name} in it`)
-  }
-})
+await t(
+  'the trace button records 10 s and saves a trace with frames',
+  async () => {
+    // Clicking the overlay closed the panel: open it again.
+    if (!(await win.locator('[data-testid="perf-trace-button"]').count())) {
+      if (!(await win.locator('[data-testid="perf-info-link"]').count()))
+        await openAbout(win)
+      await win.locator('[data-testid="perf-info-link"]').click()
+    }
+    await win.locator('[data-testid="perf-trace-button"]').click()
+    await sleep(1500)
+    if (SHOTS)
+      await win.screenshot({ path: path.join(SHOTS, 'perf-recording.png') })
+    assert.match(
+      await win.locator('[data-testid="perf-trace-button"]').innerText(),
+      /Recording/,
+    )
+    // Requests to the server (covers, lists) while it records: their URLs
+    // carry the address and the sign-in parameters, which must not be saved.
+    await go(win, '/library/albums', 2500)
+    await win.mouse.wheel(0, 1500)
+    await sleep(1500)
+    await win.waitForSelector('[data-testid="perf-trace-saved"]', {
+      timeout: 30000,
+    })
+    const shown = await win
+      .locator('[data-testid="perf-trace-saved"]')
+      .innerText()
+    const file = fs
+      .readdirSync(downloads)
+      .find((f) => /^rimelight-trace-.*\.(json|perfetto-trace)$/.test(f))
+    assert.ok(file, 'no trace file in Downloads')
+    assert.ok(shown.includes(file), 'the panel does not show the file')
+    const bytes = fs.readFileSync(path.join(downloads, file))
+    console.log(`       ${file}: ${Math.round(bytes.length / 1024)} KB`)
+    assert.ok(bytes.length > 100_000, 'the trace is nearly empty')
+    leaks(bytes)
+    if (file.endsWith('.json')) {
+      const trace = JSON.parse(bytes.toString('utf8'))
+      const ev = trace.traceEvents ?? trace
+      assert.ok(
+        ev.some(
+          (e) => e.name === 'BeginMainThreadFrame' || e.name === 'BeginFrame',
+        ),
+        'no frames in it',
+      )
+    } else {
+      // Perfetto's binary format: event names are stored as plain strings.
+      const text = bytes.toString('latin1')
+      for (const name of [
+        'BeginMainThreadFrame',
+        'UpdateLayoutTree',
+        'Paint',
+        'CrRendererMain',
+      ])
+        assert.ok(text.includes(name), `no ${name} in it`)
+    }
+  },
+)
 if (SHOTS) await win.screenshot({ path: path.join(SHOTS, 'perf-overlay.png') })
 await s.close()
 
@@ -177,9 +252,13 @@ await t('RIMELIGHT_TRACE=1 records a trace from start-up', async () => {
   let file = null
   for (let i = 0; i < 40 && !file; i++) {
     await sleep(1000)
-    file = fs.readdirSync(downloads).find((f) => /^rimelight-trace-.*\.(json|perfetto-trace)$/.test(f))
+    file = fs
+      .readdirSync(downloads)
+      .find((f) => /^rimelight-trace-.*\.(json|perfetto-trace)$/.test(f))
   }
   assert.ok(file, 'no start-up trace saved')
+  await sleep(1000)
+  leaks(fs.readFileSync(path.join(downloads, file)))
 })
 await s.close()
 

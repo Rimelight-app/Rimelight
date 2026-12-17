@@ -1,8 +1,13 @@
-import { open, rename } from 'node:fs/promises'
+import { open, rename, unlink } from 'node:fs/promises'
+import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { app, contentTracing, ipcMain, screen, shell } from 'electron'
 import { IpcChannels, type PerfSystemInfo } from '../../preload/types'
 import { mainWindow } from '../window'
+import { localLibraryFolders } from './local-library'
+import { scrubTraceText } from './trace-scrub'
 
 /**
  * Settings → About → Performance info (0.7.1): read-only facts about how this
@@ -94,6 +99,49 @@ async function nameByFormat(file: string) {
   return named
 }
 
+/** What a saved trace must not show (see trace-scrub.ts). */
+async function traceSecrets() {
+  const out: string[] = []
+  const home = homedir()
+  if (home) out.push(home)
+  try {
+    const name = userInfo().username
+    if (name.length >= 4) out.push(name)
+  } catch {}
+  out.push(...(await localLibraryFolders().catch(() => [])))
+  // The app's own files keep their names (scripts in the trace).
+  out.push(`keep:${pathToFileURL(app.getAppPath()).pathname}`)
+  return out
+}
+
+/**
+ * Cleans the trace file in place, on a worker thread (a trace can be large).
+ * If cleaning fails the file is deleted rather than kept unclean.
+ */
+async function scrubTraceFile(file: string) {
+  const secrets = await traceSecrets()
+  const code = `
+    const { workerData, parentPort } = require('node:worker_threads')
+    const fs = require('node:fs')
+    const scrub = ${scrubTraceText.toString()}
+    const text = fs.readFileSync(workerData.file).toString('latin1')
+    fs.writeFileSync(workerData.file, Buffer.from(scrub(text, workerData.secrets), 'latin1'))
+    parentPort.postMessage('ok')
+  `
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const w = new Worker(code, { eval: true, workerData: { file, secrets } })
+      w.once('message', () => resolve())
+      w.once('error', reject)
+      w.once('exit', (c) => (c ? reject(new Error(`exit ${c}`)) : resolve()))
+    })
+  } catch (e) {
+    await unlink(file).catch(() => undefined)
+    throw e
+  }
+  return file
+}
+
 function traceFileName() {
   const d = new Date()
   const p = (n: number) => String(n).padStart(2, '0')
@@ -102,7 +150,8 @@ function traceFileName() {
 
 /**
  * Records TRACE_MS of Chromium's trace and saves it to the Downloads folder
- * (ui.perfetto.dev opens it). Resolves with the path.
+ * (ui.perfetto.dev opens it), cleaned of addresses, sign-in parameters and
+ * private paths. Nothing is sent anywhere. Resolves with the path.
  * A second press while one records gets the same recording.
  */
 export function recordTrace(ms = TRACE_MS): Promise<string> {
@@ -116,7 +165,9 @@ export function recordTrace(ms = TRACE_MS): Promise<string> {
       })
       await new Promise((r) => setTimeout(r, ms))
       const file = join(app.getPath('downloads'), traceFileName())
-      return await nameByFormat(await contentTracing.stopRecording(file))
+      return await nameByFormat(
+        await scrubTraceFile(await contentTracing.stopRecording(file)),
+      )
     } finally {
       recording = null
     }
@@ -161,6 +212,7 @@ export function traceAtStartIfAsked() {
           const file = join(app.getPath('downloads'), traceFileName())
           contentTracing
             .stopRecording(file)
+            .then(scrubTraceFile)
             .then(nameByFormat)
             .then((f) => console.log(`[Rimelight] start-up trace saved: ${f}`))
             .catch((e) => console.error('[Rimelight] trace failed', e))

@@ -7,9 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
-const { refreshIntervalFrom, frameStats, formatHz, loafCulprit, LATE_FACTOR } = await import(
-  pathToFileURL(path.join(root, 'src/utils/frame-stats.ts')).href
-)
+const { refreshIntervalFrom, frameStats, formatHz, loafCulprit, LATE_FACTOR } =
+  await import(pathToFileURL(path.join(root, 'src/utils/frame-stats.ts')).href)
 const { framesFromTrace, categoryOf } = await import(
   pathToFileURL(path.join(here, 'perf/trace-frames.mjs')).href
 )
@@ -29,7 +28,10 @@ const t = (name, fn) => {
 }
 // Frame intervals with a little jitter, like real rAF timestamps.
 const frames = (ms, n, jitter = 0.15) =>
-  Array.from({ length: n }, (_, i) => ms + (((i * 7919) % 11) / 10 - 0.5) * jitter)
+  Array.from(
+    { length: n },
+    (_, i) => ms + (((i * 7919) % 11) / 10 - 0.5) * jitter,
+  )
 
 t('60 Hz is measured as 60 Hz', () => {
   assert.equal(formatHz(refreshIntervalFrom(frames(16.667, 120))), '60 Hz')
@@ -38,7 +40,10 @@ t('200 Hz is measured as 200 Hz', () => {
   assert.equal(formatHz(refreshIntervalFrom(frames(5, 400, 0.05))), '200 Hz')
 })
 t('59.94 Hz stays 59.94 Hz', () => {
-  assert.equal(formatHz(refreshIntervalFrom(frames(1000 / 59.94, 120, 0.01))), '59.94 Hz')
+  assert.equal(
+    formatHz(refreshIntervalFrom(frames(1000 / 59.94, 120, 0.01))),
+    '59.94 Hz',
+  )
 })
 t('late frames do not change the measured rate', () => {
   const iv = frames(5, 300, 0.05)
@@ -80,16 +85,50 @@ t('no frames: no numbers, no crash', () => {
 })
 t('the long frame culprit is the longest script', () => {
   const c = loafCulprit([
-    { duration: 12, invoker: 'TimerHandler:setTimeout', sourceURL: 'app://x/assets/a.js', sourceCharPosition: 5 },
-    { duration: 40, sourceFunctionName: 'saveGrid', sourceURL: 'file:///o/assets/grid-ABC.js?x', sourceCharPosition: 1234 },
+    {
+      duration: 12,
+      invoker: 'TimerHandler:setTimeout',
+      sourceURL: 'app://x/assets/a.js',
+      sourceCharPosition: 5,
+    },
+    {
+      duration: 40,
+      sourceFunctionName: 'saveGrid',
+      sourceURL: 'file:///o/assets/grid-ABC.js?x',
+      sourceCharPosition: 1234,
+    },
   ])
   assert.equal(c, 'saveGrid (grid-ABC.js:1234) 40 ms')
   assert.match(loafCulprit([]), /no script/)
 })
+t('the culprit never carries a URL (server, sign-in parameters)', () => {
+  const c = loafCulprit([
+    {
+      duration: 70,
+      invoker:
+        'https://music.example.org:4533/rest/getCoverArt.view?id=1&u=me&t=tok&s=salt',
+    },
+  ])
+  assert.equal(c, 'getCoverArt.view 70 ms')
+})
 
 // ---- trace parsing (scenario runner) ----
-const M = (pid, tid, name) => ({ ph: 'M', name: 'thread_name', pid, tid, args: { name } })
-const X = (name, ts, dur, args) => ({ ph: 'X', name, pid: 1, tid: 2, ts, dur, args })
+const M = (pid, tid, name) => ({
+  ph: 'M',
+  name: 'thread_name',
+  pid,
+  tid,
+  args: { name },
+})
+const X = (name, ts, dur, args) => ({
+  ph: 'X',
+  name,
+  pid: 1,
+  tid: 2,
+  ts,
+  dur,
+  args,
+})
 const I = (name, ts) => ({ ph: 'I', name, pid: 1, tid: 2, ts })
 t('categories', () => {
   assert.equal(categoryOf('FunctionCall'), 'script')

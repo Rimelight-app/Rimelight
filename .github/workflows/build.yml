@@ -135,6 +135,9 @@ jobs:
       - name: Unit checks (Performance info frame numbers, trace parsing)
         run: node tools/dev-rig/frame-stats-unit.mjs
 
+      - name: Unit checks (saved traces keep no server address, sign-in or private paths)
+        run: node tools/dev-rig/trace-scrub-unit.mjs
+
       - name: Unit checks (playback clock - pause, seek, rate, late reports, never backwards)
         run: node tools/dev-rig/playback-clock-unit.mjs
 

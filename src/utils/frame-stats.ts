@@ -99,7 +99,12 @@ export function loafCulprit(
   if (!scripts.length) return 'style, layout or paint (no script)'
   const s = [...scripts].sort((a, b) => b.duration - a.duration)[0]
   const file = (s.sourceURL ?? '').split(/[?#]/)[0].split('/').pop() || ''
-  const fn = s.sourceFunctionName || s.invoker || 'script'
+  // An invoker can be a whole URL (a script's or an image's, with a server
+  // address and sign-in parameters): only its file name goes in the report.
+  const fn = (s.sourceFunctionName || s.invoker || 'script').replace(
+    /\b[a-z][\w+.-]*:\/\/[^\s)'"]*/gi,
+    (u) => u.split(/[?#]/)[0].split('/').pop() || 'url',
+  )
   const pos =
     s.sourceCharPosition != null && s.sourceCharPosition >= 0
       ? `:${s.sourceCharPosition}`

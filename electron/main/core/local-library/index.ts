@@ -114,6 +114,11 @@ function rescan() {
   library.scan(cfg.folders).catch(() => undefined)
 }
 
+/** The music folders (Performance info keeps them out of traces). */
+export async function localLibraryFolders(): Promise<string[]> {
+  return [...(await loadConfig()).folders]
+}
+
 /** Origin of the local library server, '' while it isn't running. */
 export function localLibraryOrigin(): string {
   return server && port ? `http://127.0.0.1:${port}` : ''
