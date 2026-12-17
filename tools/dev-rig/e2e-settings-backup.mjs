@@ -193,7 +193,7 @@ await t('restore: the preview first (question, count, the changes)', async () =>
   const sum = await s.win.locator('[data-testid="backup-summary"]').textContent()
   const lines = await s.win.locator('[data-testid="backup-changes"] li').allTextContents()
   assert(sum === `${lines.length} settings will change.`, `${sum} / ${lines.length}`)
-  for (const l of ['Maximum bitrate: Original → 192 kbps', 'Cover background: Normal → Vivid', 'Theme: Glass → Dracula'])
+  for (const l of ['Maximum bitrate: Original → 192 kbps', 'Cover background: Normal → Vivid', 'Theme: Glass → Liquid Glass'])
     assert(lines.includes(l), `missing "${l}" in ${JSON.stringify(lines)}`)
   fs.writeFileSync(path.join(RIG, 'shots', 'settings-backup-preview.txt'), `${q}\n${sum}\n${lines.join('\n')}\n`)
   await s.win.screenshot({ path: path.join(RIG, 'shots', 'settings-backup-preview.png') })

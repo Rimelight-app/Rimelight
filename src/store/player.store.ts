@@ -1290,8 +1290,19 @@ export function saveProgressOnClose() {
     progress: s.playerProgress.progress,
     accumulated: s.listenTime.accumulated,
   }
-  // An empty change makes persist write the store with it.
-  usePlayerStore.setState({})
+  // Written straight through persist's own storage: a store change here
+  // would wake every subscriber (the playback reporter among them) while
+  // the app quits.
+  const o = usePlayerStore.persist.getOptions()
+  if (!o.storage || !o.partialize || !o.name) return
+  try {
+    o.storage.setItem(o.name, {
+      state: o.partialize(s),
+      version: o.version,
+    })
+  } catch {
+    /* storage full or unavailable */
+  }
 }
 
 window.addEventListener('pagehide', saveProgressOnClose)
