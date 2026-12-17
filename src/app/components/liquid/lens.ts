@@ -10,7 +10,13 @@
  * the size changes.
  */
 
-import { drawDisplacement, type MapRequest, mapKey, mapScale } from './lens-map'
+import {
+  drawDisplacement,
+  type MapRequest,
+  mapKey,
+  mapScale,
+  mapsToDrop,
+} from './lens-map'
 
 export type GlassThickness = 'tip' | 'thin' | 'bar' | 'thick'
 export type GlassVariant = 'regular' | 'clear'
@@ -186,14 +192,19 @@ let cacheBytes = 0
  * cache is within its entry and memory limits (a shown map is never dropped).
  */
 function trimCache() {
-  const within = () =>
-    maps.size <= MAP_CACHE_MAX_ENTRIES && cacheBytes <= MAP_CACHE_MAX_BYTES
-  if (within()) return
-  const idle = [...maps.entries()]
-    .filter(([, e]) => e.users === 0)
-    .sort((a, b) => a[1].used - b[1].used)
-  for (const [key, e] of idle) {
-    if (within()) break
+  const drop = mapsToDrop(
+    [...maps.entries()].map(([key, e]) => ({
+      key,
+      users: e.users,
+      used: e.used,
+      bytes: e.bytes,
+    })),
+    MAP_CACHE_MAX_ENTRIES,
+    MAP_CACHE_MAX_BYTES,
+  )
+  for (const key of drop) {
+    const e = maps.get(key)
+    if (!e) continue
     maps.delete(key)
     cacheBytes -= e.bytes
     if (e.blob) URL.revokeObjectURL(e.url)

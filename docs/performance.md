@@ -1,0 +1,134 @@
+# Performance – how Rimelight stays smooth (desktop, since 0.7.1)
+
+For developers. What owns timing, what may change how often, how the Liquid
+Glass caches live and die, what happens in the background, and how to
+measure and investigate a regression.
+
+## Rules of thumb
+
+- Anything that moves is time-based: position = f(time), never "n pixels per
+  frame". Clamp the time step (queue auto-scroll: 0–50 ms) so a stalled frame
+  or a return from the background doesn't jump.
+- No React state that changes per frame or per playback tick. Moving things
+  are driven by the compositor (Web Animations, CSS transitions) or written to
+  the DOM directly. React re-renders at most once a second for playback (the
+  time text).
+- Never limit frame rate, never disable VSync or GPU acceleration, never
+  raise priority, never busy-wait. Don't poll mpv at display rate.
+- Measure before and after; keep a change only if its target improves and no
+  scenario gets worse (see Measuring).
+
+## Who owns timing
+
+| Thing | Owner | Rate |
+|---|---|---|
+| Playback position for the UI | `src/service/playback-clock.ts` (+ pure `playback-clock-rules.ts`) | events from the media element: built-in ≈ 4/s, mpv ≈ 5/s (main process throttles to 200 ms) |
+| Progress bars (player bar, fullscreen, mini player) | `src/app/components/ui/live-progress.tsx` | Web Animation on the compositor, one step per device pixel; restarted only when the clock's segment changes |
+| Time text, store `playerProgress` | player store `setProgress` | once a second; equal values are not set |
+| Synced lyrics | `src/app/components/fullscreen/smooth-lyrics.tsx` | one timeout to the next line's start, rechecked against the clock when it fires, on every clock change and when the page becomes visible |
+| Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design |
+| Queue drag edge scroll | `queue-drag.ts` (`queueAutoScrollSpeed/Step`) | px per second, independent of refresh |
+
+The clock turns reports into segments `{at, from, rate, adjust, adjustMs}`:
+small differences are taken out over 1 s (never backwards), a seek, a song
+change or a big difference jumps. A media element that is `waiting`, or that
+stops reporting for 1.5 s while playing (`STALL_MS`), counts as stopped.
+
+The clock is visual only. Scrobbling, "now playing", track completion, queue
+advance, handoff, Discord and repeat detection keep using the engine's own
+reports through the player store – never the clock's prediction.
+
+## High-frequency state
+
+- Player store: `playerProgress` and `listenTime` are not persisted with the
+  store any more; they are saved on their own (`player_progress` in
+  localStorage + `userData/player-progress.json` written by the main
+  process), every 4 s while playing and at once on pause, seek, song change
+  and quit. The store still carries a resume point for older versions,
+  updated only at those moments. Persist writes go through `dedupedStorage`
+  (skips identical JSON).
+- Tables (`data-table.tsx`) and grids (`grid-view-wrapper.tsx`): stable
+  handlers and columns (`useMemo`), row menus built when opened, components
+  read the store on click (`getState()`) instead of subscribing when they
+  only need a value then.
+- Grid column width is a CSS variable `--gw` registered non-inherited
+  (`@property --gw { syntax: "*"; inherits: false }`) – an inherited custom
+  property restyles the whole subtree when it changes.
+
+## Liquid Glass lens maps (`src/app/components/liquid/lens.ts`)
+
+- Displacement maps are drawn and PNG-encoded in a Worker
+  (`lens-map.worker.ts`, pure drawing in `lens-map.ts`); blob URLs are used as
+  `feImage` sources. If the Worker fails, maps are drawn on the main thread.
+- Cache: key = size (quantised to 4 px above 64 px) + radius + bezel; at most
+  48 maps / 24 MB. Unused maps go least-recently-used first and their blob
+  URLs are revoked. The Worker stops after 30 s idle.
+- Requests are deduplicated; a result that is no longer wanted is ignored.
+  While a piece resizes it keeps stretching its current map and asks for a new
+  one 100 ms after the size settles; a new piece borrows the nearest cached
+  map until its own arrives.
+- `RIMELIGHT_LENS=rim` swaps in a rim-only filter for comparison on real
+  hardware; not used by default (slower in software rendering).
+- Damage under the glass is expensive: anything that changes every frame on
+  top of a bent piece makes Chromium filter the piece again. Hence the
+  per-pixel progress steps.
+
+## Background and visibility
+
+- Animation frames stop when the window is minimized or in the tray; the
+  carousels, overlay, lyrics timers and progress animations need nothing
+  extra. Progress animations are anchored to the time they are made
+  (`startTime`), so a song change while frames are held back is right when
+  they return. Lyrics re-check on `visibilitychange`.
+- Audio, buffering, gapless preparation, playback reporting, scrobbling,
+  handoff, media keys, sleep timer and Discord are never paused for this.
+
+## Performance info and privacy
+
+Settings → About → Performance info (`performance-info.tsx`,
+`src/utils/frame-overlay.ts`, `electron/main/core/perf.ts`). The overlay is
+off by default and costs nothing when off; `RIMELIGHT_FPS=1` turns it on for
+a session, `RIMELIGHT_TRACE=1` records a trace from start-up. Saved traces
+are cleaned in place on a worker thread (`trace-scrub.ts`: server addresses,
+sign-in parameters, file URLs outside the app, home folder, user name, music
+folders → `x` of the same length) and stay in Downloads. Copied reports
+contain no URLs. Nothing is uploaded.
+
+## Measuring (tools/dev-rig)
+
+Build with function names kept (`RIMELIGHT_PERF_NAMES=1 pnpm electron:build`),
+copy `out/ package.json resources build` to a folder and point
+`RIMELIGHT_APP` at it. Rig: local Navidrome (`navidrome.sh`), test library
+(`make_big_library.py`), Xvfb (`perf/xrun.sh`). Set
+`NO_PROXY=127.0.0.1,localhost` in cloud sessions.
+
+| Tool | What |
+|---|---|
+| `perf/xrun-scenarios.sh` (`perf/scenarios.mjs`) | scenarios 1–10 and 13 per theme and scale: main-thread work per frame from the trace, long animation frames, style recalcs, React commits/re-renders (also of components already on screen), localStorage writes, lens maps. `ONLY=`, `THEMES=`, `SCALES=`, `REPEAT=`, `OUT=` |
+| `perf/compare.mjs a.json b.json` | the two runs side by side |
+| `perf/baseline-0.7.0.json` | 0.7.0 on the same rig |
+| `perf/background.mjs` | CPU per process in visible/minimized/tray, playing/paused; restore check |
+| `perf/soak.mjs` | long session: heap after GC, DOM nodes, listeners, lens cache, memory per process |
+| `perf/startup.mjs` | start-up times |
+| `perf/look-shots.mjs`, `perf/pixel-diff.mjs` | screenshots and pixel comparison for "same look" |
+| `perf/trace-frames.mjs` | frame work from a saved trace |
+| `e2e-progress-lyrics.mjs`, `e2e-panel-interrupt.mjs`, `e2e-071.mjs`, `e2e-perf-info.mjs`, `profile-compat.mjs` | behaviour checks |
+
+Counts are repeatable; milliseconds on the rig (2 cores, no GPU) vary by up
+to ±50 % – judge by counts, or repeat. Frame rate and GPU cost can only be
+judged on real hardware (Performance info overlay, trace).
+
+## Investigating a regression
+
+1. Reproduce with the scenario that covers it (`ONLY=n`), old and new build,
+   same rig; `perf/compare.mjs`.
+2. Counts up? `react.onScreenTop` / `top` name the components; `storage.keys`
+   the stored keys; `frames.counters` style/layout.
+3. Time up with counts equal: record a trace (`perf/trace-frames.mjs top`)
+   and look at the main thread self time by function.
+4. Glass/LG cost: compare with `RIMELIGHT_LENS=rim`, and on real hardware
+   with the overlay; the rig's software compositor exaggerates filter cost.
+
+CI runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
+stalls and timer cleanup), queue auto-scroll speed, frame statistics, trace
+cleaning. No frame-rate thresholds in CI.

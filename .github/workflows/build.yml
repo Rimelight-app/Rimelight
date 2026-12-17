@@ -138,6 +138,9 @@ jobs:
       - name: Unit checks (saved traces keep no server address, sign-in or private paths)
         run: node tools/dev-rig/trace-scrub-unit.mjs
 
+      - name: Unit checks (Liquid Glass map cache stays within its limits)
+        run: node tools/dev-rig/lens-cache-unit.mjs
+
       - name: Unit checks (playback clock - pause, seek, rate, late reports, never backwards)
         run: node tools/dev-rig/playback-clock-unit.mjs
 

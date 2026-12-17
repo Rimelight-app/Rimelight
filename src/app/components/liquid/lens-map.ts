@@ -86,3 +86,36 @@ export function drawDisplacement({ w, h, r, bezel }: MapRequest) {
   }
   return { data, cw, ch }
 }
+
+/** What the cache knows of a map, for choosing which to drop. */
+export interface CachedMap {
+  key: string
+  /** Pieces showing it now: never dropped. */
+  users: number
+  /** Last use (ms). */
+  used: number
+  bytes: number
+}
+
+/**
+ * Which maps to drop so the cache is back within `maxEntries` and
+ * `maxBytes`: unused ones, least recently used first. Maps in use stay even
+ * if that leaves the cache over its limits.
+ */
+export function mapsToDrop(
+  maps: CachedMap[],
+  maxEntries: number,
+  maxBytes: number,
+): string[] {
+  let count = maps.length
+  let bytes = maps.reduce((a, m) => a + m.bytes, 0)
+  const out: string[] = []
+  const idle = maps.filter((m) => m.users === 0).sort((a, b) => a.used - b.used)
+  for (const m of idle) {
+    if (count <= maxEntries && bytes <= maxBytes) break
+    out.push(m.key)
+    count--
+    bytes -= m.bytes
+  }
+  return out
+}
