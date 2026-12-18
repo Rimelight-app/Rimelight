@@ -285,11 +285,11 @@ internal fun GlassTabBar(
             }
         }
         Box(Modifier.transform(false).background(LiquidTokens.active, CircleShape))
-        val active by remember(state) { derivedStateOf { state.press.value > 0f } }
-        if (active) {
-            Box(Modifier.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
-                interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
-        }
+        // Always composed, invisible at rest (alpha follows the press). Creating the glass on
+        // press and dropping it on settle cost one 16–27 ms render frame plus a long UI frame each
+        // time on the Moto, which was most of the drag's P99.
+        Box(Modifier.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
+            interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
         Row(Modifier.fillMaxSize().drawWithCache {
             val path = Path()
             onDrawWithContent {
