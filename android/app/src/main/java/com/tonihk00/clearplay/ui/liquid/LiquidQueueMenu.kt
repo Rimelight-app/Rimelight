@@ -68,7 +68,7 @@ private fun QueueOverlay(host: SheetHost, controls: PlayerControls, anchor: Rect
             alpha = amount.value.coerceIn(0f, 1f)
             scaleX = if (reduce) 1f else .9f + .1f * amount.value
             scaleY = scaleX
-        }.liquidGlass(LiquidTokens.Piece.ThickClear, host.haze, RoundedCornerShape(LiquidGeometry.popoverRadius))
+        }.liquidGlass(menuPiece, host.haze, RoundedCornerShape(LiquidGeometry.popoverRadius))
             .semantics { paneTitle = "Queue menu" }.verticalScroll(rememberScrollState()).padding(LiquidGeometry.popoverInset)) {
             @Composable fun action(text: String, icon: Int, run: () -> Unit) {
                 DropdownMenuItem(text = { Text(text) }, leadingIcon = { CpIcon(icon, size = 18.dp) },

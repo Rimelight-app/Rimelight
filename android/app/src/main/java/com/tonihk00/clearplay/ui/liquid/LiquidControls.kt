@@ -94,10 +94,13 @@ fun TintedPill(
     val fill = lerp(base, Color.Black, .17f * dip)
     val ink = lerp(Cp.OnPrimary, Color.White, amount)
     val press by animateFloatAsState(if (pressed && !reduce) .94f else 1f, tween(150, easing = Cp.EaseOutSoft), label = "press")
+    // The glow sits outside the caller's modifier: a caller's animateContentSize clips to bounds
+    // and cut the glow to a dark rectangle on the phone.
     Row(
-        modifier
+        Modifier
             .graphicsLayer { scaleX = press; scaleY = press }
             .then(if (amount > 0f) Modifier.dropShadow(CircleShape, Shadow(16.dp, hue.copy(alpha = .45f * amount), 0.dp, DpOffset(0.dp, 6.dp))) else Modifier)
+            .then(modifier)
             .clip(CircleShape)
             .background(fill)
             .clickable(source, null, role = Role.Button) {

@@ -15,6 +15,13 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 internal val sheetShape = ContinuousRoundedCornerShape(LiquidGeometry.sheetRadius)
 internal val sheetGap = 10.dp
 
+/**
+ * Sheets and the queue pop-over. The spec's Thick Clear barely blurs: on the Moto a song list,
+ * the Continue pill and the dock read straight through the song menu. Thick Regular frosts what is
+ * behind while the floor fill (≥ 0.34, MenuGlass contrast) stays as it was.
+ */
+internal val menuPiece = LiquidTokens.Piece.ThickRegular
+
 @Composable
 internal fun Modifier.liquidMenuItem(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }

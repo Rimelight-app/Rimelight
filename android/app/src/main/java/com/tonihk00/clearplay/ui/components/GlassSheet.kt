@@ -317,7 +317,7 @@ fun GlassSheetLayout(
                 // stays readable (white 7:1, the faint line 3:1 over pure white).
                 .then(
                     if (liquid) {
-                        Modifier.liquidGlass(LiquidTokens.Piece.ThickClear, haze, sheetShape,
+                        Modifier.liquidGlass(menuPiece, haze, sheetShape,
                             belowFullPlayer = overFullPlayer,
                             minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f)
                     } else if (menu) {
