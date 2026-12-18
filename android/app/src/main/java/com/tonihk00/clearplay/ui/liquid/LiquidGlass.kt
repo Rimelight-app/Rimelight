@@ -43,7 +43,7 @@ private fun Modifier.depth(piece: Piece, shape: CornerBasedShape): Modifier = wh
     else -> dropShadow(shape, shadow(10, 30, -10, .5f)).dropShadow(shape, shadow(2, 8, -2, .25f))
 }
 
-internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float) = GlassStyle {
+internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float, sigma: Float = piece.sigma) = GlassStyle {
     when (outline) {
         is ContinuousRoundedCornerShape -> shape(outline)
         is RoundedCornerShape -> shape(outline)
@@ -55,7 +55,7 @@ internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float)
         depth = OpticalSizeValue.Fixed(1f),
         refractionDetailIntensity = 0f,
         refractionStrength = 1f,
-        blurRadius = OpticalSizeValue.Fixed(piece.radius(density).dp),
+        blurRadius = OpticalSizeValue.Fixed(piece.radius(density, sigma).dp),
     ))
     surfaceProfile(SurfaceProfile.Circle)
     chromaticAberrationStrength(piece.split)
@@ -85,6 +85,7 @@ internal fun Modifier.liquidGlass(
     shadows: Boolean = true,
     frosted: Boolean = false,
     performance: HazePerformanceMode? = null,
+    sigma: Float = piece.sigma,
 ): Modifier {
     val mode = LocalLiquidMode.current
     check(mode != LiquidMode.Off)
@@ -100,7 +101,7 @@ internal fun Modifier.liquidGlass(
     }
     val full = mode == LiquidMode.Full && !frosted
     val material = if (full) {
-        val style = remember(piece, shape, density) { glassStyle(piece, shape, density) }
+        val style = remember(piece, shape, density, sigma) { glassStyle(piece, shape, density, sigma) }
         base.hazeGlass(input, style, performanceMode = performance, interactionSource = interaction,
             memberTransition = GlassMemberTransition.None)
     } else {

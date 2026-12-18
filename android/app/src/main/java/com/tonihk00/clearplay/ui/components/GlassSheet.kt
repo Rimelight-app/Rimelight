@@ -318,7 +318,7 @@ fun GlassSheetLayout(
                 .then(
                     if (liquid) {
                         Modifier.liquidGlass(menuPiece, haze, sheetShape,
-                            belowFullPlayer = overFullPlayer,
+                            belowFullPlayer = overFullPlayer, sigma = menuSigma, fill = menuFill,
                             minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f)
                     } else if (menu) {
                         Modifier.menuGlass(haze, { menuDim.value }, belowFullPlayer = overFullPlayer)

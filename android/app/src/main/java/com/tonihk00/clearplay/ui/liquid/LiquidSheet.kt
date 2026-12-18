@@ -17,10 +17,13 @@ internal val sheetGap = 10.dp
 
 /**
  * Sheets and the queue pop-over. The spec's Thick Clear barely blurs: on the Moto a song list,
- * the Continue pill and the dock read straight through the song menu. Thick Regular frosts what is
- * behind while the floor fill (≥ 0.34, MenuGlass contrast) stays as it was.
+ * the Continue pill and the dock read straight through the song menu. Thick Regular (blur 8) was
+ * too frosted for Toni (18 Dec): the menus keep its optics with a lighter blur and only the
+ * floor fill (0.34, raised by MenuGlass where the contrast needs it).
  */
 internal val menuPiece = LiquidTokens.Piece.ThickRegular
+internal const val menuSigma = 3.5f
+internal val menuFill = Color(14, 14, 20).copy(alpha = .34f)
 
 @Composable
 internal fun Modifier.liquidMenuItem(onClick: () -> Unit): Modifier {

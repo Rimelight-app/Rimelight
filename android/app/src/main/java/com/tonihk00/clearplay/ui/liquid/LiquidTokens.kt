@@ -24,7 +24,7 @@ internal object LiquidTokens {
         val thin get() = this == ThinRegular || this == TipClear
 
         // Inverse of Haze's SemanticBlurKernel in physical pixels.
-        fun radius(density: Float): Float {
+        fun radius(density: Float, sigma: Float = this.sigma): Float {
             val px = sigma * density
             return (if (px <= 1.07735f) px / 1.07735f else (px - .5f) / .57735f) / density
         }
