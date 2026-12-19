@@ -34,7 +34,7 @@ internal fun Modifier.playerGlass(
         graphicsLayer { scaleX = scale; scaleY = scale }
     }
     return surface.liquidGlass(LiquidTokens.Piece.BarClear, haze, shape,
-        page = true, interaction = press, minFill = playerFill)
+        page = true, interaction = press, minFill = playerFill, cacheContent = true)
 }
 
 internal fun TextStyle.playerText(liquid: Boolean) =

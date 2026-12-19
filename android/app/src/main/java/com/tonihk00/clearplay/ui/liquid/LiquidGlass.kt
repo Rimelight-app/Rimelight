@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -93,6 +95,7 @@ internal fun Modifier.liquidGlass(
     frosted: Boolean = false,
     performance: HazePerformanceMode? = null,
     sigma: Float = piece.sigma,
+    cacheContent: Boolean = false,
 ): Modifier {
     val mode = LocalLiquidMode.current
     check(mode != LiquidMode.Off)
@@ -137,7 +140,13 @@ internal fun Modifier.liquidGlass(
         piece.thin -> shadow(0, 10, -4, .12f, Color.White)
         else -> shadow(0, 18, -6, .12f, Color.White)
     }
-    return material.clip(shape)
+    // A piece whose content stands still while the page under it moves (the mini player): what is
+    // drawn over the glass (dim, fill, rim, glow, content) goes to its own layer, kept between
+    // frames, so a scrolled frame redraws only the glass. Drawn in one piece, it looked the same but
+    // was all redrawn on every frame, its rim's outline image uploaded again each time (Moto: ~4 ms
+    // of a 8.3 ms frame with the mini player up).
+    val over = if (cacheContent) material.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else material
+    return over.clip(shape)
         .then(if (dim > 0) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
         .background(color.copy(alpha = maxOf(minFill, color.alpha)))
         .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
