@@ -473,7 +473,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             val pageMotion = com.tonihk00.clearplay.ui.liquid.rememberPageMotion()
             com.tonihk00.clearplay.ui.liquid.HazePage(
                 hazeState, LocalLiquidMode.current != LiquidMode.Off && haze != null, pageMotion,
-                before = Modifier.fillMaxSize().then(skipDraw), after = hidden,
+                modifier = Modifier.fillMaxSize().then(skipDraw), after = hidden,
             ) {
                 com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop)
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {

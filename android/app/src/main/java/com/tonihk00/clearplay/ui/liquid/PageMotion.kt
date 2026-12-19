@@ -140,7 +140,7 @@ internal fun HazePage(
     haze: HazeState,
     liquid: Boolean,
     motion: PageMotion,
-    before: Modifier,
+    modifier: Modifier,
     after: Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -160,7 +160,7 @@ internal fun HazePage(
                 }
             }
     } else Modifier.hazeSource(haze)
-    Box(before.then(source).then(after), content = content)
+    Box(modifier.then(source).then(after), content = content)
 }
 
 /** A zero-length trace section: when the page starts and stops moving (measurement aid). */
