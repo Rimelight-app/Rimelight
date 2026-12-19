@@ -87,8 +87,8 @@ internal object Life {
     /** The mini player → the full player → Back. */
     private fun UiAutomatorTestScope.playerOnce() {
         val d = device
-        val next = d.findObject(By.pkg(TARGET).desc("Next")) ?: fail("No mini player")
-        d.checkedClick(d.displayWidth / 3, next.visibleCenter.y)
+        val y = fresh { (d.findObject(By.pkg(TARGET).desc("Next")) ?: fail("No mini player")).visibleCenter.y }
+        d.checkedClick(d.displayWidth / 3, y)
         if (d.wait(Until.hasObject(By.pkg(TARGET).desc("Lyrics")), 10_000) != true) fail("Full player didn't open")
         SystemClock.sleep(700)
         d.checkedBack()

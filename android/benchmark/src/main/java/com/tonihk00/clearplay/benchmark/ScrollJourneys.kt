@@ -77,7 +77,7 @@ internal object Scroll {
     // ---------------------------------------------------------------- navigation
 
     fun UiAutomatorTestScope.bottomTab(label: String) =
-        device.findObjects(By.pkg(JourneyGuard.APP).text(label)).maxByOrNull { it.visibleBounds.top }
+        fresh { device.findObjects(By.pkg(JourneyGuard.APP).text(label)).maxByOrNull { it.visibleBounds.top } }
             ?.takeIf { it.visibleBounds.top > device.displayHeight * .8 } ?: fail("No $label tab")
 
     /** A bottom tab, its page scrolled back to the top (a second tap on the tab is not relied on). */
@@ -115,14 +115,14 @@ internal object Scroll {
     fun UiAutomatorTestScope.libraryTab(tab: String) {
         val d = device
         toLibrary()
-        fun find() = d.findObjects(By.pkg(JourneyGuard.APP).text(tab)).firstOrNull {
+        fun find() = fresh { d.findObjects(By.pkg(JourneyGuard.APP).text(tab)).firstOrNull {
             it.visibleCenter.y < d.displayHeight * .25 && it.visibleBounds.width() > 80
-        }
+        } }
         // Back to the strip's start first (Albums is its first pill), then forward to the tab.
         var tries = 0
         while (tries++ < 8) {
             if (find() != null) break
-            val row = d.findObjects(By.scrollable(true)).first { it.visibleBounds.height() < d.displayHeight / 5 }
+            val row = fresh { d.findObjects(By.scrollable(true)).first { it.visibleBounds.height() < d.displayHeight / 5 } }
             val b = row.visibleBounds
             JourneyGuard.before(row)
             val back = d.findObject(By.pkg(JourneyGuard.APP).text("Albums")) == null && tries < 4
@@ -168,7 +168,7 @@ internal object Scroll {
         var opened = false
         for (attempt in 0 until 4) {
             val top = d.findObject(By.pkg(JourneyGuard.APP).text(section))?.visibleBounds?.bottom
-            val hit = top?.let { t -> d.findObjects(By.pkg(JourneyGuard.APP).text(query)).firstOrNull { it.visibleBounds.top > t } }
+            val hit = top?.let { t -> fresh { d.findObjects(By.pkg(JourneyGuard.APP).text(query)).firstOrNull { it.visibleBounds.top > t } } }
             if (hit == null) {
                 target().checkedScroll(Direction.DOWN, 0.3f)
                 continue
@@ -182,9 +182,11 @@ internal object Scroll {
     }
 
     private fun UiAutomatorTestScope.miniPlayer(desc: String) {
-        val next = device.findObject(By.pkg(JourneyGuard.APP).desc("Next")) ?: fail("No mini player")
-        val button = device.findObjects(By.pkg(JourneyGuard.APP).desc(desc))
-            .singleOrNull { kotlin.math.abs(it.visibleCenter.y - next.visibleCenter.y) < 40 } ?: fail("No mini $desc")
+        val button = fresh {
+            val next = device.findObject(By.pkg(JourneyGuard.APP).desc("Next")) ?: fail("No mini player")
+            device.findObjects(By.pkg(JourneyGuard.APP).desc(desc))
+                .singleOrNull { kotlin.math.abs(it.visibleCenter.y - next.visibleCenter.y) < 40 }
+        } ?: fail("No mini $desc")
         button.checkedClick()
         val other = if (desc == "Play") "Pause" else "Play"
         check(device.wait(Until.hasObject(By.pkg(JourneyGuard.APP).desc(other)), 5_000)) { "Mini $desc failed" }
@@ -194,12 +196,12 @@ internal object Scroll {
 
     /** The tallest scrollable node of the app: the page, the sheet or the queue under the finger. */
     fun UiAutomatorTestScope.target() =
-        device.findObjects(By.pkg(JourneyGuard.APP).scrollable(true)).maxByOrNull { it.visibleBounds.height() }
+        fresh { device.findObjects(By.pkg(JourneyGuard.APP).scrollable(true)).maxByOrNull { it.visibleBounds.height() } }
             ?: fail("Nothing scrolls")
 
     /** Where the finger works: inside the scrollable, clear of the status bar, mini player and tab bar. */
     private fun UiAutomatorTestScope.area(): Rect {
-        val b = target().visibleBounds
+        val b = fresh { target().visibleBounds }
         val h = device.displayHeight
         val top = maxOf(b.top + (24 * density).toInt(), (h * .22).toInt())
         val bottom = minOf(b.bottom - (24 * density).toInt(), (h * .70).toInt())

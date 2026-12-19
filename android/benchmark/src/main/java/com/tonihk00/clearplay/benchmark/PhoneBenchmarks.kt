@@ -103,9 +103,11 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
         instrumentation.sendStatus(2, Bundle().apply { putString("rimelight", "$name=$time") })
     }
 
-    private fun tab(label: String) = device.findObjects(By.text(label)).single {
-        it.applicationPackage == JourneyGuard.APP && it.visibleCenter.y > device.displayHeight * .85
-    }.visibleCenter
+    private fun tab(label: String) = fresh {
+        device.findObjects(By.text(label)).single {
+            it.applicationPackage == JourneyGuard.APP && it.visibleCenter.y > device.displayHeight * .85
+        }.visibleCenter
+    }
 
     private fun send(action: Int, x: Float, y: Float, start: Long): Long {
         JourneyGuard.touch(action)
@@ -171,13 +173,13 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
         val d = device
         val names = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
         for (label in names + listOf("Albums")) {
-            fun find() = d.findObjects(By.text(label)).firstOrNull {
+            fun find() = fresh { d.findObjects(By.text(label)).firstOrNull {
                 it.applicationPackage == JourneyGuard.APP && it.visibleCenter.y < d.displayHeight * .25 &&
                     it.visibleBounds.width() > 80
-            }
+            } }
             var tries = 0
             while (find() == null && tries++ < 4) {
-                val row = d.findObjects(By.scrollable(true)).first { it.visibleBounds.height() < d.displayHeight / 5 }
+                val row = fresh { d.findObjects(By.scrollable(true)).first { it.visibleBounds.height() < d.displayHeight / 5 } }
                 val b = row.visibleBounds
                 val left = b.left + b.width() / 4
                 val right = b.right - b.width() / 4

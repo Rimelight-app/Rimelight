@@ -142,3 +142,18 @@ internal object JourneyPolicy {
         check((if (name.startsWith('.')) BASE + name else name) in permitted)
     }
 }
+
+/**
+ * A lookup that reads the bounds of nodes it found: retried when a node went stale in between
+ * (the page was still animating), up to five times, 200 ms apart.
+ */
+internal inline fun <T> fresh(block: () -> T): T {
+    repeat(5) {
+        try {
+            return block()
+        } catch (e: androidx.test.uiautomator.StaleObjectException) {
+            android.os.SystemClock.sleep(200)
+        }
+    }
+    return block()
+}

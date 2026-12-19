@@ -112,7 +112,7 @@ object Journeys {
         // The tab bar's "Settings" (the lowest one); tap again if the page didn't switch.
         var opened = false
         for (attempt in 0 until 3) {
-            val tab = d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } ?: fail("No Settings tab")
+            val tab = fresh { d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } } ?: fail("No Settings tab")
             tab.checkedClick()
             if (d.hasObject(By.text("Live glass blur")) || d.hasObject(By.text("APPEARANCE")) ||
                 d.wait(Until.hasObject(By.textContains("Sign out")), 8_000) == true) { opened = true; break }
@@ -133,7 +133,7 @@ object Journeys {
         SystemClock.sleep(500)
         check(toggle.isChecked == on) { "Blur setting did not settle" }
         for (attempt in 0 until 3) {
-            (d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } ?: fail("No Library tab")).checkedClick()
+            (fresh { d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } } ?: fail("No Library tab")).checkedClick()
             if (d.wait(Until.hasObject(By.text("Albums")), 8_000) == true) break
         }
         d.waitForIdle()
@@ -180,7 +180,7 @@ object Smooth {
             d.checkedBack(); d.waitForIdle(); SystemClock.sleep(500)
         }
         for (attempt in 0 until 3) {
-            (d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Library tab") }).checkedClick()
+            (fresh { d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } } ?: Journeys.run { fail("No Library tab") }).checkedClick()
             if (d.wait(Until.hasObject(By.text("Albums")), 6_000) == true) break
             d.checkedBack(); d.waitForIdle()
         }
@@ -190,11 +190,11 @@ object Smooth {
     /** The Settings tab, scrolled to its last row (About Rimelight), then back to the Library tab. */
     fun UiAutomatorTestScope.settingsToEnd() {
         val d = device
-        (d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Settings tab") }).checkedClick()
+        (fresh { d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } } ?: Journeys.run { fail("No Settings tab") }).checkedClick()
         d.wait(Until.hasObject(By.text("APPEARANCE")), 6_000)
         var tries = 0
         while (d.findObject(By.text("About Rimelight")) == null && tries++ < 12) {
-            val list = d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: break
+            val list = fresh { d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } } ?: break
             list.setGestureMargin(d.displayWidth / 6)
             list.checkedFling(Direction.DOWN)
             d.waitForIdle()
@@ -218,14 +218,14 @@ object Smooth {
         var item = d.findObject(By.text(name))
         var tries = 0
         while (item == null && tries++ < 60) {
-            val list = d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: Journeys.run { fail("Nothing scrolls") }
+            val list = fresh { d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } } ?: Journeys.run { fail("Nothing scrolls") }
             list.setGestureMargin(d.displayWidth / 6)
             list.checkedScroll(Direction.DOWN, 0.6f)
             item = d.findObject(By.text(name))
         }
         item ?: Journeys.run { fail("$name not found") }
         if (item.visibleBounds.bottom > d.displayHeight * 0.7) {
-            d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.checkedScroll(Direction.DOWN, 0.3f)
+            fresh { d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } }?.checkedScroll(Direction.DOWN, 0.3f)
         }
         for (attempt in 0 until 4) {
             d.waitForIdle()
@@ -241,7 +241,7 @@ object Smooth {
         val d = device
         toLibrary()
         for (attempt in 0 until 3) {
-            (d.findObjects(By.text("Search")).maxByOrNull { it.visibleBounds.top } ?: Journeys.run { fail("No Search tab") }).checkedClick()
+            (fresh { d.findObjects(By.text("Search")).maxByOrNull { it.visibleBounds.top } } ?: Journeys.run { fail("No Search tab") }).checkedClick()
             if (d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 6_000) == true) break
         }
         val field = d.findObject(By.clazz("android.widget.EditText")) ?: Journeys.run { fail("No search field") }
@@ -255,7 +255,7 @@ object Smooth {
             SystemClock.sleep(700)
             val albumsTop = d.findObject(By.text("ALBUMS"))?.visibleBounds?.bottom ?: continue
             val songsTop = d.findObject(By.text("SONGS"))?.visibleBounds?.top ?: Int.MAX_VALUE
-            val hit = d.findObjects(By.text(name)).firstOrNull { it.visibleBounds.top > albumsTop && it.visibleBounds.bottom < songsTop } ?: continue
+            val hit = fresh { d.findObjects(By.text(name)).firstOrNull { it.visibleBounds.top > albumsTop && it.visibleBounds.bottom < songsTop } } ?: continue
             // Back once only, for the keyboard: the field stays focused after it closes, and a second Back
             // would leave Search (in landscape the hit is always in the lower half; 1.6.7 run 3).
             if (!keyboardClosed && d.findObject(By.clazz("android.widget.EditText"))?.isFocused == true && hit.visibleBounds.bottom > d.displayHeight * 0.55) {
@@ -289,11 +289,11 @@ object Smooth {
         var scrolls = 0
         while (SystemClock.uptimeMillis() < end) {
             d.findObject(By.text("Play"))?.let { it.checkedClick(); return }
-            val first = d.findObjects(By.desc("More")).minByOrNull { it.visibleBounds.top }
+            val first = fresh { d.findObjects(By.desc("More")).minByOrNull { it.visibleBounds.top } }
             // Landscape (the moto lying sideways, 1.6.7 run 3): the header fills the screen and its buttons
             // and first songs are below it: scroll the page a little, twice at most.
             if (first == null && d.findObject(By.text("Pause")) == null && scrolls < 2) {
-                d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.checkedScroll(Direction.DOWN, 0.4f)
+                fresh { d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } }?.checkedScroll(Direction.DOWN, 0.4f)
                 scrolls++
                 SystemClock.sleep(500)
                 continue
@@ -347,8 +347,8 @@ object Smooth {
     fun UiAutomatorTestScope.openQueue() {
         val d = device
         if (d.findObject(By.desc("Lyrics")) == null) {
-            val next = d.findObject(By.desc("Next")) ?: Journeys.run { fail("No mini player") }
-            d.checkedClick(d.displayWidth / 3, next.visibleBounds.centerY())
+            val y = fresh { (d.findObject(By.desc("Next")) ?: Journeys.run { fail("No mini player") }).visibleBounds.centerY() }
+            d.checkedClick(d.displayWidth / 3, y)
             if (d.wait(Until.hasObject(By.desc("Lyrics")), 10_000) != true) Journeys.run { fail("Full player didn't open") }
             SystemClock.sleep(600)
         }
@@ -361,7 +361,7 @@ object Smooth {
     }
 
     private fun UiAutomatorTestScope.queueList() =
-        device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } ?: Journeys.run { fail("No queue list") }
+        fresh { device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } } ?: Journeys.run { fail("No queue list") }
 
     /** The bounds of the queue row (it has a Remove button) nearest the middle of the queue list. */
     private fun UiAutomatorTestScope.middleRowBounds(): android.graphics.Rect {
@@ -430,7 +430,7 @@ object Smooth {
      * is lost at the top (the row leaves the list): that is the 1.6.6 measurement.
      */
     fun UiAutomatorTestScope.dragQueueOnce(edgeHoldMs: Long = 3_000) {
-        val list = queueList().visibleBounds
+        val list = fresh { queueList().visibleBounds }
         val row = middleRowBounds()
         val f = Finger(row.left + row.width() / 3, row.centerY())
         f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
@@ -472,11 +472,11 @@ object Smooth {
     /** Long-press a song on the open album page (the one nearest the middle of the screen). */
     fun UiAutomatorTestScope.songMenuOnAlbum() = menuJourney {
         val d = device
-        fun rows() = d.findObjects(By.longClickable(true)).filter { it.visibleBounds.centerY() in (d.displayHeight * 0.25).toInt()..(d.displayHeight * 0.8).toInt() }
+        fun rows() = fresh { d.findObjects(By.longClickable(true)).filter { it.visibleBounds.centerY() in (d.displayHeight * 0.25).toInt()..(d.displayHeight * 0.8).toInt() } }
         var tries = 0
         // A landscape screen (the moto) may need the page scrolled before any song row shows.
         while (rows().isEmpty() && tries++ < 3) {
-            d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.checkedScroll(Direction.DOWN, 0.5f)
+            fresh { d.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() } }?.checkedScroll(Direction.DOWN, 0.5f)
             SystemClock.sleep(500)
         }
         val row = rows().minByOrNull { kotlin.math.abs(it.visibleBounds.centerY() - d.displayHeight / 2) } ?: Journeys.run { fail("No song rows") }
