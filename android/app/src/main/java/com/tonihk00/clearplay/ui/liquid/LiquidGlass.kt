@@ -81,6 +81,19 @@ internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float,
     pressed { lightingIntensity(.5f) }
 }
 
+internal fun Piece.overlay(full: Boolean, override: Color? = null, minFill: Float = 0f): Color {
+    val color = when {
+        !translucent && !full && clear -> Color.Black.copy(alpha = .32f)
+        !translucent && !full -> Color(16, 16, 22).copy(alpha = if (thick) .66f else .56f)
+        override != null -> override
+        clear -> Color(10, 10, 14).copy(alpha = fill)
+        else -> Color(14, 14, 20).copy(alpha = fill)
+    }
+    return if (translucent || minFill <= color.alpha) color else color.copy(alpha = minFill)
+}
+
+internal fun Piece.dim(full: Boolean) = if (!translucent && !full && clear) .38f else 1f - brightness
+
 @Composable
 internal fun Modifier.liquidGlass(
     piece: Piece,
@@ -101,8 +114,8 @@ internal fun Modifier.liquidGlass(
     check(mode != LiquidMode.Off)
     val density = LocalDensity.current.density
     val base = if (shadows) depth(piece, shape) else this
-    if (haze == null) return base.liveGlass(null, shape, opaque = true, tint = GlassTint.Neutral)
-    val input = remember(haze, page, belowFullPlayer) {
+    if (haze == null && !piece.translucent) return base.liveGlass(null, shape, opaque = true, tint = GlassTint.Neutral)
+    val input = if (haze == null) null else remember(haze, page, belowFullPlayer) {
         when {
             page -> HazeInput.Sources(haze, selection = pageOnly)
             belowFullPlayer -> HazeInput.Sources(haze, selection = belowPlayer)
@@ -110,7 +123,7 @@ internal fun Modifier.liquidGlass(
         }
     }
     val full = mode == LiquidMode.Full && !frosted
-    val material = if (full) {
+    val material = if (input == null) base else if (full) {
         val style = remember(piece, shape, density, sigma) { glassStyle(piece, shape, density, sigma) }
         base.hazeGlass(input, style, performanceMode = performance, interactionSource = interaction,
             memberTransition = GlassMemberTransition.None)
@@ -120,21 +133,15 @@ internal fun Modifier.liquidGlass(
                 blurRadius(if (piece.clear) 8.dp else 22.dp)
                 backgroundColor(Cp.Base)
                 noiseFactor(0f)
-                if (!piece.clear) colorEffects(listOf(HazeColorEffect.colorFilter(
-                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) }),
+                if (piece.saturation != 1f && (!piece.clear || piece.translucent)) colorEffects(listOf(HazeColorEffect.colorFilter(
+                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(if (piece.translucent) piece.saturation else 1.5f) }),
                 )))
             }
         }
         base.clip(shape).hazeBlur(input, style)
     }
-    val color = when {
-        !full && piece.clear -> Color.Black.copy(alpha = .32f)
-        !full -> Color(16, 16, 22).copy(alpha = if (piece.thick) .66f else .56f)
-        fill != null -> fill
-        piece.clear -> Color(10, 10, 14).copy(alpha = piece.fill)
-        else -> Color(14, 14, 20).copy(alpha = piece.fill)
-    }
-    val dim = if (!full && piece.clear) .38f else 1f - piece.brightness
+    val color = piece.overlay(full, fill, minFill)
+    val dim = piece.dim(full)
     val glow = when {
         piece.thick -> shadow(0, 26, -8, .14f, Color.White)
         piece.thin -> shadow(0, 10, -4, .12f, Color.White)
@@ -148,7 +155,7 @@ internal fun Modifier.liquidGlass(
     val over = if (cacheContent) material.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else material
     return over.clip(shape)
         .then(if (dim > 0) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
-        .background(color.copy(alpha = maxOf(minFill, color.alpha)))
+        .then(if (color.alpha > 0f) Modifier.background(color) else Modifier)
         .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
         .innerShadow(shape, glow)
 }

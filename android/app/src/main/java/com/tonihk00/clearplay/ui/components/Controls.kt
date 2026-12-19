@@ -160,7 +160,7 @@ fun LikeButton(liked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
             size = size,
             iconSize = iconSize,
             halo = halo,
-            tint = if (liked) Cp.TextStrong else Cp.TextSoft,
+            tint = if (liked || halo) Cp.TextStrong else Cp.TextSoft,
         )
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +56,7 @@ internal fun GlassSegmented(
     selected: Int,
     haze: HazeState?,
     modifier: Modifier = Modifier,
+    piece: LiquidTokens.Piece = LiquidTokens.Piece.ThinRegular,
     item: @Composable (Int) -> Unit,
 ) {
     val reduce = LocalReduceMotion.current
@@ -83,7 +83,7 @@ internal fun GlassSegmented(
             scroll.animateScrollTo(destination)
         }
     }
-    Box(modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, haze, CircleShape).padding(4.dp)) {
+    Box(modifier.liquidGlass(piece, haze, CircleShape).padding(4.dp)) {
         Row(Modifier.onSizeChanged { viewport = it.width }.horizontalScroll(scroll).selectableGroup().drawBehind {
             if (span.value <= 0f) return@drawBehind
             val stretch = if (reduce) 0f else TabSnap.stretch(x.velocity / span.value)
@@ -101,11 +101,11 @@ internal fun GlassSegmented(
 @Composable
 internal fun LibrarySegments(tabs: List<String>, selected: Int, select: (Int) -> Unit) {
     GlassSegmented(tabs.size, selected, LocalSurface.current,
-        Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp)) { i ->
+        Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), LiquidTokens.Piece.LibraryThin) { i ->
         Box(Modifier.clip(CircleShape).selectable(i == selected, role = Role.Tab, onClick = { select(i) })
             .heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(tabs[i], style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                color = if (i == selected) Cp.TextStrong else Cp.TextFaint)
+            ClearLabel(tabs[i], overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                color = if (i == selected) Cp.TextStrong else Cp.TextStrong.copy(alpha = .84f))
         }
     }
 }

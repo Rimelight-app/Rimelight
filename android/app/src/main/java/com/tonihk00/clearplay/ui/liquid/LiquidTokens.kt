@@ -8,20 +8,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 
 internal object LiquidTokens {
+    enum class Optics { Regular, Clear }
+
     enum class Piece(
+        val optics: Optics,
         val bezel: Int, val displacement: Int, val sigma: Float, val split: Float,
         val saturation: Float, val brightness: Float, val fill: Float,
     ) {
-        TipClear(12, 24, 0f, .10f, 1.25f, .62f, .30f),
-        ThinRegular(14, 28, 2.4f, .10f, 1.5f, 1f, .32f),
-        BarRegular(18, 44, 3.5f, .11f, 1.6f, 1f, .36f),
-        BarClear(18, 36, 0f, .11f, 1.25f, .62f, .30f),
-        ThickRegular(26, 62, 8f, .12f, 1.7f, 1f, .42f),
-        ThickClear(24, 52, .6f, .12f, 1.3f, .58f, .34f);
+        TipClear(Optics.Clear, 12, 24, 0f, .10f, 1.25f, .62f, .30f),
+        ThinRegular(Optics.Regular, 14, 28, 2.4f, .10f, 1.5f, 1f, .32f),
+        BarRegular(Optics.Regular, 18, 44, 3.5f, .11f, 1.6f, 1f, .36f),
+        BarClear(Optics.Clear, 18, 36, 0f, .11f, 1.25f, .62f, .30f),
+        ThickRegular(Optics.Regular, 26, 62, 8f, .12f, 1.7f, 1f, .42f),
+        ThickClear(Optics.Clear, 24, 52, .6f, .12f, 1.3f, .58f, .34f),
+        LibraryThin(Optics.Regular, 14, 28, 2.4f, .10f, 1.5f, 1f, .08f),
+        MiniPlayerClear(Optics.Clear, 18, 36, 0f, .11f, 1.25f, 1f, .08f),
+        HandoffClear(Optics.Clear, 18, 36, 0f, .11f, 1f, 1f, 0f);
 
-        val clear get() = brightness < 1f
+        val translucent get() = this == LibraryThin || this == MiniPlayerClear || this == HandoffClear
+
+        val clear get() = optics == Optics.Clear
         val thick get() = this == ThickRegular || this == ThickClear
-        val thin get() = this == ThinRegular || this == TipClear
+        val thin get() = this == LibraryThin || this == ThinRegular || this == TipClear
 
         // Inverse of Haze's SemanticBlurKernel in physical pixels.
         fun radius(density: Float, sigma: Float = this.sigma): Float {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -120,7 +121,14 @@ fun IconButtonCp(
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.4f }),
         contentAlignment = Alignment.Center,
     ) {
-        CpIcon(icon, size = iconSize, tint = tint, contentDescription = contentDescription, halo = halo)
+        if (halo) {
+            // Keep the edge tight on white artwork, including on devices without RenderEffect.
+            val painter = painterResource(icon)
+            for (dx in listOf(-1, 1)) for (dy in listOf(-1, 1)) {
+                Icon(painter, null, Modifier.size(iconSize).offset((dx * .75f).dp, (dy * .75f).dp), Color.Black)
+            }
+        }
+        CpIcon(icon, size = iconSize, tint = tint, contentDescription = contentDescription)
     }
 }
 

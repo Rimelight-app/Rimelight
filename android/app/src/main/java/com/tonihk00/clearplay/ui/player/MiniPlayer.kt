@@ -15,12 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
@@ -53,7 +54,7 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     val press = remember { MutableInteractionSource() }
     val bar = modifier.fillMaxWidth()
-    val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press)
+    val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press, LiquidTokens.Piece.MiniPlayerClear)
         else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
     Box(surface.clickable(press, null, onClick = onOpen)) {
         val inset = LiquidGeometry.miniCoverInset
@@ -69,8 +70,8 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                     )
                 })
                 Column(Modifier.weight(1f).padding(start = if (liquid) LiquidTextStart else 12.dp)) {
-                    Text(song.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium.playerText(liquid), color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ClearLabel(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ClearLabel(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = if (liquid) Cp.TextStrong.copy(alpha = .88f) else Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp, halo = liquid)
                 Spacer(Modifier.width(2.dp))
@@ -84,6 +85,6 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
         }
         if (liquid) MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id,
             Modifier.align(Alignment.BottomStart).padding(start = inset + LiquidCoverSize + LiquidTextStart, end = 14.dp, bottom = 6.dp)
-                .clip(RoundedCornerShape(1.dp)))
+                .clip(RoundedCornerShape(1.dp)).background(Color.Black.copy(alpha = .48f)))
     }
 }

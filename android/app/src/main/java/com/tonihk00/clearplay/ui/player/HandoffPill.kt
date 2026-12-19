@@ -85,16 +85,16 @@ const val CONTINUE_FAILED = "Couldn't continue. Try again."
 fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier, contentMotion: Modifier = Modifier) {
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     val bar = modifier.fillMaxWidth()
-    val surface = if (liquid) bar.playerGlass(haze, CircleShape)
+    val surface = if (liquid) bar.playerGlass(haze, CircleShape, piece = LiquidTokens.Piece.HandoffClear)
         else bar.liveGlass(haze, RoundedCornerShape(20.dp))
     Row(
         // Liquid: × sits an equal 6 dp in from the capsule, so its pressed circle is concentric.
         surface.then(contentMotion).padding(start = 16.dp, end = if (liquid) 6.dp else 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        ClearLabel(
             text.text,
-            style = MaterialTheme.typography.bodyMedium.playerText(liquid),
+            style = MaterialTheme.typography.bodyMedium,
             color = Cp.TextStrong,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -109,7 +109,8 @@ fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Un
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
-        IconButtonCp(R.drawable.ic_x, "Dismiss", onDismiss, size = 40.dp, iconSize = 18.dp, halo = liquid)
+        IconButtonCp(R.drawable.ic_x, "Dismiss", onDismiss, size = 40.dp, iconSize = 18.dp, halo = liquid,
+            tint = if (liquid) Cp.TextStrong else Cp.TextSoft)
     }
 }
 

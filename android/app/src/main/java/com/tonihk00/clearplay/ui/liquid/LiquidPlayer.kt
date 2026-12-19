@@ -1,6 +1,17 @@
 package com.tonihk00.clearplay.ui.liquid
 
 import androidx.compose.animation.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,6 +39,7 @@ internal fun Modifier.playerGlass(
     haze: HazeState?,
     shape: CornerBasedShape,
     press: MutableInteractionSource? = null,
+    piece: LiquidTokens.Piece = LiquidTokens.Piece.BarClear,
 ): Modifier {
     val surface = if (press == null || LocalReduceMotion.current) this else {
         val down by press.collectIsPressedAsState()
@@ -36,9 +48,33 @@ internal fun Modifier.playerGlass(
     }
     // The tab bar's input quality (approved by Toni 2026-12-19): at Haze's default, the mini player's
     // glass kept Liquid scrolling GPU-bound on the Moto (Settings CPU P50 14.1 ms vs 7.7 here).
-    return surface.liquidGlass(LiquidTokens.Piece.BarClear, haze, shape,
-        page = true, interaction = press, minFill = playerFill, cacheContent = true,
+    return surface.liquidGlass(piece, haze, shape,
+        page = true, interaction = press, minFill = if (piece.translucent) 0f else playerFill, cacheContent = true,
         performance = HazePerformanceMode.Performance)
+}
+
+/** Trace the same laid-out glyphs (including ellipsis) without a second text or semantics node. */
+@Composable
+internal fun ClearLabel(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    maxLines: Int = 1,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    if (LocalLiquidMode.current == LiquidMode.Off) {
+        Text(text, modifier, style = style, color = color, maxLines = maxLines, overflow = overflow)
+        return
+    }
+    val layout = remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(text, modifier.drawBehind {
+        layout.value?.let {
+            drawText(it, color = Color.Black.copy(alpha = .85f),
+                drawStyle = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+        }
+    }, color = color, style = style, maxLines = maxLines, overflow = overflow,
+        onTextLayout = { layout.value = it })
 }
 
 internal fun TextStyle.playerText(liquid: Boolean) =

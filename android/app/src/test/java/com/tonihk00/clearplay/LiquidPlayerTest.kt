@@ -2,6 +2,10 @@ package com.tonihk00.clearplay
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class LiquidPlayerTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun clearTitlesStayReadableEvenAboveUnwashedWhite() {
+    @Test fun legacyToastContrastFloorAboveUnwashedWhite() {
         val piece = LiquidTokens.Piece.BarClear
         val white = MenuGlass.Cover.plain(1f, 1f, 1f)
         for (under in listOf(FloatArray(3) { 1f }, MenuGlass.brightest(white, Backdrop.Vivid, 400f, 880f, 550f, 36f))) {
@@ -103,5 +107,65 @@ class LiquidPlayerTest {
         assertEquals(listOf(1, 1, 1), listOf(continued, dismissed, opened))
         rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithText("Added to queue").assertDoesNotExist()
+    }
+
+    @Test fun clearStackOverWhiteArtwork() {
+        val song = FakeServer.playing
+        var background by mutableStateOf(Color.Black)
+        var mini by mutableStateOf(true)
+        val states = listOf("Playing on Desktop", "Paused on Desktop", "Saved by Desktop", "Continued on Desktop")
+        var label by mutableStateOf(states.first())
+        var mode by mutableStateOf(LiquidMode.Full)
+        var live by mutableStateOf(true)
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = true) {
+                CompositionLocalProvider(LocalLiquidMode provides mode, LocalLiquidBlur provides live,
+                    LocalFakeCovers provides FakeServer::cover) {
+                    val haze = surfaceHaze()
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.matchParentSize().surfaceSource(haze).background(background))
+                        Column(Modifier.padding(10.dp)) {
+                            HandoffPill(HandoffPillText(label, if (label == states.last()) "Pause here" else "Continue"),
+                                {}, {}, haze)
+                            if (mini) MiniPlayer(PlayerState(current = song), object : PlayerControls {}, {}, haze)
+                        }
+                    }
+                }
+            }
+        }
+        for (path in 0..2) {
+            mode = if (path == 0) LiquidMode.Full else LiquidMode.Frosted
+            live = path != 2
+            for (show in listOf(false, true)) for (state in states) {
+                mini = show
+                label = state
+                rule.onNodeWithText(state).assertIsDisplayed()
+                rule.onNodeWithContentDescription("Dismiss").assertHasClickAction()
+                rule.onAllNodesWithText(song.title, useUnmergedTree = true).assertCountEquals(if (show) 1 else 0)
+            }
+            val title = rule.onNodeWithText(song.title, useUnmergedTree = true)
+            fun render(color: Color): androidx.compose.ui.graphics.PixelMap {
+                background = color
+                rule.mainClock.advanceTimeBy(200)
+                return title.captureToImage().toPixelMap()
+            }
+            // Locate solid glyph cores and their nearest exterior pixels on black.
+            // Compare those same pairs on unwashed white, including the halo.
+            val mask = render(Color.Black)
+            val white = render(Color.White)
+            var edges = 0
+            var worst = Float.MAX_VALUE
+            for (y in 0 until mask.height) for (x in 3 until mask.width - 3) {
+                if (mask[x, y].red < .92f) continue
+                for (dx in listOf(-1, 1)) {
+                    val edge = (1..3).firstOrNull { mask[x + dx * it, y].red < .05f } ?: continue
+                    val ratio = (white[x, y].luminance() + .05f) /
+                        (white[x + dx * edge, y].luminance() + .05f)
+                    worst = minOf(worst, ratio)
+                    edges++
+                }
+            }
+            assertTrue("path=$path edges=$edges worst=$worst", edges > 100 && worst >= 4.5f)
+        }
     }
 }
