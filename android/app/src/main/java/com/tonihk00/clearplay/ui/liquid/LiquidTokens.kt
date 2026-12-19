@@ -53,7 +53,7 @@ internal object LiquidTokens {
     val rimWidth = 1.dp
 
     object Motion {
-        val DockSnap = spring<Float>(dampingRatio = .92f, stiffness = 340f)
+        val DockSnap = spring<Float>(dampingRatio = .90f, stiffness = 520f)
         val Snap = spring<Float>(.78f, 520f)
         val Press = spring<Float>(.62f, 600f)
         private fun <T> sheetSpring() = spring<T>(.86f, 380f)

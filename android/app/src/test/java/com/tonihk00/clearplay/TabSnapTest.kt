@@ -48,15 +48,15 @@ class TabSnapTest {
                 if (kotlin.math.abs(x) > .01f) settled = ms + 1
                 assertTrue(x >= -.001f)
             }
-            assertTrue("gap=$gap velocity=$velocity settled=$settled", settled in 220..300)
+            assertTrue("gap=$gap velocity=$velocity settled=$settled", settled in 175..220)
         }
     }
 
-    @Test fun bothEndsShareTheOuterCapCentreEvenAtMaximumStretch() {
+    @Test fun bothEndsShareTheOuterCapCentreEvenWhenPressed() {
         for (bar in listOf(192f, 250f, 360f, 392f, 720f)) for (rtl in listOf(false, true)) {
-            for (press in listOf(-.36f, 0f, .5f, 1f, 1.3f)) for (stretch in listOf(0f, .09f, .18f)) {
-                val a = TabSnap.bounds(bar, 0f, press, stretch, rtl)
-                val b = TabSnap.bounds(bar, 3f, press, stretch, rtl)
+            for (press in listOf(-.36f, 0f, .5f, 1f, 1.3f)) {
+                val a = TabSnap.bounds(bar, 0f, press, rtl)
+                val b = TabSnap.bounds(bar, 3f, press, rtl)
                 val gap = (62f - a.height) / 2
                 assertEquals(gap, minOf(a.x, b.x) - a.width / 2, .001f)
                 assertEquals(gap, bar - maxOf(a.x, b.x) - b.width / 2, .001f)
@@ -70,15 +70,13 @@ class TabSnapTest {
     @Test fun transformedCapsuleFitsEvenDuringOvershoot() = with(TabSnap) {
         for (bar in listOf(192f, 250f, 392f, 720f)) for (rtl in listOf(false, true)) {
             for (p in -50..350) for (press in listOf(-.4f, 0f, .5f, 1f, 1.3f)) {
-                for (s in listOf(-.02f, .09f, .18f, .24f)) {
-                    val lens = bounds(bar, p / 100f, press, s, rtl)
-                    assertTrue(lens.height <= 54f)
-                    assertTrue(lens.x - lens.width / 2 >= 3.999f)
-                    assertTrue(bar - lens.x - lens.width / 2 >= 3.999f)
-                    // Both cap centres lie within the outer stadium eroded by lens radius.
-                    val dx = (31f - minOf(lens.x, bar - lens.x) + (lens.width - lens.height) / 2).coerceAtLeast(0f)
-                    assertTrue(dx + lens.height / 2 <= 31.001f)
-                }
+                val lens = bounds(bar, p / 100f, press, rtl)
+                assertTrue(lens.height <= 54f)
+                assertTrue(lens.x - lens.width / 2 >= 3.999f)
+                assertTrue(bar - lens.x - lens.width / 2 >= 3.999f)
+                // Both cap centres lie within the outer stadium eroded by lens radius.
+                val dx = (31f - minOf(lens.x, bar - lens.x) + (lens.width - lens.height) / 2).coerceAtLeast(0f)
+                assertTrue(dx + lens.height / 2 <= 31.001f)
             }
         }
     }
@@ -130,5 +128,16 @@ class TabSnapTest {
         assertEquals(4f, TabSnap.releaseVelocity(4f, history.delta()), 0f)
         history.add(300L, 311f)
         assertEquals(0f, history.delta(), 0f)
+    }
+
+    @Test fun pressIsUniformAndTravelCannotChangeDimensions() {
+        for (bar in listOf(192f, 360f, 720f)) {
+            val rest = TabSnap.bounds(bar, 0f, 0f, false)
+            for (position in listOf(-1f, 0f, 1.6f, 3f, 4f)) {
+                val pressed = TabSnap.bounds(bar, position, 2f, true)
+                assertEquals(1.04f, pressed.width / rest.width, .001f)
+                assertEquals(1.04f, pressed.height / rest.height, .001f)
+            }
+        }
     }
 }

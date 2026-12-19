@@ -78,16 +78,19 @@ internal object TabSnap {
         val radius get() = outerRadius - inset
     }
 
-    fun bounds(bar: Float, position: Float, press: Float, stretch: Float, rtl: Boolean): Lens {
-        val factor = 1f + .17f * press.coerceIn(-.36f, 1f)
-        val s = stretch.coerceIn(0f, .18f)
+    fun scale(press: Float) = 1f + .04f * press.coerceIn(-.36f, 1f)
+
+    fun bounds(bar: Float, position: Float, press: Float, rtl: Boolean): Lens {
         val slot = bar / 4f
-        val height = minOf(restingHeight * factor * (1f - .5f * s), barHeight - 2 * minimumInset)
-        val gap = (barHeight - height) / 2
-        val width = maxOf(height, slot - 2 * gap, (slot - 2 * restingInset) * factor * (1f + s))
-            .coerceAtMost((bar - 2 * gap).coerceAtLeast(0f))
-        val limit = minOf(bar / 2, gap + width / 2)
-        val center = (position + .5f) * slot
-        return Lens((if (rtl) bar - center else center).coerceIn(limit, bar - limit), width, minOf(height, width))
+        val factor = scale(press)
+        val width = maxOf(restingHeight, slot - 2 * restingInset) * factor
+        val height = restingHeight * factor
+        val limit = minOf(bar / 2, (barHeight - height + width) / 2)
+        // The current-tab pulse briefly shrinks below rest. Keep the end cap concentric
+        // during that pulse too, tapering the correction to zero by the next slot.
+        val correction = (limit - slot / 2).coerceAtMost(0f)
+        val center = (position + .5f) * slot + correction *
+            ((1f - position).coerceIn(0f, 1f) - (position - 2f).coerceIn(0f, 1f))
+        return Lens((if (rtl) bar - center else center).coerceIn(limit, bar - limit), width, height)
     }
 }

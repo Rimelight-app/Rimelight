@@ -83,7 +83,10 @@ class LiquidDockShotsTest {
             shot("pressed", 320)
             dock.performTouchInput { moveTo(Offset(width * .36f, start.y), 100) }
             shot("moving", 80)
+            dock.performTouchInput { moveTo(Offset(width * .8f, start.y), 16) }
+            shot("reversed", 16)
             dock.performTouchInput { cancel() }
+            rule.onNodeWithText("Settings").assertIsSelected()
             rule.mainClock.advanceTimeBy(900)
         }
     }

@@ -193,7 +193,7 @@ class GlassTabBarTest {
         fun center() = state.lens(360f, false).x
         rule.runOnUiThread {
             state.down(Offset.Zero)
-            state.preview(1.55f, 1.5f) {}
+            state.preview(1.55f) {}
             state.release(2, TabSnap.lensVelocity(1.55f, 1.5f), false)
         }
         rule.mainClock.advanceTimeBy(80)
@@ -208,14 +208,14 @@ class GlassTabBarTest {
         rule.runOnUiThread {
             val carried = center()
             assertTrue(carried > before)
-            state.preview(before / 90f - .6f, -2f) {}
+            state.preview(before / 90f - .6f) {}
             assertTrue(center() < carried)
             state.release(1, -2f, false)
         }
         rule.mainClock.advanceTimeBy(900)
         rule.runOnUiThread {
             assertEquals(135f, center(), .001f)
-            assertEquals(0f, state.stretch.value, .001f)
+            assertEquals(46f, state.lens(360f, false).height, .001f)
         }
     }
 
@@ -265,5 +265,17 @@ class GlassTabBarTest {
         rule.runOnUiThread { assertTrue(state.press.value < -.25f) }
         rule.mainClock.advanceTimeBy(1200)
         rule.runOnUiThread { assertEquals(0f, state.press.value, .001f) }
+    }
+
+    @Test fun oneEventCrossingThreeBoundariesTicksThreeTimes() {
+        show()
+        touch {
+            down(Offset(width / 8f, centerY))
+            moveTo(Offset(width * .875f, centerY), 16)
+            moveTo(Offset(width / 8f, centerY), 16)
+            cancel()
+        }
+        assertEquals(6, ticks.size)
+        assertTrue(navigation.isEmpty())
     }
 }
