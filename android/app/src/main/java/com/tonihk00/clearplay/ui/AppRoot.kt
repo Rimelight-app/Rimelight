@@ -98,7 +98,6 @@ import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.HazeInputSharing
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -468,13 +467,14 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             val skipDraw = Modifier.drawWithContent { if (!covered) drawContent() }
             val pageBackdrop = com.tonihk00.clearplay.ui.components.rememberBlurredCover(current?.coverArt)
             sheetHost.backdrop = pageBackdrop
-            // Keep the full-page input allocated across press/release. Auto would tear down
-            // the shared layer every time the active lens (second consumer) disappears.
-            @OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
-            val pageSource = if (LocalLiquidMode.current != LiquidMode.Off && haze != null) {
-                Modifier.hazeSource(hazeState, inputSharing = HazeInputSharing.Always)
-            } else Modifier.hazeSource(hazeState)
-            Box(Modifier.fillMaxSize().then(skipDraw).then(pageSource).then(hidden)) {
+            // Liquid: keep the full-page input allocated across press/release (Auto would tear down
+            // the shared layer every time the active lens, a second consumer, disappears), except
+            // while the page scrolls (HazePage).
+            val pageMotion = com.tonihk00.clearplay.ui.liquid.rememberPageMotion()
+            com.tonihk00.clearplay.ui.liquid.HazePage(
+                hazeState, LocalLiquidMode.current != LiquidMode.Off && haze != null, pageMotion,
+                before = Modifier.fillMaxSize().then(skipDraw), after = hidden,
+            ) {
                 com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop)
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {
                     AppNavHost(nav, pages)
