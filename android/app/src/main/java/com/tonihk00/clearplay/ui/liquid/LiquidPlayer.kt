@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import com.tonihk00.clearplay.ui.components.MenuGlass
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 
 // A scrolling page can put white artwork anywhere under the dock, even on a dark
@@ -33,8 +34,11 @@ internal fun Modifier.playerGlass(
         val scale by animateFloatAsState(if (down) .98f else 1f, LiquidTokens.Motion.Press, label = "Mini player")
         graphicsLayer { scaleX = scale; scaleY = scale }
     }
+    // The tab bar's input quality (approved by Toni 2026-12-19): at Haze's default, the mini player's
+    // glass kept Liquid scrolling GPU-bound on the Moto (Settings CPU P50 14.1 ms vs 7.7 here).
     return surface.liquidGlass(LiquidTokens.Piece.BarClear, haze, shape,
-        page = true, interaction = press, minFill = playerFill, cacheContent = true)
+        page = true, interaction = press, minFill = playerFill, cacheContent = true,
+        performance = HazePerformanceMode.Performance)
 }
 
 internal fun TextStyle.playerText(liquid: Boolean) =
