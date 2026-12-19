@@ -125,6 +125,28 @@ export function SidePanel() {
   }, [open])
   const slidIn = open && shown
 
+  // Keep the live lens until the panel and page have moved apart.
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node || glass !== 'full' || !slidIn) return
+    const slide = node
+      .getAnimations()
+      .find(
+        (a) =>
+          a instanceof CSSTransition && a.transitionProperty === 'transform',
+      )
+    let active = true
+    const finish = () => {
+      if (active) node.dataset.settled = ''
+    }
+    if (slide) slide.finished.then(finish, finish)
+    else finish()
+    return () => {
+      active = false
+      delete node.dataset.settled
+    }
+  }, [slidIn, glass])
+
   const show = (tab: 'lyrics' | 'queue') => {
     setLyricsState(tab === 'lyrics')
     setQueueState(tab === 'queue')
@@ -170,7 +192,7 @@ export function SidePanel() {
       data-shown={slidIn || undefined}
       className={clsx(
         liquid
-          ? `${glassClass(glass, 'thick')} lg-side-panel rounded-[28px]`
+          ? `${glassClass(glass, 'thick')} lg-gutter lg-side-panel rounded-[28px]`
           : 'glass-panel rounded-[20px]',
         'fixed right-3 z-30 flex w-[--side-panel-width] flex-col',
         'top-[--header-height] bottom-[--player-height]',
@@ -190,6 +212,11 @@ export function SidePanel() {
             ),
       )}
     >
+      {liquid && (
+        <div aria-hidden className="lg-sample">
+          <div />
+        </div>
+      )}
       <div className="flex items-center justify-between p-2.5 pb-1">
         <div
           ref={tabs}

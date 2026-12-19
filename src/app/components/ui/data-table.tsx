@@ -201,7 +201,7 @@ export function DataTable<TData, TValue>({
       ? (table.getColumn(searchColumn || '')?.getFilterValue() as string)
       : undefined
 
-  const getDiscIndexes = useCallback(() => {
+  const discIndexes = useMemo(() => {
     const uniqueIndices: number[] = []
     const seen = new Set<number>()
 
@@ -228,7 +228,6 @@ export function DataTable<TData, TValue>({
     }
   }, [rows, showDiscNumber])
 
-  const discIndexes = getDiscIndexes()
   const isSingleDisk = discIndexes.seen.size <= 1
   const discNumberIndexes = discIndexes.uniqueIndices
 

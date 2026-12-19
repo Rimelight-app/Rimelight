@@ -30,6 +30,7 @@ export function StickyHeader({
   const [contentOpacity, setContentOpacity] = useState(0)
 
   useEffect(() => {
+    if (liquid) return
     const scrollContainer = getMainScrollElement()
     const contentContainer = getMainScrollContentElement()
     const imageHeaderContainer = getImageHeaderContainer()
@@ -76,6 +77,8 @@ export function StickyHeader({
 
     const resizeObserver = new ResizeObserver(handleScroll)
     resizeObserver.observe(scrollContainer)
+    resizeObserver.observe(imageHeaderContainer)
+    resizeObserver.observe(contentContainer)
 
     handleScroll()
 
@@ -83,7 +86,7 @@ export function StickyHeader({
       scrollContainer.removeEventListener('scroll', handleScroll)
       resizeObserver.disconnect()
     }
-  }, [])
+  }, [liquid])
 
   // Liquid Glass (0.7.0): no floating title bar under the top glass pieces
   // (it collided with them). The page's own title scrolls away with it.

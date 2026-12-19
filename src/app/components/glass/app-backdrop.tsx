@@ -65,9 +65,17 @@ export function AppBackdrop() {
   useLayoutEffect(() => {
     if (!liquid) return
     const root = document.documentElement
+    // While the cover is cross-fading the gutters need the real backdrop.
+    // Once settled, their background is independent of page scrolling.
+    root.dataset.lgFading = ''
+    const settle = window.setTimeout(() => {
+      delete root.dataset.lgFading
+    }, 1300)
     root.dataset.lgBg = mode
     if (latest) root.style.setProperty('--lg-bg-cover', `url(${latest})`)
     return () => {
+      window.clearTimeout(settle)
+      delete root.dataset.lgFading
       delete root.dataset.lgBg
       root.style.removeProperty('--lg-bg-cover')
     }

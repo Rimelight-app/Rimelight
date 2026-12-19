@@ -13,3 +13,6 @@ allowBuilds:
   electron-winstaller: true
   esbuild: true
   utf-8-validate: true
+
+patchedDependencies:
+  '@radix-ui/react-scroll-area@1.2.10': patches/scroll-area.patch

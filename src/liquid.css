@@ -36,6 +36,19 @@
   /* Rim light strength (calmer while the window is not focused). */
   --lg-rim: 1;
   --lg-gap: 12px;
+  --lg-bottom-fade: linear-gradient(
+    to top,
+    rgb(8 7 12 / 0.84),
+    rgb(8 7 12 / 0.56) 50%,
+    rgb(8 7 12 / 0)
+  );
+  --lg-top-fade: linear-gradient(
+    to bottom,
+    rgb(8 7 12 / 0.86),
+    rgb(8 7 12 / 0.62) 45%,
+    rgb(8 7 12 / 0.2) 78%,
+    rgb(8 7 12 / 0)
+  );
   /* Where pinned things stick: just under the top glass pieces. */
   --lg-sticky-top: calc(var(--header-height) + 6px);
 }
@@ -297,23 +310,12 @@
 :root.liquid-glass .lg-edge-top {
   top: 0;
   height: 76px;
-  background: linear-gradient(
-    to bottom,
-    rgb(8 7 12 / 0.86),
-    rgb(8 7 12 / 0.62) 45%,
-    rgb(8 7 12 / 0.2) 78%,
-    rgb(8 7 12 / 0)
-  );
+  background: var(--lg-top-fade);
 }
 :root.liquid-glass .lg-edge-bottom {
   bottom: 0;
   height: 136px;
-  background: linear-gradient(
-    to top,
-    rgb(8 7 12 / 0.84),
-    rgb(8 7 12 / 0.56) 50%,
-    rgb(8 7 12 / 0)
-  );
+  background: var(--lg-bottom-fade);
 }
 
 /* Player bar: a capsule; the cover sits 11 px in, so its corners are
@@ -640,4 +642,65 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
 :root.cp-theme-switching::view-transition-new(root) {
   animation-duration: 240ms;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The page has a reserved gutter down each side. Once the panel settles,
+   only the window background is under these lenses. Filter that stationary
+   sample once, independently of the page and the scrolling panel contents.
+   The player and header still refract the moving page directly. */
+.lg-sample {
+  display: none;
+}
+:root.liquid-glass:not([data-lg-fading])
+  .lg-gutter[data-lens]:is(nav, [data-settled]) {
+  backdrop-filter: none !important;
+  background-color: transparent;
+}
+:root.liquid-glass:not([data-lg-fading])
+  .lg-gutter[data-lens]:is(nav, [data-settled])
+  > .lg-sample {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.lg-sample > div,
+.lg-sample::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.lg-sample > div {
+  overflow: hidden;
+  filter: var(--lg-gutter-filter);
+}
+/* Match the viewport crop and both edge fades, without fixed backgrounds
+   inside a transformed panel. The SVG filter still runs at the lens size. */
+.lg-sample > div::before {
+  content: "";
+  position: absolute;
+  width: 100vw;
+  height: 100vh;
+  top: calc(-1 * var(--header-height));
+  left: -12px;
+  background:
+    var(--lg-top-fade) top / 100% 76px no-repeat,
+    var(--lg-bottom-fade) bottom / 100% 136px no-repeat,
+    var(--lg-window-bg);
+  background-attachment: scroll;
+}
+.lg-side-panel > .lg-sample > div::before {
+  left: auto;
+  right: -12px;
+}
+.lg-sample::after {
+  background: var(--lg-dim-bar);
+  box-shadow: inset 0 0 18px -6px rgb(255 255 255 / 0.12);
+}
+.lg-side-panel > .lg-sample::after {
+  background: var(--lg-dim-thick);
+  box-shadow: inset 0 0 26px -8px rgb(255 255 255 / 0.14);
 }

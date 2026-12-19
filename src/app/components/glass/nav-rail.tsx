@@ -117,13 +117,18 @@ export function NavRail() {
       ref={ref}
       className={cn(
         liquid
-          ? cn(glassClass(mode, 'bar'), 'rounded-full')
+          ? cn(glassClass(mode, 'bar'), 'lg-gutter rounded-full')
           : 'glass-panel rounded-[20px]',
         'fixed z-30 left-3 w-[--rail-width]',
         'top-[--header-height] bottom-[--player-height]',
         'flex flex-col items-center justify-between py-2',
       )}
     >
+      {liquid && (
+        <div aria-hidden className="lg-sample">
+          <div />
+        </div>
+      )}
       <div ref={group} className="relative flex flex-col items-center gap-1">
         <span
           ref={marker}

@@ -1,1 +1,2 @@
 tools/dev-rig/fake-audio/** text eol=lf
+patches/*.patch text eol=lf

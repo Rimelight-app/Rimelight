@@ -59,8 +59,12 @@ function attachLens(
     const h = node.offsetHeight
     if (!w || !h) return
     lens.update(w, h, radiusOf(node, w, h))
-    if (!node.style.backdropFilter)
-      node.style.backdropFilter = `url(#${lens.id})`
+    if (!node.style.backdropFilter) {
+      const url = `url(#${lens.id})`
+      node.style.backdropFilter = url
+      if (node.classList.contains('lg-gutter'))
+        node.style.setProperty('--lg-gutter-filter', url)
+    }
   }
   apply()
   // The bending is there from the first frame: the piece itself fades or
@@ -78,6 +82,7 @@ function attachLens(
     cancelAnimationFrame(raf)
     ro.disconnect()
     node.style.backdropFilter = ''
+    node.style.removeProperty('--lg-gutter-filter')
     delete node.dataset.lens
     lens.remove()
   }

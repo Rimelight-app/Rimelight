@@ -160,7 +160,9 @@ export default function Album() {
           showSearch={searchActive}
           searchColumn="title"
           variant="modern"
-          enableVirtualization={true}
+          // Short albums fit inside the virtualizer's two overscan buffers.
+          // Render those once without subscribing to viewport movement.
+          enableVirtualization={album.song.length > 20}
         />
 
         {albumComment && <AlbumComment comment={albumComment} />}
