@@ -127,3 +127,26 @@ export function loafCulprit(
       : ''
   return `${fn}${file ? ` (${file}${pos})` : ''} ${Math.round(s.duration)} ms`
 }
+
+/** Bounded time-ordered intervals, with a separate session count. */
+export class FrameWindow {
+  private readonly data: Float64Array
+  total = 0
+
+  constructor(capacity: number) {
+    this.data = new Float64Array(capacity)
+  }
+  clear() {
+    this.total = 0
+  }
+  push(ms: number) {
+    this.data[this.total++ % this.data.length] = ms
+  }
+  values() {
+    const n = Math.min(this.total, this.data.length)
+    const result = new Array<number>(n)
+    for (let i = 0; i < n; i++)
+      result[i] = this.data[(this.total - n + i) % this.data.length]
+    return result
+  }
+}

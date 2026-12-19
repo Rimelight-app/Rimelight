@@ -4,7 +4,8 @@ import { useThemeStore } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
 
 /** How long the old look takes to fade into the new one (liquid.css). */
-export const THEME_FADE_MS = 320
+export const THEME_FADE_MS = 240
+let pending: ReturnType<typeof document.startViewTransition> | undefined
 
 /**
  * Switches theme from Settings → Appearance with a cross-fade (follow-up 4):
@@ -16,6 +17,12 @@ export const THEME_FADE_MS = 320
  * once.
  */
 export function switchTheme(theme: Theme) {
+  const root = document.documentElement
+  if (pending) {
+    pending.skipTransition()
+    pending = undefined
+    root.classList.remove('cp-theme-switching')
+  }
   if (useThemeStore.getState().theme === theme) return
   const apply = () => flushSync(() => useThemeStore.getState().setTheme(theme))
   const reduce =
@@ -25,8 +32,15 @@ export function switchTheme(theme: Theme) {
     apply()
     return
   }
-  const root = document.documentElement
   root.classList.add('cp-theme-switching')
-  const transition = document.startViewTransition(apply)
-  transition.finished.finally(() => root.classList.remove('cp-theme-switching'))
+  const transition = document.startViewTransition(() => {
+    if (pending === transition) apply()
+  })
+  pending = transition
+  const finish = () => {
+    if (pending !== transition) return
+    pending = undefined
+    root.classList.remove('cp-theme-switching')
+  }
+  transition.finished.then(finish, finish)
 }

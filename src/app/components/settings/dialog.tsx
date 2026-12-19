@@ -29,7 +29,7 @@ function SettingsPage() {
       key={currentPage}
       className={cn(
         'w-full h-full gap-4 px-6 pb-6 pt-1',
-        switched.current && 'cp-page-in',
+        switched.current && 'cp-settings-in',
       )}
     >
       <Pages />

@@ -2,6 +2,20 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.7.2] - 2026-12-19
+
+### Motion and playback
+
+- The selection glides between navigation icons and between Queue and Lyrics. The side panel responds to a change of direction without waiting for a fixed cleanup timer.
+- Synced lyrics adjust their movement to the time before the next line. Fast verses settle sooner, and seeking skips the lines between positions.
+- New artwork fades over the previous cover in the fullscreen player. Menus open from their anchor, with shorter transitions for tooltips, buttons and theme changes.
+
+### Performance and fixes
+
+- Performance info uses the reported display refresh rate when available. It shows recent frame timing separately from the total number of samples. Late-frame percentages can change because the target no longer follows a slowdown on displays that report their refresh rate.
+- Liquid Glass keeps its full RGB refraction. Lens updates avoid redundant filter writes, and the map cache protects new maps while they are being attached.
+- Old cover fade records can be collected. The player no longer saves the list of blur options as a user preference.
+
 ## [0.7.1] - 2026-12-17
 
 Rimelight 0.7.1 is a speed release. Everything that moves now follows your screen's own refresh rate – 60 Hz, 144 Hz, 200 Hz or more – in both Glass and Liquid Glass, and the app does far less work while you scroll, open panels, change songs and resize the window. Nothing looks different: Glass looks exactly as in 0.7.0, and Liquid Glass keeps its bending, rainbow rim and Cover background looks.

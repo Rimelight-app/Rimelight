@@ -11,7 +11,7 @@ export const useFullscreenStage = create<{
   behindHidden: boolean
   /** The glass pieces stop bending while the sheet moves over them or covers
    * them (their lens filters were redrawn on every frame of the slide); the
-   * bending fades back in once it has gone. */
+   * bending resumes once it has gone. */
   lensPaused: boolean
 }>()(() => ({
   behindHidden: false,

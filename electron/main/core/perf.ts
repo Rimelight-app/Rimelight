@@ -70,7 +70,7 @@ export function perfSystemInfo(): PerfSystemInfo {
   const status = app.getGPUFeatureStatus()
   const displays = screen.getAllDisplays()
   return {
-    displayHz: Math.round(display.displayFrequency || 0),
+    displayHz: display.displayFrequency || 0,
     scaleFactor: display.scaleFactor,
     gpuCompositing: String(status.gpu_compositing ?? 'unknown'),
     displayServer: displayServer(),

@@ -147,6 +147,50 @@ export function FullscreenMode() {
   )
 }
 
+// Keep the last decoded artwork visible while the next track loads.
+// The video overlay stays mounted independently above these two images.
+function TrackCover({ src, alt }: { src?: string; alt: string }) {
+  const [previous, setPrevious] = useState<string>()
+  const [ready, setReady] = useState<string>()
+  useEffect(() => {
+    if (!src) {
+      setPrevious(undefined)
+      setReady(undefined)
+      return
+    }
+    if (ready === src) return
+    const timer = window.setTimeout(() => setPrevious(undefined), 2500)
+    return () => window.clearTimeout(timer)
+  }, [src, ready])
+  if (!src) return null
+  return (
+    <>
+      {previous && previous !== src && (
+        <img
+          alt=""
+          src={previous}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      <img
+        key={src}
+        src={src}
+        alt={alt}
+        className={clsx(
+          'relative h-full w-full object-cover',
+          ready === src ? 'cp-cover-in' : 'opacity-0',
+        )}
+        onLoad={() => setReady(src)}
+        onAnimationEnd={() => setPrevious(src)}
+        onError={() => {
+          setPrevious(undefined)
+          setReady(undefined)
+        }}
+      />
+    </>
+  )
+}
+
 function TopButton({
   label,
   active,
@@ -239,12 +283,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
           >
             <ImageLoader id={song.coverArt} type="song" size={800}>
               {(src) => (
-                <img
-                  key={song.id}
-                  src={src}
-                  alt={`${song.artist} - ${song.title}`}
-                  className="h-full w-full object-cover animate-in fade-in duration-300"
-                />
+                <TrackCover src={src} alt={`${song.artist} - ${song.title}`} />
               )}
             </ImageLoader>
             {/* Live cover over the static one once it has a frame; the same

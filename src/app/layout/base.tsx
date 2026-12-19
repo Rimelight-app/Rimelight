@@ -97,18 +97,22 @@ export default function BaseLayout() {
             liquid
               ? 'lg-main w-full bg-transparent'
               : cn(
-                  'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding] duration-300',
+                  'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding]',
                   panelOpen && 'pr-[calc(var(--side-panel-width)+24px)]',
                 )
           }
           style={
             liquid
               ? ({
+                  '--cp-panel-time': panelOpen ? '260ms' : '200ms',
                   '--lg-content-right': panelOpen
                     ? 'calc(var(--side-panel-width) + 24px)'
                     : '12px',
                 } as CSSProperties)
-              : undefined
+              : {
+                  transitionDuration: panelOpen ? '260ms' : '200ms',
+                  transitionTimingFunction: 'var(--cp-settle)',
+                }
           }
         >
           <MemoMainRoutes />

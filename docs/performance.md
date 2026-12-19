@@ -132,3 +132,24 @@ judged on real hardware (Performance info overlay, trace).
 CI runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
 stalls and timer cleanup), queue auto-scroll speed, frame statistics, trace
 cleaning. No frame-rate thresholds in CI.
+
+## Desktop 0.7.2 — motion and frame measurement
+
+- The overlay scores the most recent 2,048 intervals against the active
+  display's reported refresh rate when available. It checks the display every
+  three seconds while visible. A change of display index, scale or rate resets
+  the session. The measured cadence is reported separately and is the fallback
+  when refresh information is unavailable. The callback count spans the session.
+  Use compositor traces for actual presentation and variable-refresh diagnosis.
+- The panel has one close path for content and lens lifetime. The active CSS
+  transform owns completion, with a timeout if the browser loses the event.
+  The two selection markers use CSS transitions, so a change of destination
+  starts at the displayed position. Test switches, interruption, reduced motion
+  and cover handoff with tools/dev-rig/e2e-motion.mjs and e2e-panel-interrupt.mjs.
+- Lyric activation still follows the playback clock. Only the time it takes to
+  reach the next position changes. A regular line travels for 65% of its gap
+  adjusted for playback speed, at most 680 ms. Seeks across lines snap.
+- For comparable scrolling on the same display use ONLY=scroll SCROLLS=albums
+  with tools/dev-rig/perf/liquid-perf.mjs. Compare THEME=glass, then
+  THEME=liquid-glass, then the latter with EXP=nolens. JEXP=onepass and
+  JEXP=nosat are diagnostic options only. Record the hardware and scale.

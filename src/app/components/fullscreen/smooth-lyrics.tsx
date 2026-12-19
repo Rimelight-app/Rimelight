@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { playbackClock } from '@/service/playback-clock'
 import { positionAt, timeToReach } from '@/service/playback-clock-rules'
-import { parseLrc } from './lrc'
+import { lyricTravelMs, parseLrc } from './lrc'
 
 interface SmoothLyricsProps {
   lrc: string
@@ -35,6 +35,7 @@ export function SmoothLyrics({
 }: SmoothLyricsProps) {
   const lines = useMemo(() => parseLrc(lrc), [lrc])
   const [active, setActive] = useState(-1)
+  const [travel, setTravel] = useState(0)
   const [offset, setOffset] = useState(0)
   const [manual, setManual] = useState(0)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -68,6 +69,9 @@ export function SmoothLyrics({
       const now = performance.now()
       const idx = lineAt(positionAt(seg, now) * 1000)
       if (idx !== last) {
+        const gap = lines[idx + 1]?.time - lines[idx]?.time
+        const adjacent = last >= 0 && idx === last + 1
+        setTravel(adjacent ? lyricTravelMs(gap, seg.rate) : 0)
         last = idx
         setActive(idx)
       }
@@ -91,13 +95,14 @@ export function SmoothLyrics({
     }
   }, [lines])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new lyrics may wrap differently at the same line index
   const recenter = useCallback(() => {
     const box = boxRef.current
     const el = lineRefs.current[Math.max(0, active)]
     if (!box || !el) return
     const anchor = box.clientHeight * (compact ? 0.4 : 0.42)
     setOffset(anchor - (el.offsetTop + el.offsetHeight / 2))
-  }, [active, compact])
+  }, [active, compact, lines])
 
   useLayoutEffect(() => {
     recenter()
@@ -114,13 +119,19 @@ export function SmoothLyrics({
   // A new line ends manual browsing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on line change
   useEffect(() => {
+    window.clearTimeout(manualTimer.current)
     setManual(0)
   }, [active])
+
+  useEffect(() => () => window.clearTimeout(manualTimer.current), [])
 
   const onWheel = (e: React.WheelEvent) => {
     setManual((m) => m - e.deltaY)
     window.clearTimeout(manualTimer.current)
-    manualTimer.current = window.setTimeout(() => setManual(0), 2500)
+    manualTimer.current = window.setTimeout(() => {
+      setTravel(320)
+      setManual(0)
+    }, 2500)
   }
 
   if (!lines.length) return null
@@ -139,9 +150,7 @@ export function SmoothLyrics({
         className="absolute inset-x-2 top-0 will-change-transform"
         style={{
           transform: `translate3d(0, ${offset + manual}px, 0)`,
-          transition: manual
-            ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'transform 1100ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: `transform ${manual ? 140 : travel}ms var(--cp-settle)`,
         }}
       >
         {lines.map((line, i) => {
@@ -158,11 +167,13 @@ export function SmoothLyrics({
               className={clsx(
                 'origin-left cursor-pointer',
                 compact ? 'py-2.5' : 'py-4',
-                'transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                'transition-[transform,opacity]',
                 'motion-reduce:transition-none',
                 'text-white',
               )}
               style={{
+                transitionTimingFunction: 'var(--cp-settle)',
+                transitionDuration: `${Math.min(320, travel || 120)}ms`,
                 transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
                 // Only transform + opacity change: both stay on the compositor.
                 opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),

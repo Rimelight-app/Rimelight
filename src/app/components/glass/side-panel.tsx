@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ListMusic, MicVocal, X } from 'lucide-react'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LyricsTab } from '@/app/components/fullscreen/lyrics'
 import { FullscreenSongQueue } from '@/app/components/fullscreen/queue'
@@ -14,8 +14,7 @@ import { usePanelMotion } from './panel-motion'
 import { QueueActions } from './queue-actions'
 
 const MemoLyrics = memo(LyricsTab)
-/** The panel's slide (duration-300 below). */
-const CLOSE_MS = 300
+const CLOSE_MS = 200
 const MemoQueue = memo(FullscreenSongQueue)
 
 /**
@@ -37,13 +36,53 @@ export function SidePanel() {
   // What the panel shows. While it slides out it keeps showing it, instead
   // of going empty at the first frame of the fade (0.6.8).
   const [shownTab, setShownTab] = useState(openTab)
-  useEffect(() => {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.inert = !openTab
     if (openTab) {
       setShownTab(openTab)
       return
     }
-    const timer = window.setTimeout(() => setShownTab(null), CLOSE_MS + 50)
-    return () => window.clearTimeout(timer)
+    const panel = ref.current
+    if (!panel || !shownTab) return
+    // Wait only for this slide. A reopen invalidates both completion paths.
+    const slide = panel
+      .getAnimations()
+      .find(
+        (a) =>
+          a instanceof CSSTransition && a.transitionProperty === 'transform',
+      )
+    if (!slide) {
+      setShownTab(null)
+      return
+    }
+    let valid = true
+    const finish = () => {
+      if (valid) setShownTab(null)
+    }
+    const timer = window.setTimeout(finish, CLOSE_MS + 50)
+    slide.finished.then(finish, finish)
+    return () => {
+      valid = false
+      window.clearTimeout(timer)
+    }
+  }, [openTab, shownTab])
+  const tabs = useRef<HTMLDivElement>(null)
+  const pill = useRef<HTMLSpanElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the selected button changes with openTab
+  useLayoutEffect(() => {
+    const group = tabs.current
+    const marker = pill.current
+    const active = group?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!active || !group || !marker) return
+    const place = () => {
+      marker.style.transform = `translateX(${active.offsetLeft}px) scaleX(${active.offsetWidth / 100})`
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    for (const button of group.querySelectorAll('button'))
+      observer.observe(button)
+    return () => observer.disconnect()
   }, [openTab])
   const tabNow = openTab ?? shownTab
   // Switching Lyrics ↔ Queue while the panel is open fades the new one in,
@@ -54,24 +93,18 @@ export function SidePanel() {
     switched.current = Boolean(lastTab.current && tabNow)
     lastTab.current = tabNow
   }
-  const fadeIn = switched.current ? 'cp-page-in' : undefined
+  const fadeIn = switched.current
+    ? tabNow === 'queue'
+      ? 'cp-tab-right'
+      : 'cp-tab-left'
+    : undefined
 
   // Liquid Glass (0.7.0): a big, thicker glass panel; what sits on it is
   // fills and text (no glass on glass).
   // Closed, it is out of sight with no lens at all (follow-up 2: a closed
   // panel's lens still ran on every frame), and it slides with transform only,
   // never faded, so the page doesn't show through it half-way.
-  const ref = useRef<HTMLElement>(null)
-  const [gone, setGone] = useState(!open)
-  useEffect(() => {
-    if (open) {
-      setGone(false)
-      return
-    }
-    const timer = window.setTimeout(() => setGone(true), CLOSE_MS + 20)
-    return () => window.clearTimeout(timer)
-  }, [open])
-  const hidden = gone && !open
+  const hidden = !tabNow
   const glass = useGlass(ref, { thickness: 'thick', disabled: hidden })
   const liquid = glass !== 'off'
 
@@ -102,7 +135,7 @@ export function SidePanel() {
     label: string,
     Icon: typeof MicVocal,
   ) => {
-    const active = id === 'lyrics' ? lyricsState : queueState
+    const active = id === tabNow
     return (
       <button
         type="button"
@@ -110,13 +143,11 @@ export function SidePanel() {
         aria-pressed={active}
         data-testid={`side-panel-${id}`}
         className={clsx(
-          'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors',
+          'relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors',
           liquid &&
             'lg-press outline-none focus-visible:ring-2 focus-visible:ring-white/70',
           active
-            ? liquid
-              ? 'bg-[--lg-fill-active] text-white'
-              : 'bg-white/[0.14] text-white'
+            ? 'text-white'
             : liquid
               ? 'text-white/70 hover:bg-[--lg-fill-hover] hover:text-white'
               : 'text-white/55 hover:text-white/90',
@@ -132,6 +163,10 @@ export function SidePanel() {
     <aside
       ref={ref}
       aria-hidden={!open}
+      style={{
+        transitionDuration: slidIn ? '260ms' : `${CLOSE_MS}ms`,
+        transitionTimingFunction: 'var(--cp-settle)',
+      }}
       data-shown={slidIn || undefined}
       className={clsx(
         liquid
@@ -141,14 +176,14 @@ export function SidePanel() {
         'top-[--header-height] bottom-[--player-height]',
         liquid
           ? clsx(
-              'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              'transition-transform',
               slidIn
                 ? 'translate-x-0'
                 : 'pointer-events-none translate-x-[calc(100%+24px)]',
               hidden && 'invisible',
             )
           : clsx(
-              'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              'transition-[opacity,transform]',
               slidIn
                 ? 'translate-x-0 opacity-100'
                 : 'pointer-events-none translate-x-6 opacity-0',
@@ -157,11 +192,20 @@ export function SidePanel() {
     >
       <div className="flex items-center justify-between p-2.5 pb-1">
         <div
+          ref={tabs}
           className={clsx(
-            'flex items-center gap-0.5 rounded-full p-0.5',
+            'relative flex items-center gap-0.5 rounded-full p-0.5',
             liquid ? 'bg-white/[0.07]' : 'glass-chip',
           )}
         >
+          <span
+            ref={pill}
+            aria-hidden="true"
+            className={clsx(
+              'cp-selection pointer-events-none absolute left-0 top-0.5 h-8 w-[100px] origin-left rounded-full',
+              liquid ? 'bg-[--lg-fill-active]' : 'bg-white/[0.14]',
+            )}
+          />
           {tab('lyrics', t('fullscreen.lyrics'), MicVocal)}
           {tab('queue', t('fullscreen.queue'), ListMusic)}
         </div>

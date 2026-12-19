@@ -3,6 +3,13 @@ export interface LrcLine {
   text: string
 }
 
+/** Allow time to settle before the next lyric becomes active. */
+export function lyricTravelMs(gapMs: number, rate: number) {
+  if (!Number.isFinite(gapMs)) return 420
+  const gap = gapMs / (rate > 0 ? rate : 1)
+  return gap < 120 ? 0 : Math.min(680, Math.round(gap * 0.65))
+}
+
 const TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g
 /** Word-by-word time markers (enhanced LRC), shown as plain lines here. */
 const WORD_MARKER = /<\d+:\d+(?:[.:]\d+)?>/g

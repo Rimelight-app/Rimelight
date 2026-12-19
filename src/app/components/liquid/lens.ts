@@ -192,10 +192,12 @@ let cacheBytes = 0
  * cache is within its entry and memory limits (a shown map is never dropped).
  */
 function trimCache() {
+  if (maps.size <= MAP_CACHE_MAX_ENTRIES && cacheBytes <= MAP_CACHE_MAX_BYTES)
+    return
   const drop = mapsToDrop(
     [...maps.entries()].map(([key, e]) => ({
       key,
-      users: e.users,
+      users: e.users + Number(pending.has(key)),
       used: e.used,
       bytes: e.bytes,
     })),
@@ -229,7 +231,6 @@ function store(
   }
   maps.set(mapKey(req), entry)
   cacheBytes += bytes
-  trimCache()
   return entry
 }
 
@@ -276,7 +277,14 @@ function requestMap(req: MapRequest): Promise<MapEntry | null> {
       })
     : Promise.resolve(here())
   pending.set(key, p)
-  p.finally(() => pending.delete(key))
+  // Consumers attach in promise reactions. Keep their URL alive until then,
+  // even when releasing a borrowed map would trigger eviction.
+  const done = () =>
+    queueMicrotask(() => {
+      pending.delete(key)
+      trimCache()
+    })
+  p.then(done, done)
   return p
 }
 
@@ -329,8 +337,6 @@ export interface Lens {
   id: string
   /** Makes (or remakes) the filter for this size; cheap when it didn't change. */
   update: (w: number, h: number, radius: number) => boolean
-  /** 0..1: how much the glass bends (appear / disappear). */
-  setAmount: (amount: number) => void
   remove: () => void
 }
 
@@ -410,7 +416,6 @@ export function createLens(
   defsElement().appendChild(filter)
 
   let last = ''
-  let amount = 1
   let shown: MapEntry | null = null
   let wanted = ''
   let removed = false
@@ -423,24 +428,12 @@ export function createLens(
   }
   const show = (entry: MapEntry) => {
     if (shown === entry) return
+    entry.users++
     release()
     shown = entry
-    entry.users++
     entry.used = performance.now()
     image.setAttribute('href', entry.url)
   }
-  const setScales = () => {
-    dr.setAttribute(
-      'scale',
-      String(2 * spec.strength * (1 + spec.split) * amount),
-    )
-    dg.setAttribute('scale', String(2 * spec.strength * amount))
-    db.setAttribute(
-      'scale',
-      String(2 * spec.strength * (1 - spec.split) * amount),
-    )
-  }
-
   return {
     id,
     update(w, h, radius) {
@@ -488,10 +481,6 @@ export function createLens(
       if (near) show(near)
       fetch()
       return true
-    },
-    setAmount(a) {
-      amount = Math.max(0, Math.min(1, a))
-      setScales()
     },
     remove() {
       removed = true

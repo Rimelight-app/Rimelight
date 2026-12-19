@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
-const { refreshIntervalFrom, frameStats, formatHz, loafCulprit, LATE_FACTOR } =
+const { FrameWindow, refreshIntervalFrom, frameStats, formatHz, loafCulprit, LATE_FACTOR } =
   await import(pathToFileURL(path.join(root, 'src/utils/frame-stats.ts')).href)
 const { framesFromTrace, categoryOf } = await import(
   pathToFileURL(path.join(here, 'perf/trace-frames.mjs')).href
@@ -166,6 +166,32 @@ t('self time per frame, nested events not counted twice', () => {
   assert.equal(r.work.worst, 7) // first frame: 3 + 1 + 2 + 1
   assert.equal(r.counters.styleElements, 30)
   assert.equal(r.counters.layoutObjects, 7)
+})
+
+t('rolling window wraps in order, reset drops old samples', () => {
+  const w = new FrameWindow(3)
+  for (const x of [1,2,3,4,5]) w.push(x)
+  assert.equal(w.total, 5)
+  assert.deepEqual(w.values(), [3,4,5])
+  w.clear()
+  assert.equal(w.total, 0)
+  w.push(7)
+  assert.deepEqual(w.values(), [7])
+})
+
+t('a fixed 200 Hz target exposes every second refresh missed', () => {
+  const samples = Array(400).fill(10)
+  assert.equal(refreshIntervalFrom(samples), 10)
+  assert.equal(frameStats(samples, 1000 / 200).late, 400)
+})
+
+const { lyricTravelMs } = await import('../../src/app/components/fullscreen/lrc.ts')
+t('lyrics settle before fast lines, respect speed and cap long gaps', () => {
+  assert.equal(lyricTravelMs(400, 1), 260)
+  assert.equal(lyricTravelMs(400, 2), 130)
+  assert.equal(lyricTravelMs(2000, 1), 680)
+  assert.equal(lyricTravelMs(100, 1), 0)
+  assert.equal(lyricTravelMs(NaN, 1), 420)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

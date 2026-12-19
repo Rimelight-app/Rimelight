@@ -102,8 +102,8 @@ const dedupedStorage: StateStorage = {
   },
   setItem: (name, value) => {
     if (lastWritten.get(name) === value) return
-    lastWritten.set(name, value)
     localStorage.setItem(name, value)
+    lastWritten.set(name, value)
   },
   removeItem: (name) => {
     lastWritten.delete(name)
@@ -1212,7 +1212,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             'playerState.queueState',
             'playerState.lyricsState',
             'fullscreen.isFullscreen',
-            'state.settings.colors.bigPlayer.blur.settings',
+            'settings.colors.bigPlayer.blur.settings',
             // Saved on their own (player_progress, below): they change every
             // second while playing, and the whole store was written each time.
             'playerProgress',

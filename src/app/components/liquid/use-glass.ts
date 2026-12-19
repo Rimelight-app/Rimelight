@@ -59,7 +59,8 @@ function attachLens(
     const h = node.offsetHeight
     if (!w || !h) return
     lens.update(w, h, radiusOf(node, w, h))
-    node.style.backdropFilter = `url(#${lens.id})`
+    if (!node.style.backdropFilter)
+      node.style.backdropFilter = `url(#${lens.id})`
   }
   apply()
   // The bending is there from the first frame: the piece itself fades or

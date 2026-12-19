@@ -4,7 +4,7 @@ import { useEffectsStore } from '@/store/effects.store'
 import { usePerfStore } from '@/store/perf.store'
 import { getAppInfo } from '@/utils/appName'
 import {
-  type FrameStats,
+  FrameWindow,
   formatHz,
   frameStats,
   loafCulprit,
@@ -13,8 +13,8 @@ import {
 
 /**
  * The frame-rate overlay (0.7.1), bottom-left: refresh rate, % of frames on
- * time, the 99th-percentile frame time and long animation frames, counted
- * since it was shown or since Reset. Turned on in Settings → About →
+ * time, the 99th-percentile frame time and long animation frames, with rolling frame statistics
+ * and cumulative long frames since Reset. Turned on in Settings → About →
  * Performance info, or by starting Rimelight with RIMELIGHT_FPS=1. It is plain
  * DOM (no React) and updates its text twice a second. Replaces 0.6.x's
  * fps-meter.
@@ -28,38 +28,49 @@ type Loaf = {
 
 /** The long frames list keeps the last few for the report. */
 const LOAF_KEEP = 20
-/** At most a minute at 360 Hz. */
-const MAX_INTERVALS = 21_600
+// Keep exact percentiles over a short rolling window. Avoid shifting a
+// minute of samples on each frame and sorting the whole session twice a second.
+const intervals = new FrameWindow(2048)
+let displayKey = ''
+let targetHz = 0
+let displayTimer = 0
+async function refreshDisplay() {
+  const owner = box
+  const info = await window.api?.perf?.systemInfo().catch(() => null)
+  if (!info || !owner || owner !== box) return
+  const key = [info.displayIndex, info.scaleFactor, info.displayHz].join('/')
+  if (displayKey && key !== displayKey) reset()
+  displayKey = key
+  targetHz = info.displayHz
+}
 
 let box: HTMLDivElement | null = null
 let raf = 0
 let timer = 0
 let observer: PerformanceObserver | null = null
-let intervals: number[] = []
 let last = 0
 let loafs: Loaf[] = []
 let loafCount = 0
 let since = 0
 
 function reset() {
-  intervals = []
+  intervals.clear()
   loafs = []
   loafCount = 0
   last = 0
   since = performance.now()
 }
 
-function current(): { refreshMs: number; stats: FrameStats } {
-  // The refresh rate from the last ~2 s (the display can change).
-  const refreshMs = refreshIntervalFrom(intervals.slice(-400))
-  return { refreshMs, stats: frameStats(intervals, refreshMs) }
+function current() {
+  const sample = intervals.values()
+  const measured = refreshIntervalFrom(sample.slice(-400))
+  const refreshMs = targetHz > 0 ? 1000 / targetHz : measured
+  return { measured, refreshMs, stats: frameStats(sample, refreshMs) }
 }
 
 function tick(t: number) {
   if (last && document.visibilityState === 'visible') {
     intervals.push(t - last)
-    if (intervals.length > MAX_INTERVALS)
-      intervals.splice(0, intervals.length - MAX_INTERVALS)
   }
   last = t
   raf = requestAnimationFrame(tick)
@@ -75,7 +86,7 @@ function fmt(n: number, digits = 1) {
 }
 
 async function report() {
-  const { refreshMs, stats } = current()
+  const { measured, refreshMs, stats } = current()
   const info = await window.api?.perf?.systemInfo().catch(() => null)
   const lines = [
     `Rimelight ${getAppInfo().version}`,
@@ -85,11 +96,12 @@ async function report() {
     info
       ? `Screen: ${info.displayIndex} of ${info.displayCount}, reported ${info.displayHz ? `${info.displayHz} Hz` : 'refresh unknown'}, scale ${info.scaleFactor}; GPU compositing: ${info.gpuCompositing}`
       : '',
-    `Frame cadence (measured): ${formatHz(refreshMs)}`,
+    `Frame cadence (measured): ${formatHz(measured)} · Target: ${formatHz(refreshMs)}`,
     `Theme: ${document.documentElement.classList.contains('liquid-glass') ? `Liquid Glass (${document.documentElement.classList.contains('lg-frosted') ? 'frosted' : 'full'})` : 'Glass'}; Reduce effects: ${useEffectsStore.getState().reduceEffects ? 'on' : 'off'}`,
     `Audio engine: ${isMpvSession() ? 'mpv' : 'built-in'}`,
     `Window: ${window.innerWidth}×${window.innerHeight} CSS px, devicePixelRatio ${window.devicePixelRatio}`,
-    `Since reset: ${((performance.now() - since) / 1000).toFixed(1)} s, ${stats.frames} frames`,
+    `Since reset: ${((performance.now() - since) / 1000).toFixed(1)} s, ${intervals.total} callbacks`,
+    `Frame statistics for latest ${stats.frames} intervals`,
     `On time: ${fmt(stats.onTimePct)} % (late = over ${fmt(refreshMs * 1.5)} ms; ${stats.late} late; about ${stats.missed} refresh intervals missed)`,
     `Frame time median ${fmt(stats.median)} ms, p95 ${fmt(stats.p95)} ms, p99 ${fmt(stats.p99)} ms, worst ${fmt(stats.worst)} ms`,
     `Long animation frames (over 50 ms): ${loafCount}`,
@@ -107,11 +119,11 @@ function render() {
   const { refreshMs, stats } = current()
   const t = i18n.t.bind(i18n)
   const text = box.querySelector<HTMLDivElement>('[data-perf-text]')
-  if (text)
-    text.textContent = [
-      `${formatHz(refreshMs)} · ${fmt(stats.onTimePct)} % ${t('perf.overlay.onTime')} · p99 ${fmt(stats.p99)} ms`,
-      `${t('perf.overlay.longFrames')} ${loafCount}${loafs.length ? ` · ${t('perf.overlay.last')}: ${loafs[loafs.length - 1].culprit}` : ''}`,
-    ].join('\n')
+  const message = [
+    `${formatHz(refreshMs)} · ${fmt(stats.onTimePct)} % ${t('perf.overlay.onTime')} · p99 ${fmt(stats.p99)} ms`,
+    `${t('perf.overlay.longFrames')} ${loafCount}${loafs.length ? ` · ${t('perf.overlay.last')}: ${loafs[loafs.length - 1].culprit}` : ''}`,
+  ].join('\n')
+  if (text && text.textContent !== message) text.textContent = message
 }
 
 function button(label: string, onClick: () => void, testId: string) {
@@ -211,6 +223,10 @@ function show() {
   }
   document.addEventListener('visibilitychange', onVisibility)
   raf = requestAnimationFrame(tick)
+  displayKey = ''
+  targetHz = 0
+  refreshDisplay()
+  displayTimer = window.setInterval(refreshDisplay, 3000)
   timer = window.setInterval(render, 500)
   render()
 }
@@ -219,6 +235,7 @@ function hide() {
   if (!box) return
   cancelAnimationFrame(raf)
   window.clearInterval(timer)
+  window.clearInterval(displayTimer)
   observer?.disconnect()
   observer = null
   document.removeEventListener('visibilitychange', onVisibility)

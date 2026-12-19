@@ -7,7 +7,7 @@ import {
   Search,
   Settings,
 } from 'lucide-react'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
@@ -43,15 +43,14 @@ function RailButton({
         'text-white/70 transition-[color,background-color,transform] duration-200 ease-out',
         'hover:text-white hover:bg-[--lg-fill-hover]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-        active &&
-          'text-white bg-[--lg-fill-active] hover:bg-[--lg-fill-active]',
+        active && 'text-white hover:bg-transparent',
       )
     : cn(
         'relative flex size-10 items-center justify-center rounded-[14px]',
         'text-white/55 transition-[color,background-color,transform] duration-200 ease-out',
         'hover:text-white/90 hover:bg-white/[0.07] active:scale-95',
         'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40',
-        active && 'text-white bg-white/[0.11]',
+        active && 'text-white hover:bg-transparent',
       )
 
   const content = (
@@ -90,6 +89,25 @@ export function NavRail() {
   const isHome = pathname === ROUTES.LIBRARY.HOME
   const isLibrary = pathname.startsWith('/library')
 
+  const group = useRef<HTMLDivElement>(null)
+  const marker = useRef<HTMLSpanElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: navigation changes the active link in the DOM
+  useLayoutEffect(() => {
+    const parent = group.current
+    const fill = marker.current
+    if (!parent || !fill) return
+    const current = parent.querySelector<HTMLElement>('[aria-current="page"]')
+    fill.hidden = !current
+    if (!current) return
+    const place = () => {
+      fill.style.transform = `translateY(${current.offsetTop}px)`
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(parent)
+    return () => observer.disconnect()
+  }, [pathname])
+
   const ref = useRef<HTMLElement>(null)
   const mode = useGlass(ref, { thickness: 'bar' })
   const liquid = mode !== 'off'
@@ -106,7 +124,17 @@ export function NavRail() {
         'flex flex-col items-center justify-between py-2',
       )}
     >
-      <div className="flex flex-col items-center gap-1">
+      <div ref={group} className="relative flex flex-col items-center gap-1">
+        <span
+          ref={marker}
+          aria-hidden="true"
+          className={cn(
+            'cp-selection pointer-events-none absolute top-0 size-10',
+            liquid
+              ? 'rounded-full bg-[--lg-fill-active]'
+              : 'rounded-[14px] bg-white/[0.11]',
+          )}
+        />
         <RailButton
           icon={House}
           label={t('sidebar.home')}

@@ -1,7 +1,7 @@
 // 0.7.0 follow-up 2: speed of Liquid Glass against Glass. For one theme it
 // measures, with rAF frame times in the renderer:
 //   scroll: Home, the album grid, the artist list, the 10 000-song playlist,
-//     scrolled 24 px a frame for 2.5 s (fps, p95 and worst frame)
+//     scrolled at 1440 CSS px/s for 2.5 s (fps, p95 and worst frame)
 //   open: Home, an album page, an artist page, Settings (ms from the
 //     click/navigation until the page's content is drawn and two frames passed)
 //   anim: the Queue panel opening and closing, a right-click menu opening
@@ -24,18 +24,17 @@ await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
 const EXP = {
   nolens: '[data-lens]{backdrop-filter:none!important}',
   noedge: '.lg-edge{display:none!important}',
-  noext: '.lg-extension{display:none!important}',
   norim: '.lg-glass::after{display:none!important}',
   noshadow: '.lg-glass{box-shadow:none!important}',
   nobackdrop: '.lg-backdrop{display:none!important}',
-  noall: '[data-lens]{backdrop-filter:none!important}.lg-edge,.lg-extension{display:none!important}.lg-glass::after{display:none!important}.lg-glass{box-shadow:none!important}',
+  noall: '[data-lens]{backdrop-filter:none!important}.lg-edge{display:none!important}.lg-glass::after{display:none!important}.lg-glass{box-shadow:none!important}',
 }
 if (process.env.EXP)
   await win.evaluate((css) => {
     const st = document.createElement('style')
     st.textContent = css
     document.head.appendChild(st)
-  }, process.env.EXP.split(',').map((e) => EXP[e]).join(''))
+  }, process.env.EXP.split(',').map((e) => { if (!Object.hasOwn(EXP,e)) throw Error('Unknown EXP: '+e); return EXP[e] }).join(''))
 const album = await findAlbum('Fault Test')
 const p10k = await findPlaylist('Big Playlist 10000')
 const artist = (await api('getArtist', { id: album.artistId })).artist
@@ -120,20 +119,30 @@ if (!ONLY || ONLY === 'scroll') {
   const jexp = () =>
     win.evaluate((names) => {
       const filters = [...document.querySelectorAll('#lg-lenses filter')]
+      if (!filters.length) throw Error('No live lens to profile')
       for (const f of filters) {
         if (names.includes('noblur'))
           for (const b of f.querySelectorAll('feGaussianBlur')) b.setAttribute('stdDeviation', '0')
-        if (names.includes('onepass')) {
+        if (names.includes('onepass') || names.includes('nosat')) {
           const d = [...f.querySelectorAll('feDisplacementMap')]
-          if (d.length === 3) {
-            d[0].remove()
-            d[2].remove()
-            for (const e of f.querySelectorAll('feColorMatrix[type="matrix"], feBlend')) e.remove()
-            const sat = f.querySelector('feColorMatrix[type="saturate"]')
-            if (sat) sat.setAttribute('in', 'dg')
+          const rows = [...f.querySelectorAll('feColorMatrix[type="matrix"]')]
+          if (d.length !== 3 || rows.length !== 3) throw Error('Unexpected lens graph')
+          // Preserve each row's dimming when taking saturation out.
+          if (names.includes('nosat')) rows.forEach((row, i) => {
+            const values = row.getAttribute('values').trim().split(/\s+/).map(Number)
+            const dim = values.slice(i*5, i*5+3).reduce((a,b) => a+b, 0)
+            values.splice(i*5, 3, ...[0,1,2].map(j => i === j ? dim : 0))
+            row.setAttribute('values', values.join(' '))
+          })
+          if (names.includes('onepass')) {
+            // One green displacement followed by a single full colour matrix.
+            const values = rows.flatMap((row,i) =>
+              row.getAttribute('values').trim().split(/\s+/).slice(i*5,i*5+5))
+            rows[0].setAttribute('values', [...values,0,0,0,1,0].join(' '))
+            rows[0].setAttribute('in', 'dg')
+            for (const e of [d[0], d[2], rows[1], rows[2], ...f.querySelectorAll('feComposite')]) e.remove()
           }
         }
-        if (names.includes('nosat')) f.querySelector('feColorMatrix[type="saturate"]')?.setAttribute('values', '1')
       }
       if (names.includes('nopanel'))
         document.querySelector('.lg-side-panel[data-lens]')?.style.setProperty('backdrop-filter', 'none')
@@ -341,13 +350,14 @@ if (!ONLY || ONLY === 'scroll') {
           const out = []
           let last = performance.now()
           const t0 = last
-          let dir = 1
+          const start = v.scrollTop
+          const end = v.scrollHeight - v.clientHeight
+          if (end <= 0) throw Error('Nothing to scroll')
           const tick = (t) => {
             out.push(t - last)
             last = t
-            if (v.scrollTop + v.clientHeight >= v.scrollHeight - 30) dir = -1
-            if (v.scrollTop <= 0) dir = 1
-            v.scrollTop += 24 * dir
+            const x = (start + 1.44 * Math.min(2500, Math.max(0, t - t0))) % (2 * end)
+            v.scrollTop = Math.min(x, 2 * end - x)
             if (t - t0 < 2500) requestAnimationFrame(tick)
             else res(out.slice(2))
           }

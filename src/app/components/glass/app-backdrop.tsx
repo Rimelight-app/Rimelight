@@ -14,7 +14,7 @@ import { blurredCoverUrl, extractPalette, loadCover } from '@/utils/coverImage'
 type Layer = { url: string; id: number }
 
 /** Covers that have already faded in. */
-const faded = new Set<number>()
+const faded = new WeakSet<Layer>()
 
 /**
  * Window-wide backdrop: the current cover, pre-blurred on a tiny canvas and
@@ -52,9 +52,8 @@ export function AppBackdrop() {
   // Remember which covers have faded in (after they are drawn).
   useEffect(() => {
     if (mode === 'off' || (liquid && mode === 'dim')) return
-    const ids = layers.map((l) => l.id)
     const timer = window.setTimeout(() => {
-      for (const id of ids) faded.add(id)
+      for (const layer of layers) faded.add(layer)
     }, 1300)
     return () => window.clearTimeout(timer)
   }, [layers, liquid, mode])
@@ -110,7 +109,7 @@ export function AppBackdrop() {
               // A new song's cover fades in. During a theme switch (the
               // window cross-fades, follow-up 4) a cover that was already
               // shown comes back at once instead of fading in a second time.
-              !(switching && faded.has(layer.id)) && 'animate-backdrop-in',
+              !(switching && faded.has(layer)) && 'animate-backdrop-in',
             )}
             style={{ backgroundImage: `url(${layer.url})` }}
           />

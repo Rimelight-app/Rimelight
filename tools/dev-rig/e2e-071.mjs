@@ -169,7 +169,25 @@ if (want('grids')) {
         (sel) => document.querySelector(sel).scrollTop,
         vp,
       )
-      await win.locator('[data-testid="card-image-link"]').nth(10).click()
+      // A fixed index may be an overscanned card several rows above the
+      // viewport. Playwright would scroll it into view before the click.
+      const cards = win.locator('[data-testid="card-image-link"]')
+      const visible = await cards.evaluateAll((items, sel) => {
+        const view = document.querySelector(sel).getBoundingClientRect()
+        return items.findIndex((item) => {
+          const r = item.getBoundingClientRect()
+          return r.width > 0 && r.top >= view.top + 80 && r.bottom <= view.bottom - 100
+        })
+      }, vp)
+      assert.ok(visible >= 0, 'no fully visible album to open')
+      await win.evaluate((sel) => {
+        window.__scrollAtClick = null
+        document.addEventListener('pointerdown', () => {
+          window.__scrollAtClick = document.querySelector(sel).scrollTop
+        }, { capture: true, once: true })
+      }, vp)
+      await cards.nth(visible).click()
+      assert.equal(await win.evaluate(() => window.__scrollAtClick), at)
       await sleep(2000)
       await win.goBack()
       await sleep(2500)

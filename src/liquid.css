@@ -276,7 +276,7 @@
   padding: var(--header-height) var(--lg-content-right, 12px)
     var(--player-height) var(--content-inset-left);
   /* Narrows while the right-hand panel slides in, as in Glass. */
-  transition: padding-right 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: padding-right var(--cp-panel-time, 260ms) var(--cp-settle);
 }
 /* The page's scrollbar runs between the top pieces and the player bar. */
 :root.liquid-glass #main-scroll-area > [data-orientation="vertical"] {
@@ -638,6 +638,6 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
    the new one. Unscoped: it runs in both directions. */
 :root.cp-theme-switching::view-transition-old(root),
 :root.cp-theme-switching::view-transition-new(root) {
-  animation-duration: 320ms;
+  animation-duration: 240ms;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
