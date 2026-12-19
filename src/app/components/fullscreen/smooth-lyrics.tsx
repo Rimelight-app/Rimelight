@@ -36,6 +36,7 @@ export function SmoothLyrics({
   const lines = useMemo(() => parseLrc(lrc), [lrc])
   const [active, setActive] = useState(-1)
   const [travel, setTravel] = useState(0)
+  const [emphasis, setEmphasis] = useState(0)
   const [offset, setOffset] = useState(0)
   const [manual, setManual] = useState(0)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -70,8 +71,13 @@ export function SmoothLyrics({
       const idx = lineAt(positionAt(seg, now) * 1000)
       if (idx !== last) {
         const gap = lines[idx + 1]?.time - lines[idx]?.time
-        const adjacent = last >= 0 && idx === last + 1
-        setTravel(adjacent ? lyricTravelMs(gap, seg.rate) : 0)
+        // The last line at a shared timestamp wins. Crossing such a group
+        // is still a normal advance, not a seek through several verses.
+        const adjacent =
+          last >= 0 && idx > last && lines[last + 1]?.time === lines[idx]?.time
+        const move = adjacent ? lyricTravelMs(gap, seg.rate) : 0
+        setTravel(move)
+        setEmphasis(adjacent ? Math.min(320, move) : 120)
         last = idx
         setActive(idx)
       }
@@ -113,6 +119,7 @@ export function SmoothLyrics({
     if (!box) return
     const ro = new ResizeObserver(recenter)
     ro.observe(box)
+    if (box.firstElementChild) ro.observe(box.firstElementChild)
     return () => ro.disconnect()
   }, [recenter])
 
@@ -121,7 +128,7 @@ export function SmoothLyrics({
   useEffect(() => {
     window.clearTimeout(manualTimer.current)
     setManual(0)
-  }, [active])
+  }, [active, lines])
 
   useEffect(() => () => window.clearTimeout(manualTimer.current), [])
 
@@ -173,7 +180,7 @@ export function SmoothLyrics({
               )}
               style={{
                 transitionTimingFunction: 'var(--cp-settle)',
-                transitionDuration: `${Math.min(320, travel || 120)}ms`,
+                transitionDuration: `${emphasis}ms`,
                 transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
                 // Only transform + opacity change: both stay on the compositor.
                 opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),

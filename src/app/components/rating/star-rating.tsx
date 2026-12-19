@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { Star } from 'lucide-react'
 import { KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react'
+import { motionReduced } from '@/app/hooks/use-reduced-motion'
 import { useTranslation } from 'react-i18next'
 
 const sizes = {
@@ -11,7 +12,7 @@ const sizes = {
 
 interface StarRatingProps {
   value: number
-  onChange: (value: number) => void
+  onChange: (value: number) => Promise<boolean>
   size?: keyof typeof sizes
   className?: string
   disabled?: boolean
@@ -34,7 +35,26 @@ export function StarRating({
   const [pop, setPop] = useState<[number, number]>([0, 0])
   const popTimer = useRef<number>()
 
-  useEffect(() => () => window.clearTimeout(popTimer.current), [])
+  const request = useRef(0)
+  useEffect(
+    () => () => {
+      request.current++
+      window.clearTimeout(popTimer.current)
+    },
+    [],
+  )
+
+  async function save(next: number) {
+    const token = ++request.current
+    setPop([0, 0])
+    if (
+      (await onChange(next)) &&
+      token === request.current &&
+      next > value &&
+      !motionReduced()
+    )
+      popFilled(value, next)
+  }
 
   // Briefly pop the stars a click just filled (only on a click, so moving to
   // another song with a different rating stays still).
@@ -51,10 +71,9 @@ export function StarRating({
     e.stopPropagation()
     if (disabled) return
     const next = star === value ? 0 : star
-    if (next > value) popFilled(value, next)
     // Show the saved value straight away, not the hover preview.
     setHover(0)
-    onChange(next)
+    save(next)
   }
 
   function handleKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -62,11 +81,11 @@ export function StarRating({
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       e.preventDefault()
       e.stopPropagation()
-      onChange(Math.min(5, value + 1))
+      save(Math.min(5, value + 1))
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
       e.preventDefault()
       e.stopPropagation()
-      onChange(Math.max(0, value - 1))
+      save(Math.max(0, value - 1))
     }
   }
 

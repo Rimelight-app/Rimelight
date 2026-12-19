@@ -174,8 +174,8 @@ export interface IPlayerActions {
   ) => void
   setCurrentSong: () => void
   checkIsSongStarred: () => void
-  starSongInQueue: (id: string) => void
-  starCurrentSong: () => Promise<void>
+  starSongInQueue: (id: string, starred: boolean) => void
+  starCurrentSong: () => Promise<boolean>
   setPlayingState: (status: boolean) => void
   setPlaybackError: (error: IPlayerState['playbackError']) => void
   /** The last song ended (or failed): stay on it, paused, at 0; keep the queue. */

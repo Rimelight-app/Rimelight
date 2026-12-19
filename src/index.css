@@ -541,11 +541,15 @@ div[data-test-id="table-row"]:hover {
 .reduce-effects *::before,
 .reduce-effects *::after {
   backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+  transition-delay: 0ms !important;
   transition-duration: 0.01ms !important;
 }
 .reduce-effects *:not(.Toastify__progress-bar),
 .reduce-effects *::before,
 .reduce-effects *::after {
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
   animation-duration: 0.01ms !important;
 }
 .reduce-effects .glass-panel {
@@ -687,9 +691,11 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   *:not(.Toastify__progress-bar),
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }
@@ -752,13 +758,14 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 
 .cp-selection { transition: transform 170ms var(--cp-settle); }
-nav .cp-selection { transition-duration: 210ms; }
+nav .cp-selection { transition: none; }
 .cp-tab-left { --cp-x: -6px; }
 .cp-tab-right { --cp-x: 6px; }
 .cp-settings-in { --cp-y: 4px; }
 .cp-tab-left, .cp-tab-right, .cp-settings-in {
   animation: cp-arrive 150ms var(--cp-enter) backwards;
 }
+.cp-settings-in { animation-duration: 140ms; }
 .cp-surface {
   --cp-shift: 4px;
   --cp-scale: .98;

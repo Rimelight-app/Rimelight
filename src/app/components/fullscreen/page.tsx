@@ -150,42 +150,52 @@ export function FullscreenMode() {
 // Keep the last decoded artwork visible while the next track loads.
 // The video overlay stays mounted independently above these two images.
 function TrackCover({ src, alt }: { src?: string; alt: string }) {
+  const [shown, setShown] = useState<string>()
   const [previous, setPrevious] = useState<string>()
-  const [ready, setReady] = useState<string>()
   useEffect(() => {
     if (!src) {
       setPrevious(undefined)
-      setReady(undefined)
+      setShown(undefined)
       return
     }
-    if (ready === src) return
-    const timer = window.setTimeout(() => setPrevious(undefined), 2500)
-    return () => window.clearTimeout(timer)
-  }, [src, ready])
-  if (!src) return null
+    if (src === shown) return
+    let stale = false
+    const image = new Image()
+    image.src = src
+    image.decode().then(
+      () => {
+        if (stale) return
+        setPrevious(shown)
+        setShown(src)
+      },
+      () => {
+        if (!stale) {
+          setPrevious(undefined)
+          setShown(undefined)
+        }
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [src, shown])
+  if (!src || !shown) return null
   return (
     <>
-      {previous && previous !== src && (
+      {previous && (
         <img
+          key={previous}
           alt=""
           src={previous}
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
       <img
-        key={src}
-        src={src}
-        alt={alt}
-        className={clsx(
-          'relative h-full w-full object-cover',
-          ready === src ? 'cp-cover-in' : 'opacity-0',
-        )}
-        onLoad={() => setReady(src)}
-        onAnimationEnd={() => setPrevious(src)}
-        onError={() => {
-          setPrevious(undefined)
-          setReady(undefined)
-        }}
+        key={shown}
+        src={shown}
+        alt={shown === src ? alt : ''}
+        className="relative h-full w-full object-cover cp-cover-in"
+        onAnimationEnd={() => setPrevious(undefined)}
       />
     </>
   )

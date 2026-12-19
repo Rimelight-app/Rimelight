@@ -6,7 +6,9 @@ import {
   createJSONStorage,
   devtools,
   persist,
+  type PersistStorage,
   StateStorage,
+  type StorageValue,
   subscribeWithSelector,
 } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
@@ -108,6 +110,81 @@ const dedupedStorage: StateStorage = {
   removeItem: (name) => {
     lastWritten.delete(name)
     localStorage.removeItem(name)
+  },
+}
+
+// The store uses Immer. These three immutable branches and the compatibility
+// checkpoint are the only inputs to the durable snapshot. A progress tick
+// changes none of them. Never retain the queue or its artwork in this cache.
+function projectPlayer(state: IPlayerContext) {
+  const appStore = omit(state, [
+    'songlist',
+    'actions',
+    'playerState.isPlaying',
+    'playerState.audioPlayerRef',
+    'playerState.playbackError',
+    'playerState.mainDrawerState',
+    'playerState.queueState',
+    'playerState.lyricsState',
+    'fullscreen.isFullscreen',
+    'settings.colors.bigPlayer.blur.settings',
+    // Saved on their own (player_progress, below): they change every
+    // second while playing, and the whole store was written each time.
+    'playerProgress',
+    'listenTime',
+  ])
+
+  return {
+    ...appStore,
+    playerProgress: { progress: resumeForOlder.progress },
+    listenTime: { accumulated: resumeForOlder.accumulated },
+  }
+}
+
+type PlayerSnapshot = ReturnType<typeof projectPlayer>
+let cached:
+  | {
+      player: IPlayerContext['playerState']
+      fullscreen: IPlayerContext['fullscreen']
+      settings: IPlayerContext['settings']
+      resume: typeof resumeForOlder
+      snapshot: PlayerSnapshot
+    }
+  | undefined
+
+function playerSnapshot(state: IPlayerContext) {
+  const { playerState: player, fullscreen, settings } = state
+  if (
+    cached &&
+    cached.player === player &&
+    cached.fullscreen === fullscreen &&
+    cached.settings === settings &&
+    cached.resume === resumeForOlder
+  )
+    return cached.snapshot
+  const snapshot = projectPlayer(state)
+  cached = { player, fullscreen, settings, resume: resumeForOlder, snapshot }
+  return snapshot
+}
+
+// The underlying storage is synchronous. Only skip a serialization after
+// a successful write, and invalidate on removal or profile rehydration.
+const json = createJSONStorage<PlayerSnapshot>(() => dedupedStorage)
+let written: StorageValue<PlayerSnapshot> | undefined
+const playerStorage: PersistStorage<PlayerSnapshot> | undefined = json && {
+  getItem(name) {
+    written = undefined
+    return json.getItem(name)
+  },
+  setItem(name, value) {
+    if (written?.state === value.state && written.version === value.version)
+      return
+    json.setItem(name, value)
+    written = value
+  },
+  removeItem(name) {
+    written = undefined
+    return json.removeItem(name)
   },
 }
 
@@ -855,50 +932,31 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 })
               }
             },
-            starSongInQueue: (id) => {
-              const { currentList } = get().songlist
-              const { mediaType } = get().playerState
-
-              if (currentList.length === 0 && mediaType !== 'song') return
-
-              const songIndex = currentList.findIndex((song) => song.id === id)
-              if (songIndex === -1) return
-
-              const songList = [...currentList]
-              const isSongStarred =
-                typeof songList[songIndex].starred === 'string'
-
-              songList[songIndex] = {
-                ...songList[songIndex],
-                starred: isSongStarred ? undefined : new Date().toISOString(),
-              }
-
+            starSongInQueue: (id, starred) => {
+              // A network reply may arrive after a skip, reorder or queue
+              // replacement. Apply it only to matching songs in the live lists.
+              const stamp = starred ? new Date().toISOString() : undefined
               set((state) => {
-                state.songlist.currentList = songList
+                const { currentList, originalList, shuffledList } =
+                  state.songlist
+                for (const list of [currentList, originalList, shuffledList]) {
+                  for (const song of list) {
+                    if (song.id === id) song.starred = stamp
+                  }
+                }
               })
             },
             starCurrentSong: async () => {
-              const { currentList, currentSongIndex } = get().songlist
-              const { mediaType } = get().playerState
-
-              if (currentList.length === 0 && mediaType !== 'song') return
-
-              const { id, starred } = get().songlist.currentSong
-              const isSongStarred = typeof starred === 'string'
-              await subsonic.star.handleStarItem({
-                id,
-                starred: isSongStarred,
+              const { currentSong } = get().songlist
+              if (!currentSong?.id || get().playerState.mediaType !== 'song')
+                return false
+              const starred = typeof currentSong.starred === 'string'
+              const ok = await subsonic.star.handleStarItem({
+                id: currentSong.id,
+                starred,
               })
-
-              const songList = [...currentList]
-              songList[currentSongIndex] = {
-                ...songList[currentSongIndex],
-                starred: isSongStarred ? undefined : new Date().toISOString(),
-              }
-
-              set((state) => {
-                state.songlist.currentList = songList
-              })
+              if (ok) get().actions.starSongInQueue(currentSong.id, !starred)
+              return ok
             },
             setPlaybackRate: (value) => {
               set((state) => {
@@ -1152,7 +1210,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
       ),
       {
         name: 'player_store',
-        storage: createJSONStorage(() => dedupedStorage),
+        storage: playerStorage,
         version: 2,
         migrate: (persisted, version) => {
           const state = persisted as {
@@ -1201,30 +1259,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
 
           return merged
         },
-        partialize: (state) => {
-          const appStore = omit(state, [
-            'songlist',
-            'actions',
-            'playerState.isPlaying',
-            'playerState.audioPlayerRef',
-            'playerState.playbackError',
-            'playerState.mainDrawerState',
-            'playerState.queueState',
-            'playerState.lyricsState',
-            'fullscreen.isFullscreen',
-            'settings.colors.bigPlayer.blur.settings',
-            // Saved on their own (player_progress, below): they change every
-            // second while playing, and the whole store was written each time.
-            'playerProgress',
-            'listenTime',
-          ])
-
-          return {
-            ...appStore,
-            playerProgress: { progress: resumeForOlder.progress },
-            listenTime: { accumulated: resumeForOlder.accumulated },
-          }
-        },
+        partialize: playerSnapshot,
       },
     ),
   ),

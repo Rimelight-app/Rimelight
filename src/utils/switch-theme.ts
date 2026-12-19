@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom'
-import { useEffectsStore } from '@/store/effects.store'
+import { motionReduced, watchMotion } from '@/app/hooks/use-reduced-motion'
 import { useThemeStore } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
 
@@ -25,10 +25,7 @@ export function switchTheme(theme: Theme) {
   }
   if (useThemeStore.getState().theme === theme) return
   const apply = () => flushSync(() => useThemeStore.getState().setTheme(theme))
-  const reduce =
-    useEffectsStore.getState().reduceEffects ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (reduce || typeof document.startViewTransition !== 'function') {
+  if (motionReduced() || typeof document.startViewTransition !== 'function') {
     apply()
     return
   }
@@ -37,7 +34,11 @@ export function switchTheme(theme: Theme) {
     if (pending === transition) apply()
   })
   pending = transition
+  const stop = watchMotion(() => {
+    if (motionReduced()) transition.skipTransition()
+  })
   const finish = () => {
+    stop()
     if (pending !== transition) return
     pending = undefined
     root.classList.remove('cp-theme-switching')

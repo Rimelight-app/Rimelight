@@ -17,11 +17,13 @@ interface PlayerLikeButtonProps {
 export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
   const { t } = useTranslation()
   const isSongStarred = usePlayerSongStarred()
-  const { title: song, artist } = usePlayerStore(
-    (state) => state.songlist.currentSong,
-  )
+  const {
+    id,
+    title: song,
+    artist,
+  } = usePlayerStore((state) => state.songlist.currentSong)
   const { starCurrentSong } = usePlayerActions()
-  const { popping, trigger } = usePop()
+  const { popping, trigger } = usePop(id)
 
   const translationLabel = `player.tooltips.${isSongStarred ? 'dislike' : 'like'}`
   const likeTooltip = t(translationLabel, { song, artist })
@@ -33,8 +35,7 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
         className="rounded-full w-10 h-10 p-3 text-secondary-foreground"
         disabled={disabled}
         onClick={() => {
-          if (!isSongStarred) trigger()
-          starCurrentSong()
+          trigger(starCurrentSong(), !isSongStarred)
         }}
         data-testid="player-like-button"
       >

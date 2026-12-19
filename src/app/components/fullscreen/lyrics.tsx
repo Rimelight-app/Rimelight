@@ -65,7 +65,7 @@ export function LyricsTab({ compact = false }: { compact?: boolean }) {
     return <CenteredMessage>{loadingLyrics}</CenteredMessage>
   } else if (lyrics && lyrics.value) {
     return areLyricsSynced(lyrics) ? (
-      <SyncedLyrics lyrics={lyrics} compact={compact} />
+      <SyncedLyrics key={id} lyrics={lyrics} compact={compact} />
     ) : (
       <UnsyncedLyrics lyrics={lyrics} compact={compact} />
     )

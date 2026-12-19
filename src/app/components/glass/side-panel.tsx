@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { ListMusic, MicVocal, X } from 'lucide-react'
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { LyricsTab } from '@/app/components/fullscreen/lyrics'
 import { FullscreenSongQueue } from '@/app/components/fullscreen/queue'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
@@ -60,7 +61,11 @@ export function SidePanel() {
     const finish = () => {
       if (valid) setShownTab(null)
     }
-    const timer = window.setTimeout(finish, CLOSE_MS + 50)
+    const end = Number(slide.effect?.getComputedTiming().endTime)
+    const timer = window.setTimeout(
+      finish,
+      (Number.isFinite(end) ? end : CLOSE_MS) + 50,
+    )
     slide.finished.then(finish, finish)
     return () => {
       valid = false
@@ -110,10 +115,11 @@ export function SidePanel() {
 
   // Prepared first, then it slides (panel-motion.ts): `shown` follows `open`
   // two frames later when opening, at once when closing.
+  const still = useReducedMotion()
   const shown = usePanelMotion((s) => s.shown)
-  useEffect(() => {
-    if (!open) {
-      usePanelMotion.setState({ shown: false })
+  useLayoutEffect(() => {
+    if (!open || still) {
+      usePanelMotion.setState({ shown: open })
       return
     }
     let raf = requestAnimationFrame(() => {
@@ -122,7 +128,7 @@ export function SidePanel() {
       )
     })
     return () => cancelAnimationFrame(raf)
-  }, [open])
+  }, [open, still])
   const slidIn = open && shown
 
   // Keep the live lens until the panel and page have moved apart.

@@ -14,6 +14,7 @@ import { Link, useLocation } from 'react-router-dom'
 import CommandMenu from '@/app/components/command/command-menu'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 import { useAppSettings } from '@/store/app.store'
@@ -91,22 +92,71 @@ export function NavRail() {
 
   const group = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLSpanElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: navigation changes the active link in the DOM
+  const still = useReducedMotion()
+  const motion = useRef<Animation>()
+  // A new route can interrupt the last glide. Read its displayed transform
+  // before cancelling, and leave the underlying style at the destination.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname selects the active link
   useLayoutEffect(() => {
     const parent = group.current
     const fill = marker.current
     if (!parent || !fill) return
     const current = parent.querySelector<HTMLElement>('[aria-current="page"]')
+    const visible = !fill.hidden && !!fill.style.transform
     fill.hidden = !current
-    if (!current) return
-    const place = () => {
-      fill.style.transform = `translateY(${current.offsetTop}px)`
+    if (!current) {
+      motion.current?.cancel()
+      return
     }
-    place()
-    const observer = new ResizeObserver(place)
+    const y = current.offsetTop
+    const from = visible
+      ? new DOMMatrixReadOnly(getComputedStyle(fill).transform)
+      : null
+    motion.current?.cancel()
+    const target = `translateY(${y}px)`
+    fill.style.transform = target
+    if (!still && from && Math.abs(from.m42 - y) > 0.5) {
+      const divider = parent.querySelector<HTMLElement>('[data-rail-divider]')
+      const split = divider
+        ? divider.offsetTop - fill.offsetHeight / 2
+        : Infinity
+      const crosses =
+        Math.min(from.m42, y) < split && Math.max(from.m42, y) >= split
+      const adjacent = Math.abs(y - from.m42) <= fill.offsetHeight + 5
+      const frames: Keyframe[] = crosses
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            {
+              transform: from.toString(),
+              easing: adjacent
+                ? 'cubic-bezier(.2,.8,.2,1)'
+                : 'cubic-bezier(.22,1,.36,1)',
+            },
+            ...(adjacent
+              ? [
+                  {
+                    transform: `translateY(${from.m42 + (y - from.m42) * 0.65}px) scaleY(1.06)`,
+                    offset: 0.4,
+                    easing: 'cubic-bezier(.22,1,.36,1)',
+                  },
+                ]
+              : []),
+            { transform: target },
+          ]
+      motion.current = fill.animate(frames, {
+        duration: crosses ? 120 : 210,
+        easing: crosses ? 'ease-out' : 'linear',
+      })
+    }
+    const observer = new ResizeObserver(() => {
+      const next = `translateY(${current.offsetTop}px)`
+      if (fill.style.transform === next) return
+      motion.current?.cancel()
+      fill.style.transform = next
+    })
     observer.observe(parent)
     return () => observer.disconnect()
-  }, [pathname])
+  }, [pathname, still])
 
   const ref = useRef<HTMLElement>(null)
   const mode = useGlass(ref, { thickness: 'bar' })
@@ -161,7 +211,7 @@ export function NavRail() {
           active={isLibrary}
           liquid={liquid}
         />
-        <div className="my-1 h-px w-6 bg-white/10" />
+        <div data-rail-divider className="my-1 h-px w-6 bg-white/10" />
         <RailButton
           icon={Radio}
           label={t('rimelight.nowPlaying.nav')}

@@ -1,24 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { motionReduced } from './use-reduced-motion'
 
-/**
- * A one-off "pop" animation flag, e.g. for a heart being filled. Call
- * `trigger()` from the click handler; `popping` is true for `duration` ms.
- */
-export function usePop(duration = 360) {
+/** Only the item that started a successful request gets feedback. */
+export function usePop(id?: string) {
   const [popping, setPopping] = useState(false)
+  const generation = useRef(0)
   const timer = useRef<number>()
-
-  const trigger = useCallback(() => {
+  useLayoutEffect(() => {
+    if (!id) return
+    setPopping(false)
+    return () => {
+      generation.current++
+      window.clearTimeout(timer.current)
+    }
+  }, [id])
+  const trigger = async (result: Promise<boolean>, adding: boolean) => {
+    const token = ++generation.current
     window.clearTimeout(timer.current)
     setPopping(false)
-    // Next frame, so a repeated trigger restarts the animation.
-    requestAnimationFrame(() => {
+    const ok = await result
+    if (!ok || token !== generation.current) return false
+    if (adding && !motionReduced()) {
       setPopping(true)
-      timer.current = window.setTimeout(() => setPopping(false), duration)
-    })
-  }, [duration])
-
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
+      timer.current = window.setTimeout(() => setPopping(false), 240)
+    }
+    return true
+  }
   return { popping, trigger }
 }

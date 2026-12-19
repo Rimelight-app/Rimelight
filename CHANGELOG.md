@@ -11,6 +11,13 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 - Short albums draw their tracks once. Long albums keep virtual scrolling and reuse disc positions. Liquid Glass skips scroll updates for the hidden album title bar.
 - With Cover background set to Off or Liquid Glass Dim, the player picks the cover colour without generating an unused blurred image.
 
+### Motion and playback
+
+- The navigation highlight follows rapid direction changes and fades across the divider. Switching on reduced motion stops the fullscreen background and navigation movement immediately.
+- Fullscreen keeps the current artwork visible until the next cover decodes. Synced lyrics handle lines sharing a timestamp and recenter when text wraps.
+- Hearts and stars animate after a successful save. A delayed favorite response can no longer replace a newer queue.
+- Progress ticks skip redundant player settings serialization. Resume checkpoints still run on their own schedule.
+
 ## [0.7.2] - 2026-12-19
 
 ### Motion and playback

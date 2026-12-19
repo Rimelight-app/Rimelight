@@ -32,9 +32,11 @@ export function MenuRatingRow({ songs }: { songs: ISong[] }) {
         value={value}
         size="sm"
         disabled={!songs.length}
-        onChange={(next) => {
-          for (const song of songs) rateSong(song, next)
-        }}
+        onChange={async (next) =>
+          (await Promise.all(songs.map((song) => rateSong(song, next)))).every(
+            Boolean,
+          )
+        }
       />
     </div>
   )

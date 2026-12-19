@@ -2,13 +2,18 @@ import { clsx } from 'clsx'
 import { Heart } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
 import { usePop } from '@/app/hooks/use-pop'
-import { usePlayerActions, usePlayerSongStarred } from '@/store/player.store'
+import {
+  usePlayerActions,
+  usePlayerSongStarred,
+  usePlayerCurrentSong,
+} from '@/store/player.store'
 import { buttonsStyle } from './controls'
 
 export function LikeButton() {
+  const id = usePlayerCurrentSong()?.id
   const { starCurrentSong } = usePlayerActions()
   const isSongStarred = usePlayerSongStarred()
-  const { popping, trigger } = usePop()
+  const { popping, trigger } = usePop(id)
 
   return (
     <Button
@@ -16,8 +21,7 @@ export function LikeButton() {
       variant="ghost"
       className={buttonsStyle.secondary}
       onClick={() => {
-        if (!isSongStarred) trigger()
-        starCurrentSong()
+        trigger(starCurrentSong(), !isSongStarred)
       }}
       style={{ ...buttonsStyle.style }}
     >

@@ -14,13 +14,14 @@ export function SongRating({ song, size, className }: SongRatingProps) {
 
   return (
     <StarRating
+      key={song?.id}
       value={value}
       size={size}
       className={className}
       disabled={!song?.id}
-      onChange={(next) => {
-        if (song?.id) rateSong(song, next)
-      }}
+      onChange={(next) =>
+        song?.id ? rateSong(song, next) : Promise.resolve(false)
+      }
     />
   )
 }

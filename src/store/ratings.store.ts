@@ -39,13 +39,15 @@ function setOverride(id: string, value: number) {
 export async function rateSong(song: NonNullable<RatedSong>, value: number) {
   const previous =
     useRatingsStore.getState().overrides[song.id] ?? song.userRating ?? 0
-  if (previous === value) return
+  if (previous === value) return true
 
   setOverride(song.id, value)
 
   const ok = await subsonic.rating.setRating(song.id, value)
+  if (useRatingsStore.getState().overrides[song.id] !== value) return false
   if (!ok) {
     setOverride(song.id, previous)
     toast.error(i18n.t('rimelight.rating.failed'))
   }
+  return ok
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
-import { useEffectsStore } from '@/store/effects.store'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { blurredCoverCanvas, loadCover, rgb } from '@/utils/coverImage'
@@ -28,7 +28,7 @@ export function GradientBackdrop() {
   const song = usePlayerCurrentSong()
   const coverArt = song?.coverArt
   const palette = usePaletteStore((s) => s.palette)
-  const reduceEffects = useEffectsStore((s) => s.reduceEffects)
+  const still = useReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const layers = useRef<Layer[]>([])
   const paletteRef = useRef(palette)
@@ -68,9 +68,6 @@ export function GradientBackdrop() {
     const ctx = canvas?.getContext('2d', { alpha: false })
     if (!canvas || !ctx) return
 
-    const still =
-      reduceEffects ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const start = performance.now()
 
     const resize = () => {
@@ -88,6 +85,11 @@ export function GradientBackdrop() {
 
     function draw(now: number) {
       if (!canvas || !ctx) return
+      if (still && layers.current.length) {
+        const latest = layers.current[layers.current.length - 1]
+        latest.since = now - FADE_MS
+        if (layers.current.length > 1) layers.current = [latest]
+      }
       const t = still ? 0 : (now - start) / 1000
       paint(
         ctx,
@@ -100,7 +102,10 @@ export function GradientBackdrop() {
       )
       // Drop covers that are fully hidden under a newer one.
       const list = layers.current
-      if (list.length > 1 && now - list[list.length - 1].since > FADE_MS) {
+      if (
+        list.length > 1 &&
+        (still || now - list[list.length - 1].since > FADE_MS)
+      ) {
         layers.current = list.slice(-1)
       }
     }
@@ -116,24 +121,15 @@ export function GradientBackdrop() {
     }
     if (still) {
       draw(performance.now())
-      // Still mode only redraws for a cover fade.
-      const fade = window.setInterval(() => {
-        const top = layers.current[layers.current.length - 1]
-        if (top && performance.now() - top.since < FADE_MS + 100) {
-          draw(performance.now())
-        }
-      }, 1000 / FPS)
-      return () => {
-        window.clearInterval(fade)
-        ro.disconnect()
-      }
+      // Cover loads, palette changes and resizes request their own draw.
+      return () => ro.disconnect()
     }
     frame = requestAnimationFrame(loop)
     return () => {
       cancelAnimationFrame(frame)
       ro.disconnect()
     }
-  }, [reduceEffects])
+  }, [still])
 
   return (
     <div

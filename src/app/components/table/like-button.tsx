@@ -28,35 +28,34 @@ export function TableLikeButton({
   const { currentSong } = usePlayerSonglist()
   const isSongStarred = usePlayerSongStarred()
   const { isRadio, isSong } = usePlayerMediaType()
-  const { starCurrentSong, starSongInQueue } = usePlayerActions()
+  const { starSongInQueue } = usePlayerActions()
   const { refreshFavorites } = useRefreshFavorites()
-  const { popping, trigger } = usePop()
+  const { popping, trigger } = usePop(entityId)
 
   useEffect(() => {
-    if (type === 'artist') return
-    if (isRadio) return
-
-    const isSongPlaying = currentSong.id === entityId
-
-    if (isSongPlaying) setIsStarred(isSongStarred)
-  }, [currentSong, entityId, isSongStarred, isRadio, type])
+    const active = type === 'song' && !isRadio && currentSong.id === entityId
+    setIsStarred(active ? isSongStarred : starred)
+  }, [currentSong.id, entityId, isSongStarred, isRadio, type, starred])
 
   async function handleStarred() {
     const state = !isStarred
-    if (state) trigger()
-
-    await subsonic.star.handleStarItem({
-      id: entityId,
-      starred: isStarred,
-    })
+    const ok = await trigger(
+      subsonic.star
+        .handleStarItem({
+          id: entityId,
+          starred: isStarred,
+        })
+        .then((saved) => {
+          if (saved) {
+            if (type === 'song' && isSong) starSongInQueue(entityId, state)
+            refreshFavorites()
+          }
+          return saved
+        }),
+      state,
+    )
+    if (!ok) return
     setIsStarred(state)
-
-    if (type === 'song' && isSong) {
-      const isSongPlaying = currentSong.id === entityId
-      isSongPlaying ? starCurrentSong() : starSongInQueue(entityId)
-    }
-
-    refreshFavorites()
   }
 
   return (
