@@ -90,6 +90,7 @@ fun LibraryScreen(
     /** The selected tab when the app holds it (AppRoot, so a shortcut can open Downloads). */
     tab: Int? = null,
     onTab: ((Int) -> Unit)? = null,
+    libraryHaze: dev.chrisbanes.haze.HazeState? = null,
 ) {
     var ownTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
     val current = tab ?: ownTab
@@ -112,7 +113,7 @@ fun LibraryScreen(
             else if (selecting) SelectionBar(selection.values.toList(), selectAll, { selection.clear() })
             else LibraryHeader()
         }
-        PinnedControl(header = {
+        PinnedControl(pageHaze = libraryHaze, header = {
             if (!liquid) {
                 PillTabs(LibraryTabs, current, { select(it) }, Modifier.padding(bottom = 8.dp))
             } else LiquidLibraryControl(selection.values.toList(), current, ::select) { selection.clear() }

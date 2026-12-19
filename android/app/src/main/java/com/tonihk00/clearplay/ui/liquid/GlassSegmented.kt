@@ -34,13 +34,13 @@ internal fun Modifier.surfaceSource(haze: HazeState?) = if (haze == null) this e
 
 /** Keep the control outside its own input. Its measured height belongs to list padding. */
 @Composable
-internal fun PinnedControl(header: @Composable () -> Unit, body: @Composable (Dp) -> Unit) {
+internal fun PinnedControl(pageHaze: HazeState? = null, header: @Composable () -> Unit, body: @Composable (Dp) -> Unit) {
     if (LocalLiquidMode.current == LiquidMode.Off) {
         header()
         body(0.dp)
         return
     }
-    val haze = surfaceHaze()
+    val haze = pageHaze ?: surfaceHaze()
     val density = LocalDensity.current
     var top by remember { mutableStateOf(0.dp) }
     Box(Modifier.fillMaxSize()) {

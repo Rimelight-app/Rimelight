@@ -627,7 +627,13 @@ private fun AppNavHost(nav: NavHostController, p: PageArgs) {
             else slideOutHorizontally(gestureSpec(fingerDown)) { it }
         },
     ) {
-        composable(Tab.Library.route) { TabPage { LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab, onTab = { p.onLibraryTab(it) }) } }
+        composable(Tab.Library.route) {
+            val libraryHaze = com.tonihk00.clearplay.ui.liquid.surfaceHaze()
+            TabPage(libraryHaze) {
+                LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab,
+                    onTab = { p.onLibraryTab(it) }, libraryHaze = libraryHaze)
+            }
+        }
         composable(Tab.Search.route) { TabPage { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
         composable(Tab.Settings.route) { TabPage { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
@@ -818,7 +824,7 @@ private class TransitionBackHandler(private val back: () -> Unit) :
 /** Mini player and tab bar, both frosted glass floating over the page. */
 // Distinguish the first draw of the destination from unrelated in-flight frames.
 @Composable
-private fun TabPage(content: @Composable () -> Unit) {
+private fun TabPage(backdropHaze: HazeState? = null, content: @Composable () -> Unit) {
     val marker = remember {
         var pending = true
         Modifier.drawWithContent {
@@ -830,7 +836,7 @@ private fun TabPage(content: @Composable () -> Unit) {
             drawContent()
         }
     }
-    com.tonihk00.clearplay.ui.components.Page(marker, content)
+    com.tonihk00.clearplay.ui.components.Page(marker, backdropHaze, content)
 }
 
 @Composable

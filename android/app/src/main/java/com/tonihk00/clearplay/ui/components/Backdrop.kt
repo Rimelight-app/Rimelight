@@ -1,5 +1,7 @@
 package com.tonihk00.clearplay.ui.components
 
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -76,9 +78,11 @@ val LocalPageBackdrop = androidx.compose.runtime.compositionLocalOf<ImageBitmap?
 
 /** A page with its own backdrop: an opaque sheet, so pages can slide over each other cleanly. */
 @Composable
-fun Page(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize()) {
-        BackdropLayer(LocalPageBackdrop.current)
+        // Fill transparent gaps in the Library list (z = 0) without sampling the pinned header.
+        val source = if (backdropHaze == null) Modifier else Modifier.hazeSource(backdropHaze, zIndex = -1f)
+        BackdropLayer(LocalPageBackdrop.current, source)
         content()
     }
 }

@@ -52,7 +52,8 @@ class LiquidSelectionTest {
         rule.onNodeWithContentDescription("Cancel").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag("selection-actions").assertDoesNotExist()
-        rule.onNodeWithText("Albums").assertIsDisplayed()
+        rule.onNodeWithText("Albums").assertIsDisplayed().assertIsSelected()
+        assertEquals(tabs, rule.onNodeWithText("Albums").fetchSemanticsNode().boundsInRoot)
         assertEquals(before, rule.onAllNodesWithText("Neon Tides").onFirst().fetchSemanticsNode().boundsInRoot)
     }
 }
