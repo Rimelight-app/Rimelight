@@ -104,7 +104,12 @@ internal fun LiquidTheme(theme: AppTheme, liveBlur: Boolean, content: @Composabl
             drawLayer(layer)
         }
     }
-    CompositionLocalProvider(LocalLiquidMode provides mode, LocalLiquidBlur provides (mode != LiquidMode.Off && liveBlur)) {
+    val indication = androidx.compose.foundation.LocalIndication.current
+    val settling = remember(indication, mode) {
+        if (mode != LiquidMode.Off && indication is androidx.compose.foundation.IndicationNodeFactory) SettlingIndication(indication) else indication
+    }
+    CompositionLocalProvider(LocalLiquidMode provides mode, LocalLiquidBlur provides (mode != LiquidMode.Off && liveBlur),
+        androidx.compose.foundation.LocalIndication provides settling) {
         Box(Modifier.fillMaxSize().then(overlay), propagateMinConstraints = true) { content() }
     }
 }
