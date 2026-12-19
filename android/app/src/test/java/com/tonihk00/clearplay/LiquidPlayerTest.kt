@@ -165,6 +165,7 @@ class LiquidPlayerTest {
                     edges++
                 }
             }
+            println("Title path=$path edges=$edges worst=$worst")
             assertTrue("path=$path edges=$edges worst=$worst", edges > 100 && worst >= 4.5f)
         }
     }
