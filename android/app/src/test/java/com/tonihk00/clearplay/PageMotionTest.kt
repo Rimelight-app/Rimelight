@@ -3,6 +3,7 @@ package com.tonihk00.clearplay
 import com.tonihk00.clearplay.ui.liquid.PageHoldMs
 import com.tonihk00.clearplay.ui.liquid.PageMotion
 import com.tonihk00.clearplay.ui.liquid.PageSettleMs
+import com.tonihk00.clearplay.ui.liquid.PageUnshareMs
 import android.os.Looper
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -114,5 +115,65 @@ class PageMotionTest {
         m.up()
         wait(PageSettleMs + 50)
         assertFalse(m.moving)
+    }
+
+    // Sharing (PageMotion.shared): only while glass moves over the still page.
+
+    @Test fun stillPageDoesNotShare() = runTest {
+        val m = motion()
+        wait(5_000)
+        assertFalse(m.shared)
+    }
+
+    @Test fun scrollingNeverShares() = runTest {
+        val m = motion()
+        m.down(); runCurrent()
+        wait(30); m.step()
+        repeat(20) { wait(50); m.step(); assertFalse("shared mid-scroll", m.shared) }
+        m.up()
+        wait(PageSettleMs + PageUnshareMs + 100)
+        assertFalse(m.shared)
+    }
+
+    @Test fun longPressSharesUntilLiftedAndUnsharesLater() = runTest {
+        val m = motion()
+        m.down(); runCurrent()
+        wait(PageHoldMs - 20)
+        assertFalse(m.shared)
+        wait(40)
+        assertTrue("held still for a long press", m.shared)
+        m.up(); runCurrent()
+        wait(PageUnshareMs - 50)
+        assertTrue(m.shared)
+        wait(100)
+        assertFalse(m.shared)
+    }
+
+    @Test fun aMenuKeepsSharingAfterTheLongPress() = runTest {
+        val m = motion()
+        m.down(); runCurrent()
+        wait(PageHoldMs + 20)
+        m.overlay(true)
+        m.up()
+        wait(5_000)
+        assertTrue("the menu is still over the page", m.shared)
+        m.overlay(false)
+        wait(PageUnshareMs + 50)
+        assertFalse(m.shared)
+    }
+
+    @Test fun dockFingerSharesAtOnce() = runTest {
+        val m = motion()
+        m.dock(true); runCurrent()
+        assertTrue(m.shared)
+        wait(3_000)
+        assertTrue(m.shared)
+        m.dock(false)
+        wait(PageUnshareMs - 50)
+        assertTrue("the lens settles over a shared page", m.shared)
+        m.dock(true); runCurrent()
+        m.dock(false)
+        wait(PageUnshareMs + 50)
+        assertFalse(m.shared)
     }
 }

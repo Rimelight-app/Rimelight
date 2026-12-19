@@ -23,6 +23,7 @@ import dev.chrisbanes.haze.HazeInputSharing
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -32,15 +33,24 @@ internal val LocalPageMotion = androidx.compose.runtime.staticCompositionLocalOf
 /** How long the page stays "moving" after its last scroll step, or after a tap lifts. */
 internal const val PageSettleMs = 1_500L
 
-/** A finger held this long on the page without scrolling (a long press) restores sharing. */
+/** A finger held this long on the page without scrolling (a long press) makes the page share. */
 internal const val PageHoldMs = 200L
 
+/** The page stops sharing this long after the last reason to share ended (it is still by then). */
+internal const val PageUnshareMs = 600L
+
 /**
- * Whether the page is (about to be) moving: from a finger down on it, through any drag, fling
- * or overscroll (nested scroll from every list under the page), until [PageSettleMs] after the
- * last step or after a tap lifts. A finger held still for [PageHoldMs] (a long press, which
- * opens a menu over a still page) counts as still. The switch happens at the finger's down,
- * while the page is still idle, so its one-off cost never lands on a scrolling frame.
+ * The page's motion and whether it shares its Haze input.
+ *
+ * [moving]: from a finger down on the page, through any drag, fling or overscroll (nested scroll
+ * from every list under the page), until [PageSettleMs] after the last step or after a tap lifts.
+ *
+ * [shared]: only while glass moves over a still page and samples it many times: a finger on the
+ * tab bar (its lens), a finger held still on the page for [PageHoldMs] (a long press opens a
+ * menu), or a sheet over the page; and [PageUnshareMs] after the last of these ended. Scrolling
+ * never switches it: each switch costs heavy GPU frames (the full-page layer rendered, or every
+ * glass's own input set up again), and with a switch at each stroke they landed on the stroke's
+ * first frames.
  * Only the changes are state writes; the steps in between are plain fields.
  */
 internal class PageMotion(
@@ -49,6 +59,13 @@ internal class PageMotion(
 ) : NestedScrollConnection {
     var moving by mutableStateOf(false)
         private set
+    var shared by mutableStateOf(false)
+        private set
+    private var dockHeld = false
+    private var pageHeld = false
+    private var overlay = false
+    private var holdJob: Job? = null
+    private var unshareJob: Job? = null
     private var last = 0L
     private var downAt = 0L
     private var pressed = false
@@ -61,6 +78,14 @@ internal class PageMotion(
         pressed = true
         scrolled = false
         start()
+        holdJob?.cancel()
+        holdJob = scope.launch {
+            delay(PageHoldMs)
+            if (pressed && !scrolled) {
+                pageHeld = true
+                reshare()
+            }
+        }
     }
 
     fun up() {
@@ -68,12 +93,52 @@ internal class PageMotion(
         pressed = false
         // A long press already counts as still: keep it so (its menu opens over a still page).
         if (scrolled || moving) last = now()
+        holdJob?.cancel()
+        if (pageHeld) {
+            pageHeld = false
+            reshare()
+        }
     }
 
     internal fun step() {
         last = now()
         scrolled = true
         start()
+        if (holdJob?.isActive == true) holdJob?.cancel()
+    }
+
+    /** A finger is on the tab bar (its lens may move over the still page). */
+    fun dock(down: Boolean) {
+        if (dockHeld == down) return
+        dockHeld = down
+        reshare()
+    }
+
+    /** A sheet (the song menu, a dialog) is over the page. */
+    fun overlay(showing: Boolean) {
+        if (overlay == showing) return
+        overlay = showing
+        reshare()
+    }
+
+    private fun reshare() {
+        if (dockHeld || pageHeld || overlay) {
+            unshareJob?.cancel()
+            unshareJob = null
+            if (!shared) {
+                shared = true
+                pageMark("Rimelight.page.share")
+            }
+        } else if (shared && unshareJob == null) {
+            unshareJob = scope.launch {
+                delay(PageUnshareMs)
+                unshareJob = null
+                if (!dockHeld && !pageHeld && !overlay) {
+                    shared = false
+                    pageMark("Rimelight.page.unshare")
+                }
+            }
+        }
     }
 
     private fun start() {
@@ -127,12 +192,12 @@ internal fun rememberPageMotion(): PageMotion {
 
 /**
  * The page as the bars' Haze source. Liquid Glass shares one full-page input between the
- * bars, the tab lens and the sheets while the page stands still (a moving lens or sheet then
- * samples it without redrawing the page), but not while the page scrolls: the shared input is
- * a full-screen layer the page redraws into on every scrolled frame, which made scrolling
- * GPU-bound under the bars. Each glass then reads just the page under itself, as Glass does.
- * Glass keeps Haze's default. Reads [PageMotion.moving] here only, so a change recomposes
- * this box, not the app.
+ * bars, the tab lens and the sheets only while glass moves over the still page
+ * ([PageMotion.shared]: a moving lens or sheet then samples it without redrawing the page).
+ * Otherwise each glass reads just the page under itself, as Glass does: a shared input is a
+ * full-screen layer the page redraws into on every scrolled frame, which made scrolling
+ * GPU-bound under the bars. Glass keeps Haze's default. Reads [PageMotion.shared] here only,
+ * so a change recomposes this box, not the app.
  */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -145,7 +210,7 @@ internal fun HazePage(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = if (liquid) {
-        Modifier.hazeSource(haze, inputSharing = if (motion.moving) HazeInputSharing.Never else HazeInputSharing.Always)
+        Modifier.hazeSource(haze, inputSharing = if (motion.shared) HazeInputSharing.Always else HazeInputSharing.Never)
             .nestedScroll(motion)
             .pointerInput(motion) {
                 // Observe only (Initial pass, nothing consumed): the page's own gestures are untouched.
@@ -161,6 +226,16 @@ internal fun HazePage(
             }
     } else Modifier.hazeSource(haze)
     Box(modifier.then(source).then(after), content = content)
+}
+
+/** Tells [motion] while a finger is on the dock (observed on the Initial pass, nothing consumed). */
+internal fun dockPresses(motion: PageMotion): Modifier = Modifier.pointerInput(motion) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            motion.dock(e.changes.any { it.pressed })
+        }
+    }
 }
 
 /** A zero-length trace section: when the page starts and stops moving (measurement aid). */

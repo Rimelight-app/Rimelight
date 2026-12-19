@@ -471,6 +471,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // the shared layer every time the active lens, a second consumer, disappears), except
             // while the page scrolls (HazePage).
             val pageMotion = com.tonihk00.clearplay.ui.liquid.rememberPageMotion()
+            val overPage = sheetShowing || menuSong != null
+            androidx.compose.runtime.SideEffect { pageMotion.overlay(overPage) }
             com.tonihk00.clearplay.ui.liquid.HazePage(
                 hazeState, LocalLiquidMode.current != LiquidMode.Off && haze != null, pageMotion,
                 modifier = Modifier.fillMaxSize().then(skipDraw), after = hidden,
@@ -509,7 +511,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             }
             Box(Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).onSizeChanged { dockHeight = with(density) { it.height.toDp() } }) {
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion) {
-                    Dock(nav, state, controls, haze, onOpen = { fullOpen = true })
+                    Box(Modifier.then(com.tonihk00.clearplay.ui.liquid.dockPresses(pageMotion))) {
+                        Dock(nav, state, controls, haze, onOpen = { fullOpen = true })
+                    }
                 }
             }
             AnimatedVisibility(
