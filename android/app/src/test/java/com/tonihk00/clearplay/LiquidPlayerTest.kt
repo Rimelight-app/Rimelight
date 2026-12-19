@@ -109,6 +109,25 @@ class LiquidPlayerTest {
         rule.onNodeWithText("Added to queue").assertDoesNotExist()
     }
 
+    @Test fun disabledBlurDoesNotExposeTheInsideOfTheDropShadow() {
+        rule.setContent {
+            CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted) {
+                Column(Modifier.background(Color.White)) {
+                    for (piece in listOf(LiquidTokens.Piece.LibraryThin, LiquidTokens.Piece.MiniPlayerClear,
+                        LiquidTokens.Piece.HandoffClear)) {
+                        Box(Modifier.padding(20.dp).size(200.dp, 60.dp).testTag(piece.name)
+                            .liquidGlass(piece, null, androidx.compose.foundation.shape.CircleShape))
+                    }
+                }
+            }
+        }
+        for (piece in LiquidTokens.Piece.entries.filter { it.translucent }) {
+            val pixels = rule.onNodeWithTag(piece.name).captureToImage().toPixelMap()
+            val center = pixels[pixels.width / 2, pixels.height / 2]
+            assertEquals(piece.name, 1f - piece.fill, center.red, .012f)
+        }
+    }
+
     @Test fun clearStackOverWhiteArtwork() {
         val song = FakeServer.playing
         var background by mutableStateOf(Color.Black)

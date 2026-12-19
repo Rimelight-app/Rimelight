@@ -9,6 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.shadow.DropShadowPainter
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -50,6 +56,19 @@ private fun Modifier.depth(piece: Piece, shape: CornerBasedShape): Modifier = wh
     piece.thin -> dropShadow(shape, shadow(6, 16, -8, .45f))
     piece.thick -> dropShadow(shape, shadow(24, 60, -18, .65f)).dropShadow(shape, shadow(4, 14, -4, .3f))
     else -> dropShadow(shape, shadow(10, 30, -10, .5f)).dropShadow(shape, shadow(2, 8, -2, .25f))
+}
+
+// With no sampled scene, the middle of a drop shadow would show through the clear fill.
+private fun Modifier.exteriorDepth(piece: Piece, shape: CornerBasedShape) = drawWithCache {
+    val boundary = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+    val far = DropShadowPainter(shape, if (piece.thin) shadow(6, 16, -8, .45f) else shadow(10, 30, -10, .5f))
+    val near = if (piece.thin) null else DropShadowPainter(shape, shadow(2, 8, -2, .25f))
+    onDrawBehind {
+        clipPath(boundary, ClipOp.Difference) {
+            with(far) { draw(size) }
+            near?.let { with(it) { draw(size) } }
+        }
+    }
 }
 
 internal fun glassStyle(piece: Piece, outline: CornerBasedShape, density: Float, sigma: Float = piece.sigma) = GlassStyle {
@@ -113,7 +132,11 @@ internal fun Modifier.liquidGlass(
     val mode = LocalLiquidMode.current
     check(mode != LiquidMode.Off)
     val density = LocalDensity.current.density
-    val base = if (shadows) depth(piece, shape) else this
+    val base = when {
+        !shadows -> this
+        haze == null && piece.translucent -> exteriorDepth(piece, shape)
+        else -> depth(piece, shape)
+    }
     if (haze == null && !piece.translucent) return base.liveGlass(null, shape, opaque = true, tint = GlassTint.Neutral)
     val input = if (haze == null) null else remember(haze, page, belowFullPlayer) {
         when {
