@@ -40,6 +40,11 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                         setLiveBlur(test != "flingBlurOff")
                     }
                     "tabs", "tap", "libraryTabs", "continueTen" -> toLibrary()
+                    in Scroll.names -> with(Scroll) { setup(test) }
+                    in Life.names -> {
+                        pausedQueue()
+                        with(Life) { setup(test) }
+                    }
                     else -> error("Unknown setup")
                 }
                 "measure" -> {
@@ -66,6 +71,8 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                                 check(device.wait(Until.gone(pill), 20_000))
                             }
                         }
+                        in Scroll.names -> with(Scroll) { measure(test) { mark(it) } }
+                        in Life.names -> with(Life) { measure(test, { mark(it) }) { report(it) } }
                         else -> error("Unknown measurement")
                     }
                     mark("end")
@@ -86,6 +93,10 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
         check(device.wait(Until.hasObject(play), 3_000))
         check(device.wait(Until.gone(pause), 3_000))
         check(device.hasObject(play) && device.hasObject(By.textStartsWith("Queue ·")))
+    }
+
+    private fun report(line: String) {
+        instrumentation.sendStatus(2, Bundle().apply { putString("rimelight_life", line) })
     }
 
     private fun mark(name: String, time: Long = SystemClock.elapsedRealtimeNanos()) {

@@ -483,6 +483,26 @@ object Smooth {
         row.checkedLongClick()
     }
 
+    /**
+     * Over the full player's queue: hold the middle row still and let go; the song menu opens. Then
+     * "Go to album", which closes the player and the menu and opens that song's album page.
+     */
+    fun UiAutomatorTestScope.albumFromQueueMenu() {
+        val d = device
+        val r = middleRowBounds()
+        val f = Finger(r.left + r.width() / 3, r.centerY())
+        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 700L)
+        f.up()
+        val go = d.wait(Until.findObject(By.pkg(JourneyGuard.APP).text("Go to album")), 8_000)
+            ?: Journeys.run { fail("Song menu didn't open over the queue") }
+        SystemClock.sleep(500)
+        go.checkedClick()
+        if (d.wait(Until.hasObject(By.pkg(JourneyGuard.APP).text("ALBUM")), 8_000) != true) Journeys.run { fail("Go to album didn't open the album") }
+        if (d.wait(Until.gone(By.desc("Lyrics")), 5_000) != true) Journeys.run { fail("Full player still open") }
+        d.waitForIdle()
+        SystemClock.sleep(800)
+    }
+
     /** Over the full player: hold a queue row still and let go (the song menu opens). */
     fun UiAutomatorTestScope.songMenuOverPlayer() = menuJourney {
         val r = middleRowBounds()
