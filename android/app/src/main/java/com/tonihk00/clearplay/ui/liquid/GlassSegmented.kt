@@ -62,7 +62,9 @@ internal fun GlassSegmented(
     val reduce = LocalReduceMotion.current
     val widths = remember(count) { mutableStateListOf<Int>().apply { repeat(count) { add(0) } } }
     val scroll = rememberScrollState()
-    val start = widths.take(selected.coerceAtLeast(0)).sum()
+    var offset = 0
+    for (i in 0 until minOf(selected, widths.size)) offset += widths[i]
+    val start = offset
     val width = widths.getOrNull(selected) ?: 0
     val x = remember { Animatable(0f) }
     val span = remember { Animatable(0f) }
