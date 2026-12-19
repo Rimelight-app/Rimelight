@@ -37,6 +37,13 @@ private val pageOnly = HazeSourceSelection.Behind.where { it.zIndex < 1f }
 private fun shadow(y: Int, radius: Int, spread: Int, alpha: Float, color: Color = Color.Black) =
     Shadow(radius.dp, color.copy(alpha = alpha), spread.dp, DpOffset(0.dp, y.dp))
 
+/** [depth] for the song menu sheet ([liquidFrost]): the same shadows, from small cached images (SoftShadow). */
+private fun Modifier.softDepth(piece: Piece, shape: CornerBasedShape): Modifier = when {
+    piece.thin -> softDropShadow(shape, shadow(6, 16, -8, .45f))
+    piece.thick -> softDropShadow(shape, shadow(24, 60, -18, .65f)).softDropShadow(shape, shadow(4, 14, -4, .3f))
+    else -> softDropShadow(shape, shadow(10, 30, -10, .5f)).softDropShadow(shape, shadow(2, 8, -2, .25f), scale = 2)
+}
+
 private fun Modifier.depth(piece: Piece, shape: CornerBasedShape): Modifier = when {
     piece.thin -> dropShadow(shape, shadow(6, 16, -8, .45f))
     piece.thick -> dropShadow(shape, shadow(24, 60, -18, .65f)).dropShadow(shape, shadow(4, 14, -4, .3f))
@@ -135,6 +142,62 @@ internal fun Modifier.liquidGlass(
         .background(color.copy(alpha = maxOf(minFill, color.alpha)))
         .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
         .innerShadow(shape, glow)
+}
+
+/**
+ * The song menu's sheet glass in three parts (GlassSheet's hybrid sheet), drawn by three stacked
+ * nodes of the same size: [liquidFrost] (shadows and a live blur matched to the glass: same
+ * blur sigma, saturation and base colour, no refraction), [liquidRefraction] (the approved
+ * glass itself) and [liquidSurface] on the content (dim, fill, rim and inner glow, as in
+ * [liquidGlass]). At rest the glass covers the frost; while the sheet moves only the frost samples.
+ */
+@Composable
+internal fun rememberLiquidInput(haze: HazeState, belowFullPlayer: Boolean): HazeInput.Sources =
+    remember(haze, belowFullPlayer) {
+        if (belowFullPlayer) HazeInput.Sources(haze, selection = belowPlayer) else HazeInput.Sources(haze)
+    }
+
+@Composable
+internal fun Modifier.liquidFrost(piece: Piece, input: HazeInput.Sources, shape: CornerBasedShape, sigma: Float = piece.sigma): Modifier {
+    val density = LocalDensity.current.density
+    val style = remember(piece, density, sigma) {
+        HazeBlurStyle {
+            // The glass's blur radius maps to its sigma through the platform conversion, as here.
+            blurRadius(piece.radius(density, sigma).dp)
+            backgroundColor(Cp.Base)
+            noiseFactor(0f)
+            colorEffects(listOf(HazeColorEffect.colorFilter(
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(piece.saturation) }),
+            )))
+        }
+    }
+    return softDepth(piece, shape).clip(shape).hazeBlur(input, style)
+}
+
+@Composable
+internal fun Modifier.liquidRefraction(piece: Piece, input: HazeInput.Sources, shape: CornerBasedShape, sigma: Float = piece.sigma): Modifier {
+    val density = LocalDensity.current.density
+    val style = remember(piece, shape, density, sigma) { glassStyle(piece, shape, density, sigma) }
+    return hazeGlass(input, style, memberTransition = GlassMemberTransition.None).clip(shape)
+}
+
+internal fun Modifier.liquidSurface(piece: Piece, shape: CornerBasedShape, fill: Color?, minFill: Float = 0f): Modifier {
+    val color = when {
+        fill != null -> fill
+        piece.clear -> Color(10, 10, 14).copy(alpha = piece.fill)
+        else -> Color(14, 14, 20).copy(alpha = piece.fill)
+    }
+    val dim = 1f - piece.brightness
+    val glow = when {
+        piece.thick -> shadow(0, 26, -8, .14f, Color.White)
+        piece.thin -> shadow(0, 10, -4, .12f, Color.White)
+        else -> shadow(0, 18, -6, .12f, Color.White)
+    }
+    return clip(shape)
+        .then(if (dim > 0) Modifier.background(Color.Black.copy(alpha = dim)) else Modifier)
+        .background(color.copy(alpha = maxOf(minFill, color.alpha)))
+        .border(LiquidTokens.rimWidth, LiquidTokens.rim, shape)
+        .softInnerShadow(shape, glow)
 }
 
 /**

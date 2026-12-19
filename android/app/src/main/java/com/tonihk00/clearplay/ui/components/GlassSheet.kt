@@ -1,6 +1,14 @@
 package com.tonihk00.clearplay.ui.components
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.graphicsLayer
 import com.tonihk00.clearplay.ui.liquid.*
@@ -34,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -176,6 +185,8 @@ fun GlassSheetLayout(
     val hidden = remember { Animatable(1f) }
     var heightPx by remember { mutableIntStateOf(0) }
     var closing by remember { mutableStateOf(false) }
+    // A finger holds the sheet (drag or the list's pull at its top edge), until it settles.
+    var dragging by remember { mutableStateOf(false) }
     val dismiss by rememberUpdatedState(onDismiss)
     val focus = remember { FocusRequester() }
 
@@ -237,6 +248,38 @@ fun GlassSheetLayout(
         if (reduce) menuDim.snapTo(d) else menuDim.animateTo(d, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
     }
 
+    // Liquid song menu (Full mode): the refracting glass is drawn live only while the sheet is
+    // still. While it moves (opening, a drag, settling, closing) a matched live frost samples
+    // instead, and the glass's last render fades out without sampling again; once the sheet has
+    // rested it renders once more and fades back in (LiquidSheet: SheetGlassIn/Out/Rest).
+    val hybrid = liquid && menu && LocalLiquidMode.current == LiquidMode.Full
+    var glassLive by remember { mutableStateOf(false) }
+    val glassMix = remember { Animatable(0f) }
+    val glassCache = if (hybrid) rememberGraphicsLayer() else null
+    // Read by the glass's draw: a flag, so the sheet is not re-recorded at every moving frame.
+    val glassRecords by remember {
+        derivedStateOf { glassLive && !closing && !dragging && hidden.value == 0f && entrance.value == 0f }
+    }
+    if (hybrid) {
+        LaunchedEffect(Unit) {
+            snapshotFlow {
+                heightPx == 0 || closing || dragging || entrance.isRunning || hidden.isRunning ||
+                    hidden.value != 0f || entrance.value != 0f
+            }.distinctUntilChanged().collectLatest { moving ->
+                if (moving) {
+                    sheetMark("Rimelight.sheet.move")
+                    glassLive = false
+                    if (reduce) glassMix.snapTo(0f) else glassMix.animateTo(0f, tween(SheetGlassOutMs, easing = LinearEasing))
+                } else {
+                    delay(SheetGlassRestMs)
+                    sheetMark("Rimelight.sheet.glass")
+                    glassLive = true
+                    if (reduce) glassMix.snapTo(1f) else glassMix.animateTo(1f, tween(SheetGlassInMs, easing = Cp.EaseOutSoft))
+                }
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize().then(if (glass == SheetGlass.Menu) Modifier.onSizeChanged { window = it } else Modifier)) {
         Box(
             Modifier
@@ -251,9 +294,11 @@ fun GlassSheetLayout(
                 },
         )
         val drag = rememberDraggableState { dy ->
+            dragging = true
             if (heightPx > 0 && !closing) scope.launch { hidden.snapTo((hidden.value + dy / heightPx).coerceIn(0f, 1f)) }
         }
         fun settle(velocity: Float) {
+            dragging = false
             if (closing) return
             if (hidden.value > .25f || velocity > 1500f) close(velocity)
             else scope.launch {
@@ -279,14 +324,16 @@ fun GlassSheetLayout(
                     return Offset(0f, dy)
                 }
                 override suspend fun onPreFling(available: Velocity): Velocity {
-                    if (hidden.value <= 0f) return Velocity.Zero
+                    if (hidden.value <= 0f) {
+                        dragging = false
+                        return Velocity.Zero
+                    }
                     settle(available.y)
                     return Velocity(0f, available.y)
                 }
             }
         }
-        Column(
-            Modifier
+        val frame = Modifier
                 .align(Alignment.BottomCenter)
                 .then(if (liquid) Modifier.navigationBarsPadding().padding(sheetGap) else Modifier)
                 .fillMaxWidth()
@@ -313,19 +360,19 @@ fun GlassSheetLayout(
                     onDragStopped = { velocity -> settle(velocity) },
                 )
                 .then(if (liquid) Modifier.nestedScroll(scroll) else Modifier)
-                // The page behind is dimmed like the scrim and more: text over a white cover
-                // stays readable (white 7:1, the faint line 3:1 over pure white).
-                .then(
-                    if (liquid) {
+        val minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f
+        // The page behind is dimmed like the scrim and more: text over a white cover
+        // stays readable (white 7:1, the faint line 3:1 over pure white).
+        val material = if (liquid) {
                         Modifier.liquidGlass(menuPiece, haze, sheetShape,
                             belowFullPlayer = overFullPlayer, sigma = menuSigma, fill = menuFill,
-                            minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f)
+                            minFill = minFill)
                     } else if (menu) {
                         Modifier.menuGlass(haze, { menuDim.value }, belowFullPlayer = overFullPlayer)
                     } else {
                         Modifier.liveGlass(haze, SheetShape, dim = SheetDim, belowFullPlayer = overFullPlayer)
-                    },
-                )
+                    }
+        val keys = Modifier
                 // Focus moves into the sheet (keyboard, D-pad, TalkBack). A focused node gets the
                 // Back key before the back dispatcher (Compose would only clear the focus), so the
                 // sheet takes it itself; the back gesture goes through BackHandler below.
@@ -338,8 +385,8 @@ fun GlassSheetLayout(
                     }
                 }
                 .focusRequester(focus)
-                .focusable(),
-        ) {
+                .focusable()
+        val body: @Composable ColumnScope.() -> Unit = {
             if (menu) {
                 val faint by animateColorAsState(
                     if (menuPick?.softFaint == true) Cp.TextSoft else Cp.TextFaint,
@@ -349,6 +396,31 @@ fun GlassSheetLayout(
             } else {
                 content()
             }
+        }
+        if (hybrid && haze != null && glassCache != null) {
+            val input = rememberLiquidInput(haze, overFullPlayer)
+            Box(frame.then(keys)) {
+                Box(Modifier.matchParentSize().liquidFrost(menuPiece, input, sheetShape, menuSigma))
+                Box(
+                    Modifier.matchParentSize()
+                        // One recorded layer: modulated alpha needs no buffer of its own.
+                        .graphicsLayer {
+                            alpha = glassMix.value
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+                        }
+                        .drawWithContent {
+                            // Live only at rest; otherwise its last render, without sampling.
+                            if (glassRecords) {
+                                glassCache.record { this@drawWithContent.drawContent() }
+                            }
+                            drawLayer(glassCache)
+                        }
+                        .liquidRefraction(menuPiece, input, sheetShape, menuSigma),
+                )
+                Column(Modifier.liquidSurface(menuPiece, sheetShape, menuFill, minFill), content = body)
+            }
+        } else {
+            Column(frame.then(material).then(keys), content = body)
         }
     }
 }
@@ -370,4 +442,10 @@ internal class OverlayBackHandler(private val back: () -> Unit) :
         androidx.navigationevent.NavigationEventInfo.None, true,
     ) {
     override fun onBackCompleted() { back() }
+}
+
+/** A zero-length trace marker at a material switch of the hybrid sheet (profiling only). */
+private fun sheetMark(name: String) {
+    android.os.Trace.beginSection(name)
+    android.os.Trace.endSection()
 }

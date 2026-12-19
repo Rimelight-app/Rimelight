@@ -35,3 +35,8 @@ internal fun Modifier.liquidMenuItem(onClick: () -> Unit): Modifier {
         .clickable(source, null, onClick = onClick)
         .padding(horizontal = 14.dp, vertical = 14.dp)
 }
+
+/** The song menu's hybrid glass (GlassSheet): fade-in once rested, fade-out when it moves, rest before refraction returns. */
+internal const val SheetGlassInMs = 120
+internal const val SheetGlassOutMs = 90
+internal const val SheetGlassRestMs = 60L
