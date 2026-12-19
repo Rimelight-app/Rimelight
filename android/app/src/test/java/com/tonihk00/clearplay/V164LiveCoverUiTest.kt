@@ -124,6 +124,14 @@ class V164LiveCoverUiTest {
         rule.waitForIdle()
     }
 
+    // Make external state writes visible to the recomposer before polling asynchronous players.
+    private fun publishChange(change: () -> Unit) {
+        rule.runOnUiThread {
+            change()
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+    }
+
     private fun until(what: String, cond: () -> Boolean) {
         try { rule.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); cond() } } catch (e: Throwable) { throw AssertionError(what, e) }
     }
@@ -165,7 +173,7 @@ class V164LiveCoverUiTest {
             assertEquals("$off switched off", 0, live(off).size)
             assertTrue(asked.drop(before).none { "${off.name}+album" in it })
             for (other in LivePlace.entries - off) assertEquals(1, live(other).size)
-            settings.value = LiveCoverSettings(albumPage = true, nowPlayingBar = true, fullPlayer = true, albumsGrid = true)
+            publishChange { settings.value = LiveCoverSettings(albumPage = true, nowPlayingBar = true, fullPlayer = true, albumsGrid = true) }
             until("$off back") { live(off).size == 1 }
         }
     }
@@ -187,7 +195,7 @@ class V164LiveCoverUiTest {
         assertTrue(asked.isEmpty())
         assertTrue(made.isEmpty())
         // Allowed on mobile data: the places that are on start.
-        settings.value = LiveCoverSettings(mobileData = true)
+        publishChange { settings.value = LiveCoverSettings(mobileData = true) }
         until("the three default places start") { made.count { !it.released } == 3 }
     }
 
@@ -210,7 +218,7 @@ class V164LiveCoverUiTest {
         assertTrue("paused at once", !held.playWhenReady)
         idle(2_500)
         assertTrue("released after ~2 s", held.released)
-        scene.pageCovered = false
+        publishChange { scene.pageCovered = false }
         until("plays again") { live(LivePlace.AlbumPage).size == 1 }
     }
 
