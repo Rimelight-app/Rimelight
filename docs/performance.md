@@ -153,3 +153,21 @@ cleaning. No frame-rate thresholds in CI.
   with tools/dev-rig/perf/liquid-perf.mjs. Compare THEME=glass, then
   THEME=liquid-glass, then the latter with EXP=nolens. JEXP=onepass and
   JEXP=nosat are diagnostic options only. Record the hardware and scale.
+
+## Album and side panel scrolling in 0.7.3
+
+The scroll area patch targets Radix 1.2.10. A passive scroll listener moves
+the thumb. Only the scrollbar itself needs a non-passive wheel listener.
+Recheck both behaviors before dropping the patch on a dependency upgrade.
+
+The rail and the settled side panel sit in reserved gutters. They use the
+same SVG filters on a viewport-aligned copy of the window background.
+While the cover fades or the panel slides, keep sampling the live backdrop.
+The header and player always sample the page because rows move behind them.
+
+With the generated big library, run tools/dev-rig/e2e-album-panel.mjs for
+wheel input, independent queue scrolling, short albums and cover changes.
+For timing, run tools/dev-rig/perf/album-panel.mjs with RIMELIGHT_APP set
+to each build in turn. Set TARGET_HZ to the verified display rate (default
+60). The script measures animation callbacks during a 2.5 second round
+trip at 1440 CSS pixels per second. Inspect presentation separately.

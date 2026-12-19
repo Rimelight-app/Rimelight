@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import {
   LiquidBackdrop,
@@ -24,9 +24,11 @@ export function AppBackdrop() {
   const song = usePlayerCurrentSong()
   const coverArt = song?.coverArt
   const setPalette = usePaletteStore((s) => s.setPalette)
+  const [cover, setCover] = useState<HTMLImageElement>()
   const [layers, setLayers] = useState<Layer[]>([])
   const mode = useRimelightSettings((s) => s.backdrop)
   const liquid = useIsLiquid()
+  const showArt = mode !== 'off' && !(liquid && mode === 'dim')
   useLiquidCoverColor()
 
   useEffect(() => {
@@ -35,13 +37,12 @@ export function AppBackdrop() {
     loadCover(getSimpleCoverArtUrl(coverArt, 'song', '150'))
       .then((img) => {
         if (cancelled) return
-        const url = blurredCoverUrl(img)
         try {
           setPalette(extractPalette(img))
         } catch {
           /* keep previous palette */
         }
-        setLayers((prev) => [...prev.slice(-1), { url, id: Date.now() }])
+        setCover(img)
       })
       .catch(() => undefined)
     return () => {
@@ -49,25 +50,39 @@ export function AppBackdrop() {
     }
   }, [coverArt, setPalette])
 
+  // Dim and Off still need the palette. Keep just the latest decoded image
+  // so revealing artwork needs neither a refetch nor a stale first frame.
+  const rendered = useRef(new WeakSet<HTMLImageElement>())
+  useLayoutEffect(() => {
+    if (!showArt || !cover || rendered.current.has(cover)) return
+    try {
+      const url = blurredCoverUrl(cover)
+      rendered.current.add(cover)
+      setLayers((prev) => [...prev.slice(-1), { url, id: Date.now() }])
+    } catch {
+      // If the canvas cannot be read, retain the previous background.
+    }
+  }, [cover, showArt])
+
   // Remember which covers have faded in (after they are drawn).
   useEffect(() => {
-    if (mode === 'off' || (liquid && mode === 'dim')) return
+    if (!showArt) return
     const timer = window.setTimeout(() => {
       for (const layer of layers) faded.add(layer)
     }, 1300)
     return () => window.clearTimeout(timer)
-  }, [layers, liquid, mode])
+  }, [layers, showArt])
 
   // Liquid Glass: the window background as CSS on the root too, so pinned
   // things (the column titles on Songs and Favorites) can paint exactly the
   // same background behind them (liquid.css, --lg-window-bg; follow-up 4).
-  const latest = layers[layers.length - 1]?.url
+  const latest = showArt ? layers[layers.length - 1]?.url : undefined
   useLayoutEffect(() => {
     if (!liquid) return
     const root = document.documentElement
     // While the cover is cross-fading the gutters need the real backdrop.
     // Once settled, their background is independent of page scrolling.
-    root.dataset.lgFading = ''
+    if (mode !== 'off' && cover) root.dataset.lgFading = ''
     const settle = window.setTimeout(() => {
       delete root.dataset.lgFading
     }, 1300)
@@ -79,7 +94,7 @@ export function AppBackdrop() {
       delete root.dataset.lgBg
       root.style.removeProperty('--lg-bg-cover')
     }
-  }, [liquid, mode, latest])
+  }, [liquid, mode, latest, cover])
 
   const switching =
     document.documentElement.classList.contains('cp-theme-switching')

@@ -34,7 +34,7 @@ if (process.env.EXP)
     const st = document.createElement('style')
     st.textContent = css
     document.head.appendChild(st)
-  }, process.env.EXP.split(',').map((e) => { if (!Object.hasOwn(EXP,e)) throw Error('Unknown EXP: '+e); return EXP[e] }).join(''))
+  }, process.env.EXP.split(',').map((e) => { if (!Object.hasOwn(EXP,e)) throw new Error('Unknown EXP: '+e); return EXP[e] }).join(''))
 const album = await findAlbum('Fault Test')
 const p10k = await findPlaylist('Big Playlist 10000')
 const artist = (await api('getArtist', { id: album.artistId })).artist
@@ -119,14 +119,14 @@ if (!ONLY || ONLY === 'scroll') {
   const jexp = () =>
     win.evaluate((names) => {
       const filters = [...document.querySelectorAll('#lg-lenses filter')]
-      if (!filters.length) throw Error('No live lens to profile')
+      if (!filters.length) throw new Error('No live lens to profile')
       for (const f of filters) {
         if (names.includes('noblur'))
           for (const b of f.querySelectorAll('feGaussianBlur')) b.setAttribute('stdDeviation', '0')
         if (names.includes('onepass') || names.includes('nosat')) {
           const d = [...f.querySelectorAll('feDisplacementMap')]
           const rows = [...f.querySelectorAll('feColorMatrix[type="matrix"]')]
-          if (d.length !== 3 || rows.length !== 3) throw Error('Unexpected lens graph')
+          if (d.length !== 3 || rows.length !== 3) throw new Error('Unexpected lens graph')
           // Preserve each row's dimming when taking saturation out.
           if (names.includes('nosat')) rows.forEach((row, i) => {
             const values = row.getAttribute('values').trim().split(/\s+/).map(Number)
@@ -352,7 +352,7 @@ if (!ONLY || ONLY === 'scroll') {
           const t0 = last
           const start = v.scrollTop
           const end = v.scrollHeight - v.clientHeight
-          if (end <= 0) throw Error('Nothing to scroll')
+          if (end <= 0) throw new Error('Nothing to scroll')
           const tick = (t) => {
             out.push(t - last)
             last = t

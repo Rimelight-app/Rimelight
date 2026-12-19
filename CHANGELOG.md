@@ -9,6 +9,7 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 - Scrolling an album with Queue or Lyrics open takes less rendering work. Once the panel settles, it and the navigation rail reuse the window background under their lenses. Both keep full RGB refraction. The player and header still bend the content as it moves underneath.
 - Scrollbars follow scroll events instead of polling the page every frame. Wheel handling stays local to the scrollbar you use.
 - Short albums draw their tracks once. Long albums keep virtual scrolling and reuse disc positions. Liquid Glass skips scroll updates for the hidden album title bar.
+- With Cover background set to Off or Liquid Glass Dim, the player picks the cover colour without generating an unused blurred image.
 
 ## [0.7.2] - 2026-12-19
 

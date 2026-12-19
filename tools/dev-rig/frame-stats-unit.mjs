@@ -180,7 +180,7 @@ t('rolling window wraps in order, reset drops old samples', () => {
 })
 
 t('a fixed 200 Hz target exposes every second refresh missed', () => {
-  const samples = Array(400).fill(10)
+  const samples = new Array(400).fill(10)
   assert.equal(refreshIntervalFrom(samples), 10)
   assert.equal(frameStats(samples, 1000 / 200).late, 400)
 })
