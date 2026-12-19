@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -288,7 +289,12 @@ internal fun GlassTabBar(
         // Always composed, invisible at rest (alpha follows the press). Creating the glass on
         // press and dropping it on settle cost one 16–27 ms render frame plus a long UI frame each
         // time on the Moto, which was most of the drag's P99.
-        Box(Modifier.transform(true).liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
+        // Hidden (alpha 0) while not pressed: while the page moves there is nothing to show, so its
+        // glass isn't drawn (it re-sampled the moving page on every frame); at rest it is, so a press
+        // finds its layer ready.
+        val pageMotion = LocalPageMotion.current
+        Box(Modifier.transform(true).drawWithContent { if (state.press.value > 0f || pageMotion?.moving != true) drawContent() }
+            .liquidGlass(Piece.BarClear, haze, CircleShape, page = true,
             interaction = state.interactionSource, shadows = false, performance = HazePerformanceMode.Performance))
         Row(Modifier.fillMaxSize().drawWithCache {
             val path = Path()

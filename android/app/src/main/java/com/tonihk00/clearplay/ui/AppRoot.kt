@@ -508,7 +508,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).onSizeChanged { dockHeight = with(density) { it.height.toDp() } }) {
-                Dock(nav, state, controls, haze, onOpen = { fullOpen = true })
+                CompositionLocalProvider(com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion) {
+                    Dock(nav, state, controls, haze, onOpen = { fullOpen = true })
+                }
             }
             AnimatedVisibility(
                 playerVisibility,

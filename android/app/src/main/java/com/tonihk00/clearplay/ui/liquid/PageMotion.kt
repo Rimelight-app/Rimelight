@@ -26,6 +26,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The page's motion, for glass that can rest while the page moves (the hidden tab lens). */
+internal val LocalPageMotion = androidx.compose.runtime.staticCompositionLocalOf<PageMotion?> { null }
+
 /** How long the page stays "moving" after its last scroll step, or after a tap lifts. */
 internal const val PageSettleMs = 1_500L
 
