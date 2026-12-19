@@ -3,16 +3,20 @@ package com.tonihk00.clearplay
 import com.tonihk00.clearplay.ui.liquid.PageHoldMs
 import com.tonihk00.clearplay.ui.liquid.PageMotion
 import com.tonihk00.clearplay.ui.liquid.PageSettleMs
+import android.os.Looper
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -25,6 +29,17 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class PageMotionTest {
     private fun TestScope.motion() = PageMotion(backgroundScope) { testScheduler.currentTime }
+
+    /**
+     * PageMotion writes Compose state outside a composition. Deliver those writes' apply
+     * notifications and run what they posted on the main looper before Robolectric resets it:
+     * left pending, they stalled Compose's global snapshot dispatch for the UI tests that ran
+     * later in the same sandbox (V164LiveCoverUiTest never recomposed after its settings changed).
+     */
+    @After fun drainSnapshotWrites() {
+        Snapshot.sendApplyNotifications()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun TestScope.wait(ms: Long) {
         advanceTimeBy(ms)
