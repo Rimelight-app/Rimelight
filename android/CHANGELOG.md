@@ -2,6 +2,13 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.7.0] - 2026-12-19
+
+### Added
+- Liquid Glass, a new theme in Settings → Appearance → Theme: glass that bends the light behind it, a tab bar you can drag from tab to tab with a lens that follows your finger, floating sheets and menus, a clear mini player, round page buttons and a play button in the album's colour. Glass stays the default and looks as before.
+- Phones that can't bend glass show Liquid Glass as frosted glass.
+- Settings backups include the theme.
+
 ## [1.6.7] - 2026-12-16
 
 ### Added
