@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,7 +107,7 @@ internal fun LibrarySegments(tabs: List<String>, selected: Int, select: (Int) ->
         Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), LiquidTokens.Piece.LibraryThin) { i ->
         Box(Modifier.clip(CircleShape).selectable(i == selected, role = Role.Tab, onClick = { select(i) })
             .heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            ClearLabel(tabs[i], overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+            Text(tabs[i], overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 color = if (i == selected) Cp.TextStrong else Cp.TextStrong.copy(alpha = .84f))
         }
     }

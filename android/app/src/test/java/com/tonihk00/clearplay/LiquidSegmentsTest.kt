@@ -30,6 +30,26 @@ import org.robolectric.annotation.Config
 class LiquidSegmentsTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun libraryLabelsHaveNoDarkOutline() {
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = true) {
+                CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted) {
+                    Box(Modifier.background(Color.LightGray)) {
+                        LibrarySegments(listOf("Albums", "Songs"), 0) {}
+                    }
+                }
+            }
+        }
+        for (label in listOf("Albums", "Songs")) {
+            val pixels = rule.onNodeWithText(label, useUnmergedTree = true).captureToImage().toPixelMap()
+            val reds = (0 until pixels.height).flatMap { y ->
+                (0 until pixels.width).map { x -> pixels[x, y].red }
+            }
+            assertTrue("$label should have visible light text", reds.max() > .85f)
+            assertTrue("$label has a dark outline on light grey", reds.min() > .5f)
+        }
+    }
+
     @Test fun allSevenStayReachableInBothDirections() {
         var selected by mutableIntStateOf(0)
         var rtl by mutableStateOf(false)
