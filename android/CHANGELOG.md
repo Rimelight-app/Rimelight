@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.7.1] - Unreleased
+## [1.7.1] - 2026-12-20
 
 ### Changed
 - In Liquid Glass, the Library bar and mini player are almost transparent. Continue Playing uses clear glass and keeps its white action button.
