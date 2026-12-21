@@ -22,7 +22,7 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ### Lyrics
 
-- Browsing synced lyrics with the wheel or a touchpad moves only the lyrics column. With 2 000 lines this took about a sixth of the script time on the test computer.
+- Browsing synced lyrics with the wheel or a touchpad moves only the lyrics column, so the lines themselves are not redrawn on every step. With 2 000 lines, scrolling took about a fifth of the script time on the test computer.
 - Lyrics that start with ID tags such as [ar:] or [ti:], or whose first line comes after three minutes, now show as synced lyrics. They used to show as plain text.
 
 ### Glass
@@ -32,7 +32,7 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ### Desktop
 
-- The window keeps its size across restarts at 125 % and 150 % screen scale. It used to shrink a little more on every start.
+- The window no longer shrinks on every start at 125 % or 150 % screen scale. Before, it lost a third of its size at 150 % and soon reached the minimum.
 - The tray, taskbar buttons and dock menu update only when one of their states changes, at most once per 150 ms. Reordering the queue no longer rebuilds them.
 - Performance info no longer reads ELECTRON_OZONE_PLATFORM_HINT, which Electron removed. GPU compositing shows as unknown until the GPU process has reported in. On native Wayland with several screens the screen values are marked as estimated.
 
