@@ -2,6 +2,28 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.7.2] - unreleased
+
+### Added
+- The cover travels between the mini player and the full player when you open, close or pull it down. Songs with a live cover playing there keep the old animation.
+- Small animations: the heart and stars bounce when you add a like or raise a rating, the highlight fades to the song you start, songs fade in and out of the queue, and live covers fade in over the still picture.
+
+### Changed
+- Synced lyrics move and light up with the same timing as Rimelight on the computer.
+- Lyrics and the queue open with a short fade and slide, and the big cover no longer jumps up.
+- Search results and lyrics you had to wait for fade in.
+- Shuffle, previous, next and repeat react faster and dip less when you press them.
+- The selected tab changes colour smoothly in Glass.
+- The lock screen and notification use the song's original cover instead of a small copy. On mobile data it stays smaller.
+- The Liquid Glass mini player and Continue bar lose the dark outline around their text.
+
+### Fixed
+- Albums and Songs keep loading when you turn round near the end of the list.
+- Quick taps on Lyrics and Queue no longer get lost in Liquid Glass.
+- A song you remove from the queue no longer looks like the playing one for a moment.
+- Lyrics no longer show time codes inside a line.
+- Turning Android's animations off takes effect while Rimelight is open.
+
 ## [1.7.1] - 2026-12-20
 
 ### Changed
