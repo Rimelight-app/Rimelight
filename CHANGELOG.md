@@ -4,42 +4,85 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.7.4] - 2026-12-21
 
+Rimelight 0.7.4 is a smoothness and reliability update. It concentrates on the Queue and Lyrics panel on the right, which could stutter while it opened and closed, especially in Liquid Glass, and on the parts of the app that move or resize together with it: the album grid, the page around it, the queue list and synced lyrics. Several long-standing bugs are fixed along the way: drags in the queue that could not be cancelled, the wrong copy of a song continuing after a reorder, a window that shrank on every start at 125 % or 150 % scale, and synced lyrics that showed as plain text.
+
+Nothing looks different: Glass and Liquid Glass keep their blur, refraction, colours, shadows and timing. Screenshots of the settled screens (Albums, an album, Home and a 10 000-song playlist, both themes, panel closed and open) match 0.7.3 pixel for pixel apart from a few anti-aliased edge pixels.
+
 ### Queue and Lyrics panel
 
-- Reopening the panel while it is still sliding closed turns it around in the frame of the click. It used to wait two frames, as if it were opening from nothing. Switching to the other tab during the close still prepares the new content first.
-- Album cards take the page's new width in the same frame as the panel slide. They used to follow one frame late, which showed as the grid catching up at the start of every open and close. The browser now works out the card width during its own layout, so no script runs on each frame of the slide and the page is laid out once per frame instead of twice.
-- After the slide, the grid's catch-up waits for an idle moment instead of landing in a fixed frame.
-- After switching between Glass and Liquid Glass on the Albums page, the grid keeps following the panel. It used to stay at its old width until you left the page.
+- **Turns around instantly.** Clicking Queue or Lyrics again while the panel is still sliding closed now reverses it in the same frame as the click. It used to wait two frames first, as if it were opening from nothing, which showed as a small hitch every time you changed your mind. Switching to the other tab during the close still prepares the new content first, so its first frame stays smooth.
+- **The page and the panel move together.** While the panel slides, the album cards take the page's new width in the same frame as the page's edge. In 0.7.3 they followed one frame later: at the start of each open and close the cards were up to 355 pixels off for a frame before catching up.
+- **Less work in every frame of the slide.** The browser now works out the album cards' width during its own layout. Before, a script measured the page and rewrote the card width in every frame, which made the browser lay the whole page out twice per frame and recalculate the style of every card.
+- **Theme switches no longer break the grid.** After switching between Glass and Liquid Glass while on the Albums page, the grid kept watching the wrong part of the page and stopped narrowing with the panel (372 pixels off) until you left the page. It now follows the panel in either theme.
+- **Tidier after the slide.** The grid's catch-up after a width change now waits for an idle moment instead of landing in a fixed frame, so it no longer coincides with the Liquid Glass hand-over, a lyric glide or a cover fade.
+- **No build-up over time.** After 100 opens and closes in Liquid Glass, 0.7.3 had 216 more page elements and 58 more event listeners than before it started. 0.7.4 returns to where it started.
+- Rapid clicking, reversing at any point, switching tabs mid-slide, resizing the window while the panel moves and turning on reduced motion mid-slide all end in the state of your last action.
 
-### Library and queue
+### Queue
 
-- Dragging a song in the queue can be cancelled. Escape, the window losing focus or a cancelled pointer leave the queue unchanged. A cancelled pointer used to drop the song where it was.
-- When the same song is in the queue twice, moving another song past it keeps the copy you are playing. It used to jump to the first copy.
-- A drag held still in the middle of the list no longer asks for a new frame on every frame. Edge scrolling speed is unchanged.
-- Going back to the top of Albums or another grid and leaving the page now brings you back to the top. It used to restore the older, deeper position.
-- Two artists' album lists no longer share one cache entry. Pending page loads are cancelled when you leave a list.
-- Table rows and album, artist and playlist cards only update when their own playing state changes. Play and pause no longer re-render every card on the page.
-- With the queue wrapping from the last song to the first, the queue list scrolls to the first song again.
+- **Cancelling a drag really cancels it.** Escape, the window losing focus, or the system cancelling the pointer (for example a touchpad gesture) now leave the queue as it was. A cancelled pointer used to drop the song wherever it happened to be.
+- **The right song keeps playing.** When the same song is in the queue twice and you move another song past the copy that is playing, playback stays on that copy. It used to jump to the first copy of the song.
+- **Lighter dragging.** Pointer movements are applied once per frame, and while you hold a song still in the middle of the list the drag no longer asks for a new frame 60 times a second. Scrolling at the top and bottom edges keeps the same speed on every refresh rate.
+- If the queue changes while you drag (a song added or removed elsewhere), the drag is cancelled safely instead of moving the wrong song.
+- When the queue wraps from the last song back to the first, the queue list scrolls to the first song again.
+
+### Library
+
+- **Scroll positions.** Going back to the top of Albums (or another grid) and leaving the page now brings you back to the top. It used to restore the older, deeper position. Leaving before a restore has happened no longer scrolls the next page.
+- Two artists' album lists no longer share one cache entry, so filtering Albums by one artist and then another can't show the first artist's albums.
+- Loading more of a long list stops when you leave the page, instead of fetching for a page that is gone.
+- Song rows, album cards, artist cards and playlist cards only update when their own playing state changes. Play and pause no longer re-render every card on the page.
+- The Songs page keeps its columns and its loaded list between updates instead of rebuilding them on every scroll step, and the table builds its rows once per update instead of twice.
 
 ### Lyrics
 
-- Browsing synced lyrics with the wheel or a touchpad moves only the lyrics column, so the lines themselves are not redrawn on every step. With 2 000 lines, scrolling took about a fifth of the script time on the test computer.
-- Lyrics that start with ID tags such as [ar:] or [ti:], or whose first line comes after three minutes, now show as synced lyrics. They used to show as plain text.
+- **Smoother browsing.** Scrolling through synced lyrics with the mouse wheel or a touchpad now moves only the lyrics column; the lines themselves are only redrawn when the current line changes. With a 2 000-line lyrics file this takes about a fifth of the script time it did.
+- **More files are recognised as synced.** Lyrics that start with ID tags such as `[ar:]`, `[ti:]` or `[offset:]`, or whose first line comes after three minutes, now show as synced lyrics that follow the song. They used to show as plain text.
 
 ### Glass
 
-- The floating album title in Glass fades with the scroll without re-rendering the page or measuring it on every scroll event. The opacities at each scroll position are unchanged.
-- The fullscreen player's background canvas is no longer cleared and redrawn when its size has not changed.
+- The floating album title in Glass now fades with the page without re-rendering it and without measuring the page on every scroll event. The fade looks exactly as before at every scroll position.
+- The fullscreen player's moving background is no longer cleared and redrawn when its size hasn't actually changed.
 
 ### Desktop
 
-- The window no longer shrinks on every start at 125 % or 150 % screen scale. Before, it lost a third of its size at 150 % and soon reached the minimum.
-- The tray, taskbar buttons and dock menu update only when one of their states changes, at most once per 150 ms. Reordering the queue no longer rebuilds them.
-- Performance info no longer reads ELECTRON_OZONE_PLATFORM_HINT, which Electron removed. GPU compositing shows as unknown until the GPU process has reported in. On native Wayland with several screens the screen values are marked as estimated.
+- **The window keeps its size.** At 125 % or 150 % screen scale the window no longer shrinks on every start. At 150 % a 1100×700 window used to come back at the minimum 960×600 after a single restart.
+- The tray icon menu, the Windows taskbar buttons and the macOS dock menu update only when something they show changes, at most once every 150 ms. Reordering or shuffling the queue no longer rebuilds them.
+- Performance info (Settings → About) no longer reads the `ELECTRON_OZONE_PLATFORM_HINT` variable, which Electron has removed, so it can't report Wayland while the window runs on X11 or the other way round. GPU compositing shows as unknown until the GPU process has reported in, and on native Wayland with more than one screen the screen values are marked as estimated.
 
-### Measurement limits
+### By the numbers
 
-- These changes were tested on a virtual display without a graphics card. They have not yet been measured on the Fedora ThinkPad (Iris Xe, 60 Hz) or the Windows desktop (RX 9060 XT, 200 Hz). Frame timing, GPU work and battery results on those machines are still open.
+Measured with the same automated tests on 0.7.3 and 0.7.4, on the same test computer (a cloud machine with 2 CPU cores, no graphics card, software drawing), with a library of 50 000 songs, 5 000 albums and a 10 000-song playlist. On a normal computer with a graphics card everything is faster; the differences are what matters.
+
+| What was measured | 0.7.3 | 0.7.4 |
+|---|---|---|
+| Frames before the panel turns around when reopened while closing (both themes, at 25/50/80 % of the close) | 2 | 0 |
+| Frames the album cards lag behind the page edge at the start of a slide | 1 (69–355 px off) | 0 (0 px) |
+| Grid after a Glass → Liquid Glass switch on Albums, distance from where cards should be | 372 px (stuck) | 0 px |
+| Script runs per frame to resize the grid during the slide | 1 per frame | 0 |
+| Style recalculation (elements) per panel open on Albums, Glass | 918 | 627 |
+| Page elements left over after 100 panel toggles, Liquid Glass | +216 | +0 |
+| Event listeners left over after 100 panel toggles, Liquid Glass | +58 | +10 |
+| Frame requests per second while holding a dragged song still | 60 | 0 |
+| Cancelled drags (pointer cancel, Escape, window blur) that moved the song anyway | 3 of 3 | 0 of 3 |
+| Script time for 120 wheel steps in synced lyrics, 400 lines | 144 ms | 64 ms (−56 %) |
+| Script time for 120 wheel steps in synced lyrics, 2 000 lines | 372 ms | 68 ms (−82 %) |
+| Element height reads while scrolling an album page in Glass (40 scroll steps) | 120 | 0 |
+| Tray/taskbar update messages for 10 queue reorders | 10 | 0 |
+| Window size after one restart at 150 % scale (set to 1100×700) | 960×600 | 1102×700 |
+
+Lyrics figures are medians of three runs.
+
+**What the numbers don't show yet.** The test computer draws every frame in software, which takes 25–50 ms per frame at 1920×1080 whatever the app does, so it can't show frame rates on a real graphics card. At a smaller 1100×700 window, opening the panel in Glass dropped about 2–4 of 45 frames in both versions, within run-to-run variation. The changes above remove work from every frame of the slide. How much smoother that makes the panel on a particular laptop's integrated graphics has not been measured; `tools/dev-rig/perf/thinkpad-panel-bench.sh` measures it on a real machine.
+
+### For developers
+
+- `tools/dev-rig/perf/panel-trace.mjs` traces each panel open and close: main-thread script, style, layout and paint, raster, compositor drawing, React commits and where they started, the heaviest frames, and Chromium's own frame reporter (presented and dropped frames, presentation-interval P50/P95/P99). It has diagnostic probes such as `PROBE=fixedinset`.
+- `tools/dev-rig/perf/thinkpad-panel-bench.sh` runs the panel measurements for two builds on a real Linux desktop, on AC and battery, and writes a summary.
+- New checks:
+  - Reversals while closing, grid sync measured inside the frame, queue cancel and duplicates, the Glass title fade, lyrics wheel cost, tray messages, Performance info fields, window size across restarts, command-menu filters, a 100-toggle soak and settled screenshots for pixel comparison.
+  - `lyrics-sync-unit.mjs` runs in CI.
+- Liquid Glass isolation controls in `liquid-perf.mjs` now also turn off the settled panel and rail sample filter (`nosample`, `nolensboth`), and refuse to measure when the intended filter is still on.
 
 ## [0.7.3] - 2026-12-19
 
