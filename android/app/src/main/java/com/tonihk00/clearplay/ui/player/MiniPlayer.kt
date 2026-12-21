@@ -62,7 +62,7 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
         val inset = LiquidGeometry.miniCoverInset
         Column {
             Row(Modifier.padding(start = if (liquid) inset else 8.dp, end = 8.dp, top = if (liquid) inset else 8.dp, bottom = if (liquid) inset else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(song.coverArt, Modifier.size(if (liquid) LiquidCoverSize else 46.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
+                Cover(song.coverArt, Modifier.size(if (liquid) LiquidCoverSize else 46.dp).miniArt(LocalArtFlight.current, if (liquid) LiquidGeometry.miniCoverRadius else 12.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
                     // Paused while the mini player is hidden (full player open, keyboard up).
                     LiveCoverLayer(
                         com.tonihk00.clearplay.live.LivePlace.NowPlayingBar,

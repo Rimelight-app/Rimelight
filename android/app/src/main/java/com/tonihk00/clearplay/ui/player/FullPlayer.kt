@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -116,6 +117,8 @@ fun FullPlayer(
     liveBlur: Boolean = false,
     /** False once the player is closing: what only a visible player needs stops. */
     open: Boolean = true,
+    /** The player starts being pulled down (finger or back swipe). */
+    onPull: () -> Unit = {},
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
@@ -123,7 +126,16 @@ fun FullPlayer(
     var sleepSheet by remember { mutableStateOf(false) }
     fun toggle(p: Panel) { panel = if (panel == p) Panel.None else p }
     val pull = rememberPullToDismiss(onClose)
-    LaunchedEffect(pull) { androidx.compose.runtime.snapshotFlow { pull.offset > 0f }.collect(onReveal) }
+    LaunchedEffect(pull) { androidx.compose.runtime.snapshotFlow { pull.offset > 0f }.collect { if (it) onPull(); onReveal(it) } }
+    val flight = LocalArtFlight.current
+    if (flight != null) {
+        androidx.compose.runtime.SideEffect {
+            flight.pull = { pull.offset }
+            flight.coverPanel = panel == Panel.None
+        }
+        // Opened again while it was closing after a pull: back up from where it is.
+        LaunchedEffect(open) { if (open && pull.offset > 0f) pull.cancelBack() }
+    }
     // Predictive back: the player follows the back swipe down, then closes (or springs back).
     val screenPx = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
     androidx.activity.compose.PredictiveBackHandler { progress ->
@@ -147,6 +159,7 @@ fun FullPlayer(
                 shape = RoundedCornerShape((f * 160).coerceAtMost(28f).dp)
                 clip = pull.offset > 0f
             }
+            .then(if (flight != null) Modifier.onGloballyPositioned { flight.sheet = it } else Modifier)
             .nestedScroll(pull.connection)
             .draggable(pull.draggable, Orientation.Vertical, onDragStopped = { v -> pull.settle(v) }),
     ) {
@@ -197,7 +210,7 @@ fun FullPlayer(
                 label = "panel",
             ) { p ->
                 when (p) {
-                    Panel.None -> CoverAndTitle(song, streamCap, coverShown = panel == Panel.None) {
+                    Panel.None -> CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
                         SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
@@ -298,14 +311,17 @@ fun rememberPullToDismiss(onDismiss: () -> Unit): PullToDismiss {
  * height is split one third above, two thirds below, so nothing floats apart on tall phones.
  */
 @Composable
-private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, controls: @Composable () -> Unit) {
+private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, settled: Boolean = true, controls: @Composable () -> Unit) {
+    val flight = LocalArtFlight.current
+    androidx.compose.runtime.SideEffect { flight?.coverSettled = settled }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = minOf(maxWidth - 56.dp, maxHeight - 330.dp).coerceAtLeast(160.dp)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(1f))
             Cover(
                 song.coverArt,
-                Modifier.size(side).shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
+                if (flight != null) Modifier.size(side).fullArt(flight, 36.dp)
+                else Modifier.size(side).shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
                 Cp.BigCoverShape,
                 sizePx = 600,
                 overlay = {

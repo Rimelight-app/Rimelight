@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -239,6 +240,10 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     var fullOpen by remember { mutableStateOf(false) }
     val playerVisibility = remember { androidx.compose.animation.core.MutableTransitionState(false) }
     var revealing by remember { mutableStateOf(false) }
+    val flight = com.tonihk00.clearplay.ui.player.LocalArtFlight.current ?: remember { com.tonihk00.clearplay.ui.player.ArtFlight() }
+    val closeSlide = remember(flight) { flight.closeSpec<androidx.compose.ui.unit.IntOffset>(BackMotion.MS, BackMotion.Easing) }
+    val closeFade = remember(flight) { flight.closeSpec<Float>(250, androidx.compose.animation.core.FastOutSlowInEasing) }
+    val closeShown = remember(flight) { flight.closeSpec<Float>(BackMotion.MS, BackMotion.Easing) }
     var menuSong by remember { mutableStateOf<Song?>(null) }
     var addingServer by remember { mutableStateOf(false) }
     // A settings backup restored in phone-only mode: sign-in opens with its address and user name.
@@ -450,6 +455,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
         com.tonihk00.clearplay.ui.LocalLogInAgain provides { addingServer = true },
         com.tonihk00.clearplay.ui.components.LocalLiveSettings provides settings.liveCovers,
         com.tonihk00.clearplay.ui.components.LocalLiveScene provides liveScene,
+        com.tonihk00.clearplay.ui.player.LocalArtFlight provides flight,
     ) {
         Box(Modifier.fillMaxSize()) {
             // Everything under the dock is a Haze source, so the bars can blur it. The dock (and
@@ -464,6 +470,14 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // all (they redrew on every progress tick behind an opaque screen). They come back
             // the moment the player starts moving.
             playerVisibility.targetState = fullOpen && current != null
+            // The cover that travels between the mini player and the full player.
+            androidx.compose.runtime.SideEffect { flight.song = current?.let { it.id + "|" + it.coverArt } }
+            val covers = {
+                val song = current
+                if (reduce || imeUp || song == null || liveCoverOf(app, settings.liveCovers, song)) emptyList()
+                else coversInMemory(context, client, song.coverArt)
+            }
+            val openFromMini = { flight.opening(covers); fullOpen = true }
             val covered = playerVisibility.currentState && playerVisibility.isIdle && playerVisibility.targetState && !revealing
             liveScene.barDrawn = !covered && !imeUp
             val skipDraw = Modifier.drawWithContent { if (!covered) drawContent() }
@@ -506,7 +520,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                     )
                 }
                 if (liquid) {
-                    MiniPlayer(state, controls, { fullOpen = true }, haze,
+                    MiniPlayer(state, controls, openFromMini, haze,
                         Modifier.onSizeChanged { miniHeight = with(density) { it.height.toDp() } }
                             .padding(horizontal = 10.dp).padding(bottom = PillGap))
                 }
@@ -514,7 +528,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             Box(Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f).then(hidden).onSizeChanged { dockHeight = with(density) { it.height.toDp() } }) {
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion) {
                     Box(Modifier.then(com.tonihk00.clearplay.ui.liquid.dockPresses(pageMotion))) {
-                        Dock(nav, state, controls, haze, onOpen = { fullOpen = true })
+                        Dock(nav, state, controls, haze, onOpen = openFromMini)
                     }
                 }
             }
@@ -522,14 +536,25 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 playerVisibility,
                 enter = slideInVertically(tween(if (reduce) 0 else Cp.ScreenMs, easing = Cp.EaseOutSoft)) { it } + fadeIn(tween(if (reduce) 0 else 200)),
                 // Closing (its button, Back, the back gesture once the finger lifts): BackMotion.
-                exit = slideOutVertically(BackMotion.spec(reduce)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
+                exit = if (reduce) slideOutVertically(BackMotion.spec(true)) { it } + fadeOut(tween(0))
+                else slideOutVertically(closeSlide) { it } + fadeOut(closeFade),
             ) {
+                // The same timing as the slide above, so the travelling cover and the player move as one.
+                val shown = transition.animateFloat(
+                    { if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(if (reduce) 0 else Cp.ScreenMs, easing = Cp.EaseOutSoft) else if (reduce) tween(0) else closeShown },
+                    label = "player shown",
+                ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+                androidx.compose.runtime.DisposableEffect(flight, shown) {
+                    flight.shown = shown
+                    onDispose { flight.end(); flight.shown = null; flight.sheet = null; flight.pull = { 0f } }
+                }
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false },
+                    FullPlayer(state, controls, lyrics, onClose = { flight.closing(covers); flight.closed(); fullOpen = false },
                         // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
-                        backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f) }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen)
+                        backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f) }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen, onPull = { if (fullOpen) flight.closing(covers) })
                 }
             }
+            com.tonihk00.clearplay.ui.player.ArtFlightOverlay(flight, covers)
             menuSong?.let { SongMenu(it) { menuSong = null } }
             sheetHost.Overlay()
             if (addingServer) {
@@ -551,6 +576,22 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 }
             }
         }
+    }
+}
+
+/** A live cover is known for [song] and shows in the mini or the full player: that one is not copied. */
+private fun liveCoverOf(app: ClearPlayApp, on: com.tonihk00.clearplay.data.LiveCoverSettings, song: com.tonihk00.clearplay.data.api.Song): Boolean {
+    if (!on.nowPlayingBar && !on.fullPlayer) return false
+    val q = com.tonihk00.clearplay.live.LiveCoverRules.forSong(song) ?: return false
+    return app.liveCoversOrNull()?.known(q) != null
+}
+
+/** The covers of [coverArt] that are decoded already, biggest first. Never loads anything. */
+private fun coversInMemory(context: android.content.Context, client: SubsonicClient?, coverArt: String?): List<android.graphics.Bitmap> {
+    val cache = coil3.SingletonImageLoader.get(context).memoryCache ?: return emptyList()
+    return listOf(600, 300, 150).mapNotNull { px ->
+        val key = coverArt?.let { com.tonihk00.clearplay.ui.components.coverRequest(context, client, it, px) }?.memoryCacheKey
+        (key?.let { cache[coil3.memory.MemoryCache.Key(it)] }?.image as? coil3.BitmapImage)?.bitmap
     }
 }
 
