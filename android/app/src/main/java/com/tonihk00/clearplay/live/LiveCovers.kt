@@ -150,10 +150,23 @@ class LiveCovers(
     private val json = Json { ignoreUnknownKeys = true }
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
 
-    /** Found streams by "<service>\n" + desktop disk key. Read once, lazily. */
-    private val found: MutableMap<String, String> by lazy {
-        java.util.concurrent.ConcurrentHashMap(runCatching { json.decodeFromString(mapSerializer, diskFile.readText()) }.getOrDefault(emptyMap()))
+    /** Found streams by "<service>\n" + desktop disk key: this session's, and once [loaded] the saved ones. */
+    private val found = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Goes up with every [clear]: what was read or asked before it is not stored after it. Under [diskFile]. */
+    @Volatile private var generation = 0
+
+    /** live-covers.json, read once, on the first use, off the main thread. */
+    private val saved: Deferred<Unit> by lazy {
+        val asked = generation
+        scope.async(Dispatchers.IO) {
+            val map = runCatching { json.decodeFromString(mapSerializer, synchronized(diskFile) { diskFile.readText() }) }.getOrDefault(emptyMap())
+            synchronized(diskFile) { if (asked == generation) for ((k, v) in map) found.putIfAbsent(k, v) }
+        }
     }
+
+    /** Returns once the streams found in earlier sessions are [known]. */
+    suspend fun loaded() = saved.await()
 
     /** This session's lookups, per service, artist and album (lower case): found or not. */
     private val lookups = HashMap<String, Deferred<String?>>()
@@ -161,8 +174,12 @@ class LiveCovers(
     /** Per album (all its candidates): the answer, once known. */
     private val answers = HashMap<String, String?>()
 
-    /** The stream of [q] if it is already known (disk or this session), without asking anyone. */
+    /**
+     * The stream of [q] if it is already known, without asking anyone or touching the disk (it is
+     * called while composing). Streams saved in earlier sessions are known once [loaded].
+     */
     fun known(q: LiveCoverRules.Query): String? {
+        saved // starts the read
         answers[q.key]?.let { return it }
         for (artist in q.artists) found[diskKeyOf(artist, q.album)]?.let { return it }
         return null
@@ -175,21 +192,24 @@ class LiveCovers(
 
     /** The album's stream: each artist name in order, stopping at the first that has one. */
     suspend fun find(q: LiveCoverRules.Query): String? {
+        loaded()
         if (answers.containsKey(q.key)) return answers[q.key]
+        val asked = generation
         for (artist in q.artists) {
             val url = lookup(artist, q.album)
             if (url != null) {
-                answers[q.key] = url
+                if (asked == generation) answers[q.key] = url
                 return url
             }
         }
-        answers[q.key] = null
+        if (asked == generation) answers[q.key] = null
         return null
     }
 
     private suspend fun lookup(artist: String, album: String): String? {
         found[diskKeyOf(artist, album)]?.let { return it }
         val key = listOf(service, artist.lowercase(), album.lowercase()).joinToString("\n")
+        val asked = generation
         val pending = lookups.getOrPut(key) {
             scope.async(Dispatchers.IO) {
                 val answer = try {
@@ -201,8 +221,7 @@ class LiveCovers(
                 }
                 val url = answer?.takeIf { it.first in 200..299 }?.let { LiveCoverRules.streamOf(it.second) }
                 if (url != null) {
-                    found[diskKeyOf(artist, album)] = url
-                    saveFound()
+                    save(diskKeyOf(artist, album), url, asked)
                 }
                 url
             }
@@ -211,7 +230,9 @@ class LiveCovers(
     }
 
     /** On the lookup's IO thread. */
-    private fun saveFound() = synchronized(diskFile) {
+    private fun save(key: String, url: String, asked: Int) = synchronized(diskFile) {
+        if (asked != generation) return@synchronized // cleared meanwhile
+        found[key] = url
         runCatching { diskFile.writeText(json.encodeToString(mapSerializer, HashMap(found))) }
         Unit
     }
@@ -222,13 +243,13 @@ class LiveCovers(
 
     /** Settings → Clear cache: found streams, this session's answers and the cached video. */
     fun clear() {
-        _cleared.value++
-        found.clear()
+        val now = synchronized(diskFile) { found.clear(); ++generation }
         lookups.clear()
         answers.clear()
-        runCatching { diskFile.delete() }
+        _cleared.value++
         val open = mediaCacheOrNull
         scope.launch(Dispatchers.IO) {
+            synchronized(diskFile) { if (now == generation && found.isEmpty()) runCatching { diskFile.delete() } }
             runCatching {
                 if (open != null) open.keys.toList().forEach(open::removeResource)
                 // Not opened since the app started: delete the cached video on disk without opening it.
@@ -481,7 +502,7 @@ class LiveCovers(
         /** One video cache folder: a closing engine's cache is released before a new one opens it. */
         private val CACHE_LOCK = Any()
 
-        /** Clear cache without the engine (no place on): the found streams and the cached video. */
+        /** Clear cache without the engine (no place on): the found streams and the cached video. Deletes files: not on the main thread. */
         fun clearDisk(context: Context) {
             runCatching { File(context.cacheDir, "live-covers.json").delete() }
             runCatching { File(context.cacheDir, "live-cover-media").deleteRecursively() }

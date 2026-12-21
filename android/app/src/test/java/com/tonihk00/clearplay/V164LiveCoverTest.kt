@@ -134,6 +134,7 @@ class V164LiveCoverTest {
         // "Not found" only in memory: a new session asks again; found streams come from disk.
         val asked2 = ArrayList<String>()
         val e2 = engine(emptyMap(), asked2)
+        e2.loaded()
         assertEquals("http://fake/lod.m3u8", e2.known(fromSong))
         assertEquals("http://fake/lod.m3u8", e2.find(q))
         assertEquals(listOf(url("Don Toliver", "Life of a DON")), asked2)

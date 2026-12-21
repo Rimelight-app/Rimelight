@@ -47,6 +47,8 @@ class LiveScene {
     var pageCovered by mutableStateOf(false)
     /** The mini player is on screen (not under the full player, the keyboard isn't up). */
     var barShown by mutableStateOf(true)
+    /** The mini player is being drawn: also while the full player opens, closes or is pulled down. */
+    var barDrawn by mutableStateOf(true)
 }
 
 val LocalLiveScene = staticCompositionLocalOf { LiveScene() }
@@ -221,6 +223,7 @@ fun rememberGridLive(grid: LazyGridState, albums: () -> List<Album>): GridLive? 
                 return@collectLatest
             }
             delay(GridLive.SETTLE_MS)
+            engine.loaded() // the streams found earlier count from the first choice on
             snapshotFlow { tilesOf(grid) }.distinctUntilChanged().collectLatest { (tiles, bottom) ->
                 val byId = latestAlbums().associateBy { it.id }
                 val centre = grid.layoutInfo.viewportSize.width / 2
