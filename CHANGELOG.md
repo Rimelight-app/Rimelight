@@ -2,6 +2,44 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.7.4] - 2026-12-21
+
+### Queue and Lyrics panel
+
+- Reopening the panel while it is still sliding closed turns it around in the frame of the click. It used to wait two frames, as if it were opening from nothing. Switching to the other tab during the close still prepares the new content first.
+- Album cards take the page's new width in the same frame as the panel slide. They used to follow one frame late, which showed as the grid catching up at the start of every open and close.
+- After switching between Glass and Liquid Glass on the Albums page, the grid keeps following the panel. It used to stay at its old width until you left the page.
+
+### Library and queue
+
+- Dragging a song in the queue can be cancelled. Escape, the window losing focus or a cancelled pointer leave the queue unchanged. A cancelled pointer used to drop the song where it was.
+- When the same song is in the queue twice, moving another song past it keeps the copy you are playing. It used to jump to the first copy.
+- A drag held still in the middle of the list no longer asks for a new frame on every frame. Edge scrolling speed is unchanged.
+- Going back to the top of Albums or another grid and leaving the page now brings you back to the top. It used to restore the older, deeper position.
+- Two artists' album lists no longer share one cache entry. Pending page loads are cancelled when you leave a list.
+- Table rows and album, artist and playlist cards only update when their own playing state changes. Play and pause no longer re-render every card on the page.
+- With the queue wrapping from the last song to the first, the queue list scrolls to the first song again.
+
+### Lyrics
+
+- Browsing synced lyrics with the wheel or a touchpad moves only the lyrics column. With 2 000 lines this took about a sixth of the script time on the test computer.
+- Lyrics that start with ID tags such as [ar:] or [ti:], or whose first line comes after three minutes, now show as synced lyrics. They used to show as plain text.
+
+### Glass
+
+- The floating album title in Glass fades with the scroll without re-rendering the page or measuring it on every scroll event. The opacities at each scroll position are unchanged.
+- The fullscreen player's background canvas is no longer cleared and redrawn when its size has not changed.
+
+### Desktop
+
+- The window keeps its size across restarts at 125 % and 150 % screen scale. It used to shrink a little more on every start.
+- The tray, taskbar buttons and dock menu update only when one of their states changes, at most once per 150 ms. Reordering the queue no longer rebuilds them.
+- Performance info no longer reads ELECTRON_OZONE_PLATFORM_HINT, which Electron removed. GPU compositing shows as unknown until the GPU process has reported in. On native Wayland with several screens the screen values are marked as estimated.
+
+### Measurement limits
+
+- These changes were tested on a virtual display without a graphics card. They have not yet been measured on the Fedora ThinkPad (Iris Xe, 60 Hz) or the Windows desktop (RX 9060 XT, 200 Hz). Frame timing, GPU work and battery results on those machines are still open.
+
 ## [0.7.3] - 2026-12-19
 
 ### Scrolling and Liquid Glass

@@ -171,3 +171,10 @@ For timing, run tools/dev-rig/perf/album-panel.mjs with RIMELIGHT_APP set
 to each build in turn. Set TARGET_HZ to the verified display rate (default
 60). The script measures animation callbacks during a 2.5 second round
 trip at 1440 CSS pixels per second. Inspect presentation separately.
+
+## Desktop 0.7.4 — panel, grid and queue
+
+- **Reversal during a close.** Opening the right-hand panel waits two frames so its content (and in Liquid Glass its lens) is ready before the slide. A reopen while the panel is still sliding out has that content already, so it now reverses in the frame of the click. A reopen with the other tab keeps the preparation frames. Measured with `e2e-panel-close-reversals.mjs` as frames whose rAF callbacks run before `data-shown` returns.
+- **Grid width during the slide.** The grid writes `--gw` from its ResizeObserver callback, which runs after layout and before paint, so cards and page padding change in the same frame. Through another rAF (0.7.3) the cards were one frame behind. Measuring this needs a read inside the same ResizeObserver broadcast; a read from rAF or a later task can sample the CSS transition at another time and shows a lag in both builds. The grid also re-attaches its observers when the theme changes on the page.
+- **Queue drag.** Release commits; pointercancel, Escape, blur, unmount and an external queue change cancel. Moves are applied once per frame; edge auto-scroll stops when nothing scrolls. The playing song's index follows its position (`movedIndex`), not the first matching id.
+- **What the rig cannot show.** Everything above was checked on Xvfb with software compositing on 2 CPU cores. Frame delivery, GPU time, Iris Xe behaviour, 200 Hz presentation and battery power need the native runs described in the 0.7.4 build notes.

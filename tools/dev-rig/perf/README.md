@@ -99,3 +99,25 @@ applied, the last 5 000 requests), `POST /__fault/log/reset`.
 the proxy with `--listen 0.0.0.0 --port 4534` and log the app in to
 `http://10.0.2.2:4534`. `make_big_library.py` needs nothing but Python, Pillow
 and ffmpeg: point Navidrome at its output as above.
+
+## 0.7.4 checks (panel, grid, queue, lyrics, window)
+
+All run from `tools/dev-rig` against a built app (`RIMELIGHT_APP=<dir>` for
+another build); `REPORT_ONLY=1` prints the numbers without failing, for
+baselines. Under Xvfb they check behaviour and CPU-side work only: they say
+nothing about frames presented on a real display, GPU time or power.
+
+| Script | What it checks |
+|---|---|
+| `perf/panel-phases.mjs` | The right-hand panel phase by phase, opening and closing separately, per tab, first use and repeats: when the slide direction is decided (`data-shown`), the transform transition's run/end/cancel, the page inset's end, the Liquid Glass hand-over (`data-settled`), grid width writes, long tasks and frame intervals up to 300 ms after the end. `THEME`, `PAGE=albums\|home\|playlist\|album`, `N`, `TAIL`. `panel-open.mjs` is kept as it was. |
+| `e2e-panel-close-reversals.mjs` | Reopening while the panel closes (seeked to 25/50/80 % of the closing transition) reverses with no frame in between; opposite tab during the close, close during preparation, 8 alternating clicks. |
+| `e2e-grid-sync.mjs` | Album cards and the page width in the same frame while the panel slides, measured inside the frame's ResizeObserver broadcast (a read from rAF or a task can sample the transition at another time). Also after a theme switch on the page, and scroll restoration including a return to the top. |
+| `e2e-queue-cancel.mjs` | Queue drag: pointercancel, Escape and window blur leave the queue unchanged; release moves once; a duplicated song keeps the playing copy; animation-frame requests while the pointer is still. |
+| `e2e-sticky-title.mjs` | Glass album title fade: settled opacities at 0/30/165/232.5/300 px both ways, and no height reads while scrolling with stable geometry. |
+| `perf/lyrics-wheel.mjs` | Script/style/layout time for 120 wheel events over 40, 400 and 2 000 synced lines (`LINES=`), served through a route. |
+| `e2e-native-state.mjs` | Player-state messages to the main process (tray, taskbar) for reorders and play/pause. |
+| `e2e-perf-display.mjs` | Performance info ignores the removed `ELECTRON_OZONE_PLATFORM_HINT`; `displayEstimated` and GPU status fields. |
+| `e2e-window-restore.mjs` | Window size across restarts at a forced scale (`SCALE=1.5`, `RESTARTS=4`). |
+| `e2e-command-filter.mjs` | Elements with a live backdrop filter in the Ctrl+K menu, and whether one sits inside another (`SHOTS=<dir>` saves the dialog for `perf/pixel-diff.mjs`). |
+| `liquid-perf.mjs EXP=nosample\|nolensboth` | Isolation controls for the settled gutter sample filter (`nolens` stops only the live filter). The run prints which filters are on and refuses to measure if the intended part is still on. |
+| `lyrics-sync-unit.mjs` | Which lyrics text counts as synced (CI). |
