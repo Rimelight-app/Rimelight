@@ -10,6 +10,7 @@ import com.tonihk00.clearplay.Session
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.data.api.SubsonicException
 import com.tonihk00.clearplay.ui.components.coverRequest
+import com.tonihk00.clearplay.ui.components.fullCoverRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -18,6 +19,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Builds the saved queue back into playable items (Media3 playback resumption, Resume shortcut). */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object Resumption {
+    private const val MAX_CARD_BYTES = 300L * 1024
+    private const val MAX_CARD_PX = 1600
+
     /**
      * The saved queue as items for today's client, bitrate and format, with the play modes put
      * back on [player] (shuffle, repeat, shuffle library) when it is [forPlayback]. Null when
@@ -69,11 +73,24 @@ object Resumption {
         return MediaSession.MediaItemsWithStartPosition(items, index, position)
     }
 
-    /** The cover from Coil's disk cache only (300 px, else 150 or 600), or null. */
+    /**
+     * The cover from the disk only: the saved original when it is small enough to travel inside the
+     * item (its bytes cross to the system and are decoded whole there), else the largest saved size; or null.
+     */
     private fun cachedCover(context: Context, client: SubsonicClient?, coverArt: String?): ByteArray? {
         val art = coverArt ?: return null
         val cache = SingletonImageLoader.get(context).diskCache ?: return null
-        for (size in listOf(300, 150, 600)) {
+        fullCoverRequest(context, client, art, CoverBitmapLoader.maxPx(context))?.diskCacheKey?.let { key ->
+            ClearPlayApp.instance.fullCovers.diskCache?.openSnapshot(key)?.use { snap ->
+                val file = snap.data.toFile()
+                if (file.length() <= MAX_CARD_BYTES) {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                    if (maxOf(bounds.outWidth, bounds.outHeight) in 601..MAX_CARD_PX) runCatching { file.readBytes() }.getOrNull()?.let { return it }
+                }
+            }
+        }
+        for (size in listOf(600, 300, 150)) {
             val key = coverRequest(context, client, art, size)?.diskCacheKey ?: continue
             cache.openSnapshot(key)?.use { snap -> return runCatching { snap.data.toFile().readBytes() }.getOrNull() }
         }

@@ -357,6 +357,17 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /**
+     * Loads the playing song's full-size cover ([com.tonihk00.clearplay.ui.components.fullCoverRequest]).
+     * Its files have their own folder: a few large originals must not push the thumbnails out.
+     */
+    val fullCovers: ImageLoader by lazy {
+        coil3.SingletonImageLoader.get(this).newBuilder()
+            .memoryCache(null)
+            .diskCache { DiskCache.Builder().directory(cacheDir.resolve("covers-full")).maxSizeBytes(48L * 1024 * 1024).build() }
+            .build()
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(com.tonihk00.clearplay.data.PhoneArtFetcher.Factory(this@ClearPlayApp)) }

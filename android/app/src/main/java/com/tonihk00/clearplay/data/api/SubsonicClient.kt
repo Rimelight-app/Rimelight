@@ -87,6 +87,9 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     fun coverUrl(coverArt: String?, size: Int = 300): String? =
         coverArt?.let { url("getCoverArt", "id" to it, "size" to size) }
 
+    /** The cover as it is stored, not resized (and so not compressed again) by the server. */
+    fun originalCoverUrl(coverArt: String): String = url("getCoverArt", "id" to coverArt)
+
     private suspend fun call(endpoint: String, vararg params: Pair<String, Any?>, timeoutMs: Long? = null): JsonObject {
         val text = http.get("${server.baseUrl}/rest/$endpoint") {
             if (timeoutMs != null) timeout { requestTimeoutMillis = timeoutMs }

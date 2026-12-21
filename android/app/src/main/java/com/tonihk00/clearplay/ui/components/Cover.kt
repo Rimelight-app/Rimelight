@@ -72,6 +72,29 @@ fun coverRequest(context: android.content.Context, client: SubsonicClient?, cove
     return b.build()
 }
 
+/**
+ * The playing song's cover at its best, for the lock screen and the media notification: the stored
+ * original (a phone song's embedded picture), decoded to fit [maxPx], never enlarged. With
+ * [resized], the server's copy at that size instead (mobile data: an original can be several MB per
+ * song). Kept apart from the three sizes the app's own screens use: its own cache keys, in the cache
+ * of [com.tonihk00.clearplay.ClearPlayApp.fullCovers], and not in the shared memory cache.
+ * Null when there is nobody to ask (no server for a server's cover).
+ */
+fun fullCoverRequest(context: android.content.Context, client: SubsonicClient?, coverArt: String, maxPx: Int, resized: Boolean = false): ImageRequest? {
+    val b = ImageRequest.Builder(context).size(maxPx).precision(coil3.size.Precision.INEXACT)
+        .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+    if (coverArt.startsWith(com.tonihk00.clearplay.data.api.Song.LOCAL_PREFIX)) {
+        return b.data(com.tonihk00.clearplay.data.PhoneArt(coverArt, maxPx)).build()
+    }
+    val base = if (coverArt.startsWith("srv:")) coverArt.removePrefix("srv:").substringBefore('|') else client?.server?.baseUrl
+    val art = coverArt.substringAfter('|')
+    val server = client?.takeIf { it.server.baseUrl == base } ?: return null
+    return b.data(if (resized) server.coverUrl(art, maxPx) else server.originalCoverUrl(art))
+        .diskCacheKey(if (resized) "cover:$base:$art:max$maxPx" else fullCoverKey(base!!, art)).build()
+}
+
+fun fullCoverKey(base: String, art: String) = "cover:$base:$art:original"
+
 @Composable
 fun Cover(
     coverArt: String?,

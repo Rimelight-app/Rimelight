@@ -20,12 +20,24 @@ data class PhoneArt(val songId: String, val size: Int)
 class PhoneArtFetcher(private val context: Context, private val data: PhoneArt) : Fetcher {
     override suspend fun fetch(): FetchResult? {
         val uri = PhoneMusic.uriOf(data.songId)
+        if (data.size > 600) embedded(uri, data.size)?.let { return result(it) }
         val px = data.size.coerceIn(96, 800)
         val bmp: Bitmap? = if (Build.VERSION.SDK_INT >= 29) {
             runCatching { context.contentResolver.loadThumbnail(uri, Size(px, px), null) }.getOrNull()
         } else {
             null
-        } ?: runCatching {
+        } ?: embedded(uri, px, exact = false)
+        return bmp?.let(::result)
+    }
+
+    private fun result(bmp: Bitmap) = ImageFetchResult(bmp.asImage(), isSampled = true, dataSource = DataSource.DISK)
+
+    /**
+     * The picture in the file, null without one. [exact]: at most [px] on its longer side; else the
+     * nearest power-of-two reduction that isn't smaller.
+     */
+    private fun embedded(uri: android.net.Uri, px: Int, exact: Boolean = true): Bitmap? =
+        runCatching {
             // Not `use {}`: MediaMetadataRetriever is AutoCloseable only from Android 10, so on
             // Android 8 and 9 that failed (and phone songs had no cover); release() is on all.
             val r = MediaMetadataRetriever()
@@ -36,14 +48,15 @@ class PhoneArtFetcher(private val context: Context, private val data: PhoneArt) 
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                     var sample = 1
                     while (opts.outWidth / (sample * 2) >= px) sample *= 2
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    val long = maxOf(bmp?.width ?: 0, bmp?.height ?: 0)
+                    if (!exact || bmp == null || long <= px) bmp
+                    else Bitmap.createScaledBitmap(bmp, (bmp.width * px / long).coerceAtLeast(1), (bmp.height * px / long).coerceAtLeast(1), true)
                 }
             } finally {
                 r.release()
             }
         }.getOrNull()
-        return bmp?.let { ImageFetchResult(it.asImage(), isSampled = true, dataSource = DataSource.DISK) }
-    }
 
     class Factory(private val context: Context) : Fetcher.Factory<PhoneArt> {
         override fun create(data: PhoneArt, options: Options, imageLoader: ImageLoader): Fetcher = PhoneArtFetcher(context, data)
