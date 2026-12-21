@@ -21,8 +21,15 @@ if (process.env.BACKDROP)
   await win.evaluate((b) => window.__cp.settings.getState().set({ backdrop: b }), process.env.BACKDROP)
 await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
 // EXP=<name>: switch one part off, to see what it costs (profiling only).
+// 0.7.4 (LG-01): `nolens` only stops the LIVE backdrop filter. A settled
+// gutter piece (the rail, a settled side panel) refracts a filtered sample
+// child instead, which `nolens` leaves running; `nosample` stops that, and
+// `nolensboth` stops both. Each run checks the computed styles and refuses
+// to measure when the intended part is still on.
 const EXP = {
   nolens: '[data-lens]{backdrop-filter:none!important}',
+  nosample: '.lg-sample>div{filter:none!important}',
+  nolensboth: '[data-lens]{backdrop-filter:none!important}.lg-sample>div{filter:none!important}',
   noedge: '.lg-edge{display:none!important}',
   norim: '.lg-glass::after{display:none!important}',
   noshadow: '.lg-glass{box-shadow:none!important}',
@@ -35,6 +42,29 @@ if (process.env.EXP)
     st.textContent = css
     document.head.appendChild(st)
   }, process.env.EXP.split(',').map((e) => { if (!Object.hasOwn(EXP,e)) throw new Error('Unknown EXP: '+e); return EXP[e] }).join(''))
+// Which optical filters are on, outside any timed loop (0.7.4).
+const lensState = () =>
+  win.evaluate(() => ({
+    live: [...document.querySelectorAll('[data-lens]')].filter((e) => {
+      const f = getComputedStyle(e).backdropFilter
+      return f && f !== 'none'
+    }).length,
+    sample: [...document.querySelectorAll('.lg-sample > div')].filter((e) => {
+      const f = getComputedStyle(e).filter
+      return f && f !== 'none' && e.getBoundingClientRect().width > 0
+    }).length,
+  }))
+const checkIsolation = async (where) => {
+  const exps = (process.env.EXP || '').split(',')
+  const st = await lensState()
+  const wantNoLive = exps.some((e) => e === 'nolens' || e === 'nolensboth' || e === 'noall')
+  const wantNoSample = exps.some((e) => e === 'nosample' || e === 'nolensboth')
+  console.log('isolation', where, JSON.stringify(st))
+  if ((wantNoLive && st.live) || (wantNoSample && st.sample)) {
+    console.log(`REJECTED: EXP=${process.env.EXP} did not isolate at ${where}`)
+    process.exit(2)
+  }
+}
 const album = await findAlbum('Fault Test')
 const p10k = await findPlaylist('Big Playlist 10000')
 const artist = (await api('getArtist', { id: album.artistId })).artist
@@ -114,6 +144,7 @@ const frames = (ms) =>
   )
 const out = { theme: THEME }
 
+if (process.env.EXP) await checkIsolation('before scroll')
 if (!ONLY || ONLY === 'scroll') {
   // JEXP=<name>: change the lens filters themselves (profiling only).
   const jexp = () =>
@@ -432,6 +463,7 @@ if (!ONLY || ONLY === 'open') {
   )
 }
 
+if (process.env.EXP) await checkIsolation('before anim')
 if (!ONLY || ONLY === 'anim') {
   await go('/library/albums', 3500)
   const queue = async (open) => {
