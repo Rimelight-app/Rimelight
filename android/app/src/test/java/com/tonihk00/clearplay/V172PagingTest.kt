@@ -23,6 +23,7 @@ import com.tonihk00.clearplay.ui.library.AlbumsTab
 import com.tonihk00.clearplay.ui.library.SongsTab
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 import kotlinx.coroutines.CompletableDeferred
+import io.ktor.client.engine.mock.respond
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -136,5 +137,32 @@ class V172PagingTest {
         scrollTo(59)
         assertEquals("back at the end: asked again", listOf(0, 60, 60), lib.asked)
         scrollTo(119)
+    }
+
+    /**
+     * First start, nothing saved yet: 1.7.1 saved the first page while the list's growing cancelled
+     * the loader, which then counted as loading for ever: a spinner under the list and no more pages.
+     */
+    @Test fun theFirstStartWithAServerGetsPastTheFirstPage() {
+        val offsets = java.util.Collections.synchronizedList(ArrayList<Int>())
+        val http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { r ->
+            val offset = r.url.parameters["offset"]!!.toInt()
+            offsets += offset
+            val page = (offset until minOf(150, offset + 60)).joinToString(",") { """{"id":"al$it","name":"Album $it"}""" }
+            respond("""{"subsonic-response":{"status":"ok","albumList2":{"album":[$page]}}}""",
+                headers = io.ktor.http.headersOf(io.ktor.http.HttpHeaders.ContentType, "application/json"))
+        })
+        val client = com.tonihk00.clearplay.data.api.SubsonicClient(
+            com.tonihk00.clearplay.data.api.ServerConfig("http://first-start.local", "demo", "t", "s"), http)
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = true) {
+                CompositionLocalProvider(LocalLibrary provides client) { AlbumsTab(PaddingValues(0.dp)) }
+            }
+        }
+        rule.waitUntil(10_000) { offsets.isNotEmpty() && runCatching { scrollTo(59) }.isSuccess }
+        rule.waitUntil(10_000) { 60 in offsets }
+        rule.waitUntil(10_000) { runCatching { scrollTo(119) }.isSuccess }
+        rule.waitUntil(10_000) { 120 in offsets }
+        assertEquals(listOf(0, 60, 120), offsets.toList())
     }
 }

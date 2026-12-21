@@ -54,6 +54,10 @@ import java.nio.file.Files
 @Config(sdk = [35], qualifiers = "w400dp-h880dp-xxhdpi")
 class V172DiskTest {
     @get:Rule val rule = createComposeRule()
+
+    /** The app's own image loader: an earlier test in this JVM may have left its fake one. */
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
+    @org.junit.Before fun realCovers() = coil3.SingletonImageLoader.setUnsafe(app.newImageLoader(app))
     private val app get() = ClearPlayApp.instance
     private val server = ServerConfig("http://disk.local", "demo", "t", "s")
     private val gate = CompletableDeferred<String>()
