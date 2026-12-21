@@ -83,7 +83,16 @@ export function useAlbumsListModel() {
   }
 
   const { data, fetchNextPage, hasNextPage, isLoading } = useInfiniteQuery({
-    queryKey: [queryKeys.album.all, currentFilter, yearFilter, genre, query],
+    // The artist is part of what is fetched, so it is part of the key
+    // (0.7.4): two artists' discographies no longer share a cache entry.
+    queryKey: [
+      queryKeys.album.all,
+      currentFilter,
+      yearFilter,
+      genre,
+      query,
+      artistId,
+    ],
     queryFn: fetchAlbums,
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset,
@@ -111,6 +120,8 @@ export function useAlbumsListModel() {
     scrollElement.addEventListener('scroll', handleScroll)
     return () => {
       scrollElement.removeEventListener('scroll', handleScroll)
+      // A check still waiting must not fetch after the page has gone.
+      handleScroll.cancel()
     }
   }, [fetchNextPage, hasNextPage])
 

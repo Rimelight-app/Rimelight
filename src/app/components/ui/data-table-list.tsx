@@ -84,9 +84,20 @@ export function DataTableList<TData, TValue>({
   scrollToIndex = false,
   currentSongIndex,
 }: DataTableProps<TData, TValue>) {
-  const newColumns = columns.filter((column) => {
-    return columnFilter?.includes(column.id as ColumnFilter)
-  })
+  // Same filter, same columns (0.7.4): callers pass the filter as a new
+  // array on every render, and a fresh column list rebuilt the table's
+  // configuration on every render, scrolling included.
+  const filterKey = columnFilter?.join('\u0000')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by the filter's contents
+  const newColumns = useMemo(
+    () =>
+      columnFilter
+        ? columns.filter((column) =>
+            columnFilter.includes(column.id as ColumnFilter),
+          )
+        : columns,
+    [columns, filterKey],
+  )
 
   const [columnSearch, setColumnSearch] = useState<ColumnFiltersState>([])
   const [sorting, setSorting] = useState<SortingState>([])
@@ -105,7 +116,7 @@ export function DataTableList<TData, TValue>({
   const tableConfig = useMemo(
     () => ({
       data,
-      columns: columnFilter ? newColumns : columns,
+      columns: newColumns,
       getCoreRowModel: getCoreRowModel(),
       onColumnFiltersChange: setColumnSearch,
       onSortingChange: setSorting,
@@ -130,16 +141,7 @@ export function DataTableList<TData, TValue>({
         rowSelection,
       },
     }),
-    [
-      data,
-      columns,
-      newColumns,
-      columnFilter,
-      handlePlaySong,
-      columnSearch,
-      sorting,
-      rowSelection,
-    ],
+    [data, newColumns, handlePlaySong, columnSearch, sorting, rowSelection],
   )
 
   const table = useReactTable(tableConfig)
@@ -345,17 +347,28 @@ export function DataTableList<TData, TValue>({
     scrollElement.addEventListener('scroll', debouncedHandleScroll)
     return () => {
       scrollElement.removeEventListener('scroll', debouncedHandleScroll)
+      // 0.7.4: a pending check must not fetch after unmount.
+      debouncedHandleScroll.cancel()
     }
   }, [virtualizer.scrollElement, debouncedHandleScroll])
 
   useEffect(() => {
-    if (!scrollToIndex || !currentSongIndex) return
+    // Index 0 counts too (0.7.4): after the last song the queue wraps to
+    // the first, which used to leave the list where it was.
+    if (
+      !scrollToIndex ||
+      currentSongIndex === undefined ||
+      currentSongIndex < 0
+    )
+      return
 
     virtualizer.scrollToIndex(currentSongIndex, {
       align: 'start',
     })
   }, [currentSongIndex, scrollToIndex, virtualizer])
 
+  // Built once per render and used by whichever wrapper below is shown
+  // (0.7.4: the inner-scroll branch used to build a second, identical set).
   const rowElements = virtualizer.getVirtualItems().length ? (
     virtualizer.getVirtualItems().map((virtualRow) => {
       const row = rows[virtualRow.index]
@@ -466,34 +479,7 @@ export function DataTableList<TData, TValue>({
             className="w-full relative"
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
-            {virtualizer.getVirtualItems().length ? (
-              virtualizer.getVirtualItems().map((virtualRow) => {
-                const row = rows[virtualRow.index]
-
-                return (
-                  <MemoTableListRow
-                    key={row.id}
-                    row={row}
-                    virtualRow={virtualRow}
-                    handleClicks={handleClicks}
-                    handleRowDbClick={handleRowDbClick}
-                    handleRowTap={handleRowTap}
-                    getContextMenuOptions={getContextMenuOptions}
-                    dataType={dataType}
-                    pageType={pageType}
-                  />
-                )
-              })
-            ) : (
-              <div role="row">
-                <div
-                  className="flex h-24 items-center justify-center p-2"
-                  role="cell"
-                >
-                  {noRowsMessage}
-                </div>
-              </div>
-            )}
+            {rowElements}
           </div>
         </ScrollArea>
       </div>

@@ -1,8 +1,8 @@
 import { Cell, flexRender, Row } from '@tanstack/react-table'
 import clsx from 'clsx'
-import { MouseEvent, memo, TouchEvent, useMemo } from 'react'
+import { MouseEvent, memo, TouchEvent } from 'react'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
-import { usePlayerCurrentSong } from '@/store/player.store'
+import { useIsCurrentSongId } from '@/store/player.store'
 import { ColumnDefType } from '@/types/react-table/columnDef'
 
 const MemoContextMenuProvider = memo(ContextMenuProvider)
@@ -32,7 +32,13 @@ export function TableListRow<TData>({
   dataType = 'song',
   pageType = 'general',
 }: TableRowProps<TData>) {
-  const currentSong = usePlayerCurrentSong()
+  // Only this row's own answer (0.7.4): rows no longer re-render for the
+  // current song's other fields, only when they become or stop being it.
+  const isCurrent = useIsCurrentSongId(
+    dataType === 'song'
+      ? (row.original as { id?: string } | undefined)?.id
+      : undefined,
+  )
 
   function handleTouchStart() {
     isTap = true
@@ -55,12 +61,7 @@ export function TableListRow<TData>({
     isTap = false
   }
 
-  const isRowSongActive = useMemo(() => {
-    if (dataType !== 'song') return false
-
-    // @ts-expect-error row type
-    return row.original.id === currentSong.id
-  }, [currentSong.id, dataType, row.original])
+  const isRowSongActive = dataType === 'song' && isCurrent
 
   const isQueue = pageType === 'queue'
 

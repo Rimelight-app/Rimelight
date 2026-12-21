@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ComponentPropsWithoutRef, useEffect, useState } from 'react'
+import { ComponentPropsWithoutRef, useLayoutEffect, useRef } from 'react'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,11 @@ type StickyHeaderProps = ComponentPropsWithoutRef<'div'> & {
 
 export const STICKY_HEADER_IMAGE_ID = 'sticky-cover-art-image'
 
+/** The bar's opacity at a scroll position: 0 up to 30 px, 1 from 300 px. */
+export function stickyHeaderFade(scrollTop: number) {
+  return Math.min(1, Math.max(0, (scrollTop - 30) / 270))
+}
+
 export function StickyHeader({
   children,
   className,
@@ -26,64 +31,70 @@ export function StickyHeader({
   ...props
 }: StickyHeaderProps) {
   const liquid = useIsLiquid()
-  const [opacity, setOpacity] = useState(0)
-  const [contentOpacity, setContentOpacity] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  // 0.7.4: the fade follows the scroll without React. The page heights are
+  // read when they change (ResizeObserver), not on every scroll event, and
+  // the two opacities are written to their nodes only when they change.
+  // Before, each scroll event read three heights and set two React states.
+  useLayoutEffect(() => {
     if (liquid) return
     const scrollContainer = getMainScrollElement()
     const contentContainer = getMainScrollContentElement()
     const imageHeaderContainer = getImageHeaderContainer()
+    const bar = barRef.current
+    const content = contentRef.current
 
-    if (!scrollContainer || !contentContainer || !imageHeaderContainer) return
+    if (
+      !scrollContainer ||
+      !contentContainer ||
+      !imageHeaderContainer ||
+      !bar ||
+      !content
+    )
+      return
 
-    const handleScroll = () => {
-      const imageHeaderHeight = imageHeaderContainer.offsetHeight
-      const contentHeight = contentContainer.offsetHeight
-      const scrollContainerHeight = scrollContainer.offsetHeight
-      const pageScrollableSize = contentHeight - imageHeaderHeight
-
-      if (pageScrollableSize <= scrollContainerHeight) {
-        setOpacity(0)
-        setContentOpacity(0)
-        return
+    let scrollable = false
+    let shown = -1
+    let shownContent = -1
+    const measure = () => {
+      const pageScrollableSize =
+        contentContainer.offsetHeight - imageHeaderContainer.offsetHeight
+      scrollable = pageScrollableSize > scrollContainer.offsetHeight
+    }
+    const apply = () => {
+      const opacity = scrollable
+        ? stickyHeaderFade(scrollContainer.scrollTop)
+        : 0
+      // The bar's content follows over the second half of the fade.
+      const contentOpacity = Math.max(0, opacity * 2 - 1)
+      if (opacity !== shown) {
+        shown = opacity
+        bar.style.opacity = String(opacity)
+        bar.style.pointerEvents = opacity === 0 ? 'none' : ''
       }
-
-      const scrollTop = scrollContainer.scrollTop
-
-      const startFade = 30
-      const endFade = 300
-
-      if (scrollTop <= startFade) {
-        setOpacity(0)
-        setContentOpacity(0)
-        return
+      if (contentOpacity !== shownContent) {
+        shownContent = contentOpacity
+        content.style.opacity = String(contentOpacity)
       }
-
-      if (scrollTop >= endFade) {
-        setOpacity(1)
-        setContentOpacity(1)
-        return
-      }
-
-      const calculatedOpacity = (scrollTop - startFade) / (endFade - startFade)
-      setOpacity(calculatedOpacity)
-      // The bar's content follows over the second half of the fade. Before,
-      // it only changed at the ends, so mid-scroll the bar showed up empty.
-      setContentOpacity(Math.max(0, calculatedOpacity * 2 - 1))
     }
 
-    scrollContainer.addEventListener('scroll', handleScroll, { passive: true })
+    scrollContainer.addEventListener('scroll', apply, { passive: true })
 
-    const resizeObserver = new ResizeObserver(handleScroll)
+    const resizeObserver = new ResizeObserver(() => {
+      measure()
+      apply()
+    })
     resizeObserver.observe(scrollContainer)
     resizeObserver.observe(imageHeaderContainer)
     resizeObserver.observe(contentContainer)
 
-    handleScroll()
+    measure()
+    apply()
 
     return () => {
-      scrollContainer.removeEventListener('scroll', handleScroll)
+      scrollContainer.removeEventListener('scroll', apply)
       resizeObserver.disconnect()
     }
   }, [liquid])
@@ -92,7 +103,6 @@ export function StickyHeader({
   // (it collided with them). The page's own title scrolls away with it.
   if (liquid) return null
 
-  const isHidden = opacity === 0
   // Rimelight: ignore the cover-colour background some callers pass and
   // render a floating frosted bar instead.
   const { backgroundColor: _ignored, ...restStyle } = style ?? {}
@@ -103,10 +113,11 @@ export function StickyHeader({
         className={cn(
           'absolute top-0 left-0 w-full px-6 pt-3',
           'transition-opacity',
-          isHidden && 'pointer-events-none',
           className,
         )}
-        style={{ ...restStyle, opacity }}
+        ref={barRef}
+        // Starts hidden; the effect above writes the fade from then on.
+        style={{ ...restStyle, opacity: 0, pointerEvents: 'none' }}
         {...props}
       >
         <div className="glass-panel glass-blur rounded-[20px] h-[64px]">
@@ -115,7 +126,8 @@ export function StickyHeader({
               'flex items-center gap-4 w-full h-full px-4 transition-opacity duration-150 ease-out',
               contentClassName,
             )}
-            style={{ opacity: contentOpacity }}
+            ref={contentRef}
+            style={{ opacity: 0 }}
           >
             {children}
           </div>

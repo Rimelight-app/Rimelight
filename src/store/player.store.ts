@@ -1549,6 +1549,12 @@ export const usePlayerSonglist = () =>
 export const usePlayerCurrentSong = () =>
   usePlayerStore((state) => state.songlist.currentSong)
 
+/** Whether `id` is the current song: a boolean per row (0.7.4). */
+export const useIsCurrentSongId = (id: string | undefined) =>
+  usePlayerStore(
+    (state) => id !== undefined && state.songlist.currentSong.id === id,
+  )
+
 export const usePlayerCurrentSongIndex = () =>
   usePlayerStore((state) => state.songlist.currentSongIndex)
 
@@ -1689,19 +1695,15 @@ export const usePlayerFullscreen = () =>
 export const usePlayerContext = () =>
   usePlayerStore((state) => state.playerState.playbackContext)
 
-const useContextVerification = (id: string, type: PlaybackSourceType) => {
-  const { source } = usePlayerStore(
-    (state) => state.playerState.playbackContext,
-  )
-  const isPlayerPlaying = usePlayerStore((state) => state.playerState.isPlaying)
-
-  if (!source) return { isActive: false, isPlaying: false }
-
-  const isActive = source.type === type && source.id === id
-  const isPlaying = isActive && isPlayerPlaying
-
-  return { isActive, isPlaying }
-}
+// 0.7.4: one selector that answers for this card only. Before, every
+// album, artist and playlist card on the page subscribed to the global
+// playing flag and re-rendered on each play/pause, even the inactive ones.
+const useContextVerification = (id: string, type: PlaybackSourceType) =>
+  usePlayerStore((state) => {
+    const { source } = state.playerState.playbackContext
+    const isActive = Boolean(source && source.type === type && source.id === id)
+    return { isActive, isPlaying: isActive && state.playerState.isPlaying }
+  })
 
 export const useIsPlaylistPlaying = (playlistId: string) => {
   const { isActive, isPlaying } = useContextVerification(playlistId, 'playlist')

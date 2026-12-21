@@ -295,8 +295,7 @@ export function FullscreenSongQueue() {
   // its indexes no longer mean the same songs, so cancel.
   const dragList = useRef(currentList)
   useEffect(() => {
-    if (dragList.current !== currentList && pressRef.current)
-      endDrag(false)
+    if (dragList.current !== currentList && pressRef.current) endDrag(false)
     dragList.current = currentList
   }, [currentList, endDrag])
 

@@ -70,16 +70,27 @@ export function GradientBackdrop() {
 
     const start = performance.now()
 
+    // Assigning a canvas size clears it even when the size is the same, so
+    // only a real change assigns and repaints (0.7.4: every observer call
+    // reset and repainted the backing store).
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect()
-      if (!width || !height) return
-      canvas.width = CANVAS_WIDTH
-      canvas.height = Math.max(1, Math.round((CANVAS_WIDTH * height) / width))
+      if (!width || !height) return false
+      const h = Math.max(1, Math.round((CANVAS_WIDTH * height) / width))
+      let changed = false
+      if (canvas.width !== CANVAS_WIDTH) {
+        canvas.width = CANVAS_WIDTH
+        changed = true
+      }
+      if (canvas.height !== h) {
+        canvas.height = h
+        changed = true
+      }
+      return changed
     }
     resize()
     const ro = new ResizeObserver(() => {
-      resize()
-      draw(performance.now())
+      if (resize()) draw(performance.now())
     })
     ro.observe(canvas)
 

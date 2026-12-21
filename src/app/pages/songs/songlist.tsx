@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Actions } from '@/app/components/actions'
@@ -22,16 +22,29 @@ import { queryKeys } from '@/utils/queryKeys'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
 const DEFAULT_OFFSET = 100
+const COLUMNS_TO_SHOW: ColumnFilter[] = [
+  'index',
+  'title',
+  'album',
+  'duration',
+  'playCount',
+  'played',
+  'contentType',
+  'select',
+]
 
 export default function SongList() {
   // Liquid Glass (0.7.0): the list scrolls with the page.
   const liquid = useIsLiquid()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { setSongList } = usePlayerActions()
   const [shuffling, setShuffling] = useState(false)
   const [searchParams] = useSearchParams()
   const { getSearchParam } = new SearchParamsHandler(searchParams)
-  const columns = songsColumns()
+  // Columns hold translated headers: rebuilt for a new language only
+  // (0.7.4: every render, scrolling included, built them again).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the headers read the current language
+  const columns = useMemo(() => songsColumns(), [i18n.language])
 
   const filter = getSearchParam<string>(AlbumsSearchParams.MainFilter, '')
   const query = getSearchParam<string>(AlbumsSearchParams.Query, '')
@@ -64,34 +77,31 @@ export default function SongList() {
 
   const { data: songCountData, isLoading: songCountIsLoading } = useTotalSongs()
 
+  // Flattened once per loaded page set, not on every render (0.7.4).
+  const pages = data?.pages
+  const songlist = useMemo(
+    () => pages?.flatMap((page) => page.songs) ?? [],
+    [pages],
+  )
+  const handlePlaySong = useCallback(
+    (index: number) => {
+      setSongList(songlist, index, false, {
+        type: 'songs',
+        id: 'songs',
+        name: t('sidebar.songs'),
+      })
+    },
+    [songlist, setSongList, t],
+  )
+
   if (isLoading && !isFetchingNextPage) {
     return <InfinitySongListFallback />
   }
   if (!data) return null
 
-  const songlist = data.pages.flatMap((page) => page.songs) ?? []
   const songCount = (hasSomeFilter ? songlist.length : songCountData) ?? 0
 
-  function handlePlaySong(index: number) {
-    if (!songlist) return
-
-    setSongList(songlist, index, false, {
-      type: 'songs',
-      id: 'songs',
-      name: t('sidebar.songs'),
-    })
-  }
-
-  const columnsToShow: ColumnFilter[] = [
-    'index',
-    'title',
-    'album',
-    'duration',
-    'playCount',
-    'played',
-    'contentType',
-    'select',
-  ]
+  const columnsToShow: ColumnFilter[] = COLUMNS_TO_SHOW
 
   const title = filterByArtist
     ? t('songs.list.byArtist', { artist: artistName })

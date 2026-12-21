@@ -249,7 +249,10 @@ export function songsColumns(): ColumnDefType<ISong>[] {
         justifyContent: 'end',
       },
       header: () => {
-        const hideFavoritesSection = useAppStore().pages.hideFavoritesSection
+        // One flag, not the whole app store (0.7.4).
+        const hideFavoritesSection = useAppStore(
+          (state) => state.pages.hideFavoritesSection,
+        )
         if (hideFavoritesSection) return null
         return (
           <MemoSimpleTooltip text={i18n.t('table.columns.favorite')}>
