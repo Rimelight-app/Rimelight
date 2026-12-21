@@ -251,7 +251,7 @@ private fun localStats(): StatsView {
         running = true
         failed = false
         try {
-            runCatching { library.allSongs { loaded = it } }
+            com.tonihk00.clearplay.ui.attempt { library.allSongs { loaded = it } }
                 .onSuccess { songs ->
                     stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeStats(songs) }
                     cache.map[cacheKey] = stats

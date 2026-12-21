@@ -34,6 +34,7 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlinx.coroutines.ensureActive
 
 /** Everything a screen can ask the app to do. Screenshot tests pass [NoActions]. */
 interface UiActions {
@@ -101,6 +102,20 @@ fun Song.edited(): Song {
     val edits = LocalEdits.current
     val map by edits.edits.collectAsState()
     return edits.apply(this, map)
+}
+
+/**
+ * runCatching for requests. Leaving the screen cancels them: that is thrown on, not handled as an
+ * error. A timeout inside [block] is a CancellationException too, but the screen is still there then:
+ * that one is a failure.
+ */
+internal suspend inline fun <T> attempt(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: kotlinx.coroutines.CancellationException) {
+    kotlin.coroutines.coroutineContext.ensureActive()
+    Result.failure(e)
+} catch (e: Throwable) {
+    Result.failure(e)
 }
 
 sealed interface Load<out T> {
@@ -184,20 +199,20 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
     @Suppress("UNCHECKED_CAST")
     val cached = cache.map[cacheKey] as Load.Done<T>?
     val server = (library as? SubsonicClient)?.server
-    // Retry on a failed page: a new attempt is a new key for produceState.
-    var attempt by remember(cacheKey) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Retry on a failed page: a new try is a new key for produceState.
+    var tries by remember(cacheKey) { androidx.compose.runtime.mutableIntStateOf(0) }
     val fromDisk: T? = remember(cacheKey) {
         if (cached != null || disk == null || server == null) null
         else libraryCache()?.read(server, disk.name, disk.serializer, (library as SubsonicClient).serverVersion)
     }
-    return produceState<Load<T>>(cached ?: fromDisk?.let { Load.Done(it) } ?: Load.Loading, library, attempt, *keys) {
+    return produceState<Load<T>>(cached ?: fromDisk?.let { Load.Done(it) } ?: Load.Loading, library, tries, *keys) {
         if (cached != null) return@produceState
-        if (attempt > 0 && value is Load.Failed) value = Load.Loading
+        if (tries > 0 && value is Load.Failed) value = Load.Loading
         if (library == null) {
             value = Load.Failed("Not connected", PageError.NotFound)
             return@produceState
         }
-        runCatching { library.block() }.fold({ fresh ->
+        attempt { library.block() }.fold({ fresh ->
             val done = Load.Done(fresh)
             cache.map[cacheKey] = done
             if (fromDisk == null || fresh != fromDisk) value = done
@@ -219,7 +234,7 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
                         PageError.Auth -> Load.Failed("Your username or password is no longer accepted.", kind)
                         PageError.Server -> Load.Failed(
                             "The server didn't answer properly. Check that it's running, then try again.", kind,
-                            retry = { attempt++ },
+                            retry = { tries++ },
                         )
                     }
                 }

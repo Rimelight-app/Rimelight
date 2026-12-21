@@ -64,6 +64,7 @@ import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.Starred
 import com.tonihk00.clearplay.ui.EmptyState
 import com.tonihk00.clearplay.ui.LoadBox
+import com.tonihk00.clearplay.ui.attempt
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.rememberLoad
@@ -78,6 +79,7 @@ import com.tonihk00.clearplay.ui.components.SimpleRow
 import com.tonihk00.clearplay.ui.components.SongRow
 import com.tonihk00.clearplay.ui.components.formatLongDuration
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlinx.coroutines.flow.first
 
 val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
 
@@ -383,17 +385,17 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
         }
         0
     }
-    val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
-    LaunchedEffect(client, nearEnd, albums.size, paged.fromDisk) {
-        if (client == null || loading) return@LaunchedEffect
+    val nearEnd by remember(albums) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
+    LaunchedEffect(client) {
+        if (client == null) return@LaunchedEffect
         if (paged.fromDisk) {
             // Refresh the page from disk; swap it only if the server's answer differs.
-            loading = true
-            val result = runCatching { client.albumList(ALBUM_SORT, size = 60, offset = 0) }
-            if (result.isFailure && client.isRemote) lost()
-            result.getOrNull()?.let { page ->
-                val first = albums.take(60)
-                if (page != first) {
+            val page = attempt { client.albumList(ALBUM_SORT, size = 60, offset = 0) }.getOrElse {
+                if (client.isRemote) lost()
+                null
+            }
+            if (page != null) {
+                if (page != albums.take(60)) {
                     albums.clear()
                     albums += page
                 }
@@ -401,20 +403,26 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                 saveFirstPage(client, diskName, page)
             }
             paged.fromDisk = false
-            loading = false
-            return@LaunchedEffect
         }
-        if (end || (!nearEnd && albums.isNotEmpty())) return@LaunchedEffect
-        loading = true
-        val offset = albums.size
-        val result = runCatching { client.albumList(ALBUM_SORT, size = 60, offset = offset) }
-        failed = result.isFailure && albums.isEmpty()
-        if (result.isFailure && client.isRemote) lost()
-        val page = result.getOrNull().orEmpty()
-        if (page.size < 60) end = true
-        albums += page
-        if (offset == 0 && result.isSuccess) saveFirstPage(client, diskName, page)
-        loading = false
+        loadPages({ !end && (nearEnd || albums.isEmpty()) }) {
+            val offset = albums.size
+            loading = true
+            val result = try {
+                attempt { client.albumList(ALBUM_SORT, size = 60, offset = offset) }
+            } finally {
+                loading = false
+            }
+            if (result.isFailure && client.isRemote) lost()
+            failed = result.isFailure && offset == 0
+            val page = result.getOrElse {
+                if (offset == 0) end = true
+                return@loadPages false
+            }
+            if (page.size < 60) end = true
+            albums += page
+            if (offset == 0) saveFirstPage(client, diskName, page)
+            true
+        }
     }
     LaunchedEffect(albums.size) { sel?.setVisible?.invoke(albums.toList()) }
     // Startup is "fully drawn" once the first page is in and every cover on screen has loaded
@@ -451,6 +459,20 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
 /** The Albums grid's order (Navidrome's getAlbumList2 type); the only one the grid offers. */
 const val ALBUM_SORT = "alphabeticalByName"
 
+/**
+ * Asks for the next page ([load]) whenever the list is [wanted] to grow, one request at a time.
+ * Turning round near the end leaves the request running: its page is needed on the way back, and a
+ * cancelled one once passed for the end of the library. When [load] returns false (it failed), it is
+ * asked again only once the list has left its end and come back.
+ */
+private suspend fun loadPages(wanted: () -> Boolean, load: suspend () -> Boolean) {
+    val wants = androidx.compose.runtime.snapshotFlow(wanted)
+    while (true) {
+        wants.first { it }
+        if (!load()) wants.first { !it }
+    }
+}
+
 /** Keeps a server's first page of albums on disk (LibraryCache). */
 private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.MusicLibrary, name: String, page: List<Album>) {
     val c = library as? com.tonihk00.clearplay.data.api.SubsonicClient ?: return
@@ -478,16 +500,16 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
     val paged = com.tonihk00.clearplay.ui.rememberPaged<Song>("songs")
     val songs = paged.items
     var end by paged::end
-    var loading by remember(client) { mutableStateOf(false) }
     val list = rememberLazyListState()
-    val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 15 } }
-    LaunchedEffect(client, nearEnd, songs.size) {
-        if (client == null || end || loading || (!nearEnd && songs.isNotEmpty())) return@LaunchedEffect
-        loading = true
-        val page = runCatching { client.songs(200, songs.size) }.getOrNull().orEmpty()
-        if (page.size < 200) end = true
-        songs += page
-        loading = false
+    val nearEnd by remember(songs) { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 15 } }
+    LaunchedEffect(client) {
+        if (client == null) return@LaunchedEffect
+        loadPages({ !end && (nearEnd || songs.isEmpty()) }) {
+            val page = attempt { client.songs(200, songs.size) }.getOrElse { return@loadPages false }
+            if (page.size < 200) end = true
+            songs += page
+            true
+        }
     }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = pad) {
         item {
