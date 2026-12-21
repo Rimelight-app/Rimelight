@@ -52,7 +52,7 @@ class V172MotionTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { ClearPlayTheme(reduceMotion = true) { LiquidTheme(theme, true) { Text(if (LocalLiquidMode.current == LiquidMode.Off) "glass" else "liquid") } } }
         rule.onNodeWithText("glass").assertIsDisplayed()
-        theme = AppTheme.LiquidGlass
+        rule.runOnUiThread { theme = AppTheme.LiquidGlass; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         rule.onNodeWithText("liquid").assertIsDisplayed()
     }
