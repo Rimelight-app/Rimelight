@@ -5,7 +5,7 @@ import com.tonihk00.clearplay.data.PlaybackSource
 import com.tonihk00.clearplay.data.ScrobbleQueue
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.data.api.SubsonicException
-import com.tonihk00.clearplay.data.api.msUntilNextLine
+import com.tonihk00.clearplay.data.api.cueAt
 import com.tonihk00.clearplay.data.api.parseLrc
 import com.tonihk00.clearplay.player.SourceRouter
 import com.tonihk00.clearplay.ui.player.moved
@@ -122,8 +122,8 @@ class V14LogicTest {
 
     @Test fun timeUntilNextLineChange() {
         val lines = parseLrc("[00:01.00]a\n[00:05.00]b")
-        assertEquals(850L, msUntilNextLine(lines, 0)) // "a" shows 150 ms early, at 850
-        assertEquals(4_850L - 2_000L, msUntilNextLine(lines, 2_000))
-        assertNull(msUntilNextLine(lines, 6_000))
+        assertEquals(1_000L, cueAt(lines, 0).nextMs) // at its own time (150 ms early until 1.7.1)
+        assertEquals(5_000L, cueAt(lines, 2_000).nextMs)
+        assertNull(cueAt(lines, 6_000).nextMs)
     }
 }

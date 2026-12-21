@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,35 +33,50 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.tonihk00.clearplay.player.PlaybackTiming
 import com.tonihk00.clearplay.ui.components.formatDuration
 import com.tonihk00.clearplay.ui.theme.Cp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOf
 
 /**
- * Polls the player position only while it is shown (app on screen) and playing, so nothing
- * else recomposes on progress ticks (the desktop's old player-bar bug).
+ * Polls the player position only while it is shown (app on screen, [shown]) and playing, so nothing
+ * else recomposes on progress ticks (the desktop's old player-bar bug). [timing]: read again at once
+ * on every seek or start, also while paused.
  */
 @Composable
-fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250): State<Long> {
+fun rememberPosition(
+    position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250,
+    timing: StateFlow<PlaybackTiming>? = null, shown: Boolean = true,
+): State<Long> {
     val posState = remember(key) { mutableLongStateOf(position()) }
     var pos by posState
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(playing, key, lifecycle) {
+    // Shown again: the position now, before the first frame of it.
+    DisposableEffect(shown) {
+        if (shown) pos = position()
+        onDispose { }
+    }
+    LaunchedEffect(playing, key, lifecycle, timing, shown) {
+        if (!shown) return@LaunchedEffect
         pos = position()
-        if (!playing) return@LaunchedEffect
+        if (!playing && timing == null) return@LaunchedEffect
         // Only while the app is on screen. In the background [playing] is the last value the
         // screen saw (AppRoot stops collecting the player state there), so after a pause in the
         // background this kept waking the phone 4 times a second for nothing. Back on screen it
         // reads the position at once.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            pos = position()
-            while (isActive) {
-                delay(intervalMs)
+            (timing ?: flowOf(null)).collectLatest {
                 pos = position()
+                while (playing) {
+                    delay(intervalMs)
+                    pos = position()
+                }
             }
         }
     }
@@ -73,8 +89,8 @@ fun rememberPosition(position: () -> Long, playing: Boolean, key: Any?, interval
  * second, the elapsed time; nothing else in the full player recomposes or re-records.
  */
 @Composable
-fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val pos = rememberPosition(position, playing, songKey)
+fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, timing: StateFlow<PlaybackTiming>? = null) {
+    val pos = rememberPosition(position, playing, songKey, timing = timing)
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
     fun frac() = if (dragging) dragFrac else if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -120,8 +136,8 @@ private fun ElapsedText(seconds: () -> Int, modifier: Modifier = Modifier) {
 
 /** Hairline progress for the mini player. */
 @Composable
-fun MiniProgress(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, modifier: Modifier = Modifier) {
-    val pos = rememberPosition(position, playing, songKey, intervalMs = 1000)
+fun MiniProgress(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, modifier: Modifier = Modifier, timing: StateFlow<PlaybackTiming>? = null, shown: Boolean = true) {
+    val pos = rememberPosition(position, playing, songKey, intervalMs = 1000, timing = timing, shown = shown)
     Canvas(modifier.fillMaxWidth().height(2.dp).graphicsLayer()) {
         val frac = if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
         drawRect(Color.White.copy(alpha = 0.12f))

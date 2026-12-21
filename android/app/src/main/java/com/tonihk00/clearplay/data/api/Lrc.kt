@@ -18,27 +18,38 @@ fun parseLrc(lrc: String): List<LyricLine> {
     return out.sortedBy { it.timeMs }
 }
 
-/** Index of the line being sung at [positionMs] (shown 150 ms early, like the desktop), or -1. */
-fun activeLine(lines: List<LyricLine>, positionMs: Long): Int {
-    val t = positionMs + 150
+/**
+ * Where playback is in synced lyrics: the line being sung, -1 before the first one ([index]), and
+ * when the next one starts ([nextMs], null after the last). A line is sung from its own timestamp on,
+ * never early. Of several lines with one timestamp the last wins, as on the desktop.
+ */
+data class LyricCue(val index: Int, val nextMs: Long?)
+
+/** The cue at [positionMs]. [lines] are in time order ([inTimeOrder]). */
+fun cueAt(lines: List<LyricLine>, positionMs: Long): LyricCue {
     var lo = 0
     var hi = lines.lastIndex
     var idx = -1
     while (lo <= hi) {
         val mid = (lo + hi) ushr 1
-        if ((lines[mid].timeMs ?: 0) <= t) {
+        if ((lines[mid].timeMs ?: 0) <= positionMs) {
             idx = mid
             lo = mid + 1
         } else {
             hi = mid - 1
         }
     }
-    return idx
+    // The last line at a timestamp won, so the line after it starts strictly later.
+    return LyricCue(idx, lines.getOrNull(idx + 1)?.timeMs)
 }
 
-/** Milliseconds of playback until [activeLine] next changes, or null after the last line. */
-fun msUntilNextLine(lines: List<LyricLine>, positionMs: Long): Long? {
-    val next = activeLine(lines, positionMs) + 1
-    val at = lines.getOrNull(next)?.timeMs ?: return null
-    return (at - 150) - positionMs
+/**
+ * Synced lines in time order for display. A server's structured lyrics come in the order it sends
+ * them; the search needs them sorted. Lines with one timestamp keep their order. The same list when
+ * it is in order already (or not synced at all).
+ */
+fun inTimeOrder(lines: List<LyricLine>): List<LyricLine> {
+    if (lines.any { it.timeMs == null }) return lines
+    for (i in 1 until lines.size) if (lines[i].timeMs!! < lines[i - 1].timeMs!!) return lines.sortedBy { it.timeMs }
+    return lines
 }

@@ -1,8 +1,5 @@
 package com.tonihk00.clearplay.ui.player
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -21,13 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -53,8 +51,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tonihk00.clearplay.data.api.LyricLine
 import com.tonihk00.clearplay.data.api.Lyrics
-import com.tonihk00.clearplay.data.api.activeLine
-import com.tonihk00.clearplay.data.api.msUntilNextLine
+import com.tonihk00.clearplay.data.api.cueAt
+import com.tonihk00.clearplay.data.api.inTimeOrder
+import com.tonihk00.clearplay.player.PlaybackTiming
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.preferredFrameRate
@@ -63,12 +62,12 @@ import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.max
+import kotlin.math.min
 
 /** Soft fade at the top and bottom edges (the desktop's lyrics mask). */
 fun Modifier.edgeFade(top: Float = 0.12f, bottom: Float = 0.18f) = this
@@ -84,9 +83,12 @@ fun Modifier.edgeFade(top: Float = 0.12f, bottom: Float = 0.18f) = this
     }
 
 @Composable
-fun LyricsView(lyrics: Lyrics, position: () -> Long, playing: Boolean, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, songKey: Any? = null, fixedPositionMs: Long? = null) {
+fun LyricsView(
+    lyrics: Lyrics, position: () -> Long, playing: Boolean, onSeek: (Long) -> Unit, modifier: Modifier = Modifier,
+    songKey: Any? = null, fixedPositionMs: Long? = null, timing: StateFlow<PlaybackTiming>? = null, live: Boolean = true,
+) {
     if (lyrics.synced) {
-        SyncedLyrics(lyrics.lines, position, playing, onSeek, modifier, songKey, fixedPositionMs)
+        SyncedLyrics(lyrics.lines, position, playing, onSeek, modifier, songKey, fixedPositionMs, timing, live)
     } else {
         Column(modifier.fillMaxSize().edgeFade().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
             lyrics.lines.forEach {
@@ -101,11 +103,15 @@ fun LyricsView(lyrics: Lyrics, position: () -> Long, playing: Boolean, onSeek: (
 }
 
 /**
- * Synced lyrics that glide, ported from the desktop SmoothLyrics. One animated value (the
- * current line as a float) drives everything: the column's offset, each line's size and
- * brightness, and the soft fade at the edges. All of it is read at draw time, so a line
- * change never recomposes or re-measures text; no offscreen mask either. Dragging lets you
- * look around; it eases back after 2.5 s.
+ * Synced lyrics that glide, ported from the desktop SmoothLyrics, with its timing: a line changes
+ * at its own timestamp, the column travels for as long as the time to the next line allows, and the
+ * lines change size and brightness faster than that. Everything is read at draw time, so a line
+ * change never recomposes or re-measures text; no offscreen mask either. Dragging lets you look
+ * around; the next line, or 2.5 s, brings the column back.
+ *
+ * [timing]: the player's word on every seek, start, stop and speed change (a preview or test without
+ * one follows [playing]). [live]: false while the lyrics are on their way out or covered: they keep
+ * their last picture and nothing waits for the next line.
  */
 @Composable
 fun SyncedLyrics(
@@ -116,28 +122,54 @@ fun SyncedLyrics(
     modifier: Modifier = Modifier,
     songKey: Any? = null,
     fixedPositionMs: Long? = null,
+    timing: StateFlow<PlaybackTiming>? = null,
+    live: Boolean = true,
 ) {
-    val reduce = LocalReduceMotion.current
-    val n = lines.size
-    var active by remember(lines) { mutableIntStateOf(fixedPositionMs?.let { activeLine(lines, it) } ?: -1) }
+    val reduce by rememberUpdatedState(LocalReduceMotion.current)
+    val now by rememberUpdatedState(position)
+    val cues = remember(lines) { inTimeOrder(lines) }
+    val n = cues.size
+    val scope = rememberCoroutineScope()
+    val motion = remember(cues, songKey) {
+        LyricMotion(n, scope).also { it.start(cueAt(cues, fixedPositionMs ?: position()).index) }
+    }
+    DisposableEffect(motion) { onDispose { motion.stop() } }
     // True shortly before a line change: frames start flowing early (see below).
-    var warm by remember(lines) { mutableStateOf(false) }
+    var warm by remember(motion) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lines, playing, songKey, fixedPositionMs, lifecycle) {
-        warm = false
-        if (fixedPositionMs != null) return@LaunchedEffect
-        active = activeLine(lines, position())
-        if (!playing) return@LaunchedEffect
-        // Only while the app is on screen (see rememberPosition): in the background [playing]
-        // stays at what the screen last saw, and these checks and the warm-up frames ran on.
+    val clock = timing ?: remember(playing) { MutableStateFlow(PlaybackTiming(progressing = playing)) }
+    LaunchedEffect(motion, fixedPositionMs, clock, live, lifecycle) {
+        if (fixedPositionMs != null || !live) return@LaunchedEffect
+        var jumps = clock.value.jumps
+        // Only while the app is on screen: in the background nothing waits or draws. Back on
+        // screen the position is read at once.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var first = true
             try {
-                active = activeLine(lines, position())
-                while (isActive) {
-                    delay(100) // like the desktop: 10 checks a second; only a line change does anything
-                    val pos = position()
-                    active = activeLine(lines, pos)
-                    warm = !reduce && (msUntilNextLine(lines, pos) ?: Long.MAX_VALUE) in 0..WARM_UP_MS
+                clock.collectLatest { t ->
+                    warm = false
+                    // What changed while nobody looked isn't a step to glide through.
+                    var jumped = first || t.jumps != jumps
+                    first = false
+                    jumps = t.jumps
+                    followLyrics(
+                        t, { now() }, { cueAt(cues, it) },
+                        onCue = { cue ->
+                            warm = false
+                            val move = if (reduce) LyricMove(0, 0) else LyricRules.move(cues, motion.active, cue, t.speed, jumped)
+                            motion.to(cue.index, move, jumped)
+                            jumped = false
+                        },
+                        beforeCue = { cue, wait ->
+                            // One warm-up per glide, and only for a line that will glide.
+                            val next = cue.nextMs?.let { cueAt(cues, it) }
+                            val glides = !reduce && next != null && LyricRules.move(cues, cue.index, next, t.speed, false).travelMs > 0
+                            val early = if (glides) WARM_UP_MS else 0L
+                            if (wait > early) delay(wait - early)
+                            warm = glides
+                            min(wait, early)
+                        },
+                    )
                 }
             } finally {
                 warm = false
@@ -145,23 +177,13 @@ fun SyncedLyrics(
         }
     }
 
-    // Line geometry, filled in at placement. The version counter is what drawing observes, so
-    // the layers redraw once when measurements arrive or change (and never recompose).
-    val tops = remember(lines) { FloatArray(n) }
-    val heights = remember(lines) { FloatArray(n) }
-    var geometry by remember(lines) { mutableIntStateOf(0) }
-    val anim = remember(lines) { Animatable(active.coerceAtLeast(0).toFloat()) }
-    val manual = remember(lines) { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    var manualJob by remember { mutableStateOf<Job?>(null) }
-
     // Smoothness on phones with adaptive refresh rate (Samsung LTPO and others): while the
     // lyrics sit still, the only thing drawing is the seek bar, 4 times a second, so the screen
     // drops to a low refresh rate, and a glide that starts there stutters until it speeds up
     // again. A screen recording pins the rate, which is why it never showed in recordings.
     // So while synced lyrics are on screen and playing, the window asks for the screen's top
     // refresh rate (released when you leave the lyrics or pause).
-    HighRefreshRate(playing && fixedPositionMs == null)
+    HighRefreshRate(playing && live && fixedPositionMs == null && !LocalReduceMotion.current)
     // Second safeguard, for phones that don't honour that request: ~[WARM_UP_MS] before each
     // line change the lyrics draw every frame (the text moves by 0.02 px, invisible), so the
     // system's own "content is moving" detection has already sped the screen up when the glide
@@ -171,35 +193,6 @@ fun SyncedLyrics(
         if (warm) while (isActive) withFrameNanos { tick.intValue++ }
     }
 
-    LaunchedEffect(active) {
-        manualJob?.cancel()
-        manual.snapTo(0f)
-        val target = active.coerceAtLeast(0).toFloat()
-        if (reduce) {
-            anim.snapTo(target)
-        } else {
-            // The glide's last ~220 ms move the lines by less than half a pixel (and their
-            // brightness by less than half a step): those frames are skipped, the end is exact.
-            var done = false
-            anim.animateTo(target, tween(900, easing = Cp.EaseOutSoft)) {
-                if (!done && abs(target - value) < GLIDE_INVISIBLE) {
-                    done = true
-                    scope.launch { anim.snapTo(target) }
-                }
-            }
-        }
-    }
-
-    fun centerOf(f: Float): Float {
-        if (n == 0) return 0f
-        val i = f.toInt().coerceIn(0, n - 1)
-        val j = (i + 1).coerceAtMost(n - 1)
-        val t = (f - i).coerceIn(0f, 1f)
-        val ci = tops[i] + heights[i] / 2f
-        val cj = tops[j] + heights[j] / 2f
-        return ci + (cj - ci) * t
-    }
-
     // The column's offset as last drawn (see the Column below); a plain holder, not state.
     val offsetNow = remember { FloatArray(1) }
     BoxWithConstraints(
@@ -207,24 +200,20 @@ fun SyncedLyrics(
             .preferredFrameRate(FrameRateCategory.High)
             // A tap on a line seeks to it. Lines are found from their geometry and the current
             // offset (the glide is drawn, not placed, so the lines' own bounds don't move).
-            .pointerInput(lines) {
+            .pointerInput(motion) {
                 detectTapGestures { p ->
                     val y = p.y - offsetNow[0]
                     for (i in 0 until n) {
-                        if (y >= tops[i] && y < tops[i] + heights[i]) { lines[i].timeMs?.let(onSeek); break }
+                        if (y >= motion.tops[i] && y < motion.tops[i] + motion.heights[i]) { cues[i].timeMs?.let(onSeek); break }
                     }
                 }
             }
             .draggable(
-                rememberDraggableState { d -> scope.launch { manual.snapTo(manual.value + d) } },
+                // The finger moves the column directly, in the same frame.
+                rememberDraggableState { d -> motion.drag(d) },
                 Orientation.Vertical,
-                onDragStopped = {
-                    manualJob?.cancel()
-                    manualJob = scope.launch {
-                        delay(2500)
-                        manual.animateTo(0f, tween(if (reduce) 0 else 300, easing = Cp.EaseOutSoft))
-                    }
-                },
+                onDragStarted = { motion.grab() },
+                onDragStopped = { motion.release(if (reduce) 0 else LyricRules.RETURN_MS) },
             ),
     ) {
         val boxH = with(LocalDensity.current) { maxHeight.toPx() }
@@ -232,21 +221,21 @@ fun SyncedLyrics(
         // The lines on screen (with a margin) at the current offset: only they follow the glide
         // frame by frame. The others sit off screen, where the edge fade has them at 0 anyway,
         // and their layers aren't touched until they come near (a change of this range).
-        val visible by remember(lines, boxH) {
+        val visible by remember(motion, boxH) {
             derivedStateOf {
-                @Suppress("UNUSED_VARIABLE") val g = geometry
-                val off = anchor - centerOf(anim.value) + manual.value
+                @Suppress("UNUSED_VARIABLE") val g = motion.geometry
+                val off = motion.offset(anchor)
                 var first = n
                 var last = -1
                 for (i in 0 until n) {
-                    val top = off + tops[i]
-                    if (top + heights[i] >= -VISIBLE_MARGIN_PX && top <= boxH + VISIBLE_MARGIN_PX) {
+                    val top = off + motion.tops[i]
+                    if (top + motion.heights[i] >= -VISIBLE_MARGIN_PX && top <= boxH + VISIBLE_MARGIN_PX) {
                         if (i < first) first = i
                         last = i
                     }
                 }
                 if (last < 0) IntRange.EMPTY else first..last
-            }
+            }.also { range -> motion.visible = { range.value } }
         }
         Column(
             // Unbounded: every line keeps its real height even far below the visible area.
@@ -256,14 +245,14 @@ fun SyncedLyrics(
             Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
                 .graphicsLayer()
                 .drawWithContent {
-                    @Suppress("UNUSED_VARIABLE") val g = geometry
+                    @Suppress("UNUSED_VARIABLE") val g = motion.geometry
                     val nudge = if (tick.intValue % 2 == 0) 0f else 0.02f
-                    val off = anchor - centerOf(anim.value) + manual.value
+                    val off = motion.offset(anchor)
                     offsetNow[0] = off
                     translate(top = off + nudge) { this@drawWithContent.drawContent() }
                 },
         ) {
-            lines.forEachIndexed { i, line ->
+            cues.forEachIndexed { i, line ->
                 Text(
                     line.text.ifBlank { "♪" },
                     style = MaterialTheme.typography.headlineSmall.copy(
@@ -275,27 +264,23 @@ fun SyncedLyrics(
                         .onPlaced { c ->
                             val y = c.positionInParent().y
                             val h = c.size.height.toFloat()
-                            if (tops[i] != y || heights[i] != h) {
-                                tops[i] = y
-                                heights[i] = h
-                                geometry++
+                            if (motion.tops[i] != y || motion.heights[i] != h) {
+                                motion.tops[i] = y
+                                motion.heights[i] = h
+                                motion.geometry++
                             }
                         }
                         .semantics { line.timeMs?.let { t -> onClick { onSeek(t); true } } }
                         .padding(vertical = 12.dp)
                         .graphicsLayer {
                             if (i !in visible) { alpha = 0f; return@graphicsLayer }
-                            @Suppress("UNUSED_VARIABLE") val g = geometry
-                            val a = anim.value
-                            val d = abs(i - a)
-                            val near = d.coerceAtMost(1f)
-                            val s = 1f - 0.16f * near
+                            @Suppress("UNUSED_VARIABLE") val g = motion.geometry
+                            val s = motion.scaleOf(i)
                             scaleX = s; scaleY = s
                             transformOrigin = TransformOrigin(0f, 0.5f)
-                            val far = max(0.18f, 0.42f - d * 0.05f)
-                            var alphaNow = 1f + (far - 1f) * near
+                            var alphaNow = motion.alphaOf(i)
                             // Soft fade near the top and bottom edges (replaces the offscreen mask).
-                            val y = anchor - centerOf(a) + manual.value + tops[i] + heights[i] / 2f
+                            val y = motion.offset(anchor) + motion.tops[i] + motion.heights[i] / 2f
                             val top = boxH * 0.12f
                             val bottom = boxH * 0.82f
                             if (y < top) alphaNow *= (y / top).coerceIn(0f, 1f)
@@ -324,6 +309,10 @@ fun HighRefreshRate(on: Boolean) {
         val top = display.supportedModes
             .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
             .maxByOrNull { it.refreshRate } ?: return@DisposableEffect onDispose {}
+        // Put back as they were: another part of the window may have asked for something.
+        val modeBefore = window.attributes.preferredDisplayModeId
+        val rateBefore = window.attributes.preferredRefreshRate
+        val balancedBefore = android.os.Build.VERSION.SDK_INT < 35 || window.attributes.isFrameRatePowerSavingsBalanced
         window.attributes = window.attributes.apply {
             preferredDisplayModeId = top.modeId
             preferredRefreshRate = top.refreshRate
@@ -331,9 +320,9 @@ fun HighRefreshRate(on: Boolean) {
         }
         onDispose {
             window.attributes = window.attributes.apply {
-                preferredDisplayModeId = 0
-                preferredRefreshRate = 0f
-                if (android.os.Build.VERSION.SDK_INT >= 35) setFrameRatePowerSavingsBalanced(true)
+                preferredDisplayModeId = modeBefore
+                preferredRefreshRate = rateBefore
+                if (android.os.Build.VERSION.SDK_INT >= 35) setFrameRatePowerSavingsBalanced(balancedBefore)
             }
         }
     }
@@ -344,9 +333,6 @@ private tailrec fun android.content.Context.findActivity(): android.app.Activity
     is android.content.ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-/** What's left of a glide (in lines) when it can't be seen any more: < 0.5 px, < 0.5/255 alpha. */
-private const val GLIDE_INVISIBLE = 0.003f
 
 /** Lines this far outside the box still follow the glide (they may be fading in). */
 private const val VISIBLE_MARGIN_PX = 200f

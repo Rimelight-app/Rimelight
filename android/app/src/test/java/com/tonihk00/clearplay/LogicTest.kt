@@ -1,7 +1,7 @@
 package com.tonihk00.clearplay
 
 import com.tonihk00.clearplay.data.api.ServerConfig
-import com.tonihk00.clearplay.data.api.activeLine
+import com.tonihk00.clearplay.data.api.cueAt
 import com.tonihk00.clearplay.data.api.parseLrc
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -16,12 +16,13 @@ class LogicTest {
         assertEquals(listOf("one", "two", "two", "three"), lines.map { it.text })
     }
 
-    @Test fun activeLineShowsLineSlightlyEarly() {
+    @Test fun aLineIsSungFromItsOwnTimestampOn() {
         val lines = parseLrc("[00:01.00]a\n[00:05.00]b")
-        assertEquals(-1, activeLine(lines, 0))
-        assertEquals(0, activeLine(lines, 900)) // 150 ms early
-        assertEquals(0, activeLine(lines, 4_800))
-        assertEquals(1, activeLine(lines, 4_900))
+        assertEquals(-1, cueAt(lines, 0).index)
+        assertEquals("not early (150 ms until 1.7.1)", -1, cueAt(lines, 999).index)
+        assertEquals(0, cueAt(lines, 1_000).index)
+        assertEquals(0, cueAt(lines, 4_999).index)
+        assertEquals(1, cueAt(lines, 5_000).index)
     }
 
     @Test fun tokenAuthNeverStoresPassword() {

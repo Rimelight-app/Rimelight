@@ -179,6 +179,7 @@ private class PlayerControlsImpl(private val p: PlayerConnection) : PlayerContro
     override fun move(from: Int, to: Int) = p.move(from, to)
     override fun clearQueue() = p.clearQueue()
     override fun position(): Long = p.positionMs
+    override val timing get() = p.timing
     override fun setSleep(minutes: Int?, endOfSong: Boolean) = p.setSleepTimer(minutes, endOfSong)
 }
 
@@ -523,7 +524,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 exit = slideOutVertically(BackMotion.spec(reduce)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
             ) {
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null)
+                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen)
                 }
             }
             menuSong?.let { SongMenu(it) { menuSong = null } }

@@ -80,6 +80,8 @@ interface PlayerControls {
     fun move(from: Int, to: Int) {}
     fun clearQueue() {}
     fun position(): Long = 0
+    /** Every seek, start, stop and speed change (null in previews: the playing state decides). */
+    val timing: kotlinx.coroutines.flow.StateFlow<com.tonihk00.clearplay.player.PlaybackTiming>? get() = null
     fun setSleep(minutes: Int?, endOfSong: Boolean = false) {}
     /** Signed in to a server: the queue menu offers Load / Save queue (Continue on other devices). */
     val hasServer: Boolean get() = false
@@ -112,6 +114,8 @@ fun FullPlayer(
     onReveal: (Boolean) -> Unit = {},
     /** Live glass blur is on: a held queue row is frosted glass over the cover and the rows (1.6.7 §5). */
     liveBlur: Boolean = false,
+    /** False once the player is closing: what only a visible player needs stops. */
+    open: Boolean = true,
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
@@ -194,7 +198,7 @@ fun FullPlayer(
             ) { p ->
                 when (p) {
                     Panel.None -> CoverAndTitle(song, streamCap, coverShown = panel == Panel.None) {
-                        SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo)
+                        SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
                     }
@@ -205,6 +209,7 @@ fun FullPlayer(
                                 is LyricsState.Ready -> LyricsView(
                                     lyrics.lyrics, controls::position, state.isPlaying, controls::seekTo,
                                     songKey = raw.id, fixedPositionMs = fixedPositionMs,
+                                    timing = controls.timing, live = open && panel == Panel.Lyrics,
                                 )
                                 LyricsState.Loading -> NoLyrics(loading = true)
                                 LyricsState.None -> NoLyrics(loading = false)
@@ -220,7 +225,7 @@ fun FullPlayer(
 
             if (panel != Panel.None) Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
                 Spacer(Modifier.height(10.dp))
-                SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo)
+                SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
                 Spacer(Modifier.height(6.dp))
                 TransportRow(state, controls)
             }
