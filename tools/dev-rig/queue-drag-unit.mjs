@@ -263,4 +263,27 @@ t('auto-scroll: a long stall moves at most a 50 ms frame', () => {
   assert.equal(queueAutoScrollStep(600, -5), 0)
 })
 
+// 0.7.4 (RE-04): the playing song keeps its own position after a move.
+const { moveItem, movedIndex } = await import(
+  pathToFileURL(path.join(root, 'src/utils/songListFunctions.ts')).href
+)
+t('moved index matches moveItem for every from/to/i in a 7-song queue', () => {
+  const list = [0, 1, 2, 3, 4, 5, 6]
+  for (let from = 0; from < 7; from++)
+    for (let to = 0; to < 7; to++) {
+      const next = moveItem(list, from, to)
+      for (let i = 0; i < 7; i++)
+        assert.equal(next[movedIndex(i, from, to)], list[i], `${i} ${from}→${to}`)
+    }
+})
+t('a duplicated song: the playing copy stays the playing one', () => {
+  // Queue A B A C, playing the second A (index 2); move C to the top.
+  const queue = ['A', 'B', 'A', 'C'].map((id, n) => ({ id, n }))
+  const next = moveItem(queue, 3, 0)
+  const i = movedIndex(2, 3, 0)
+  assert.equal(next[i].n, 2)
+  // 0.7.3 looked the id up and landed on the first A.
+  assert.notEqual(next.findIndex((s) => s.id === 'A'), i)
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)

@@ -43,6 +43,7 @@ export function FullscreenSongQueue() {
   const dragging = drag !== null
   const pressRef = useRef<{
     from: number
+    pointerId: number
     startY: number
     startScroll: number
     lastY: number
@@ -50,6 +51,10 @@ export function FullscreenSongQueue() {
   } | null>(null)
   const suppressClick = useRef(false)
   const scrollFrame = useRef(0)
+  /** One pending pointer update per frame (0.7.4); 0 when none. */
+  const moveFrame = useRef(0)
+  /** Removes the listeners of a press that isn't a drag yet. */
+  const releasePress = useRef<(() => void) | null>(null)
 
   const getScrollElement = useCallback(
     () =>
@@ -98,20 +103,30 @@ export function FullscreenSongQueue() {
       const viewport = getScrollElement()
       if (!press || !viewport) return
       press.lastY = clientY
+      // Viewport metrics read together, before any write.
+      const { scrollTop, clientHeight } = viewport
       const { offset, to } = queueDragPosition({
         from: press.from,
         count,
         row: ROW,
         clientY,
         startY: press.startY,
-        scrollTop: viewport.scrollTop,
+        scrollTop,
         startScroll: press.startScroll,
-        viewportHeight: viewport.clientHeight,
+        viewportHeight: clientHeight,
       })
       if (!press.active) {
         if (Math.abs(clientY - press.startY) < DRAG_THRESHOLD) return
         press.active = true
       }
+      const last = dragRef.current
+      if (
+        last &&
+        last.from === press.from &&
+        last.to === to &&
+        last.offset === offset
+      )
+        return
       setDrag({ from: press.from, to, offset })
     },
     [count, getScrollElement, setDrag],
@@ -120,10 +135,14 @@ export function FullscreenSongQueue() {
   // While dragging near the top or bottom edge, scroll the list: time-based
   // (0.7.1), the same speed on a 60 Hz and a 200 Hz screen. `pos` keeps the
   // fractional position (a 200 Hz frame moves less than a pixel at the
-  // slowest speed); `last` is the previous frame's time.
+  // slowest speed); `last` is the previous frame's time. 0.7.4: the loop
+  // stops when it has nothing to do (pointer away from the edges, or the
+  // list already at its end) and restarts on the next pointer move or
+  // scroll, instead of asking for a frame on every frame of the drag.
   const autoPos = useRef<{ pos: number; last: number } | null>(null)
   const autoScroll = useCallback(
     (now: number) => {
+      scrollFrame.current = 0
       const press = pressRef.current
       const viewport = getScrollElement()
       if (!press?.active || !viewport) {
@@ -152,8 +171,13 @@ export function FullscreenSongQueue() {
         row: ROW,
         viewportHeight: viewport.clientHeight,
       })
+      // Nothing to scroll: stop, and start again from a fresh time later.
+      if (speed === 0 || (st && step !== 0 && next === pos)) {
+        autoPos.current = null
+        return
+      }
       autoPos.current = { pos: next, last: now }
-      if (speed !== 0 && Math.round(next) !== Math.round(viewport.scrollTop)) {
+      if (Math.round(next) !== Math.round(viewport.scrollTop)) {
         viewport.scrollTop = next
         update(press.lastY)
       }
@@ -161,15 +185,59 @@ export function FullscreenSongQueue() {
     },
     [count, getScrollElement, update],
   )
+  const armAutoScroll = useCallback(() => {
+    if (!scrollFrame.current && pressRef.current?.active)
+      scrollFrame.current = requestAnimationFrame(autoScroll)
+  }, [autoScroll])
 
+  /** Applies the latest pointer position now (a frame may be pending). */
+  const flushMove = useCallback(() => {
+    if (!moveFrame.current) return
+    cancelAnimationFrame(moveFrame.current)
+    moveFrame.current = 0
+    const press = pressRef.current
+    if (press) update(press.lastY)
+  }, [update])
+  /** Coalesces pointer moves into one update per frame. */
+  const queueMove = useCallback(
+    (clientY: number) => {
+      const press = pressRef.current
+      if (!press) return
+      press.lastY = clientY
+      if (!moveFrame.current)
+        moveFrame.current = requestAnimationFrame(() => {
+          moveFrame.current = 0
+          const p = pressRef.current
+          if (!p) return
+          update(p.lastY)
+          armAutoScroll()
+        })
+    },
+    [update, armAutoScroll],
+  )
+
+  /**
+   * Ends a press or drag. Only a release (`commit`) moves the song; a
+   * cancel (pointercancel, Escape, the window losing focus, the queue
+   * changing underneath, unmount) leaves the queue as it was (0.7.4: a
+   * pointercancel used to commit the move).
+   */
   const endDrag = useCallback(
     (commit: boolean) => {
+      if (commit) flushMove()
+      else {
+        cancelAnimationFrame(moveFrame.current)
+        moveFrame.current = 0
+      }
       cancelAnimationFrame(scrollFrame.current)
+      scrollFrame.current = 0
       autoPos.current = null
+      releasePress.current?.()
+      releasePress.current = null
       const press = pressRef.current
       const current = dragRef.current
       pressRef.current = null
-      setDrag(null)
+      if (current) setDrag(null)
       if (commit && press?.active && current && current.from !== current.to) {
         moveInQueue(current.from, current.to)
       }
@@ -181,36 +249,72 @@ export function FullscreenSongQueue() {
         }, 0)
       }
     },
-    [moveInQueue, setDrag],
+    [flushMove, moveInQueue, setDrag],
   )
 
   useEffect(() => {
     if (!dragging) return
-    const onMove = (e: PointerEvent) => update(e.clientY)
-    const onUp = () => endDrag(true)
+    const mine = (e: PointerEvent) =>
+      e.pointerId === pressRef.current?.pointerId
+    const onMove = (e: PointerEvent) => {
+      if (mine(e)) queueMove(e.clientY)
+    }
+    const onUp = (e: PointerEvent) => {
+      if (mine(e)) endDrag(true)
+    }
+    const onCancel = (e: PointerEvent) => {
+      if (mine(e)) endDrag(false)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') endDrag(false)
     }
+    const onBlur = () => endDrag(false)
+    // The wheel moves the list under a still pointer: place the row again.
+    const viewport = getScrollElement()
+    const onScroll = () => {
+      const press = pressRef.current
+      if (press) queueMove(press.lastY)
+    }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('pointercancel', onCancel)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', onBlur)
+    viewport?.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointercancel', onCancel)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', onBlur)
+      viewport?.removeEventListener('scroll', onScroll)
     }
-  }, [dragging, update, endDrag])
+  }, [dragging, queueMove, endDrag, getScrollElement])
 
-  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), [])
+  // The queue changed under the drag (a song added or removed elsewhere):
+  // its indexes no longer mean the same songs, so cancel.
+  const dragList = useRef(currentList)
+  useEffect(() => {
+    if (dragList.current !== currentList && pressRef.current)
+      endDrag(false)
+    dragList.current = currentList
+  }, [currentList, endDrag])
+
+  // Unmount: cancel, never commit, and drop every listener and frame.
+  const endRef = useRef(endDrag)
+  endRef.current = endDrag
+  useEffect(() => () => endRef.current(false), [])
 
   function onPointerDown(e: ReactPointerEvent, index: number) {
-    if (e.button !== 0) return
+    if (e.button !== 0 || pressRef.current?.active) return
+    // A press whose release never arrived (focus moved away): drop it.
+    releasePress.current?.()
     const viewport = getScrollElement()
     if (!viewport) return
+    const pointerId = e.pointerId
     pressRef.current = {
       from: index,
+      pointerId,
       startY: e.clientY,
       startScroll: viewport.scrollTop,
       lastY: e.clientY,
@@ -218,21 +322,30 @@ export function FullscreenSongQueue() {
     }
     // Watch the first moves here; once it is a drag the window listeners
     // above take over (they also catch moves outside the list).
-    const onFirstMove = (ev: PointerEvent) => {
-      update(ev.clientY)
-      if (pressRef.current?.active) {
-        window.removeEventListener('pointermove', onFirstMove)
-        cancelAnimationFrame(scrollFrame.current)
-        scrollFrame.current = requestAnimationFrame(autoScroll)
-      }
-    }
-    const onFirstUp = () => {
+    const release = () => {
       window.removeEventListener('pointermove', onFirstMove)
       window.removeEventListener('pointerup', onFirstUp)
+      window.removeEventListener('pointercancel', onFirstUp)
+      if (releasePress.current === release) releasePress.current = null
+    }
+    const onFirstMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      update(ev.clientY)
+      if (pressRef.current?.active) {
+        release()
+        armAutoScroll()
+      }
+    }
+    // Released or cancelled before it became a drag: a plain press.
+    const onFirstUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      release()
       if (!pressRef.current?.active) pressRef.current = null
     }
     window.addEventListener('pointermove', onFirstMove)
     window.addEventListener('pointerup', onFirstUp)
+    window.addEventListener('pointercancel', onFirstUp)
+    releasePress.current = release
   }
 
   if (currentList.length === 0)

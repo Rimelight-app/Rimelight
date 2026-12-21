@@ -66,3 +66,16 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   next.splice(to, 0, item)
   return next
 }
+
+/**
+ * Where the item at index `i` ends up after moveItem(list, from, to)
+ * (0.7.4). The playing song follows its own position, not the first song
+ * with the same id: a queue can hold the same song twice, and finding the
+ * playing one by id after a move jumped to the wrong copy.
+ */
+export function movedIndex(i: number, from: number, to: number): number {
+  if (i === from) return to
+  if (from < i && i <= to) return i - 1
+  if (to <= i && i < from) return i + 1
+  return i
+}

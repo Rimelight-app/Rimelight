@@ -30,6 +30,7 @@ import { discordRpc } from '@/utils/discordRpc'
 import {
   addNextSongList,
   moveItem,
+  movedIndex,
   placeAfterCurrent,
   placeAtEnd,
   shuffleSongList,
@@ -510,9 +511,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               ) {
                 return
               }
-              const current = currentList[currentSongIndex]
               const nextCurrent = moveItem(currentList, from, to)
-              const index = nextCurrent.findIndex((s) => s.id === current?.id)
+              // By position (0.7.4): the same song can be in the queue twice.
+              const index = movedIndex(currentSongIndex, from, to)
 
               set((state) => {
                 state.songlist.currentList = nextCurrent

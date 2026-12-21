@@ -117,8 +117,22 @@ export function SidePanel() {
   // two frames later when opening, at once when closing.
   const still = useReducedMotion()
   const shown = usePanelMotion((s) => s.shown)
+  // 0.7.4: reopened while it is still sliding out with the same tab, the
+  // panel is already prepared (its content mounted, in Liquid Glass its lens
+  // attached), so it turns around in the frame of the click instead of
+  // waiting the two preparation frames of a cold open. A different tab
+  // still mounts new content first, so it keeps the preparation frames.
+  const exitingTab = useRef<typeof openTab>(null)
+  const warmReopen = useRef(false)
+  if (!openTab) exitingTab.current = shownTab
+  else if (exitingTab.current) {
+    warmReopen.current = exitingTab.current === openTab
+    exitingTab.current = null
+  }
   useLayoutEffect(() => {
-    if (!open || still) {
+    const warm = open && warmReopen.current
+    warmReopen.current = false
+    if (!open || still || warm) {
       usePanelMotion.setState({ shown: open })
       return
     }
