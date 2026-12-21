@@ -21,11 +21,12 @@ import com.tonihk00.clearplay.player.CpDownloadService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.Executors
@@ -69,6 +70,13 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
 
     private var poller: Job? = null
 
+    /** Asked for by every change of a download; changes during a scan are one more scan after it. */
+    private val refreshes = Channel<Unit>(Channel.CONFLATED)
+
+    /** A download's song with the request data it was read from (the same data isn't decoded again). */
+    private class Known(val data: ByteArray, val song: Song?)
+    private var known = emptyMap<String, Known>()
+
     init {
         manager.addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(m: DownloadManager, download: Download, finalException: Exception?) = refresh()
@@ -77,6 +85,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         })
         manager.resumeDownloads()
         refresh()
+        scope.launch { keepIndexed() }
     }
 
     fun setWifiOnly(wifiOnly: Boolean) {
@@ -146,37 +155,57 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         }
     }
 
-    private fun refresh() {
-        scope.launch(Dispatchers.IO) {
-            val all = ArrayList<Download>()
-            manager.downloadIndex.getDownloads().use { c -> while (c.moveToNext()) all += c.download }
-            _states.value = all.associate {
-                it.request.id to DownloadState(it.state, it.percentDownloaded.coerceAtLeast(0f), transcodeOf(it.request.uri.toString()))
+    private fun refresh() { refreshes.trySend(Unit) }
+
+    private class Scan(val states: Map<String, DownloadState>, val songs: List<Song>, val bytes: Long, val running: Boolean)
+
+    /** One scan at a time, in order; results are published on the main thread, as the progress is. */
+    private suspend fun keepIndexed() {
+        for (r in refreshes) {
+            val scan = try {
+                withContext(Dispatchers.IO) { scan() }
+            } catch (e: java.io.IOException) {
+                android.util.Log.w("Downloads", "download index not read", e)
+                continue // the next change reads it again
             }
-            _songs.value = all.filter { it.state == Download.STATE_COMPLETED }
+            _states.value = scan.states
+            _songs.value = scan.songs
+            _bytes.value = scan.bytes
+            // DownloadManager does not report progress on its own; poll while something runs.
+            if (scan.running && poller?.isActive != true) poller = scope.launch { poll() }
+        }
+    }
+
+    private suspend fun poll() {
+        while (manager.currentDownloads.isNotEmpty()) {
+            delay(1000)
+            _states.value = _states.value + manager.currentDownloads.associate { it.request.id to stateOf(it) }
+        }
+    }
+
+    private fun stateOf(d: Download) = DownloadState(d.state, d.percentDownloaded.coerceAtLeast(0f), transcodeOf(d.request.uri.toString()))
+
+    private fun scan(): Scan {
+        val all = ArrayList<Download>()
+        manager.downloadIndex.getDownloads().use { c -> while (c.moveToNext()) all += c.download }
+        val before = known
+        known = all.associate { d ->
+            val id = d.request.id
+            id to (before[id]?.takeIf { it.data.contentEquals(d.request.data) }
+                ?: Known(d.request.data, runCatching { SubsonicClient.json.decodeFromString(Song.serializer(), String(d.request.data)) }.getOrNull()))
+        }
+        return Scan(
+            states = all.associate { it.request.id to stateOf(it) },
+            songs = all.filter { it.state == Download.STATE_COMPLETED }
                 .sortedByDescending { it.updateTimeMs }
-                .mapNotNull { d ->
-                    runCatching { SubsonicClient.json.decodeFromString(Song.serializer(), String(d.request.data)) }.getOrNull()
-                }
+                .mapNotNull { known.getValue(it.request.id).song }
                 // Newest album first, its songs in track order.
                 .groupBy { it.albumId ?: it.id }
                 .values
-                .flatMap { album -> album.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.track ?: 0 })) }
-            _bytes.value = runCatching { cache.cacheSpace }.getOrDefault(0L)
-            // DownloadManager does not report progress on its own; poll while something runs.
-            if (all.any { it.state == Download.STATE_DOWNLOADING } && poller?.isActive != true) {
-                poller = scope.launch {
-                    while (isActive && manager.currentDownloads.isNotEmpty()) {
-                        delay(1000)
-                        _states.value = _states.value.toMutableMap().apply {
-                            manager.currentDownloads.forEach {
-                                put(it.request.id, DownloadState(it.state, it.percentDownloaded.coerceAtLeast(0f), transcodeOf(it.request.uri.toString())))
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                .flatMap { album -> album.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.track ?: 0 })) },
+            bytes = runCatching { cache.cacheSpace }.getOrDefault(0L),
+            running = all.any { it.state == Download.STATE_DOWNLOADING },
+        )
     }
 
     companion object {
