@@ -1250,6 +1250,7 @@
     "title": "Performance info",
     "refresh": "Screen refresh rate",
     "refreshSystem": "system says {{hz}} Hz",
+    "estimated": "screen estimated",
     "displayServer": "Display server",
     "gpu": "GPU compositing",
     "theme": "Theme",

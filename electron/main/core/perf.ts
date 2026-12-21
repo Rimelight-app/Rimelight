@@ -42,7 +42,10 @@ const TRACE_CATEGORIES = [
 /**
  * Wayland or X11 (Linux). Electron 45 picks the platform itself
  * (--ozone-platform-hint=auto): native Wayland in a Wayland session unless
- * --ozone-platform / ELECTRON_OZONE_PLATFORM_HINT says otherwise.
+ * --ozone-platform or --ozone-platform-hint says otherwise. 0.7.4: the
+ * ELECTRON_OZONE_PLATFORM_HINT variable is no longer read; Electron 38
+ * removed it, so a stale value in the environment made this report X11 or
+ * Wayland while the window was shown the other way.
  */
 function displayServer(): PerfSystemInfo['displayServer'] {
   if (process.platform !== 'linux') return null
@@ -52,7 +55,6 @@ function displayServer(): PerfSystemInfo['displayServer'] {
     (cl.getSwitchValue('ozone-platform-hint') !== 'auto'
       ? cl.getSwitchValue('ozone-platform-hint')
       : '') ||
-    process.env.ELECTRON_OZONE_PLATFORM_HINT ||
     ''
   if (forced === 'x11') return 'x11'
   if (forced === 'wayland')
@@ -62,18 +64,46 @@ function displayServer(): PerfSystemInfo['displayServer'] {
   return 'x11'
 }
 
+/**
+ * Whether the GPU process has reported in (0.7.4). Before that,
+ * getGPUFeatureStatus() can describe a GPU process that isn't running yet,
+ * so the report says "unknown" instead.
+ */
+let gpuInfoReady = false
+function watchGpuInfo() {
+  app.on('gpu-info-update', () => {
+    gpuInfoReady = true
+  })
+  app
+    .whenReady()
+    .then(() => app.getGPUInfo('basic'))
+    .then(
+      () => {
+        gpuInfoReady = true
+      },
+      () => {},
+    )
+}
+
 export function perfSystemInfo(): PerfSystemInfo {
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
+  const server = displayServer()
+  // Native Wayland gives windows no global position (getBounds() starts at
+  // 0,0), so on a second screen the matched screen is a guess (0.7.4: the
+  // report now says so).
+  const displayEstimated =
+    server === 'wayland' && screen.getAllDisplays().length > 1
   const display = win
     ? screen.getDisplayMatching(win.getBounds())
     : screen.getPrimaryDisplay()
-  const status = app.getGPUFeatureStatus()
+  const status = gpuInfoReady ? app.getGPUFeatureStatus() : null
   const displays = screen.getAllDisplays()
   return {
     displayHz: display.displayFrequency || 0,
     scaleFactor: display.scaleFactor,
-    gpuCompositing: String(status.gpu_compositing ?? 'unknown'),
-    displayServer: displayServer(),
+    gpuCompositing: String(status?.gpu_compositing ?? 'unknown'),
+    displayEstimated,
+    displayServer: server,
     platform:
       process.platform === 'linux' ||
       process.platform === 'win32' ||
@@ -182,6 +212,7 @@ export function recordTrace(ms = TRACE_MS): Promise<string> {
 }
 
 export function initPerfIpc() {
+  watchGpuInfo()
   ipcMain.removeHandler(IpcChannels.PerfSystemInfo)
   ipcMain.handle(IpcChannels.PerfSystemInfo, () => perfSystemInfo())
   // Only a file this session's trace button saved can be shown.

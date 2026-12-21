@@ -86,8 +86,12 @@ export type PerfSystemInfo = {
   displayHz: number
   /** Screen scale factor (1 = 100 %). */
   scaleFactor: number
-  /** Chromium's gpu_compositing status, as it reports it. */
+  /** Chromium's gpu_compositing status, as it reports it ("unknown"
+   * until the GPU process has reported in). */
   gpuCompositing: string
+  /** 0.7.4: the screen (refresh, scale, place) is a guess: native Wayland
+   * with more than one screen gives windows no position to match. */
+  displayEstimated: boolean
   /** Linux only: how the window is shown. */
   displayServer: 'wayland' | 'x11' | null
   platform: 'linux' | 'win32' | 'darwin' | 'other'

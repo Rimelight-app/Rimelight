@@ -94,7 +94,7 @@ async function report() {
       ? `Electron ${info.electron}, Chromium ${info.chromium}, ${info.os}${info.displayServer ? ` (${info.displayServer})` : ''}`
       : '',
     info
-      ? `Screen: ${info.displayIndex} of ${info.displayCount}, reported ${info.displayHz ? `${info.displayHz} Hz` : 'refresh unknown'}, scale ${info.scaleFactor}; GPU compositing: ${info.gpuCompositing}`
+      ? `Screen: ${info.displayIndex} of ${info.displayCount}${info.displayEstimated ? ' (estimated)' : ''}, reported ${info.displayHz ? `${info.displayHz} Hz` : 'refresh unknown'}, scale ${info.scaleFactor}; GPU compositing: ${info.gpuCompositing}`
       : '',
     `Frame cadence (measured): ${formatHz(measured)} · Target: ${formatHz(refreshMs)}`,
     `Theme: ${document.documentElement.classList.contains('liquid-glass') ? `Liquid Glass (${document.documentElement.classList.contains('lg-frosted') ? 'frosted' : 'full'})` : 'Glass'}; Reduce effects: ${useEffectsStore.getState().reduceEffects ? 'on' : 'off'}`,

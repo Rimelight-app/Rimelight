@@ -120,7 +120,7 @@ function PanelBody() {
     systemHz &&
     Number.isFinite(refreshMs) &&
     Math.abs(1000 / refreshMs - systemHz) > 1.5
-      ? `${measured} (${t('perf.refreshSystem', { hz: systemHz })})`
+      ? `${measured} (${t('perf.refreshSystem', { hz: systemHz })}${info?.displayEstimated ? `, ${t('perf.estimated')}` : ''})`
       : measured
   const themeText =
     mode === 'off'
