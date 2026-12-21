@@ -1510,12 +1510,18 @@ function updateDesktopState() {
 
 updateDesktopState()
 
+// 0.7.4: the four flags the tray and taskbar buttons show, not the list
+// itself. A reorder or shuffle (a new list with the same songs) no longer
+// sends the same flags again, and a podcast or radio list alone now
+// updates them too (they were not watched).
 usePlayerStore.subscribe(
   (state) => [
     state.playerState.isPlaying,
     state.playerState.hasPrev,
     state.playerState.hasNext,
-    state.songlist.currentList,
+    state.songlist.currentList.length >= 1 ||
+      state.songlist.podcastList.length >= 1 ||
+      state.songlist.radioList.length >= 1,
   ],
   () => {
     updateDesktopState()

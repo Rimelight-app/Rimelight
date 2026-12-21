@@ -41,10 +41,16 @@ export function setupEvents(window: BrowserWindow | null) {
     updateTray()
   })
 
+  // Named so a closed window takes it along (0.7.4: each new window added
+  // one more listener to the app-wide nativeTheme).
+  const onNativeTheme = () => {
+    if (!window.isDestroyed()) setTaskbarButtons()
+  }
   window.webContents.once('did-finish-load', () => {
-    nativeTheme.on('updated', () => {
-      setTaskbarButtons()
-    })
+    nativeTheme.on('updated', onNativeTheme)
+  })
+  window.once('closed', () => {
+    nativeTheme.removeListener('updated', onNativeTheme)
   })
 
   // Links never open inside the app: http(s) and mailto go to the system's
@@ -119,6 +125,8 @@ export function setupEvents(window: BrowserWindow | null) {
 }
 
 let sleepWindow: BrowserWindow | null = null
+/** The pending tray/taskbar refresh after a player-state message. */
+let nativeRefresh: ReturnType<typeof setTimeout> | null = null
 
 /**
  * Queue handoff: on system sleep and screen lock the renderer saves the queue
@@ -258,7 +266,12 @@ export function setupIpcEvents(window: BrowserWindow | null) {
     (_, payload: PlayerStatePayload) => {
       playerState.setAll(payload)
 
-      setTimeout(() => {
+      // One refresh at a time (0.7.4): a burst of messages (skip, shuffle)
+      // used to queue one tray and taskbar rebuild each. The pending one
+      // reads the latest state when it runs, at the same 150 ms deadline.
+      if (nativeRefresh) return
+      nativeRefresh = setTimeout(() => {
+        nativeRefresh = null
         setTaskbarButtons()
         updateTray()
         updateDockMenu()
