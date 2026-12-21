@@ -12,7 +12,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -276,10 +282,13 @@ private fun localStats(): StatsView {
 /** "Last synced 12 minutes ago", kept current while the page is open. */
 @Composable
 private fun LastSynced(at: Long, updating: Boolean) {
-    val now by androidx.compose.runtime.produceState(System.currentTimeMillis(), at) {
-        while (true) {
-            value = System.currentTimeMillis()
-            kotlinx.coroutines.delay(30_000)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis(), at, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                kotlinx.coroutines.delay(30_000)
+            }
         }
     }
     val ago = if (now - at < 60_000) "just now"
@@ -341,7 +350,12 @@ private fun BarList(items: List<Ranked>, onClick: ((Ranked) -> Unit)?) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Cp.Muted)) {
-                    Box(Modifier.fillMaxWidth(r.seconds.toFloat() / max * grow.value).height(4.dp).clip(CircleShape).background(Cp.TextStrong.copy(alpha = 0.8f)))
+                    // The fill grows while drawing: 700 ms without laying the page out again.
+                    Canvas(Modifier.fillMaxSize()) {
+                        val w = (size.width * (r.seconds.toFloat() / max * grow.value)).roundToInt().toFloat()
+                        val start = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - w else 0f
+                        drawRoundRect(Cp.TextStrong.copy(alpha = 0.8f), Offset(start, 0f), Size(w, size.height), cornerRadius = CornerRadius(minOf(w, size.height) / 2))
+                    }
                 }
             }
         }

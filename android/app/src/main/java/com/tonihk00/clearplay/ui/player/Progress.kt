@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlin.math.roundToInt
 
 /**
  * Polls the player position only while it is shown (app on screen, [shown]) and playing, so nothing
@@ -94,7 +95,8 @@ fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: A
     var dragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
     fun frac() = if (dragging) dragFrac else if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val thickness by animateDpAsState(if (dragging) 6.dp else 4.dp, tween(Cp.ControlMs), label = "thick")
+    // Read while drawing only: growing under the finger redraws the track, it doesn't lay it out again.
+    val thickness = animateDpAsState(if (dragging) 6.dp else 4.dp, tween(Cp.ControlMs), label = "thick")
 
     Column(modifier) {
         Box(
@@ -111,12 +113,14 @@ fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: A
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.fillMaxWidth().height(thickness).graphicsLayer()) {
+            Canvas(Modifier.fillMaxWidth().height(24.dp).graphicsLayer()) {
                 val frac = frac()
-                val r = CornerRadius(size.height / 2)
-                drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = r)
-                drawRoundRect(Color.White, size = Size(size.width * frac, size.height), cornerRadius = r)
-                if (dragging) drawCircle(Color.White, size.height * 1.4f, Offset(size.width * frac, size.height / 2))
+                val high = thickness.value.roundToPx().toFloat()
+                val top = ((size.height - high) / 2).roundToInt().toFloat()
+                val r = CornerRadius(high / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(0f, top), Size(size.width, high), r)
+                drawRoundRect(Color.White, Offset(0f, top), Size(size.width * frac, high), r)
+                if (dragging) drawCircle(Color.White, high * 1.4f, Offset(size.width * frac, top + high / 2))
             }
         }
         Row(Modifier.fillMaxWidth()) {
