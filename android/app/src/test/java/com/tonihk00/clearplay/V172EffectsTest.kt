@@ -2,6 +2,17 @@ package com.tonihk00.clearplay
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import com.tonihk00.clearplay.player.PlayerState
+import com.tonihk00.clearplay.ui.player.FullPlayer
+import com.tonihk00.clearplay.ui.player.LyricsState
+import com.tonihk00.clearplay.ui.player.PlayerControls
+import com.tonihk00.clearplay.ui.player.QueueList
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -157,5 +168,65 @@ class V172EffectsTest {
         assertSame(plain, shownLine(plain))
         assertEquals("", t("<00:12.30>"))
         assertNotEquals("", t("<Verse>"))
+    }
+
+    /** The player with the cover shown, the clock standing still. */
+    private fun player() {
+        val songs = listOf(s("a"), s("b"))
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = false) {
+                Box(Modifier.fillMaxSize().background(Color.Black).testTag("all")) {
+                    FullPlayer(PlayerState(current = songs[0], queue = songs, index = 0, durationMs = 60_000), object : PlayerControls {}, LyricsState.None, {}, backdrop = {})
+                }
+            }
+        }
+        rule.waitForIdle(); rule.mainClock.autoAdvance = false
+    }
+
+    @Test fun nothingJumpsWhenAPanelComes() {
+        player()
+        val play = rule.onNodeWithContentDescription("Play").fetchSemanticsNode().boundsInRoot
+        val x = (play.left + play.width * .2f).toInt(); val y = play.center.y.toInt()
+        fun bright() = rule.onNodeWithTag("all").captureToImage().toPixelMap()[x, y].red
+        assertTrue("the old play button's face", bright() > .8f)
+        rule.onNodeWithContentDescription("Queue").performClick()
+        val tops = mutableSetOf<Int>(); var gone = 0
+        repeat(16) {
+            rule.mainClock.advanceTimeByFrame()
+            if (it == 2) assertTrue("the cover's panel fades where it was", bright() > .3f)
+            rule.onAllNodesWithText("Queue · 2 songs").fetchSemanticsNodes().forEach { n -> tops += n.boundsInRoot.top.toInt() }
+            if (rule.onAllNodesWithContentDescription("Play").fetchSemanticsNodes().size > 1) gone++
+        }
+        assertEquals("the queue doesn't move up or down", 1, tops.size)
+        assertEquals("one set of buttons for TalkBack", 0, gone)
+        assertTrue(bright() < .1f)
+    }
+
+    @Test fun theLastOfManyQuickTapsWins() {
+        player()
+        for (name in listOf("Queue", "Lyrics", "Queue", "Lyrics", "Lyrics", "Queue")) {
+            rule.onNodeWithContentDescription(name).performClick(); rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+        }
+        rule.mainClock.advanceTimeBy(600)
+        rule.onAllNodesWithText("Queue · 2 songs").assertCountEquals(1)
+        rule.onAllNodesWithContentDescription("Play").assertCountEquals(1)
+    }
+
+    @Test fun theOtherSongsMoveUpWhenOneGoes() {
+        val songs = listOf(s("a"), s("b"), s("c"))
+        var state by mutableStateOf(PlayerState(current = songs[1], queue = songs, index = 1))
+        rule.setContent { ClearPlayTheme(reduceMotion = false) { Box(Modifier.background(Color.Black).testTag("x")) { QueueList(state, object : PlayerControls {}) } } }
+        rule.waitForIdle(); rule.mainClock.autoAdvance = false
+        fun at(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.center.y.toInt()
+        val a = at("a"); val b = at("b")
+        fun light(y: Int) = rule.onNodeWithTag("x").captureToImage().toPixelMap().let { it[it.width * 6 / 10, y].red }
+        val playing = light(b)
+        assertTrue("the playing row is lit", playing > light(a) + .02f)
+        set { state = PlayerState(current = songs[1], queue = songs.drop(1), index = 0) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("starts from its old place", playing, light(b), .01f)
+        rule.mainClock.advanceTimeBy(800)
+        assertEquals("ends at its new one", playing, light(a), .01f)
+        rule.onAllNodesWithContentDescription("Remove").assertCountEquals(1)
     }
 }

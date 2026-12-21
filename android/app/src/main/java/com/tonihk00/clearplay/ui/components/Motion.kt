@@ -22,6 +22,7 @@ object ShortMotion {
     val Enter = CubicBezierEasing(.2f, .8f, .2f, 1f)
     val Exit = CubicBezierEasing(.4f, 0f, 1f, 1f)
     const val RESULT_MS = 150
+    const val LEAVE_MS = 105
     /** Anything that answers sooner than this was never seen to be missing: it just shows. */
     const val DELAYED_MS = 100L
 }

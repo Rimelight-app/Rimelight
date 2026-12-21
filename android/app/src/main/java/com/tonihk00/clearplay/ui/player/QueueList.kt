@@ -188,6 +188,9 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
             rows = fromPlayer
         }
     }
+    // By key, not by number: a row that just went is composed once more, and its old number may
+    // be the playing song's new one.
+    val playingKey = fromPlayer.getOrNull(state.index)?.key
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
     val latestRows by rememberUpdatedState(rows)
     // The held (or settling) row is recorded here and drawn above the list, outside its fading
@@ -380,8 +383,8 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                 }
                 QueueRow(
                     entry.song.edited(),
-                    current = entry.index == state.index,
-                    past = entry.index < state.index,
+                    current = entry.key == playingKey,
+                    past = entry.index < state.index || entry.index == state.index && entry.key != playingKey,
                     lift = lift,
                     onClick = { controls.skipTo(entry.index) },
                     onRemove = { controls.removeAt(entry.index) },

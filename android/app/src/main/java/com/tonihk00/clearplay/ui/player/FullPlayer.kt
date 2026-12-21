@@ -60,6 +60,8 @@ import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.edited
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.mutableIntStateOf
 import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.DelayedContent
 import com.tonihk00.clearplay.ui.components.ShortMotion
@@ -209,57 +211,89 @@ fun FullPlayer(
             val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
             val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
             val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
-            AnimatedContent(
-                panel,
-                Modifier.weight(1f),
-                transitionSpec = {
-                    if (reduce) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                    else {
-                        // Lyrics and the queue come in from their own side; the cover never slides (M5).
-                        val side = if (targetState == Panel.None) 0 else if (targetState > initialState == !rtl) shift else -shift
-                        (fadeIn(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) +
-                            androidx.compose.animation.slideInHorizontally(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) { side }) togetherWith
-                            fadeOut(tween(105, easing = ShortMotion.Exit))
+            // The panels always have the whole area, so none of them changes size or jumps when
+            // another one comes; lyrics and the queue end above the controls, which lie on top.
+            val controlsHeight = remember { mutableIntStateOf(0) }
+            // Lyrics and the queue come in from their own side. Only what differs slides: not the
+            // cover, and not the small header both share (M5).
+            val came = remember { arrayOf(panel, panel) }
+            if (came[1] != panel) { came[0] = came[1]; came[1] = panel }
+            val side = if (panel > came[0] == !rtl) shift else -shift
+            val slide = if (reduce) androidx.compose.animation.EnterTransition.None
+                else androidx.compose.animation.slideInHorizontally(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) { side }
+            val stay = androidx.compose.animation.ExitTransition.None
+            androidx.compose.ui.layout.Layout({
+                AnimatedContent(
+                    panel,
+                    Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        if (reduce) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None using null
+                        else {
+                            fadeIn(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) togetherWith
+                                fadeOut(tween(ShortMotion.LEAVE_MS, easing = ShortMotion.Exit)) using null
+                        }
+                    },
+                    label = "panel",
+                ) { p ->
+                    when (p) {
+                        Panel.None -> Box(Modifier.fillMaxSize().leaving(p != panel)) {
+                            CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
+                                SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
+                                Spacer(Modifier.height(6.dp))
+                                TransportRow(state, controls)
+                            }
+                        }
+                        Panel.Lyrics -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
+                            SmallHeader(song)
+                            Box(Modifier.weight(1f).animateEnterExit(slide, stay).padding(horizontal = 24.dp)) {
+                                DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
+                                    is LyricsState.Ready -> LyricsView(
+                                        lyrics.lyrics, controls::position, state.isPlaying, controls::seekTo,
+                                        songKey = raw.id, fixedPositionMs = fixedPositionMs,
+                                        timing = controls.timing, live = open && panel == Panel.Lyrics,
+                                    )
+                                    LyricsState.Loading -> NoLyrics(loading = true)
+                                    LyricsState.None -> NoLyrics(loading = false)
+                                } }
+                            }
+                        }
+                        Panel.Queue -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
+                            SmallHeader(song)
+                            QueueList(state, controls, Modifier.weight(1f).animateEnterExit(slide, stay), glass = queueGlass)
+                        }
                     }
-                },
-                label = "panel",
-            ) { p ->
-                when (p) {
-                    Panel.None -> CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    panel != Panel.None,
+                    enter = if (reduce) androidx.compose.animation.EnterTransition.None else fadeIn(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)),
+                    exit = if (reduce) androidx.compose.animation.ExitTransition.None else fadeOut(tween(ShortMotion.LEAVE_MS, easing = ShortMotion.Exit)),
+                    label = "controls",
+                ) {
+                    Column(Modifier.leaving(panel == Panel.None).padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
+                        Spacer(Modifier.height(10.dp))
                         SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
                     }
-                    Panel.Lyrics -> Column(Modifier.fillMaxSize().leaving(p != panel)) {
-                        SmallHeader(song)
-                        Box(Modifier.weight(1f).padding(horizontal = 24.dp)) {
-                            DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
-                                is LyricsState.Ready -> LyricsView(
-                                    lyrics.lyrics, controls::position, state.isPlaying, controls::seekTo,
-                                    songKey = raw.id, fixedPositionMs = fixedPositionMs,
-                                    timing = controls.timing, live = open && panel == Panel.Lyrics,
-                                )
-                                LyricsState.Loading -> NoLyrics(loading = true)
-                                LyricsState.None -> NoLyrics(loading = false)
-                            } }
-                        }
-                    }
-                    Panel.Queue -> Column(Modifier.fillMaxSize().leaving(p != panel)) {
-                        SmallHeader(song)
-                        QueueList(state, controls, Modifier.weight(1f), glass = queueGlass)
-                    }
                 }
-            }
-
-            if (panel != Panel.None) Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
-                Spacer(Modifier.height(10.dp))
-                SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
-                Spacer(Modifier.height(6.dp))
-                TransportRow(state, controls)
+            }, Modifier.weight(1f)) { parts, room ->
+                val low = parts.getOrNull(1)?.measure(room.copy(minHeight = 0))
+                if (low != null && low.height > 0) controlsHeight.intValue = low.height
+                val high = parts[0].measure(room)
+                layout(high.width, high.height) {
+                    high.place(0, 0)
+                    low?.place(0, high.height - low.height)
+                }
             }
         }
     }
     if (sleepSheet) SleepSheet(sleep, controls::setSleep) { sleepSheet = false }
+}
+
+/** Leaves [height] free below; read while measuring, after the controls were measured in the same pass. */
+private fun Modifier.above(height: androidx.compose.runtime.IntState) = layout { m, room ->
+    val inner = m.measure(room.copy(minHeight = 0, maxHeight = (room.maxHeight - height.intValue).coerceAtLeast(0)))
+    layout(inner.width, room.maxHeight) { inner.place(0, 0) }
 }
 
 /** A panel on its way out is only a picture: not for TalkBack. */
