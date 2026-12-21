@@ -34,7 +34,9 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** Everything a screen can ask the app to do. Screenshot tests pass [NoActions]. */
 interface UiActions {
@@ -119,6 +121,8 @@ internal suspend inline fun <T> attempt(block: () -> T): Result<T> = try {
 }
 
 sealed interface Load<out T> {
+    /** Looking on the phone's disk first (a few milliseconds): nothing is shown yet, no spinner either. */
+    data object Reading : Load<Nothing>
     data object Loading : Load<Nothing>
     data class Done<T>(val value: T) : Load<T>
     /** [retry] loads the page again ([PageError.Server]); null where trying again can't help. */
@@ -201,24 +205,30 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
     val server = (library as? SubsonicClient)?.server
     // Retry on a failed page: a new try is a new key for produceState.
     var tries by remember(cacheKey) { androidx.compose.runtime.mutableIntStateOf(0) }
-    val fromDisk: T? = remember(cacheKey) {
-        if (cached != null || disk == null || server == null) null
-        else libraryCache()?.read(server, disk.name, disk.serializer, (library as SubsonicClient).serverVersion)
-    }
-    return produceState<Load<T>>(cached ?: fromDisk?.let { Load.Done(it) } ?: Load.Loading, library, tries, *keys) {
-        if (cached != null) return@produceState
+    val onDisk = disk != null && server != null
+    return produceState<Load<T>>(cached ?: if (onDisk) Load.Reading else Load.Loading, library, tries, *keys) {
+        // Also when the library switched back to one this screen has loaded before.
+        if (cached != null) { value = cached; return@produceState }
         if (tries > 0 && value is Load.Failed) value = Load.Loading
         if (library == null) {
             value = Load.Failed("Not connected", PageError.NotFound)
             return@produceState
         }
+        // The last answer, read and decoded off the main thread; the request starts after it, so an
+        // old list never replaces a fresh one.
+        val store = libraryCache().takeIf { onDisk }
+        val fromDisk: T? = if (store == null || tries > 0) null else withContext(Dispatchers.IO) {
+            store.read(server!!, disk!!.name, disk.serializer, (library as SubsonicClient).serverVersion)
+        }
+        if (fromDisk != null) value = Load.Done(fromDisk) else if (value is Load.Reading) value = Load.Loading
+        val asked = store?.generation ?: 0
         attempt { library.block() }.fold({ fresh ->
             val done = Load.Done(fresh)
             cache.map[cacheKey] = done
             if (fromDisk == null || fresh != fromDisk) value = done
-            if (disk != null && server != null) {
+            if (store != null) {
                 val version = (library as SubsonicClient).serverVersion
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { libraryCache()?.write(server, disk.name, disk.serializer, fresh, version) }
+                withContext(Dispatchers.IO) { store.write(server!!, disk!!.name, disk.serializer, fresh, version, asked) }
             }
         }, {
             if (library.isRemote && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
@@ -251,6 +261,7 @@ fun libraryCache(): com.tonihk00.clearplay.data.LibraryCache? =
 fun <T> LoadBox(state: Load<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
     when (state) {
         is Load.Done -> content(state.value)
+        Load.Reading -> Unit
         Load.Loading -> Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(28.dp), color = Cp.TextSoft, strokeWidth = 2.dp, trackColor = Cp.Muted)
         }

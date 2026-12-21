@@ -23,6 +23,13 @@ class LibraryCache(private val root: File, private val maxBytes: Long = MAX_BYTE
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; coerceInputValues = true }
     private val lock = Any()
 
+    /**
+     * Goes up with every clear. A list asked for before a sign-out or Clear cache and answered after
+     * it must not come back to disk: whoever loads takes this before asking and hands it to [write].
+     */
+    @Volatile var generation = 0
+        private set
+
     @Serializable
     private data class Meta(val serverVersion: String? = null)
 
@@ -47,8 +54,8 @@ class LibraryCache(private val root: File, private val maxBytes: Long = MAX_BYTE
     }
 
     /** Saves a freshly loaded first page (replacing the folder if the server version changed). */
-    fun <T> write(server: ServerConfig, name: String, serializer: KSerializer<T>, value: T, serverVersion: String?) = synchronized(lock) {
-        runCatching {
+    fun <T> write(server: ServerConfig, name: String, serializer: KSerializer<T>, value: T, serverVersion: String?, asked: Int = generation) = synchronized(lock) {
+        if (asked == generation) runCatching {
             val d = dir(server)
             val m = meta(server)
             if (m != null && serverVersion != null && m.serverVersion != null && m.serverVersion != serverVersion) d.deleteRecursively()
@@ -66,10 +73,10 @@ class LibraryCache(private val root: File, private val maxBytes: Long = MAX_BYTE
     }
 
     /** Drops one account's lists (sign-out, server switch). */
-    fun clear(server: ServerConfig) = synchronized(lock) { dir(server).deleteRecursively(); Unit }
+    fun clear(server: ServerConfig) = synchronized(lock) { generation++; dir(server).deleteRecursively(); Unit }
 
     /** Drops everything (Settings → Clear cache). */
-    fun clearAll() = synchronized(lock) { root.deleteRecursively(); Unit }
+    fun clearAll() = synchronized(lock) { generation++; root.deleteRecursively(); Unit }
 
     /** Bytes on disk. */
     fun size(): Long = synchronized(lock) { root.walkTopDown().filter { it.isFile }.sumOf { it.length() } }

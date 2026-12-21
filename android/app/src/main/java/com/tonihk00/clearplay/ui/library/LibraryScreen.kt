@@ -79,7 +79,9 @@ import com.tonihk00.clearplay.ui.components.SimpleRow
 import com.tonihk00.clearplay.ui.components.SongRow
 import com.tonihk00.clearplay.ui.components.formatLongDuration
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
 
@@ -373,21 +375,20 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
     var loading by remember(client) { mutableStateOf(false) }
     var failed by paged::failed
     val grid = rememberLazyGridState()
-    // The first page from the server's last answer, on disk: shown at once, then loaded again.
-    val server = (client as? com.tonihk00.clearplay.data.api.SubsonicClient)?.server
     val diskName = "albums-$ALBUM_SORT"
-    remember(client) {
-        if (albums.isEmpty() && !end && server != null) {
-            com.tonihk00.clearplay.ui.libraryCache()
-                ?.read(server, diskName, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), (client as com.tonihk00.clearplay.data.api.SubsonicClient).serverVersion)
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { albums += it; paged.fromDisk = true }
-        }
-        0
-    }
     val nearEnd by remember(albums) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
     LaunchedEffect(client) {
         if (client == null) return@LaunchedEffect
+        val store = com.tonihk00.clearplay.ui.libraryCache()
+        // The first page of the server's last answer, on disk: shown at once (read off the main
+        // thread, before anything is asked), then loaded again.
+        if (albums.isEmpty() && !end && store != null && client is com.tonihk00.clearplay.data.api.SubsonicClient) {
+            val saved = withContext(Dispatchers.IO) {
+                store.read(client.server, diskName, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), client.serverVersion)
+            }
+            if (!saved.isNullOrEmpty()) { albums += saved; paged.fromDisk = true }
+        }
+        val asked = store?.generation ?: 0
         if (paged.fromDisk) {
             // Refresh the page from disk; swap it only if the server's answer differs.
             val page = attempt { client.albumList(ALBUM_SORT, size = 60, offset = 0) }.getOrElse {
@@ -400,7 +401,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                     albums += page
                 }
                 end = page.size < 60
-                saveFirstPage(client, diskName, page)
+                saveFirstPage(client, diskName, page, asked)
             }
             paged.fromDisk = false
         }
@@ -420,7 +421,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
             }
             if (page.size < 60) end = true
             albums += page
-            if (offset == 0) saveFirstPage(client, diskName, page)
+            if (offset == 0) saveFirstPage(client, diskName, page, asked)
             true
         }
     }
@@ -474,10 +475,10 @@ private suspend fun loadPages(wanted: () -> Boolean, load: suspend () -> Boolean
 }
 
 /** Keeps a server's first page of albums on disk (LibraryCache). */
-private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.MusicLibrary, name: String, page: List<Album>) {
+private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.MusicLibrary, name: String, page: List<Album>, asked: Int) {
     val c = library as? com.tonihk00.clearplay.data.api.SubsonicClient ?: return
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        com.tonihk00.clearplay.ui.libraryCache()?.write(c.server, name, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), page, c.serverVersion)
+    withContext(Dispatchers.IO) {
+        com.tonihk00.clearplay.ui.libraryCache()?.write(c.server, name, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), page, c.serverVersion, asked)
     }
 }
 
