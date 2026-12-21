@@ -46,8 +46,10 @@ class PhoneMusic(private val context: Context, private val scope: CoroutineScope
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
             "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, null,
         )?.use { c ->
-            fun str(col: String) = c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) }
-            fun long(col: String) = c.getColumnIndex(col).takeIf { it >= 0 && !c.isNull(it) }?.let { c.getLong(it) }
+            // The columns' places, looked up once per scan, not per song (-1: this phone has no such column).
+            val at = (cols.toList() + MediaStore.Audio.Media.GENRE + MediaStore.Audio.Media.BITRATE).associateWith { c.getColumnIndex(it) }
+            fun str(col: String) = at.getValue(col).takeIf { it >= 0 }?.let { c.getString(it) }
+            fun long(col: String) = at.getValue(col).takeIf { it >= 0 && !c.isNull(it) }?.let { c.getLong(it) }
             while (c.moveToNext()) {
                 val id = long(MediaStore.Audio.Media._ID) ?: continue
                 val albumId = long(MediaStore.Audio.Media.ALBUM_ID)
