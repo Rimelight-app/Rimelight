@@ -34,6 +34,20 @@ data class PlayerState(
 )
 
 /**
+ * What a screen that follows the playback position needs besides the position itself. A new value
+ * comes with every seek, start, stop, stall, speed change and new song ([revision]), also when
+ * [PlayerState] stays equal (a seek while paused), so nobody has to poll for those.
+ */
+data class PlaybackTiming(
+    val revision: Int = 0,
+    /** Seeks so far: the position went somewhere on purpose, it didn't play there. */
+    val jumps: Int = 0,
+    /** The position is moving now (playing, not paused, waiting for data or held back). */
+    val progressing: Boolean = false,
+    val speed: Float = 1f,
+)
+
+/**
  * App-side handle to the PlaybackService. Exposes the player as a StateFlow and holds the
  * queue operations (play next, add to end, clear keeping the playing song, shuffle library).
  */
@@ -55,6 +69,11 @@ class PlayerConnection(
     val state: StateFlow<PlayerState> = _state
     private val endless: Boolean get() = filler?.endless?.value ?: false
     private var starts = 0
+    private val _timing = MutableStateFlow(PlaybackTiming())
+    val timing: StateFlow<PlaybackTiming> = _timing
+    private var jumps = 0
+    /** The queue in [state] was read from the connected controller at least once. */
+    private var queueRead = false
     private var connecting = false
 
     /** Work waiting for the controller (a shortcut used at cold start comes before it connects). */
@@ -103,7 +122,13 @@ class PlayerConnection(
                 ?: return@launch
             controller = c
             c.addListener(object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) = publish()
+                override fun onEvents(player: Player, events: Player.Events) {
+                    publish(sameQueue = (0 until events.size()).all { events.get(it) in PLAYBACK_ONLY })
+                    if (events.containsAny(*MOVES_POSITION)) publishTiming()
+                }
+                override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) jumps++
+                }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     // Counted for the UI (published with this event's onEvents, which follows).
                     starts++
@@ -113,17 +138,30 @@ class PlayerConnection(
                     }
                 }
             })
-            filler?.let { f -> scope.launch { f.endless.collect { publish() } } }
+            filler?.let { f -> scope.launch { f.endless.collect { publish(sameQueue = true) } } }
             publish()
+            publishTiming()
             val run = waiting.toList()
             waiting.clear()
             run.forEach { it(c) }
         }
     }
 
-    private fun publish() {
+    private fun publishTiming() {
         val c = controller ?: return
-        val queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+        _timing.value = PlaybackTiming(_timing.value.revision + 1, jumps, c.isPlaying, c.playbackParameters.speed)
+    }
+
+    /**
+     * [sameQueue]: nothing that happened can have changed the queue, so its songs are kept instead of
+     * reading every item (and its JSON) again: a pause in a long queue cost a full pass over it.
+     */
+    private fun publish(sameQueue: Boolean = false) {
+        val c = controller ?: return
+        val before = _state.value.queue
+        val queue = if (sameQueue && queueRead && before.size == c.mediaItemCount) before
+        else (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+        queueRead = true
         _state.value = PlayerState(
             current = c.currentMediaItem?.toSong(),
             isPlaying = c.isPlaying,
@@ -303,6 +341,20 @@ class PlayerConnection(
         filler?.setEndless(false)
     }
 }
+
+/** Events that never change the queue's items or their order; anything else reads the queue again. */
+private val PLAYBACK_ONLY = setOf(
+    Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+    Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED, Player.EVENT_IS_LOADING_CHANGED,
+    Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+)
+
+/** Events after which the position isn't where the last [PlaybackTiming] had it going. */
+private val MOVES_POSITION = intArrayOf(
+    Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
+    Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
+    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_TIMELINE_CHANGED,
+)
 
 /** A controller of PlaybackService's session, or null (SessionToken(Context, ComponentName) is Media3 unstable API). */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
