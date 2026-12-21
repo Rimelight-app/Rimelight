@@ -1,5 +1,8 @@
 package com.tonihk00.clearplay.ui.theme
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,7 +11,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tonihk00.clearplay.R
 
 /** Tokens copied from the desktop `.glass` theme (src/themes.css). */
@@ -104,12 +112,33 @@ private val CpColors = darkColorScheme(
 /** True when the system "Remove animations" setting is on. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
+/**
+ * Follows "Remove animations" (animator duration scale 0) while the app runs, so nobody has to
+ * restart it: told by the system when it changes, and read again each time the app comes back
+ * (from Settings, usually). Other scales are Compose's own business (it applies them to durations).
+ */
+@Composable
+private fun rememberReduceMotion(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    fun read() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var reduce by remember(resolver) { mutableStateOf(read()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { reduce = read() }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    LifecycleResumeEffect(resolver) {
+        reduce = read()
+        onPauseOrDispose { }
+    }
+    return reduce
+}
+
 @Composable
 fun ClearPlayTheme(reduceMotion: Boolean? = null, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val reduce = reduceMotion ?: remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val reduce = reduceMotion ?: rememberReduceMotion()
     CompositionLocalProvider(LocalReduceMotion provides reduce) {
         MaterialTheme(colorScheme = CpColors, typography = CpTypography, content = content)
     }

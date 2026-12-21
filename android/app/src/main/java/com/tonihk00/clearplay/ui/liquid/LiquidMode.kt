@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalView
 import com.tonihk00.clearplay.data.AppTheme
+import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,10 +53,17 @@ internal fun LiquidTheme(theme: AppTheme, liveBlur: Boolean, content: @Composabl
     var outgoing by remember { mutableStateOf<ImageBitmap?>(null) }
     val opacity = remember { Animatable(1f) }
     val mode = liquidMode(shown, liveBlur, supportsRefraction())
-    val layer = if (shown != theme) rememberGraphicsLayer() else null
+    // Without motion there is nothing to fade from: no frame is captured, the theme just changes.
+    val reduce = LocalReduceMotion.current
+    val layer = if (shown != theme && !reduce) rememberGraphicsLayer() else null
     val ready = remember(theme) { CompletableDeferred<Unit>() }
 
-    LaunchedEffect(theme) {
+    LaunchedEffect(theme, reduce) {
+        if (reduce) {
+            outgoing = null
+            shown = theme
+            return@LaunchedEffect
+        }
         if (layer == null) {
             // A second reversal can cancel an in-flight capture before shown changes.
             if (outgoing != null) {
