@@ -57,11 +57,11 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     val bar = modifier.fillMaxWidth()
     val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press, LiquidTokens.Piece.MiniPlayerClear)
         else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
+    val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
     Box(surface.clickable(press, null, onClick = onOpen)) {
         val inset = LiquidGeometry.miniCoverInset
         Column {
             Row(Modifier.padding(start = if (liquid) inset else 8.dp, end = 8.dp, top = if (liquid) inset else 8.dp, bottom = if (liquid) inset else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
                 Cover(song.coverArt, Modifier.size(if (liquid) LiquidCoverSize else 46.dp), if (liquid) LiquidCoverShape else RoundedCornerShape(12.dp), 150, overlay = {
                     // Paused while the mini player is hidden (full player open, keyboard up).
                     LiveCoverLayer(
@@ -80,12 +80,12 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                 IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, halo = liquid, tint = Cp.TextStrong)
             }
             if (!liquid) {
-                MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)))
+                MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)), controls.timing, scene.barDrawn)
                 Spacer(Modifier.size(6.dp))
             }
         }
         if (liquid) MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id,
             Modifier.align(Alignment.BottomStart).padding(start = inset + LiquidCoverSize + LiquidTextStart, end = 14.dp, bottom = 6.dp)
-                .clip(RoundedCornerShape(1.dp)).background(Color.Black.copy(alpha = .48f)))
+                .clip(RoundedCornerShape(1.dp)).background(Color.Black.copy(alpha = .48f)), controls.timing, scene.barDrawn)
     }
 }

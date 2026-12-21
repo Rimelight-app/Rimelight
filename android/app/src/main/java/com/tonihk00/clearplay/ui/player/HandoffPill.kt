@@ -36,6 +36,7 @@ import com.tonihk00.clearplay.ui.components.IconButtonCp
 import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -130,8 +131,14 @@ fun HandoffPills(handoff: Handoff, haze: HazeState?, onError: (String) -> Unit, 
     val left by handoff.leftBehind.collectAsState()
     val scope = rememberCoroutineScope()
     val reduce = LocalReduceMotion.current
-    val now by produceState(System.currentTimeMillis(), offer) {
-        while (true) { value = System.currentTimeMillis(); delay(30_000) }
+    // Only words with an age in them ("5 min ago") need the clock, and only while the app is on screen.
+    val aged = left == null && offer != null && offer!!.offer.kind != QueueHandoff.Kind.playing
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), offer, aged, lifecycle) {
+        value = System.currentTimeMillis()
+        if (aged) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) { value = System.currentTimeMillis(); delay(30_000) }
+        }
     }
     val shown: HandoffPillText? = when {
         left != null -> leftBehindText(left!!.device)

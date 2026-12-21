@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.ui.components.CpIcon
@@ -28,10 +31,14 @@ import kotlinx.coroutines.delay
 @Composable
 fun sleepLabel(sleep: PlayerConnection.Sleep?): String? {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(sleep) {
-        while (sleep?.endsAtMs != null) {
-            now = System.currentTimeMillis()
-            delay(15_000)
+    // The label only (the timer itself is PlayerConnection's): while the app is on screen.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(sleep, lifecycle) {
+        if (sleep?.endsAtMs != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(15_000)
+            }
         }
     }
     return when {

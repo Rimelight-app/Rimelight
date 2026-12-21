@@ -465,6 +465,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // the moment the player starts moving.
             playerVisibility.targetState = fullOpen && current != null
             val covered = playerVisibility.currentState && playerVisibility.isIdle && playerVisibility.targetState && !revealing
+            liveScene.barDrawn = !covered && !imeUp
             val skipDraw = Modifier.drawWithContent { if (!covered) drawContent() }
             val pageBackdrop = com.tonihk00.clearplay.ui.components.rememberBlurredCover(current?.coverArt)
             sheetHost.backdrop = pageBackdrop
@@ -524,7 +525,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 exit = slideOutVertically(BackMotion.spec(reduce)) { it } + fadeOut(tween(if (reduce) 0 else 250)),
             ) {
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen)
+                    FullPlayer(state, controls, lyrics, onClose = { fullOpen = false },
+                        // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
+                        backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f) }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen)
                 }
             }
             menuSong?.let { SongMenu(it) { menuSong = null } }
@@ -975,9 +978,9 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             }
         }
     }
+    fun coverBytes() = (loader.diskCache?.size ?: 0L) + (app.fullCovers.diskCache?.size ?: 0L)
     LaunchedEffect(Unit) {
-        imageBytes = (loader.diskCache?.size ?: 0L) +
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.libraryCache.size() }
+        imageBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverBytes() + app.libraryCache.size() }
     }
 
     val actions = remember(client) {
@@ -1002,11 +1005,20 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             override fun openWidget() = onWidget()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-                app.libraryCache.clearAll()
                 // Found live-cover streams and their cached video (the desktop clears them here too).
-                app.liveCoversOrNull()?.clear() ?: com.tonihk00.clearplay.live.LiveCovers.clearDisk(app)
+                val live = app.liveCoversOrNull()?.also { it.clear() }
                 imageBytes = 0L
+                // The files: off the main thread, and to the end also when Settings is left at once.
+                app.appScope.launch {
+                    val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        loader.diskCache?.clear()
+                        app.fullCovers.diskCache?.clear()
+                        app.libraryCache.clearAll()
+                        if (live == null) com.tonihk00.clearplay.live.LiveCovers.clearDisk(app)
+                        coverBytes() + app.libraryCache.size()
+                    }
+                    imageBytes = left
+                }
             }
             override fun setSleep(minutes: Int?, endOfSong: Boolean) = app.player.setSleepTimer(minutes, endOfSong)
             override fun scanLibrary() {
@@ -1037,6 +1049,9 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             }
         }
     }
+    val licence by androidx.compose.runtime.produceState<String?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.tonihk00.clearplay.ui.settings.readAppLicence(app) }
+    }
     // The Settings choice stays on the outgoing theme until its frame has been captured.
     val shown = if (LocalLiquidMode.current == LiquidMode.Off) AppTheme.Glass else AppTheme.LiquidGlass
     SettingsScreen(
@@ -1049,7 +1064,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
             versionCode = com.tonihk00.clearplay.BuildConfigInfo.versionCode,
             serverVersion = client?.takeIf { online }?.let { com.tonihk00.clearplay.ui.settings.serverLabel(it.serverType, it.serverVersion) },
-            licence = remember { com.tonihk00.clearplay.ui.settings.readAppLicence(app) },
+            licence = licence,
             phoneSongs = if (app.phone.hasPermission()) phoneSongs.size else null,
             localMode = client == null,
             scan = scanText,
