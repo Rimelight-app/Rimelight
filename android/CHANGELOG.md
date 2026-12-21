@@ -4,24 +4,32 @@ Called ClearPlay for Android up to 1.6.0.
 
 ## [1.7.2] - unreleased
 
-### Added
-- The cover travels between the mini player and the full player when you open, close or pull it down. Songs with a live cover playing there keep the old animation.
-- Small animations: the heart and stars bounce when you add a like or raise a rating, the highlight fades to the song you start, songs fade in and out of the queue, and live covers fade in over the still picture.
+### New animations
+- **Moving cover:** the cover travels between the mini player and the full player when you open, close or pull it down, and turns round with your finger. Songs with a live cover playing there keep the old animation.
+- **Heart and stars:** a small bounce when you add a like or raise a rating.
+- **Playing song:** the highlight fades from the old song to the new one.
+- **Queue:** a song you add or remove fades in or out while the others move to make room.
+- **Lyrics and queue:** they open with a short fade and a slight slide from their own side, in 150 ms instead of 300. The big cover no longer jumps up.
+- **Search and lyrics:** results you had to wait for fade in. What is there at once just shows.
+- **Player buttons:** shuffle, previous, next and repeat react in 80 ms instead of 150 and dip by 5% instead of 12%.
+- **Tab bar:** the selected tab changes colour smoothly in Glass.
+- **Live covers:** the video fades in over the still picture.
+- All of them follow Android's Remove animations setting, and nothing waits for an animation to end.
 
 ### Changed
-- Synced lyrics move and light up with the same timing as Rimelight on the computer.
-- Lyrics and the queue open with a short fade and slide, and the big cover no longer jumps up.
-- Search results and lyrics you had to wait for fade in.
-- Shuffle, previous, next and repeat react faster and dip less when you press them.
-- The selected tab changes colour smoothly in Glass.
-- The lock screen and notification use the song's original cover instead of a small copy. On mobile data it stays smaller.
-- The Liquid Glass mini player and Continue bar lose the dark outline around their text.
+- Synced lyrics move and light up with the same timing as Rimelight on the computer: a line glides for at most 0.68 seconds, less when the next line comes soon.
+- The lock screen and notification use the song's original cover instead of a 300-pixel copy. On mobile data it stays smaller.
+- The mini player and Continue bar in Liquid Glass lose the dark outline around their text.
+- Less work in the background: the player blurs each cover once instead of twice, pausing no longer reads the whole queue again, and downloads read each song once.
+- Saved library lists and live covers load without holding up the screen.
 
 ### Fixed
-- Albums and Songs keep loading when you turn round near the end of the list.
-- Quick taps on Lyrics and Queue no longer get lost in Liquid Glass.
+- Albums and Songs keep loading when you turn round near the end of the list. Before, they could stop and report a lost connection.
+- The first start no longer sometimes stays on the loading circle.
+- Quick taps on Lyrics and Queue no longer get lost in Liquid Glass (in our test 9 of 30 before, 0 of 60 now).
 - A song you remove from the queue no longer looks like the playing one for a moment.
 - Lyrics no longer show time codes inside a line.
+- Lists asked for before you clear the cache or sign out no longer come back afterwards.
 - Turning Android's animations off takes effect while Rimelight is open.
 
 ## [1.7.1] - 2026-12-20
