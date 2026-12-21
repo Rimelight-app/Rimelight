@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -944,11 +945,13 @@ private fun DockContent(
 
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
-    val color = if (selected) Cp.TextStrong else Cp.TextFaint
+    val spec = tween<Color>(if (LocalReduceMotion.current) 0 else 150, easing = Cp.EaseOutSoft)
+    val color by androidx.compose.animation.animateColorAsState(if (selected) Cp.TextStrong else Cp.TextFaint, spec, label = "tab")
+    val fill by androidx.compose.animation.animateColorAsState(if (selected) Cp.Accent else Cp.Accent.copy(alpha = 0f), spec, label = "tab fill")
     Column(
         Modifier.padding(vertical = 6.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) Cp.Accent else Color.Transparent)
+            .drawBehind { drawRect(fill) }
             .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

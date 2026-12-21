@@ -53,6 +53,7 @@ import com.tonihk00.clearplay.data.api.LyricLine
 import com.tonihk00.clearplay.data.api.Lyrics
 import com.tonihk00.clearplay.data.api.cueAt
 import com.tonihk00.clearplay.data.api.inTimeOrder
+import com.tonihk00.clearplay.data.api.shownLine
 import com.tonihk00.clearplay.player.PlaybackTiming
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.FrameRateCategory
@@ -127,7 +128,7 @@ fun SyncedLyrics(
 ) {
     val reduce by rememberUpdatedState(LocalReduceMotion.current)
     val now by rememberUpdatedState(position)
-    val cues = remember(lines) { inTimeOrder(lines) }
+    val cues = remember(lines) { inTimeOrder(lines).map(::shownLine) }
     val n = cues.size
     val scope = rememberCoroutineScope()
     val motion = remember(cues, songKey) {

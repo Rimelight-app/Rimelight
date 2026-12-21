@@ -1,6 +1,5 @@
 package com.tonihk00.clearplay.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -108,31 +107,26 @@ fun PlayButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** Quiet white 1–5 stars. Tapping the current value clears it. Filled stars pop. */
+/** Quiet white 1–5 stars. Tapping the current value clears it. The star tapped to raise it bounces. */
 @Composable
 fun StarRating(rating: Int, onRate: (Int) -> Unit, modifier: Modifier = Modifier, starSize: Dp = 18.dp) {
     val reduce = LocalReduceMotion.current
+    val pop = remember { GlyphPop() }
+    LaunchedEffect(rating) { pop.changed(rating, reduce) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         for (i in 1..5) {
             val on = i <= rating
-            val pop = remember { Animatable(1f) }
-            LaunchedEffect(on) {
-                if (on && !reduce) {
-                    pop.snapTo(0.7f)
-                    pop.animateTo(1f, tween(220, easing = Cp.EaseOutSoft))
-                }
-            }
             Box(
                 Modifier
                     .size(starSize + 10.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button) { onRate(i) }
+                    .clickable(role = Role.Button) { if (i > rating) pop.arm(i); onRate(i) }
                     .semantics { contentDescription = "$i star${if (i > 1) "s" else ""}" },
                 contentAlignment = Alignment.Center,
             ) {
                 CpIcon(
                     if (on) R.drawable.ic_star_filled else R.drawable.ic_star,
-                    Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                    Modifier.graphicsLayer { if (i == rating) { scaleX = pop.scale.value; scaleY = pop.scale.value } },
                     size = starSize,
                     tint = if (on) Cp.TextStrong else Cp.TextFaint.copy(alpha = 0.35f),
                 )
@@ -141,26 +135,21 @@ fun StarRating(rating: Int, onRate: (Int) -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** Heart that pops when filled. */
+/** Heart; its glyph bounces when a tap here adds the like. */
 @Composable
 fun LikeButton(liked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, iconSize: Dp = 22.dp, halo: Boolean = false) {
     val reduce = LocalReduceMotion.current
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(liked) {
-        if (liked && !reduce) {
-            pop.snapTo(0.7f)
-            pop.animateTo(1f, tween(220, easing = Cp.EaseOutSoft))
-        }
-    }
-    Box(modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
-        IconButtonCp(
-            if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart,
-            if (liked) "Unlike" else "Like",
-            onClick,
-            size = size,
-            iconSize = iconSize,
-            halo = halo,
-            tint = if (liked || halo) Cp.TextStrong else Cp.TextSoft,
-        )
-    }
+    val pop = remember { GlyphPop() }
+    LaunchedEffect(liked) { pop.changed(if (liked) 1 else 0, reduce) }
+    IconButtonCp(
+        if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        if (liked) "Unlike" else "Like",
+        { if (!liked) pop.arm(1); onClick() },
+        modifier,
+        size = size,
+        iconSize = iconSize,
+        halo = halo,
+        tint = if (liked || halo) Cp.TextStrong else Cp.TextSoft,
+        glyphScale = { pop.scale.value },
+    )
 }

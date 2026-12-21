@@ -43,6 +43,17 @@ fun cueAt(lines: List<LyricLine>, positionMs: Long): LyricCue {
     return LyricCue(idx, lines.getOrNull(idx + 1)?.timeMs)
 }
 
+private val WORD_TIME = Regex("""<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
+
+/**
+ * A synced line as shown: without the word time tags some files carry ("<00:12.30>Hello"), and
+ * without the double spaces they leave. Anything else in angle brackets, and lines without such
+ * tags, stay as they are (L7).
+ */
+fun shownLine(line: LyricLine): LyricLine =
+    if ('<' !in line.text || !WORD_TIME.containsMatchIn(line.text)) line
+    else line.copy(text = line.text.replace(WORD_TIME, "").replace(Regex(" {2,}"), " ").trim())
+
 /**
  * Synced lines in time order for display. A server's structured lyrics come in the order it sends
  * them; the search needs them sorted. Lines with one timestamp keep their order. The same list when

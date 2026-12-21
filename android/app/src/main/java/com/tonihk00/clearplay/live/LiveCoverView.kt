@@ -79,6 +79,9 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         bmp.setPixel(0, 0, bmp.getPixel(0, 0))
         copy.visibility = View.VISIBLE
         copy.invalidate()
+        // A picture that moves over from another place is there at once.
+        animate().cancel()
+        shown = true
         alpha = 1f
     }
 
@@ -104,8 +107,24 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         if (drawing == null) return
         hasPicture = true
         copy.visibility = View.INVISIBLE
-        alpha = 1f
+        reveal()
         onFrame?.invoke()
+    }
+
+    /** The first frame this view ever shows fades in over the still cover; every later one is just drawn (M9). */
+    private var shown = false
+
+    private fun reveal() {
+        if (shown) return
+        shown = true
+        // With animations off in the system this ends at once.
+        animate().alpha(1f).setDuration(150).setInterpolator(android.view.animation.LinearInterpolator()).start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animate().cancel()
+        if (shown) alpha = 1f
+        super.onDetachedFromWindow()
     }
 
     /** Fills the view like the still cover (ContentScale.Crop) whatever the clip's shape. */

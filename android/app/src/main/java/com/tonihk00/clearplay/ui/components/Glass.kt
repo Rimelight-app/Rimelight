@@ -61,9 +61,9 @@ private fun Modifier.panel(shape: Shape, fill: Color, stroke: Color): Modifier =
 
 /** Pressed controls dip slightly, like the desktop player bar buttons. */
 @Composable
-fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.92f): Modifier {
+fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.92f, inMs: Int = 150, outMs: Int = 150): Modifier {
     val isPressed by source.collectIsPressedAsState()
-    val s by animateFloatAsState(if (isPressed) pressed else 1f, tween(150, easing = Cp.EaseOutSoft), label = "press")
+    val s by animateFloatAsState(if (isPressed) pressed else 1f, tween(if (isPressed) inMs else outMs, easing = Cp.EaseOutSoft), label = "press")
     return graphicsLayer { scaleX = s; scaleY = s }
 }
 
@@ -93,6 +93,10 @@ fun IconButtonCp(
     tint: Color = if (active) Cp.TextStrong else Cp.TextSoft,
     enabled: Boolean = true,
     halo: Boolean = false,
+    /** A transport button: a quicker, shallower dip (M3). */
+    transport: Boolean = false,
+    /** Scales the drawing only, never the target (M2). */
+    glyphScale: (() -> Float)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -110,7 +114,7 @@ fun IconButtonCp(
     Box(
         modifier
             .size(size)
-            .pressScale(source, 0.88f)
+            .then(if (transport) Modifier.pressScale(source, 0.95f, inMs = 80) else Modifier.pressScale(source, 0.88f))
             .clip(CircleShape)
             .background(bg)
             .then(if (outlined) Modifier.border(1.dp, Cp.GlassStroke, CircleShape) else Modifier)
@@ -121,6 +125,7 @@ fun IconButtonCp(
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.4f }),
         contentAlignment = Alignment.Center,
     ) {
+        Box(if (glyphScale == null) Modifier else Modifier.graphicsLayer { val s = glyphScale(); scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
         if (halo) {
             // Keep the edge tight on white artwork, including on devices without RenderEffect.
             val painter = painterResource(icon)
@@ -129,6 +134,7 @@ fun IconButtonCp(
             }
         }
         CpIcon(icon, size = iconSize, tint = tint, contentDescription = contentDescription)
+        }
     }
 }
 

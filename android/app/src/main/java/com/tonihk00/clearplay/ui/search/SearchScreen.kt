@@ -87,8 +87,10 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }) { inset ->
-            SearchResults(result, query, failed, bottomPadding, playingId, topInset = inset,
-                onRetry = { failed = false; attempt++ })
+            com.tonihk00.clearplay.ui.components.DelayedContent(result == null && !failed && query.isNotBlank(), query.isBlank(), Modifier.fillMaxSize()) {
+                SearchResults(result, query, failed, bottomPadding, playingId, topInset = inset,
+                    onRetry = { failed = false; attempt++ })
+            }
         }
     }
 }

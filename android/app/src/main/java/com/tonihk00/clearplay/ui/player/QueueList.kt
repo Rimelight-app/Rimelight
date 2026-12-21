@@ -97,6 +97,29 @@ internal fun queueEntries(queue: List<Song>): List<QueueEntry> {
 internal fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (from == to || from !in indices || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
 
+/** Exactly one song came or went, and no other copy of it is queued (the copies' keys would shift). */
+internal fun oneEdit(from: List<QueueEntry>, to: List<QueueEntry>): Boolean {
+    if (from.isEmpty() || to.isEmpty() || kotlin.math.abs(from.size - to.size) != 1) return false
+    val (small, big) = if (from.size < to.size) from to to else to to from
+    val keys = small.mapTo(HashSet()) { it.key }
+    val extra = big.filter { it.key !in keys }
+    return extra.size == 1 && big.count { it.song.id == extra[0].song.id } == 1
+}
+
+/** Whether the last change of the queue is one that fades. */
+private class QueueEdit {
+    var fades by mutableStateOf(false)
+    /** Rows keep the spec they were last laid out with, so it asks [fades] when a row really goes. */
+    val out = object : androidx.compose.animation.core.FiniteAnimationSpec<Float> {
+        override fun <V : androidx.compose.animation.core.AnimationVector> vectorize(converter: androidx.compose.animation.core.TwoWayConverter<Float, V>) =
+            tween<Float>(if (fades) 100 else 0, easing = com.tonihk00.clearplay.ui.components.ShortMotion.Exit).vectorize(converter)
+    }
+
+    companion object {
+        val In = tween<Float>(140, easing = com.tonihk00.clearplay.ui.components.ShortMotion.Enter)
+    }
+}
+
 /** The row being held or dragged. */
 private class QueueDrag {
     var key by mutableStateOf<String?>(null)
@@ -157,7 +180,14 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     var rows by remember { mutableStateOf(fromPlayer) }
     // The player's order, except while a row is held (the drop sends its move to the player,
     // which then sends the same order back).
-    LaunchedEffect(fromPlayer) { if (drag.key == null) rows = fromPlayer }
+    // One song added or removed fades; a new queue, copies of a song and a held row don't (M7).
+    val edit = remember { QueueEdit() }
+    LaunchedEffect(fromPlayer) {
+        if (drag.key == null) {
+            edit.fades = !reduce && drag.lastKey == null && oneEdit(rows, fromPlayer)
+            rows = fromPlayer
+        }
+    }
     val latestFromPlayer by rememberUpdatedState(fromPlayer)
     val latestRows by rememberUpdatedState(rows)
     // The held (or settling) row is recorded here and drawn above the list, outside its fading
@@ -367,7 +397,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                                     .drawWithContent { liftedLayer.record { this@drawWithContent.drawContent() } }
                             },
                         )
-                        .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
+                        .then(if (held) Modifier.zIndex(1f) else Modifier.animateItem(fadeInSpec = if (edit.fades) QueueEdit.In else null, fadeOutSpec = edit.out, placementSpec = tween(if (reduce) 0 else Cp.ControlMs + 40, easing = Cp.EaseOutSoft)))
                         // What the held row blurs: the other rows (never itself).
                         .then(if (glass != null && glass.sourcesOn && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
                         .graphicsLayer {

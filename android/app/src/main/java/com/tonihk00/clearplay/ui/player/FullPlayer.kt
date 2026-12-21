@@ -59,7 +59,10 @@ import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.edited
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.tonihk00.clearplay.ui.components.Cover
+import com.tonihk00.clearplay.ui.components.DelayedContent
+import com.tonihk00.clearplay.ui.components.ShortMotion
 import com.tonihk00.clearplay.ui.components.CoverBackdrop
 import com.tonihk00.clearplay.ui.components.IconButtonCp
 import com.tonihk00.clearplay.ui.components.LikeButton
@@ -203,10 +206,22 @@ fun FullPlayer(
                 }
             }
 
+            val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val shift = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() }
             AnimatedContent(
                 panel,
                 Modifier.weight(1f),
-                transitionSpec = { fadeIn(tween(Cp.ScreenMs, easing = Cp.EaseOutSoft)) togetherWith fadeOut(tween(150)) },
+                transitionSpec = {
+                    if (reduce) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else {
+                        // Lyrics and the queue come in from their own side; the cover never slides (M5).
+                        val side = if (targetState == Panel.None) 0 else if (targetState > initialState == !rtl) shift else -shift
+                        (fadeIn(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) +
+                            androidx.compose.animation.slideInHorizontally(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)) { side }) togetherWith
+                            fadeOut(tween(105, easing = ShortMotion.Exit))
+                    }
+                },
                 label = "panel",
             ) { p ->
                 when (p) {
@@ -215,10 +230,10 @@ fun FullPlayer(
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
                     }
-                    Panel.Lyrics -> Column(Modifier.fillMaxSize()) {
+                    Panel.Lyrics -> Column(Modifier.fillMaxSize().leaving(p != panel)) {
                         SmallHeader(song)
                         Box(Modifier.weight(1f).padding(horizontal = 24.dp)) {
-                            when (lyrics) {
+                            DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
                                 is LyricsState.Ready -> LyricsView(
                                     lyrics.lyrics, controls::position, state.isPlaying, controls::seekTo,
                                     songKey = raw.id, fixedPositionMs = fixedPositionMs,
@@ -226,10 +241,10 @@ fun FullPlayer(
                                 )
                                 LyricsState.Loading -> NoLyrics(loading = true)
                                 LyricsState.None -> NoLyrics(loading = false)
-                            }
+                            } }
                         }
                     }
-                    Panel.Queue -> Column(Modifier.fillMaxSize()) {
+                    Panel.Queue -> Column(Modifier.fillMaxSize().leaving(p != panel)) {
                         SmallHeader(song)
                         QueueList(state, controls, Modifier.weight(1f), glass = queueGlass)
                     }
@@ -246,6 +261,9 @@ fun FullPlayer(
     }
     if (sleepSheet) SleepSheet(sleep, controls::setSleep) { sleepSheet = false }
 }
+
+/** A panel on its way out is only a picture: not for TalkBack. */
+private fun Modifier.leaving(yes: Boolean) = if (yes) clearAndSetSemantics {} else this
 
 /** Drag-down-to-minimise state shared by the player's own drag and nested scrolling lists. */
 class PullToDismiss(private val scope: kotlinx.coroutines.CoroutineScope, private val threshold: Float, private val onDismiss: () -> Unit) {
@@ -464,12 +482,12 @@ private fun SmallHeader(song: Song) {
 @Composable
 fun TransportRow(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButtonCp(R.drawable.ic_shuffle, "Shuffle", controls::toggleShuffle, active = state.shuffle, tint = if (state.shuffle) Cp.TextStrong else Cp.TextFaint)
-        IconButtonCp(R.drawable.ic_skip_back_filled, "Previous", controls::previous, size = 52.dp, iconSize = 26.dp, tint = Cp.TextStrong)
+        IconButtonCp(R.drawable.ic_shuffle, "Shuffle", controls::toggleShuffle, active = state.shuffle, tint = if (state.shuffle) Cp.TextStrong else Cp.TextFaint, transport = true)
+        IconButtonCp(R.drawable.ic_skip_back_filled, "Previous", controls::previous, size = 52.dp, iconSize = 26.dp, tint = Cp.TextStrong, transport = true)
         PlayButton(state.isPlaying, controls::togglePlay, size = 72.dp)
-        IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 52.dp, iconSize = 26.dp, tint = Cp.TextStrong)
+        IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 52.dp, iconSize = 26.dp, tint = Cp.TextStrong, transport = true)
         val one = state.repeat == Player.REPEAT_MODE_ONE
         val on = state.repeat != Player.REPEAT_MODE_OFF
-        IconButtonCp(if (one) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, "Repeat", controls::cycleRepeat, active = on, tint = if (on) Cp.TextStrong else Cp.TextFaint)
+        IconButtonCp(if (one) R.drawable.ic_repeat_1 else R.drawable.ic_repeat, "Repeat", controls::cycleRepeat, active = on, tint = if (on) Cp.TextStrong else Cp.TextFaint, transport = true)
     }
 }

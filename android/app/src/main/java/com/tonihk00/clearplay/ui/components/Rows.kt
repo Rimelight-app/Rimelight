@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
@@ -62,11 +63,18 @@ fun SongRow(
     showCover: Boolean = true,
     trackNumber: Int? = null,
 ) {
+    // The highlight fades to and from the playing song; a row that comes on screen has it at once (M4).
+    val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
+    val lit = androidx.compose.runtime.remember(song.id) { androidx.compose.animation.core.Animatable(if (playing) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(lit, playing) {
+        val to = if (playing) 1f else 0f
+        if (reduce) lit.snapTo(to) else if (lit.value != to) lit.animateTo(to, androidx.compose.animation.core.tween(150, easing = Cp.EaseOutSoft))
+    }
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (playing) Cp.Accent else androidx.compose.ui.graphics.Color.Transparent)
+            .drawBehind { val a = lit.value; if (a > 0f) drawRect(Cp.Accent.copy(alpha = Cp.Accent.alpha * a)) }
             .combinedClickable(onClick = onClick, onLongClick = onMenu)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
