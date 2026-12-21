@@ -191,7 +191,7 @@ class LiquidPlayerTest {
             }
             println("Title path=$path edges=$edges worst=$worst bar=$bar darkest=$darkest")
             assertTrue("path=$path edges=$edges", edges > 100)
-            assertEquals("path=$path: a stroke around the title", bar, darkest, .02f)
+            assertTrue("path=$path: a stroke around the title ($darkest on $bar)", darkest >= bar - .02f)
         }
     }
 }

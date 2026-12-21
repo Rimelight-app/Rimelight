@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -277,7 +278,7 @@ class V172LyricsTest {
             }
         }
         after(100)
-        fun tapAnchor() { rule.onNodeWithTag("box").performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * .3f)) }; after(400) }
+        fun tapAnchor() { rule.onNodeWithTag("box").captureToImage(); rule.onNodeWithTag("box").performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * .3f)) }; after(400) }
         tapAnchor()
         assertEquals(listOf(0L), seeks)
         // From the notification, paused: only the player's word says so.
