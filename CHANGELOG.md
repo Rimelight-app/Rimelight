@@ -7,7 +7,8 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 ### Queue and Lyrics panel
 
 - Reopening the panel while it is still sliding closed turns it around in the frame of the click. It used to wait two frames, as if it were opening from nothing. Switching to the other tab during the close still prepares the new content first.
-- Album cards take the page's new width in the same frame as the panel slide. They used to follow one frame late, which showed as the grid catching up at the start of every open and close.
+- Album cards take the page's new width in the same frame as the panel slide. They used to follow one frame late, which showed as the grid catching up at the start of every open and close. The browser now works out the card width during its own layout, so no script runs on each frame of the slide and the page is laid out once per frame instead of twice.
+- After the slide, the grid's catch-up waits for an idle moment instead of landing in a fixed frame.
 - After switching between Glass and Liquid Glass on the Albums page, the grid keeps following the panel. It used to stay at its old width until you left the page.
 
 ### Library and queue

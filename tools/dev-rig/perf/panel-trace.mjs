@@ -102,7 +102,7 @@ const HOOK = () => {
 
 const s = await launch({
   userData: `${RIG}/userdata-panel-trace-${THEME}-${PAGE}`,
-  size: [1920, 1080],
+  size: (process.env.SIZE || '1920x1080').split('x').map(Number),
   fresh: true,
 })
 const { win, cdp } = s
@@ -204,8 +204,21 @@ async function traced(fn) {
   const frames = [...byHost.values()].sort((a, b) => b.length - a.length)[0] ?? []
   frames.sort((a, b) => a.end - b.end)
   const shown = frames.filter((f) => f.state.startsWith('STATE_PRESENTED') && f.animating)
+  // Intervals within one run of animation only: a frame the compositor
+  // reports as not wanting an update (or a frame without animation) ends
+  // the run, so the quiet time between the slide and a later, separate
+  // animation (e.g. the Liquid Glass hand-over) is not read as one frame.
   const frameIntervals = []
-  for (let i = 1; i < shown.length; i++) frameIntervals.push(+((shown[i].end - shown[i - 1].end) / 1000).toFixed(2))
+  let prev = null
+  for (const f of frames) {
+    if (!f.animating || f.state === 'STATE_NO_UPDATE_DESIRED') {
+      prev = null
+      continue
+    }
+    if (!f.state.startsWith('STATE_PRESENTED')) continue
+    if (prev) frameIntervals.push(+((f.end - prev.end) / 1000).toFixed(2))
+    prev = f
+  }
   const dropped = frames.filter((f) => f.animating && f.state === 'STATE_DROPPED').length
   const rerendered = {}
   for (const [k, v] of Object.entries(after.byName)) {
@@ -251,7 +264,9 @@ async function traced(fn) {
 }
 
 const rows = []
-const click = () => win.evaluate(() => document.querySelector('[data-testid=player-queue-button]').click())
+// TAB=lyrics opens the Lyrics panel instead of the Queue.
+const button = process.env.TAB === 'lyrics' ? 'player-lyrics-button' : 'player-queue-button'
+const click = () => win.evaluate((id) => document.querySelector(`[data-testid=${id}]`).click(), button)
 for (let i = 0; i < N; i++) {
   rows.push({ direction: 'open', use: i ? 'repeat' : 'first', ...(await traced(click)) })
   await sleep(300)
