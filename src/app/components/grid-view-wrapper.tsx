@@ -202,29 +202,46 @@ export function GridViewWrapper<T>({
 
     let settleTimer = 0
     let first = true
-    let lastWidth = -1
+    // 0.7.4 follow-up: the cards follow the page's width in CSS (the grid's
+    // --gw is a calc() of its container's width, see the render below), in
+    // the browser's own layout pass of every frame. Nothing here writes to
+    // the page while it narrows: the observer only restarts the catch-up
+    // timer for React and the virtualizers. Before, each frame of the
+    // right-hand panel's slide ran this observer, read the page's width and
+    // style, wrote --gw and so made the browser lay the page out twice.
+    let idle = 0
+    const commitSize = () => {
+      idle = 0
+      const next = calculateSize()
+      // Unchanged (the first report after mounting): no React commit.
+      setSize((prev) =>
+        prev.width === next.width && prev.height === next.height ? prev : next,
+      )
+    }
+    // The catch-up re-renders the visible cards (about 10 ms on a slow
+    // machine). Once the width has been still for GRID_SETTLE_MS it waits
+    // for an idle moment, so it doesn't land in a frame of the Liquid Glass
+    // hand-over, a lyric glide or a cover fade (0.7.4 follow-up). Positions
+    // are already right (CSS); only the virtualizers' row range catches up.
+    const settle = () => {
+      window.clearTimeout(settleTimer)
+      if (idle) window.cancelIdleCallback(idle)
+      idle = 0
+      settleTimer = window.setTimeout(() => {
+        idle = window.requestIdleCallback(commitSize, { timeout: 400 })
+      }, GRID_SETTLE_MS)
+    }
     const handleResize = () => {
       const width = window.innerWidth
       const columns = width >= 1536 ? 8 : width >= 1024 ? 6 : 4 // 2xl, lg, default
-
-      const newSize = calculateSize()
-      // 0.7.4: a height-only change or a repeat of the same width (the page
-      // and the scroll area both report) changes no card: nothing to write,
-      // and a pending catch-up keeps its time.
-      if (!first && columns === gridColumnsSize && newSize.width === lastWidth)
-        return
-      lastWidth = newSize.width
-      // The cards follow at once (CSS); React and the virtualizers once the
-      // width is still, or at once when the number of columns changes.
-      gridRef.current?.style.setProperty('--gw', px(newSize.width))
-      window.clearTimeout(settleTimer)
       if (first || columns !== gridColumnsSize) {
         first = false
+        window.clearTimeout(settleTimer)
+        if (idle) window.cancelIdleCallback(idle)
+        idle = 0
         setGridColumnsSize(columns)
-        setSize(newSize)
-      } else {
-        settleTimer = window.setTimeout(() => setSize(newSize), GRID_SETTLE_MS)
-      }
+        setSize(calculateSize())
+      } else settle()
     }
 
     let animationFrameId: number
@@ -239,17 +256,14 @@ export function GridViewWrapper<T>({
     handleResize()
     window.addEventListener('resize', resizeHandler)
 
-    // 0.7.4: the observer reports after layout and before paint, so the
-    // cards take the new width in the same frame as the page's padding.
-    // Through another animation frame (0.7.3) they followed one frame late,
-    // a visible phase lag while the right-hand panel slides. Writing --gw
-    // resizes only the cards, never the observed elements: no loop.
-    const resizeObserver = new ResizeObserver(() => {
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId)
-        animationFrameId = 0
-      }
-      handleResize()
+    // The page (or, in Liquid Glass, .lg-page) changing width: only the
+    // catch-up timer. A height-only change needs nothing.
+    let lastWidth = -1
+    const resizeObserver = new ResizeObserver((entries) => {
+      const w = entries[entries.length - 1]?.contentRect.width ?? -1
+      if (w === lastWidth) return
+      lastWidth = w
+      settle()
     })
 
     if (scrollDivRef.current) {
@@ -262,6 +276,7 @@ export function GridViewWrapper<T>({
       window.removeEventListener('resize', resizeHandler)
       cancelAnimationFrame(animationFrameId)
       window.clearTimeout(settleTimer)
+      if (idle) window.cancelIdleCallback(idle)
       resizeObserver.disconnect()
     }
   }, [calculateSize, gridColumnsSize, liquid])
@@ -388,44 +403,53 @@ export function GridViewWrapper<T>({
     return () => window.removeEventListener('pagehide', flushSave)
   }, [flushSave])
 
+  // The grid's own box is a size container, so 100cqw is the width the
+  // cards share: the same width calculateSize() reads, without JavaScript.
+  const fixed = 2 * padding + (gridColumnsSize - 1) * gap
   return (
-    <div
-      ref={gridRef}
-      style={
-        {
-          '--gw': px(size.width),
-          width: `calc(${px(2 * padding + (gridColumnsSize - 1) * gap)} + ${gridColumnsSize} * var(--gw))`,
-          height:
-            rows > 0
-              ? `calc(${rows} * (var(--gw) + ${px(titleHeight)}) + ${px((rows - 1) * gap)})`
-              : 0,
-          position: 'relative',
-        } as CSSProperties
-      }
-    >
-      {rowVirtualizer.getVirtualItems().map((virtualRow) => (
-        <Fragment key={virtualRow.key}>
-          {columnVirtualizer.getVirtualItems().map((virtualColumn) => {
-            const item = grid.getVirtualItem({
-              row: virtualRow,
-              column: virtualColumn,
-            })
+    <div style={{ containerType: 'inline-size' }}>
+      <div
+        ref={gridRef}
+        style={
+          {
+            '--gw': `calc((100cqw - ${px(fixed)}) / ${gridColumnsSize})`,
+            width: `calc(${px(2 * padding + (gridColumnsSize - 1) * gap)} + ${gridColumnsSize} * var(--gw))`,
+            height:
+              rows > 0
+                ? `calc(${rows} * (var(--gw) + ${px(titleHeight)}) + ${px((rows - 1) * gap)})`
+                : 0,
+            position: 'relative',
+          } as CSSProperties
+        }
+      >
+        {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+          <Fragment key={virtualRow.key}>
+            {columnVirtualizer.getVirtualItems().map((virtualColumn) => {
+              const item = grid.getVirtualItem({
+                row: virtualRow,
+                column: virtualColumn,
+              })
 
-            if (!item) return null
+              if (!item) return null
 
-            const child = list[item.index]
+              const child = list[item.index]
 
-            return (
-              <div
-                key={virtualColumn.key}
-                style={itemStyle(virtualRow.index, virtualColumn.index, layout)}
-              >
-                <GridItem child={child} render={children} />
-              </div>
-            )
-          })}
-        </Fragment>
-      ))}
+              return (
+                <div
+                  key={virtualColumn.key}
+                  style={itemStyle(
+                    virtualRow.index,
+                    virtualColumn.index,
+                    layout,
+                  )}
+                >
+                  <GridItem child={child} render={children} />
+                </div>
+              )
+            })}
+          </Fragment>
+        ))}
+      </div>
     </div>
   )
 }

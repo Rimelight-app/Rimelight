@@ -176,11 +176,15 @@ export function framesFromTrace(events) {
     return ans
   }
   const byName = {}
+  // 0.7.4: per-frame event names, for finding which frame is heavy and why.
+  const perNames = Array.from({ length: nF }, () => ({}))
   for (let i = 0; i < complete.length; i++) {
     const e = complete[i]
     const c = categoryOf(e.name)
     const ms = Math.max(0, self[i]) / 1000
     byName[e.name] = (byName[e.name] ?? 0) + ms
+    const pn = perNames[frameOf(e.ts)]
+    pn[e.name] = (pn[e.name] ?? 0) + ms
     per[frameOf(e.ts)][c] += ms
     totals[c] += ms
     if (e.name === 'UpdateLayoutTree') {
@@ -204,7 +208,17 @@ export function framesFromTrace(events) {
       total: r1(totals[k]),
     }
   }
+  const perFrame = per.map((f, i) => ({
+    ts: frameStarts[i] ?? 0,
+    work: r1(f.script + f.style + f.layout + f.paint),
+    ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, r1(v)])),
+    top: Object.entries(perNames[i])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([k, v]) => `${k} ${r1(v)}`),
+  }))
   return {
+    perFrame,
     frames: frameStarts.length,
     work: {
       p99: r1(quantile(sorted, 0.99)),
