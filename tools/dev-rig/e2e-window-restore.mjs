@@ -1,0 +1,56 @@
+// 0.7.4 (EL-05): the window keeps its size across restarts at a screen
+// scale other than 100 %. Starts the app with --force-device-scale-factor
+// (SCALE, default 1.5), sets the window to 1500×950, quits, then starts it
+// again RESTARTS times (default 4) and reads the size it was created with.
+// 0.7.3 divided the saved (already logical) size by the scale on every
+// restore, so the window shrank to its minimum.
+// Uses playwright-core directly: the rig's launch() resizes the window.
+// Usage (from tools/dev-rig): perf/xrun.sh node e2e-window-restore.mjs
+// REPORT_ONLY=1 prints the sizes without failing (baseline builds).
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { _electron as electron } from 'playwright-core'
+
+const reportOnly = process.env.REPORT_ONLY === '1'
+const appDir = process.env.RIMELIGHT_APP || path.resolve(import.meta.dirname, '../..')
+const scale = process.env.SCALE || '1.5'
+const restarts = Number(process.env.RESTARTS || 4)
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-window-'))
+const start = () =>
+  electron.launch({
+    executablePath: path.join(appDir, 'node_modules/electron/dist/electron'),
+    args: [appDir, '--no-sandbox', `--user-data-dir=${userData}`, `--force-device-scale-factor=${scale}`],
+    env: { ...process.env, RIMELIGHT_NO_UPDATE: '1' },
+  })
+const size = (app) =>
+  app.evaluate(async ({ BrowserWindow }) => {
+    for (let i = 0; i < 100; i++) {
+      const w = BrowserWindow.getAllWindows()[0]
+      if (w) return w.getSize()
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    return null
+  })
+let app = await start()
+await app.firstWindow()
+await size(app)
+await app.evaluate(({ BrowserWindow }) => {
+  const w = BrowserWindow.getAllWindows()[0]
+  w.setSize(1500, 950)
+})
+await new Promise((r) => setTimeout(r, 600))
+const first = await size(app)
+await app.close()
+const sizes = [first]
+for (let i = 0; i < restarts; i++) {
+  app = await start()
+  await app.firstWindow()
+  sizes.push(await size(app))
+  await new Promise((r) => setTimeout(r, 400))
+  await app.close()
+}
+fs.rmSync(userData, { recursive: true, force: true })
+const stable = sizes.every(([w, h]) => Math.abs(w - first[0]) <= 1 && Math.abs(h - first[1]) <= 1)
+console.log(`${stable ? 'PASS' : reportOnly ? 'INFO' : 'FAIL'}  window size across ${restarts} restarts at scale ${scale}: ${sizes.map((x) => x.join('×')).join(' → ')}`)
+process.exit(stable || reportOnly ? 0 : 1)

@@ -16,6 +16,7 @@ import {
   getGridClickedItem,
   saveGridClickedItem,
 } from '@/utils/gridTools'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
 
 /**
@@ -162,6 +163,10 @@ export function GridViewWrapper<T>({
     [gridColumnsSize, list.length],
   )
 
+  // Liquid Glass moves the page's width into .lg-page: a theme switch on
+  // this page must observe the other element (0.7.4: the grid kept the old
+  // theme's observer and stopped following the right-hand panel).
+  const liquid = useIsLiquid()
   const calculateSize = useCallback(() => {
     if (!scrollDivRef.current) {
       return {
@@ -191,16 +196,24 @@ export function GridViewWrapper<T>({
     }
   }, [defaultWidth, gap, gridColumnsSize, padding, titleHeight])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: liquid: the theme decides which element carries the page width (0.7.4)
   useLayoutEffect(() => {
     scrollDivRef.current = getMainScrollElement()
 
     let settleTimer = 0
     let first = true
+    let lastWidth = -1
     const handleResize = () => {
       const width = window.innerWidth
       const columns = width >= 1536 ? 8 : width >= 1024 ? 6 : 4 // 2xl, lg, default
 
       const newSize = calculateSize()
+      // 0.7.4: a height-only change or a repeat of the same width (the page
+      // and the scroll area both report) changes no card: nothing to write,
+      // and a pending catch-up keeps its time.
+      if (!first && columns === gridColumnsSize && newSize.width === lastWidth)
+        return
+      lastWidth = newSize.width
       // The cards follow at once (CSS); React and the virtualizers once the
       // width is still, or at once when the number of columns changes.
       gridRef.current?.style.setProperty('--gw', px(newSize.width))
@@ -226,7 +239,18 @@ export function GridViewWrapper<T>({
     handleResize()
     window.addEventListener('resize', resizeHandler)
 
-    const resizeObserver = new ResizeObserver(resizeHandler)
+    // 0.7.4: the observer reports after layout and before paint, so the
+    // cards take the new width in the same frame as the page's padding.
+    // Through another animation frame (0.7.3) they followed one frame late,
+    // a visible phase lag while the right-hand panel slides. Writing --gw
+    // resizes only the cards, never the observed elements: no loop.
+    const resizeObserver = new ResizeObserver(() => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId)
+        animationFrameId = 0
+      }
+      handleResize()
+    })
 
     if (scrollDivRef.current) {
       resizeObserver.observe(scrollDivRef.current)
@@ -240,7 +264,7 @@ export function GridViewWrapper<T>({
       window.clearTimeout(settleTimer)
       resizeObserver.disconnect()
     }
-  }, [calculateSize, gridColumnsSize])
+  }, [calculateSize, gridColumnsSize, liquid])
 
   const grid = useGrid({
     scrollRef: scrollDivRef,
@@ -297,18 +321,26 @@ export function GridViewWrapper<T>({
     }
 
     // 50ms timeout to ensure the grid was rendered
-    setTimeout(() => {
+    let unblock = 0
+    const restore = window.setTimeout(() => {
       rowVirtualizer.scrollToOffset(offsetTop)
       initialScrollRestored.current = true
 
       // 100ms timeout to allow saving scroll position again avoiding saving wrong offsets
-      setTimeout(() => {
+      unblock = window.setTimeout(() => {
         isScrollingSaved.current = false
       }, 100)
     }, 50)
 
     // Prevent scroll saves while restoring the scroll
     isScrollingSaved.current = true
+    // 0.7.4: leaving before the restore runs cancels it (it used to scroll
+    // whatever grid was there 50 ms later).
+    return () => {
+      window.clearTimeout(restore)
+      window.clearTimeout(unblock)
+      isScrollingSaved.current = false
+    }
   }, [routeKey, rowVirtualizer, type])
 
   // Saving the scroll position: when scrolling pauses and when leaving the
@@ -318,6 +350,9 @@ export function GridViewWrapper<T>({
     null,
   )
   const saveTimer = useRef(0)
+  const lastOffset = useRef<{ offsetTop: number; routeKey: string } | null>(
+    null,
+  )
   const flushSave = useCallback(() => {
     window.clearTimeout(saveTimer.current)
     const p = pendingSave.current
@@ -326,11 +361,18 @@ export function GridViewWrapper<T>({
   }, [type])
 
   useEffect(() => {
+    const offsetTop = rowVirtualizer.scrollOffset ?? 0
+    // A return to the top is saved too (0.7.4: only offsets above 0 were,
+    // so going back to the top and leaving restored the old position).
+    // Only after this route has been away from the top (also by a restore),
+    // so a fresh page at 0 never overwrites a position saved earlier.
+    const scrolledAway =
+      lastOffset.current?.routeKey === routeKey &&
+      lastOffset.current.offsetTop > 0
+    lastOffset.current = { offsetTop, routeKey }
     if (isScrollingSaved.current || !initialScrollRestored.current || !routeKey)
       return
-
-    const offsetTop = rowVirtualizer.scrollOffset ?? 0
-    if (offsetTop <= 0) return
+    if (offsetTop < 0 || (offsetTop === 0 && !scrolledAway)) return
 
     pendingSave.current = { offsetTop, routeKey }
     window.clearTimeout(saveTimer.current)

@@ -76,18 +76,23 @@ function ensureWindowVisibleOnSomeDisplay(state: State) {
     return null
   }
 
-  // for multi monitor support and scaling (devicePixelRatio)
+  // 0.7.4: the saved size comes from getBounds(), which is already in
+  // logical (DIP) pixels, the same unit the window is created with. It used
+  // to be divided by the screen's scale factor again, so at 125 % or 150 %
+  // the window came back smaller after every restart (down to the minimum
+  // size). Only keep it within the screen it is restored on.
   const display = screen.getDisplayMatching({
     x: state.x!,
     y: state.y!,
-    width: state.displayBounds!.width,
-    height: state.displayBounds!.height,
+    width: state.width,
+    height: state.height,
   })
-
-  const newWidth = ~~(state.width / display.scaleFactor)
-  const newHeight = ~~(state.height / display.scaleFactor)
-
-  return { ...state, width: newWidth, height: newHeight }
+  const area = display.workArea
+  return {
+    ...state,
+    width: Math.min(state.width, area.width),
+    height: Math.min(state.height, area.height),
+  }
 }
 
 function windowWithinBounds(state: State, bounds: Rectangle) {
