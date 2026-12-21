@@ -1,5 +1,7 @@
 import clsx from 'clsx'
 import {
+  MutableRefObject,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -42,6 +44,10 @@ export function SmoothLyrics({
   const boxRef = useRef<HTMLDivElement>(null)
   const lineRefs = useRef<(HTMLParagraphElement | null)[]>([])
   const manualTimer = useRef<number>()
+  // A stable seek for the memoized lines; always calls the latest onSeek.
+  const seekRef = useRef(onSeek)
+  seekRef.current = onSeek
+  const seek = useCallback((ms: number) => seekRef.current(ms), [])
 
   // Follow playback (0.7.1): the line is worked out from the playback clock,
   // and one timer is set for when the next line starts (set again whenever
@@ -160,38 +166,76 @@ export function SmoothLyrics({
           transition: `transform ${manual ? 140 : travel}ms var(--cp-settle)`,
         }}
       >
-        {lines.map((line, i) => {
-          const distance = active < 0 ? i + 1 : Math.abs(i - active)
-          const isActive = i === active
-          return (
-            <p
-              key={`${line.time}-${i}`}
-              ref={(el) => {
-                lineRefs.current[i] = el
-              }}
-              lang={lang}
-              onClick={() => onSeek(line.time)}
-              className={clsx(
-                'origin-left cursor-pointer',
-                compact ? 'py-2.5' : 'py-4',
-                'transition-[transform,opacity]',
-                'motion-reduce:transition-none',
-                'text-white',
-              )}
-              style={{
-                transitionTimingFunction: 'var(--cp-settle)',
-                transitionDuration: `${emphasis}ms`,
-                transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
-                // Only transform + opacity change: both stay on the compositor.
-                opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),
-              }}
-            >
-              {line.text || '♪'}
-            </p>
-          )
-        })}
+        <LyricLines
+          lines={lines}
+          active={active}
+          compact={compact}
+          lang={lang}
+          emphasis={emphasis}
+          onSeek={seek}
+          lineRefs={lineRefs}
+        />
         <div className="h-[50vh]" aria-hidden />
       </div>
     </div>
   )
 }
+
+/**
+ * The lines themselves (0.7.4). Kept apart from the column's offset, so
+ * wheel browsing (which moves only the column) re-renders no paragraph and
+ * re-attaches no line ref; only a line change, new lyrics or a new size
+ * render them again.
+ */
+const LyricLines = memo(function LyricLines({
+  lines,
+  active,
+  compact,
+  lang,
+  emphasis,
+  onSeek,
+  lineRefs,
+}: {
+  lines: ReturnType<typeof parseLrc>
+  active: number
+  compact: boolean
+  lang?: string
+  emphasis: number
+  onSeek: (ms: number) => void
+  lineRefs: MutableRefObject<(HTMLParagraphElement | null)[]>
+}) {
+  return (
+    <>
+      {lines.map((line, i) => {
+        const distance = active < 0 ? i + 1 : Math.abs(i - active)
+        const isActive = i === active
+        return (
+          <p
+            key={`${line.time}-${i}`}
+            ref={(el) => {
+              lineRefs.current[i] = el
+            }}
+            lang={lang}
+            onClick={() => onSeek(line.time)}
+            className={clsx(
+              'origin-left cursor-pointer',
+              compact ? 'py-2.5' : 'py-4',
+              'transition-[transform,opacity]',
+              'motion-reduce:transition-none',
+              'text-white',
+            )}
+            style={{
+              transitionTimingFunction: 'var(--cp-settle)',
+              transitionDuration: `${emphasis}ms`,
+              transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
+              // Only transform + opacity change: both stay on the compositor.
+              opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),
+            }}
+          >
+            {line.text || '♪'}
+          </p>
+        )
+      })}
+    </>
+  )
+})
