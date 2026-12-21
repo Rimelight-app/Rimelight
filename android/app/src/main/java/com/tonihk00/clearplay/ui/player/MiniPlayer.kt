@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -70,8 +71,8 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                     )
                 })
                 Column(Modifier.weight(1f).padding(start = if (liquid) LiquidTextStart else 12.dp)) {
-                    ClearLabel(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ClearLabel(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = if (liquid) Cp.TextStrong.copy(alpha = .88f) else Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = if (liquid) Cp.TextStrong.copy(alpha = .88f) else Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp, halo = liquid)
                 Spacer(Modifier.width(2.dp))

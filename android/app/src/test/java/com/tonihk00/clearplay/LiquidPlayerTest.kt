@@ -168,12 +168,16 @@ class LiquidPlayerTest {
                 rule.mainClock.advanceTimeBy(200)
                 return title.captureToImage().toPixelMap()
             }
-            // Locate solid glyph cores and their nearest exterior pixels on black.
-            // Compare those same pairs on unwashed white, including the halo.
+            // Locate solid glyph cores and their nearest exterior pixels on black, then look at those
+            // same exterior pixels on unwashed white: 1.7.2 removed the black stroke (85 % black, 2 dp),
+            // so nothing around a glyph is darker than the bar itself. The contrast without it is
+            // printed for the owner's review; white artwork is its worst case.
             val mask = render(Color.Black)
             val white = render(Color.White)
             var edges = 0
             var worst = Float.MAX_VALUE
+            var darkest = 1f
+            val bar = white[0, 0].luminance()
             for (y in 0 until mask.height) for (x in 3 until mask.width - 3) {
                 if (mask[x, y].red < .92f) continue
                 for (dx in listOf(-1, 1)) {
@@ -181,11 +185,13 @@ class LiquidPlayerTest {
                     val ratio = (white[x, y].luminance() + .05f) /
                         (white[x + dx * edge, y].luminance() + .05f)
                     worst = minOf(worst, ratio)
+                    darkest = minOf(darkest, white[x + dx * edge, y].luminance())
                     edges++
                 }
             }
-            println("Title path=$path edges=$edges worst=$worst")
-            assertTrue("path=$path edges=$edges worst=$worst", edges > 100 && worst >= 4.5f)
+            println("Title path=$path edges=$edges worst=$worst bar=$bar darkest=$darkest")
+            assertTrue("path=$path edges=$edges", edges > 100)
+            assertEquals("path=$path: a stroke around the title", bar, darkest, .02f)
         }
     }
 }

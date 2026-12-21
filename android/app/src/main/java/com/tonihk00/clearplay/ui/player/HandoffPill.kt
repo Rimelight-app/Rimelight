@@ -92,7 +92,7 @@ fun HandoffPill(text: HandoffPillText, onAction: () -> Unit, onDismiss: () -> Un
         surface.then(contentMotion).padding(start = 16.dp, end = if (liquid) 6.dp else 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ClearLabel(
+        Text(
             text.text,
             style = MaterialTheme.typography.bodyMedium,
             color = Cp.TextStrong,
