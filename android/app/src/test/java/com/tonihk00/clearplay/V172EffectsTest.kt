@@ -2,6 +2,7 @@ package com.tonihk00.clearplay
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.data.api.LyricLine
 import com.tonihk00.clearplay.data.api.Song
@@ -228,5 +230,25 @@ class V172EffectsTest {
         rule.mainClock.advanceTimeBy(800)
         assertEquals("ends at its new one", playing, light(a), .01f)
         rule.onAllNodesWithContentDescription("Remove").assertCountEquals(1)
+    }
+
+    @Test fun aTapWhileThePillStillGlidesCounts() {
+        var on by mutableIntStateOf(0)
+        val taps = mutableListOf<Int>()
+        rule.setContent {
+            ClearPlayTheme(reduceMotion = false) {
+                androidx.compose.runtime.CompositionLocalProvider(com.tonihk00.clearplay.ui.liquid.LocalLiquidMode provides com.tonihk00.clearplay.ui.liquid.LiquidMode.Frosted) {
+                    com.tonihk00.clearplay.ui.liquid.GlassSegmented(3, on, null) { i ->
+                        Box(Modifier.size(48.dp).testTag("t$i").clickable { taps += i; on = i })
+                    }
+                }
+            }
+        }
+        rule.waitForIdle(); rule.mainClock.autoAdvance = false
+        for (i in listOf(1, 2, 0, 1, 0)) {
+            rule.onNodeWithTag("t$i").performTouchInput { down(center); up() }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        assertEquals(listOf(1, 2, 0, 1, 0), taps)
     }
 }

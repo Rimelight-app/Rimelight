@@ -83,7 +83,8 @@ internal fun GlassSegmented(
         } else {
             launch { x.animateTo(start.toFloat(), LiquidTokens.Motion.Snap) }
             launch { span.animateTo(width.toFloat(), LiquidTokens.Motion.Snap) }
-            scroll.animateScrollTo(destination)
+            // Not when there is nowhere to go: a tap during any scroll only stops the scroll and is lost.
+            if (scroll.value != destination) scroll.animateScrollTo(destination)
         }
     }
     Box(modifier.liquidGlass(piece, haze, CircleShape).padding(4.dp)) {
