@@ -38,3 +38,25 @@ export function parseLrc(lrc: string): LrcLine[] {
   }
   return out.sort((a, b) => a.time - b.time)
 }
+
+const LINE_STAMP = /^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/
+const META_TAG = /^\[[a-z#]+:[^\]]*\]$/i
+
+/**
+ * Whether lyrics text is synced LRC (0.7.4). Most lines start with a
+ * [mm:ss] stamp; ID tags ([ar:…], [ti:…], [offset:…]) don't count either
+ * way. 0.7.3 only looked at the first characters for [00:, [01: or [02:, so
+ * a file with ID tags first, or a first line after 3 minutes, showed as
+ * plain text.
+ */
+export function isSyncedLrc(text: string): boolean {
+  let stamped = 0
+  let plain = 0
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || META_TAG.test(line)) continue
+    if (LINE_STAMP.test(line)) stamped++
+    else plain++
+  }
+  return stamped > 0 && stamped >= plain
+}

@@ -11,6 +11,7 @@ import { useLang } from '@/store/lang.store'
 import { usePlayerRef, usePlayerSonglist } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { ILyric } from '@/types/responses/song'
+import { isSyncedLrc } from './lrc'
 import { queryKeys } from '@/utils/queryKeys'
 import { SmoothLyrics } from './smooth-lyrics'
 
@@ -168,11 +169,5 @@ function CenteredMessage({ children }: CenteredMessageProps) {
 }
 
 function areLyricsSynced(lyrics: ILyric) {
-  // Most LRC files start with the string "[00:" or "[01:" indicating synced lyrics
-  const lyric = lyrics.value?.trim() ?? ''
-  return (
-    lyric.startsWith('[00:') ||
-    lyric.startsWith('[01:') ||
-    lyric.startsWith('[02:')
-  )
+  return isSyncedLrc(lyrics.value ?? '')
 }

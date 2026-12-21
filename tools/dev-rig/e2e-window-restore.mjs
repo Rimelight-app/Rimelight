@@ -1,6 +1,6 @@
 // 0.7.4 (EL-05): the window keeps its size across restarts at a screen
 // scale other than 100 %. Starts the app with --force-device-scale-factor
-// (SCALE, default 1.5), sets the window to 1500×950, quits, then starts it
+// (SCALE, default 1.5), sets the window to 1100×700 (fits the screen at that scale), quits, then starts it
 // again RESTARTS times (default 4) and reads the size it was created with.
 // 0.7.3 divided the saved (already logical) size by the scale on every
 // restore, so the window shrank to its minimum.
@@ -24,9 +24,12 @@ const start = () =>
     env: { ...process.env, RIMELIGHT_NO_UPDATE: '1' },
   })
 const size = (app) =>
-  app.evaluate(async ({ BrowserWindow }) => {
-    for (let i = 0; i < 100; i++) {
-      const w = BrowserWindow.getAllWindows()[0]
+  app.evaluate(async ({ BrowserWindow, webContents }) => {
+    for (let i = 0; i < 200; i++) {
+      const w = webContents
+        .getAllWebContents()
+        .map((c) => BrowserWindow.fromWebContents(c))
+        .find(Boolean)
       if (w) return w.getSize()
       await new Promise((r) => setTimeout(r, 50))
     }
@@ -35,9 +38,13 @@ const size = (app) =>
 let app = await start()
 await app.firstWindow()
 await size(app)
-await app.evaluate(({ BrowserWindow }) => {
-  const w = BrowserWindow.getAllWindows()[0]
-  w.setSize(1500, 950)
+await app.evaluate(({ BrowserWindow, webContents }) => {
+  const w = webContents
+    .getAllWebContents()
+    .map((c) => BrowserWindow.fromWebContents(c))
+    .find(Boolean)
+  w.setSize(1100, 700)
+  w.center()
 })
 await new Promise((r) => setTimeout(r, 600))
 const first = await size(app)
