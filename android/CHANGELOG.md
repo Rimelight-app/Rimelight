@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.7.2] - unreleased
+## [1.7.2] - 2026-12-21
 
 ### New animations
 - **Moving cover:** the cover travels between the mini player and the full player when you open, close or pull it down, and turns round with your finger. Songs with a live cover playing there keep the old animation.
@@ -17,6 +17,7 @@ Called ClearPlay for Android up to 1.6.0.
 - All of them follow Android's Remove animations setting, and nothing waits for an animation to end.
 
 ### Changed
+- Opening and closing the player is smoother: in Glass about three quarters fewer dropped frames (91 → 22 per 1,000), in Liquid Glass a few fewer (260 → 244). Measured on a Motorola edge 30 neo at 120 Hz.
 - Synced lyrics move and light up with the same timing as Rimelight on the computer: a line glides for at most 0.68 seconds, less when the next line comes soon.
 - The lock screen and notification use the song's original cover instead of a 300-pixel copy. On mobile data it stays smaller.
 - The mini player and Continue bar in Liquid Glass lose the dark outline around their text.
