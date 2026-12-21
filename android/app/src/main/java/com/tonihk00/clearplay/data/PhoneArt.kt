@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Size
+import androidx.core.graphics.scale
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -51,7 +52,7 @@ class PhoneArtFetcher(private val context: Context, private val data: PhoneArt) 
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
                     val long = maxOf(bmp?.width ?: 0, bmp?.height ?: 0)
                     if (!exact || bmp == null || long <= px) bmp
-                    else Bitmap.createScaledBitmap(bmp, (bmp.width * px / long).coerceAtLeast(1), (bmp.height * px / long).coerceAtLeast(1), true)
+                    else bmp.scale((bmp.width * px / long).coerceAtLeast(1), (bmp.height * px / long).coerceAtLeast(1))
                 }
             } finally {
                 r.release()
