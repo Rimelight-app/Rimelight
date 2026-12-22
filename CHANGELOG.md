@@ -2,7 +2,7 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
-## [0.7.5] - Unreleased
+## [0.7.5] - 2026-12-23
 
 Rimelight 0.7.5 is about staying where you are. The album you were looking at stays put while the Queue or Lyrics panel opens, Back returns to it, a song removed by mistake comes back with one click, and a drag along the progress bar moves the music once, when you let go. The fullscreen player now opens out of the cover in the player bar, as it does on Android.
 
@@ -46,7 +46,7 @@ Rimelight 0.7.5 is about staying where you are. The album you were looking at st
 
 ### Look and touch
 
-- **Readable over any cover.** A very bright cover is now darkened behind the text in the Normal background and in the fullscreen player. White text over a white sleeve had a contrast of about 2:1; it is now above 4:1. Other covers look as before, and so does Vivid.
+- **Readable over any cover.** A very bright cover is now darkened behind the text in the Normal background and in the fullscreen player. Titles over a near-white sleeve had a contrast of 2.5 to 3.7 to 1 in Glass; most now reach about 4.5 to 1. Ordinary and dark covers look as before, and so does Vivid.
 - The background follows the last song you chose, however fast you skip and in whatever order the covers arrive. A missing or very slow cover gives the plain background, not the last song's.
 - The background changes from one cover to the next in half a second.
 - Icons in the player give way slightly when pressed. The button itself doesn't move.
@@ -54,14 +54,24 @@ Rimelight 0.7.5 is about staying where you are. The album you were looking at st
 
 ### Desktop
 
-- At 125 % screen scale the window no longer grows by a few pixels on every start.
+- At 125 % screen scale the window no longer adds a few pixels to its size from start to start.
 - Signing in as somebody else clears everything loaded for the account before.
 
 ### By the numbers
 
 Measured on 0.7.4 and 0.7.5 with the same automated tests, on the same test computer (a cloud machine with 2 CPU cores, no graphics card, software drawing), with a library of 50 000 songs and 5 000 albums. These numbers compare the two versions. They are not what a computer with a graphics card shows.
 
-@@TABLE@@
+| What was measured | 0.7.4 | 0.7.5 |
+|---|---|---|
+| How far the first visible album moves when Lyrics opens deep in Albums | 2 170 px | 1 px at most |
+| Seeks per click or drag on the progress bar | 2 | 1 |
+| From the press to the panel's first movement, Liquid Glass (Albums and a 10 000-song playlist, Queue and Lyrics, medians of 18 presses each) | 287–303 ms | 116–141 ms |
+| The same in Glass | 78–126 ms | 62–116 ms |
+| Frames without a cover in the first 3.2 s of the fullscreen player when the big picture takes 1.8 s to arrive | 58 % (Glass), 66 % (Liquid Glass) | 0 |
+| Page elements left over after opening and closing the panel | 0 after 100 times | 0 after 500 times |
+| Width a window of 1102 px has after ten restarts at 125 % | 1112 px | 1107 px, from the first restart on |
+
+The panel's slide itself drops as many frames as in 0.7.4 on that machine, which draws the whole window on its processor. How smooth it is on a real screen was judged by eye.
 
 ## [0.7.4] - 2026-12-21
 
