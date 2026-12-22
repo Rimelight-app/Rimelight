@@ -67,6 +67,20 @@ class PageMotionTest {
         assertFalse(m.moving)
     }
 
+    /** Frames flow only while a finger rests on the page, never past the moment it counts as held. */
+    @Test fun aRestingFingerWakesThePageUntilItMovesLiftsOrHolds() = runTest {
+        val m = motion()
+        assertFalse(m.waking)
+        m.down(); assertTrue(m.waking)
+        wait(250); assertTrue(m.waking)
+        m.step(); assertFalse("the scroll draws its own frames", m.waking)
+        m.up(); m.down(); m.up(); assertFalse("a tap", m.waking)
+        wait(1_000); assertFalse(m.waking)
+        m.down(); wait(PageHoldMs - 1); assertTrue(m.waking)
+        wait(2); assertFalse("held", m.waking); assertTrue(m.shared)
+        m.up()
+    }
+
     @Test fun downStopsSharingBeforeTheScroll() = runTest {
         val m = motion()
         m.down()

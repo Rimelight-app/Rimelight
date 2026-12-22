@@ -4,12 +4,17 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -25,6 +30,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** The page's motion, for glass that can rest while the page moves (the hidden tab lens). */
@@ -72,6 +78,13 @@ internal class PageMotion(
         private set
     var shared by mutableStateOf(false)
         private set
+    /**
+     * A finger rests on the page and may drag it any moment: the page draws itself over and over, the
+     * same picture. A phone's GPU idles at its lowest clock and takes about ten heavy frames to speed
+     * up; those were the first frames of the drag, each two to four screen refreshes late (Moto).
+     */
+    var waking by mutableStateOf(false)
+        private set
     private var dockHeld = false
     private var pageHeld = false
     private var overlay = false
@@ -88,10 +101,12 @@ internal class PageMotion(
         last = downAt
         pressed = true
         scrolled = false
+        waking = true
         start()
         holdJob?.cancel()
         holdJob = scope.launch {
             delay(holdMs)
+            waking = false
             if (pressed && !scrolled) {
                 pageHeld = true
                 reshare()
@@ -102,6 +117,7 @@ internal class PageMotion(
     fun up() {
         if (!pressed) return
         pressed = false
+        waking = false
         // A long press already counts as still: keep it so (its menu opens over a still page).
         if (scrolled || moving) last = now()
         holdJob?.cancel()
@@ -115,6 +131,7 @@ internal class PageMotion(
     internal fun step(along: Boolean = true) {
         last = now()
         scrolled = true
+        waking = false
         start()
         if (holdJob?.isActive == true) holdJob?.cancel()
         if (pageHeld && along) {
@@ -227,7 +244,11 @@ internal fun HazePage(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = if (liquid) {
-        Modifier.hazeSource(haze, inputSharing = if (motion.shared) HazeInputSharing.Always else HazeInputSharing.Never)
+        val frames = remember { mutableIntStateOf(0) }
+        LaunchedEffect(motion) {
+            snapshotFlow { motion.waking }.collectLatest { if (it) while (true) withFrameNanos { frames.intValue++ } }
+        }
+        Modifier.drawWithContent { frames.intValue; drawContent() }.hazeSource(haze, inputSharing = if (motion.shared) HazeInputSharing.Always else HazeInputSharing.Never)
             .nestedScroll(motion)
             .pointerInput(motion) {
                 // Observe only (Initial pass, nothing consumed): the page's own gestures are untouched.
