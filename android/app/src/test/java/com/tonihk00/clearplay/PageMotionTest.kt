@@ -1,6 +1,5 @@
 package com.tonihk00.clearplay
 
-import com.tonihk00.clearplay.ui.liquid.PageHoldMs
 import com.tonihk00.clearplay.ui.liquid.PageMotion
 import com.tonihk00.clearplay.ui.liquid.PageSettleMs
 import com.tonihk00.clearplay.ui.liquid.PageUnshareMs
@@ -12,6 +11,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,7 +29,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PageMotionTest {
-    private fun TestScope.motion() = PageMotion(backgroundScope) { testScheduler.currentTime }
+    private var longPress = 400L
+    /** The default long press is 400 ms: held from 340 ms on. */
+    private val PageHoldMs = 340L
+    private fun TestScope.motion() = PageMotion(backgroundScope, longPress) { testScheduler.currentTime }
 
     /**
      * PageMotion writes Compose state outside a composition. Deliver those writes' apply
@@ -133,6 +136,74 @@ class PageMotionTest {
         m.up()
         wait(PageSettleMs + PageUnshareMs + 100)
         assertFalse(m.shared)
+    }
+
+    /** A finger that rests before it drags, for as long as the plan's report (200 ms) and up to the last moment. */
+    @Test fun aRestBeforeADragDoesNotShare() = runTest {
+        for (rest in listOf(199L, 200L, 201L, 260L, PageHoldMs - 1)) {
+            val m = motion()
+            m.down(); runCurrent()
+            wait(rest)
+            assertFalse("$rest ms", m.shared)
+            m.step(); runCurrent()
+            repeat(40) { wait(25); m.step(); assertFalse("$rest ms, dragging", m.shared) }
+            m.up()
+            wait(PageSettleMs + PageUnshareMs + 100)
+            assertFalse(m.shared)
+        }
+    }
+
+    @Test fun sharesFromTheHoldOnToTheMillisecond() = runTest {
+        val m = motion()
+        m.down(); runCurrent()
+        wait(PageHoldMs - 1); assertFalse(m.shared)
+        wait(1); assertTrue(m.shared)
+    }
+
+    @Test fun aDragEndsTheHoldAndUnsharesOnceAfterItsTime() = runTest {
+        val m = motion()
+        m.down(); runCurrent()
+        wait(PageHoldMs + 20); assertTrue(m.shared)
+        m.step(); runCurrent()
+        // Still down and dragging: the steps neither put it off nor switch it again.
+        var t = 0L
+        while (t < 590) { wait(10); t += 10; m.step(); assertTrue("$t", m.shared) }
+        wait(9); assertTrue("599 ms", m.shared)
+        wait(1); assertFalse("600 ms", m.shared)
+        wait(1); assertFalse("601 ms", m.shared)
+        repeat(50) { wait(20); m.step(); assertFalse(m.shared) }
+        m.up(); wait(3_000); assertFalse(m.shared)
+    }
+
+    @Test fun otherReasonsOutliveTheHold() = runTest {
+        val m = motion()
+        m.down(); runCurrent(); wait(PageHoldMs + 1)
+        m.overlay(true)
+        m.step(); m.up(); wait(5_000)
+        assertTrue("the menu is still over the page", m.shared)
+        m.dock(true); m.overlay(false); wait(5_000)
+        assertTrue("a finger is on the dock", m.shared)
+        m.dock(false); wait(PageUnshareMs - 1); assertTrue(m.shared)
+        wait(1); assertFalse(m.shared)
+    }
+
+    @Test fun aRowMovedAcrossThePageKeepsTheHold() = runTest {
+        val m = motion()
+        m.down(); runCurrent(); wait(PageHoldMs + 1)
+        m.step(along = false); wait(PageUnshareMs + 50)
+        assertTrue("the page stands still under the finger", m.shared)
+        m.up(); wait(PageUnshareMs + 1)
+        assertFalse(m.shared)
+    }
+
+    /** A slower long press (accessibility settings) leaves more time; the shortest still gets 200 ms. */
+    @Test fun theHoldFollowsThePhonesLongPress() = runTest {
+        longPress = 1_000; assertEquals(940L, motion().holdMs)
+        longPress = 100; assertEquals(200L, motion().holdMs)
+        longPress = 1_000
+        val m = motion()
+        m.down(); runCurrent(); wait(939); assertFalse(m.shared)
+        wait(1); assertTrue(m.shared)
     }
 
     @Test fun longPressSharesUntilLiftedAndUnsharesLater() = runTest {

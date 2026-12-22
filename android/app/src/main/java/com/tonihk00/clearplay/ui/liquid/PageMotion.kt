@@ -33,8 +33,16 @@ internal val LocalPageMotion = androidx.compose.runtime.staticCompositionLocalOf
 /** How long the page stays "moving" after its last scroll step, or after a tap lifts. */
 internal const val PageSettleMs = 1_500L
 
-/** A finger held this long on the page without scrolling (a long press) makes the page share. */
-internal const val PageHoldMs = 200L
+/**
+ * A finger on the page that hasn't scrolled for this much less than the phone's long-press time makes
+ * the page share, so it is ready when the press opens its menu. Until 1.7.2 it shared after 200 ms: a
+ * finger that rested a moment before it dragged, or that started slowly, then moved a page that was
+ * just switching to a full-screen layer (Moto: up to 4 frames missed in a row at each such drag).
+ */
+internal const val PageHoldLeadMs = 60L
+
+/** Never sooner than this, however short the long press. */
+internal const val PageHoldLeastMs = 200L
 
 /** The page stops sharing this long after the last reason to share ended (it is still by then). */
 internal const val PageUnshareMs = 600L
@@ -46,17 +54,20 @@ internal const val PageUnshareMs = 600L
  * from every list under the page), until [PageSettleMs] after the last step or after a tap lifts.
  *
  * [shared]: only while glass moves over a still page and samples it many times: a finger on the
- * tab bar (its lens), a finger held still on the page for [PageHoldMs] (a long press opens a
- * menu), or a sheet over the page; and [PageUnshareMs] after the last of these ended. Scrolling
- * never switches it: each switch costs heavy GPU frames (the full-page layer rendered, or every
- * glass's own input set up again), and with a switch at each stroke they landed on the stroke's
- * first frames.
+ * tab bar (its lens), a finger held still on the page for [holdMs] (a long press opens a
+ * menu), or a sheet over the page; and [PageUnshareMs] after the last of these ended. A finger
+ * that scrolls after all is no reason any more. Scrolling itself never switches it: each switch
+ * costs heavy GPU frames (the full-page layer rendered, or every glass's own input set up again),
+ * and with a switch at each stroke they landed on the stroke's first frames.
  * Only the changes are state writes; the steps in between are plain fields.
  */
 internal class PageMotion(
     private val scope: CoroutineScope,
+    longPressMs: Long = 400,
     private val now: () -> Long = SystemClock::uptimeMillis,
 ) : NestedScrollConnection {
+    /** How long a finger rests on the page before it counts as held (see [PageHoldLeadMs]). */
+    val holdMs = maxOf(PageHoldLeastMs, longPressMs - PageHoldLeadMs)
     var moving by mutableStateOf(false)
         private set
     var shared by mutableStateOf(false)
@@ -80,7 +91,7 @@ internal class PageMotion(
         start()
         holdJob?.cancel()
         holdJob = scope.launch {
-            delay(PageHoldMs)
+            delay(holdMs)
             if (pressed && !scrolled) {
                 pageHeld = true
                 reshare()
@@ -100,11 +111,16 @@ internal class PageMotion(
         }
     }
 
-    internal fun step() {
+    /** [along]: the page itself moved, not a row across it. */
+    internal fun step(along: Boolean = true) {
         last = now()
         scrolled = true
         start()
         if (holdJob?.isActive == true) holdJob?.cancel()
+        if (pageHeld && along) {
+            pageHeld = false
+            reshare()
+        }
     }
 
     /** A finger is on the tab bar (its lens may move over the still page). */
@@ -153,12 +169,12 @@ internal class PageMotion(
                 while (true) {
                     val t = now()
                     val left = when {
-                        pressed && !scrolled -> PageHoldMs - (t - downAt)
+                        pressed && !scrolled -> holdMs - (t - downAt)
                         pressed -> PageSettleMs
                         else -> PageSettleMs - (t - last)
                     }
                     if (left <= 0) break
-                    delay(minOf(left, PageHoldMs))
+                    delay(minOf(left, PageHoldLeastMs))
                 }
                 moving = false
                 pageMark("Rimelight.page.rest")
@@ -169,17 +185,17 @@ internal class PageMotion(
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        step()
+        step(along = available.y != 0f)
         return Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        step()
+        step(along = false)
         return Velocity.Zero
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        step()
+        step(along = false)
         return Velocity.Zero
     }
 }
@@ -187,7 +203,8 @@ internal class PageMotion(
 @Composable
 internal fun rememberPageMotion(): PageMotion {
     val scope = rememberCoroutineScope()
-    return remember(scope) { PageMotion(scope) }
+    val longPress = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+    return remember(scope, longPress) { PageMotion(scope, longPress) }
 }
 
 /**
