@@ -522,7 +522,7 @@ private fun SmallHeader(song: Song) {
 }
 
 @Composable
-fun TransportRow(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier) {
+fun TransportRow(state: PlayerState, controls: PlayerControls, modifier: Modifier = Modifier) = PlaybackDirection {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         IconButtonCp(R.drawable.ic_shuffle, "Shuffle", controls::toggleShuffle, active = state.shuffle, tint = if (state.shuffle) Cp.TextStrong else Cp.TextFaint, transport = true)
         IconButtonCp(R.drawable.ic_skip_back_filled, "Previous", controls::previous, size = 52.dp, iconSize = 26.dp, tint = Cp.TextStrong, transport = true)

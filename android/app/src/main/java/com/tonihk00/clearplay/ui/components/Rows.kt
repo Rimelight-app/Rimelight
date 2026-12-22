@@ -132,7 +132,7 @@ fun AlbumCard(
     val on = selected == true
     val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 0.92f else 1f, androidx.compose.animation.core.tween(Cp.ControlMs, easing = Cp.EaseOutSoft), label = "sel")
     Column(
-        modifier.clip(RoundedCornerShape(18.dp))
+        modifier.clip(RoundedCornerShape(Cp.Radius + 4.dp))   // the cover's corners, 4 dp further out
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick?.let { lc -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); lc() } },

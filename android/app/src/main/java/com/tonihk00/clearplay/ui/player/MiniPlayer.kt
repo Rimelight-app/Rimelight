@@ -76,8 +76,12 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
                 }
                 if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp, halo = liquid)
                 Spacer(Modifier.width(2.dp))
-                PlayButton(state.isPlaying, controls::togglePlay, size = 42.dp)
-                IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, halo = liquid, tint = Cp.TextStrong, transport = true)
+                PlaybackDirection {
+                    Row {
+                        PlayButton(state.isPlaying, controls::togglePlay, size = 42.dp)
+                        IconButtonCp(R.drawable.ic_skip_forward_filled, "Next", controls::next, size = 42.dp, iconSize = 20.dp, halo = liquid, tint = Cp.TextStrong, transport = true)
+                    }
+                }
             }
             if (!liquid) {
                 MiniProgress(controls::position, state.durationMs, state.isPlaying, raw.id, Modifier.padding(horizontal = 14.dp).clip(RoundedCornerShape(1.dp)), controls.timing, scene.barDrawn)

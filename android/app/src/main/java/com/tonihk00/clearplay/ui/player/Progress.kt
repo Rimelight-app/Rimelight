@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
@@ -109,7 +112,16 @@ fun rememberPosition(
  * TalkBack hears it as a slider with the times; the arrow keys move it by [KEY_STEP_MS].
  */
 @Composable
-fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, timing: StateFlow<PlaybackTiming>? = null) {
+fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, timing: StateFlow<PlaybackTiming>? = null) =
+    PlaybackDirection { SeekBarContent(position, durationMs, playing, songKey, onSeek, modifier, timing) }
+
+/** Playing runs left to right in every language: the bar, its times and the skip arrows never mirror. */
+@Composable
+internal fun PlaybackDirection(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
+
+@Composable
+private fun SeekBarContent(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier, timing: StateFlow<PlaybackTiming>?) {
     val pos = rememberPosition(position, playing, songKey, timing = timing)
     var dragging by remember(songKey, durationMs) { mutableStateOf(false) }
     var dragFrac by remember(songKey, durationMs) { mutableFloatStateOf(0f) }

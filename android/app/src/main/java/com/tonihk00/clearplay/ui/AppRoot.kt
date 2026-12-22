@@ -954,14 +954,15 @@ private fun DockContent(
                 Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
-                Tab.entries.forEach { t -> TabItem(t, t == selected) { onTab(t) } }
+                val size = sharedLabelSize()
+                Tab.entries.forEach { t -> TabItem(t, t == selected, size) { onTab(t) } }
             }
         }
     }
 }
 
 @Composable
-private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
+private fun TabItem(tab: Tab, selected: Boolean, labelSize: androidx.compose.ui.unit.TextUnit, onClick: () -> Unit) {
     val spec = tween<Color>(if (LocalReduceMotion.current) 0 else 150, easing = Cp.EaseOutSoft)
     val color by androidx.compose.animation.animateColorAsState(if (selected) Cp.TextStrong else Cp.TextFaint, spec, label = "tab")
     val fill by androidx.compose.animation.animateColorAsState(if (selected) Cp.Accent else Cp.Accent.copy(alpha = 0f), spec, label = "tab fill")
@@ -973,12 +974,30 @@ private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TabLabel(tab, color)
+        TabLabel(tab, color, labelSize)
+    }
+}
+
+/**
+ * The size at which all four labels fit beside each other. At normal text sizes that is their own; at a very large one the
+ * first three used to take the room and "Settings" was cut to "Sett".
+ */
+@Composable
+private fun sharedLabelSize(): androidx.compose.ui.unit.TextUnit {
+    val style = MaterialTheme.typography.labelMedium
+    val density = LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    return remember(style, density, window) {
+        val need = Tab.entries.sumOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
+        // The dock's own margins (10 dp), the bar's (6 dp) and each label's (16 dp), both sides.
+        val room = window - with(density) { (2 * 10 + 2 * 6 + 2 * 16 * Tab.entries.size).dp.roundToPx() }
+        if (need <= room || room <= 0) style.fontSize else with(density) { (style.fontSize.toPx() * room / need).toSp() }
     }
 }
 
 @Composable
-private fun TabLabel(tab: Tab, color: Color) {
+private fun TabLabel(tab: Tab, color: Color, size: androidx.compose.ui.unit.TextUnit = MaterialTheme.typography.labelMedium.fontSize) {
     CpIcon(tab.icon, size = 22.dp, tint = color)
     // One line always: at a large font size "Settings" wrapped letter by letter (2.0×); the
     // label shrinks just enough to fit instead. At normal sizes it fits, so nothing changes.
@@ -986,7 +1005,7 @@ private fun TabLabel(tab: Tab, color: Color) {
         tab.label, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(top = 3.dp),
         maxLines = 1, softWrap = false,
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-            minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = 0.5.sp,
+            minFontSize = 8.sp, maxFontSize = size, stepSize = 0.5.sp,
         ),
     )
 }
