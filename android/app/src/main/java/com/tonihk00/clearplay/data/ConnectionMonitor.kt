@@ -80,23 +80,29 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
             val c = client() ?: return@launch
             val ok = when {
                 !hasNetwork() -> false
-                else -> withTimeoutOrNull(5_000) { runCatching { c.ping() }.isSuccess } ?: false
+                else -> answers(c)
             }
+            // Another server meanwhile: this answer says nothing about it.
+            if (client() !== c) return@launch recheck()
             _online.value = ok
             retry?.cancel()
-            if (!ok && c != null) {
+            if (!ok) {
                 retry = scope.launch {
                     while (isActive && !_online.value) {
                         delay(20_000)
                         // The current server each time (the account may have changed).
                         val now = client() ?: break
-                        val back = hasNetwork() && (withTimeoutOrNull(5_000) { runCatching { now.ping() }.isSuccess } ?: false)
-                        if (back) _online.value = true
+                        val back = hasNetwork() && answers(now)
+                        if (back && client() === now) _online.value = true
                     }
                 }
             }
         }
     }
+
+    /** A check that was called off says nothing: that is thrown on, not taken for "no answer". */
+    private suspend fun answers(c: SubsonicClient): Boolean =
+        withTimeoutOrNull(5_000) { com.tonihk00.clearplay.ui.attempt { c.ping() }.isSuccess } ?: false
 
     companion object {
         /** A capabilities callback asks the server again only when something that matters changed. */

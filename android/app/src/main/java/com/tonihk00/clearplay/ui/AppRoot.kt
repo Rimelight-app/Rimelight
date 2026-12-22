@@ -236,6 +236,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     sheetHost.haze = haze
     val dlStates by app.downloads.states.collectAsState()
     val dlSongsRaw by app.downloads.songs.collectAsState()
+    val dlPending by app.downloads.pending.collectAsState()
     val lastUrl by app.lastServerUrl.collectAsState()
     val dlSongs = remember(dlSongsRaw, lastUrl) { dlSongsRaw.map(app::withOfflineCover) }
     val library by app.library.collectAsState()
@@ -448,6 +449,9 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     CompositionLocalProvider(
         LocalActions provides actions,
         LocalDownloadStates provides dlStates,
+        com.tonihk00.clearplay.ui.LocalPendingDownloads provides remember(dlPending, client, online) {
+            com.tonihk00.clearplay.ui.PendingWork(dlPending, client?.takeIf { online }?.let { c -> { app.downloads.retryFailed(c) } })
+        },
         LocalPlaybackSource provides settings.playbackSource,
         LocalNowPlaying provides NowPlaying(current?.albumId, state.isPlaying),
         LocalDownloadedSongs provides dlSongs,

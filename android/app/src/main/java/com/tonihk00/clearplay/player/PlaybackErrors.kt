@@ -71,6 +71,8 @@ class PlaybackErrors(
     private val retried = HashSet<String>()
     private var failuresInARow = 0
     private var handling: String? = null
+    /** Counts the songs started: the same song played again is another playing. */
+    private var plays = 0
 
     override fun onPlayerError(error: PlaybackException) {
         val item = player.currentMediaItem ?: return
@@ -88,14 +90,17 @@ class PlaybackErrors(
 
     private suspend fun handle(item: androidx.media3.common.MediaItem, error: PlaybackException) {
         val id = item.mediaId
+        val playing = plays
         val local = isLocalItem(item)
         val reachable = local || serverAnswers()
         // The user may have moved on while the server was asked.
-        if (player.currentMediaItem?.mediaId != id) return
+        fun movedOn() = plays != playing || player.currentMediaItem?.mediaId != id
+        if (movedOn()) return
         if (reachable && !local && error.isSourceError() && songGone(id)) {
-            drop(id)
+            if (!movedOn()) drop(id)
             return
         }
+        if (movedOn()) return
         val decision = PlaybackErrorRules.decide(
             PlaybackErrorRules.Situation(
                 reachable = reachable,
@@ -105,7 +110,9 @@ class PlaybackErrors(
             ),
         )
         Log.i(TAG, "song failed (${error.errorCodeName}): $decision")
-        if (player.currentMediaItem?.mediaId != id) return
+        // Paused meanwhile (by hand, a call, the headphones): it stays paused on this song, and Play
+        // tries it again.
+        if (!player.playWhenReady && decision != PlaybackErrorRules.Decision.offline) return
         val title = item.mediaMetadata.title?.toString().orEmpty()
         when (decision) {
             PlaybackErrorRules.Decision.offline -> {
@@ -117,7 +124,6 @@ class PlaybackErrors(
             PlaybackErrorRules.Decision.retry -> {
                 retried += id
                 player.prepare()
-                player.playWhenReady = true
             }
             PlaybackErrorRules.Decision.skip -> {
                 retried -= id
@@ -125,7 +131,6 @@ class PlaybackErrors(
                 message(PlaybackErrorRules.couldNotPlay(title))
                 player.seekToNextMediaItem()
                 player.prepare()
-                player.playWhenReady = true
             }
             PlaybackErrorRules.Decision.stopAtEnd -> {
                 retried -= id
@@ -141,6 +146,8 @@ class PlaybackErrors(
             }
         }
     }
+
+    override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { plays++ }
 
     /** A song is really playing: the failure streak is over. */
     override fun onIsPlayingChanged(isPlaying: Boolean) {

@@ -122,6 +122,35 @@ class V161FixesTest {
         p.release()
     }
 
+    /** 1.7.3: a pause, or another song, while the server is asked, wins over the retry. */
+    @Test fun aPauseDuringTheCheckWins() = runBlocking {
+        val p = player(5, 2)
+        val rec = Recorded()
+        val asked = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val e = PlaybackErrors(p, this, { false }, { asked.await() }, { false }, { rec.unreachable++ }, { rec.messages += it })
+        e.onPlayerError(failure); settle()
+        p.playWhenReady = false
+        asked.complete(true); settle()
+        assertFalse("still paused", p.playWhenReady)
+        assertEquals(2, p.currentMediaItemIndex)
+        assertEquals(Player.STATE_IDLE, p.playbackState)
+        assertEquals(emptyList<String>(), rec.messages)
+        p.release()
+    }
+
+    @Test fun startingTheSameSongAgainDuringTheCheckWins() = runBlocking {
+        val p = player(5, 2)
+        val rec = Recorded()
+        val asked = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val e = PlaybackErrors(p, this, { false }, { asked.await() }, { false }, { rec.unreachable++ }, { rec.messages += it })
+        e.onPlayerError(failure); settle()
+        e.onMediaItemTransition(p.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+        asked.complete(false); settle()
+        assertTrue("not paused by the old failure", p.playWhenReady)
+        assertEquals(0, rec.unreachable)
+        p.release()
+    }
+
     @Test fun threeFailedSongsInARowStopPlayback() = runBlocking {
         val p = player(6, 1)
         val rec = Recorded()

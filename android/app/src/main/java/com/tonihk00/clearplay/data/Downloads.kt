@@ -42,6 +42,37 @@ data class DownloadState(val state: Int, val percent: Float, val transcode: Pair
     val failed get() = state == Download.STATE_FAILED
 }
 
+/** Why a download failed, as far as the user can do something about it. */
+enum class DownloadError(val text: String) {
+    NoSpace("Not enough space on this phone"),
+    Login("Your server rejected the login"),
+    Missing("The song is no longer on your server"),
+    Network("Your server couldn't be reached"),
+    Other("The download failed"),
+    ;
+
+    companion object {
+        /** Never the exception's own words: they can hold the address with its login. */
+        fun of(e: Throwable?): DownloadError {
+            var at = e
+            while (at != null) {
+                if (at is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) return when (at.responseCode) {
+                    401, 403 -> Login
+                    404, 410 -> Missing
+                    else -> Network
+                }
+                if (at is android.system.ErrnoException && at.errno == android.system.OsConstants.ENOSPC || at.message?.contains("ENOSPC") == true) return NoSpace
+                if (at is androidx.media3.datasource.HttpDataSource.HttpDataSourceException) return Network
+                at = at.cause
+            }
+            return Other
+        }
+    }
+}
+
+/** Downloads that aren't playable yet: [running] (or waiting), and the [failed] ones with their reason, if it is known. */
+data class PendingDownloads(val running: List<Song> = emptyList(), val failed: List<Pair<Song, DownloadError>> = emptyList(), val waitingForWifi: Boolean = false)
+
 /**
  * Offline downloads (Media3 DownloadManager). Files live in a private cache that is never
  * evicted; playback reads through the same cache, keyed by song id, so a downloaded song
@@ -65,6 +96,11 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
     /** Completed downloads (newest album first, songs in track order), with the metadata saved at download time. */
     val songs: StateFlow<List<Song>> = _songs
 
+    private val _pending = MutableStateFlow(PendingDownloads())
+    val pending: StateFlow<PendingDownloads> = _pending
+    /** Why each failed one failed, since the app started (the index keeps no reason). */
+    private val errors = java.util.concurrent.ConcurrentHashMap<String, DownloadError>()
+
     private val _bytes = MutableStateFlow(0L)
     val bytes: StateFlow<Long> = _bytes
 
@@ -79,7 +115,11 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
 
     init {
         manager.addListener(object : DownloadManager.Listener {
-            override fun onDownloadChanged(m: DownloadManager, download: Download, finalException: Exception?) = refresh()
+            override fun onDownloadChanged(m: DownloadManager, download: Download, finalException: Exception?) {
+                if (download.state == Download.STATE_FAILED) errors[download.request.id] = DownloadError.of(finalException) else errors.remove(download.request.id)
+                refresh()
+            }
+            override fun onWaitingForRequirementsChanged(m: DownloadManager, waiting: Boolean) = refresh()
             override fun onDownloadRemoved(m: DownloadManager, download: Download) = refresh()
             override fun onInitialized(m: DownloadManager) = refresh()
         })
@@ -124,6 +164,30 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         scope.launch(Dispatchers.IO) { LyricsSync.fill(client, todo, lyrics) }
     }
 
+    /**
+     * The failed ones again, in the quality they were asked for, with today's login. Only the
+     * signed-in server's; what was already loaded stays. Songs that are done are never asked for.
+     */
+    fun retryFailed(client: SubsonicClient) {
+        scope.launch {
+            val again = withContext(Dispatchers.IO) {
+                val out = ArrayList<DownloadRequest>()
+                manager.downloadIndex.getDownloads(Download.STATE_FAILED).use { c ->
+                    while (c.moveToNext()) {
+                        val old = c.download.request
+                        val song = runCatching { SubsonicClient.json.decodeFromString(Song.serializer(), String(old.data)) }.getOrNull() ?: continue
+                        if (song.server != client.server.baseUrl) continue
+                        val (kbps, format) = transcodeOf(old.uri.toString()) ?: (0 to null)
+                        out += DownloadRequest.Builder(old.id, client.streamUrl(old.id, kbps, format).toUri())
+                            .setCustomCacheKey(old.customCacheKey).setData(old.data).build()
+                    }
+                }
+                out
+            }
+            again.forEach { DownloadService.sendAddDownload(context, CpDownloadService::class.java, it, false) }
+        }
+    }
+
     /** filesDir/lyrics/<id>.json: the lyrics saved with downloads (kept up to date by [LyricsSync]). */
     val lyrics = LyricsStore(File(context.filesDir, "lyrics").apply { mkdirs() })
 
@@ -157,7 +221,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
 
     private fun refresh() { refreshes.trySend(Unit) }
 
-    private class Scan(val states: Map<String, DownloadState>, val songs: List<Song>, val bytes: Long, val running: Boolean)
+    private class Scan(val states: Map<String, DownloadState>, val songs: List<Song>, val bytes: Long, val running: Boolean, val pending: PendingDownloads)
 
     /** One scan at a time, in order; results are published on the main thread, as the progress is. */
     private suspend fun keepIndexed() {
@@ -171,6 +235,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
             _states.value = scan.states
             _songs.value = scan.songs
             _bytes.value = scan.bytes
+            _pending.value = scan.pending.copy(waitingForWifi = scan.pending.running.isNotEmpty() && manager.notMetRequirements and Requirements.NETWORK_UNMETERED != 0)
             // DownloadManager does not report progress on its own; poll while something runs.
             if (scan.running && poller?.isActive != true) poller = scope.launch { poll() }
         }
@@ -205,6 +270,12 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
                 .flatMap { album -> album.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.track ?: 0 })) },
             bytes = runCatching { cache.cacheSpace }.getOrDefault(0L),
             running = all.any { it.state == Download.STATE_DOWNLOADING },
+            pending = PendingDownloads(
+                running = all.filter { it.state == Download.STATE_QUEUED || it.state == Download.STATE_DOWNLOADING || it.state == Download.STATE_RESTARTING }
+                    .mapNotNull { known.getValue(it.request.id).song },
+                failed = all.filter { it.state == Download.STATE_FAILED }
+                    .mapNotNull { d -> known.getValue(d.request.id).song?.let { it to (errors[d.request.id] ?: DownloadError.Other) } },
+            ),
         )
     }
 

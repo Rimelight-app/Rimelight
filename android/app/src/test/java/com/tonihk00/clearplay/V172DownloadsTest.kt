@@ -92,4 +92,23 @@ class V172DownloadsTest {
         waitFor("removed") { "n1" !in downloads.states.value && downloads.songs.value.size == 12 }
         assertSame("the other songs aren't decoded again", kept, downloads.songs.value.first { it.id == "n5" })
     }
+
+    /** 1.7.3 (U6): a failed download shows with its song and reason, apart from the ones that play. */
+    @Test fun aFailedDownloadIsKeptApartWithItsReason() {
+        server.createContext("/gone") { x -> x.sendResponseHeaders(404, -1); x.close() }
+        downloads.manager.minRetryCount = 0
+        downloads.manager.addDownload(request("ok", "a1", 1))
+        downloads.manager.addDownload(request("gone", "a1", 2))
+        waitFor("one done, one failed") { downloads.states.value["ok"]?.done == true && downloads.pending.value.failed.isNotEmpty() }
+        waitFor("nothing running") { downloads.pending.value.running.isEmpty() }
+        assertEquals(listOf("ok"), downloads.songs.value.map { it.id })
+        assertEquals(listOf("gone" to com.tonihk00.clearplay.data.DownloadError.Missing), downloads.pending.value.failed.map { it.first.id to it.second })
+    }
+
+    @Test fun reasonsNeverCarryTheAddress() {
+        val e = java.io.IOException("write failed: ENOSPC http://x/rest/stream?t=secret")
+        assertEquals(com.tonihk00.clearplay.data.DownloadError.NoSpace, com.tonihk00.clearplay.data.DownloadError.of(RuntimeException(e)))
+        assertTrue(com.tonihk00.clearplay.data.DownloadError.entries.none { "http" in it.text })
+        assertEquals(com.tonihk00.clearplay.data.DownloadError.Other, com.tonihk00.clearplay.data.DownloadError.of(null))
+    }
 }

@@ -638,12 +638,41 @@ fun GenresTab(pad: PaddingValues) {
     }
 }
 
+/** What is still downloading and what failed, over the albums that play: a first download that failed was nowhere to be seen. */
+@Composable
+private fun UnfinishedDownloads(pending: com.tonihk00.clearplay.ui.PendingWork) {
+    val d = pending.downloads
+    fun songs(n: Int) = com.tonihk00.clearplay.ui.components.countOf(n, "song")
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (d.running.isNotEmpty()) Text(
+            if (d.waitingForWifi) "${songs(d.running.size)} waiting for Wi-Fi" else "Downloading ${songs(d.running.size)}",
+            style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft,
+        )
+        if (d.failed.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val only = d.failed.singleOrNull()
+                Text(
+                    if (only != null) "Couldn't download ${only.first.title}" else "Couldn't download ${songs(d.failed.size)}",
+                    style = MaterialTheme.typography.titleSmall, color = Cp.TextStrong, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                // One reason when they share it (the likely case: no space, no server).
+                val why = d.failed.mapTo(HashSet()) { it.second }.singleOrNull() ?: com.tonihk00.clearplay.data.DownloadError.Other
+                Text(if (pending.retry == null) "Connect to your server to try again" else why.text, style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint)
+            }
+            pending.retry?.let { RetryText(it) }
+        }
+    }
+}
+
 /** Downloaded albums (tap to open, long-press to select); everything here plays offline. */
 @Composable
 fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
     val actions = LocalActions.current
     val songs = com.tonihk00.clearplay.ui.LocalDownloadedSongs.current
+    val pending = com.tonihk00.clearplay.ui.LocalPendingDownloads.current
+    val unfinished = pending.downloads.running.isNotEmpty() || pending.downloads.failed.isNotEmpty()
     if (songs.isEmpty()) {
+        if (unfinished) return Column(Modifier.fillMaxSize().padding(pad)) { UnfinishedDownloads(pending) }
         return EmptyState(
             R.drawable.ic_download, "No downloads yet",
             "Tap the download button on an album or playlist, or long-press albums to download several at once.",
@@ -669,6 +698,7 @@ fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize().dragSelect(grid, albums, sel) { "dl" + it.id },
     ) {
+        if (unfinished) item(span = { GridItemSpan(maxLineSpan) }) { UnfinishedDownloads(pending) }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(

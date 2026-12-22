@@ -87,6 +87,11 @@ val LocalDownloadStates = compositionLocalOf<Map<String, DownloadState>> { empty
 /** Completed downloads, newest first. */
 val LocalDownloadedSongs = compositionLocalOf<List<Song>> { emptyList() }
 
+/** Downloads on their way or failed; [PendingWork.retry] null: nothing can be asked for now (offline). */
+class PendingWork(val downloads: com.tonihk00.clearplay.data.PendingDownloads, val retry: (() -> Unit)?)
+
+val LocalPendingDownloads = compositionLocalOf { PendingWork(com.tonihk00.clearplay.data.PendingDownloads(), null) }
+
 /** What is playing, for screens that react to it (the album's Play/Pause pill). */
 data class NowPlaying(val albumId: String? = null, val playing: Boolean = false)
 
