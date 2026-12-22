@@ -34,11 +34,13 @@ function OtherBackdrop() {
 
   const newBackgroundImage = useMemo(() => coverArtUrl, [coverArtUrl])
 
+  // A cover that arrives after a newer song's was asked for is dropped.
   useEffect(() => {
     const img = new Image()
+    img.onload = () => setBackgroundImage(newBackgroundImage)
     img.src = newBackgroundImage
-    img.onload = () => {
-      setBackgroundImage(newBackgroundImage)
+    return () => {
+      img.onload = null
     }
   }, [newBackgroundImage])
 

@@ -1,17 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import {
   LiquidBackdrop,
   useLiquidCoverColor,
 } from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { useCoverPicture } from '@/app/hooks/use-cover-picture'
 import { cn } from '@/lib/utils'
-import { usePaletteStore } from '@/store/palette.store'
+import { FALLBACK_PALETTE, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
-import { blurredCoverUrl, extractPalette, loadCover } from '@/utils/coverImage'
+import { blurredCoverUrl, extractPalette } from '@/utils/coverImage'
 
-type Layer = { url: string; id: number }
+/** `url` null: no picture, the plain background comes back. */
+type Layer = { url: string | null; id: number }
+
+/** The background without a picture. */
+const PLAIN =
+  'radial-gradient(120% 80% at 20% 0%, rgb(70 70 90 / 0.35), transparent 60%), radial-gradient(90% 70% at 100% 100%, rgb(40 40 60 / 0.4), transparent 60%), hsl(240 14% 5%)'
+
+let layerId = 0
 
 /** Covers that have already faded in. */
 const faded = new WeakSet<Layer>()
@@ -22,46 +29,40 @@ const faded = new WeakSet<Layer>()
  */
 export function AppBackdrop() {
   const song = usePlayerCurrentSong()
-  const coverArt = song?.coverArt
   const setPalette = usePaletteStore((s) => s.setPalette)
-  const [cover, setCover] = useState<HTMLImageElement>()
   const [layers, setLayers] = useState<Layer[]>([])
   const mode = useRimelightSettings((s) => s.backdrop)
   const liquid = useIsLiquid()
   const showArt = mode !== 'off' && !(liquid && mode === 'dim')
   useLiquidCoverColor()
 
+  // A late, failed or missing cover: hooks/use-cover-picture.ts (0.7.5).
+  const cover = useCoverPicture(song?.coverArt)
   useEffect(() => {
-    if (!coverArt) return
-    let cancelled = false
-    loadCover(getSimpleCoverArtUrl(coverArt, 'song', '150'))
-      .then((img) => {
-        if (cancelled) return
-        try {
-          setPalette(extractPalette(img))
-        } catch {
-          /* keep previous palette */
-        }
-        setCover(img)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
+    try {
+      setPalette(cover ? extractPalette(cover) : FALLBACK_PALETTE)
+    } catch {
+      /* keep previous palette */
     }
-  }, [coverArt, setPalette])
+  }, [cover, setPalette])
 
   // Dim and Off still need the palette. Keep just the latest decoded image
   // so revealing artwork needs neither a refetch nor a stale first frame.
-  const rendered = useRef(new WeakSet<HTMLImageElement>())
   useLayoutEffect(() => {
-    if (!showArt || !cover || rendered.current.has(cover)) return
+    if (!showArt) return
+    let url: string | null = null
     try {
-      const url = blurredCoverUrl(cover)
-      rendered.current.add(cover)
-      setLayers((prev) => [...prev.slice(-1), { url, id: Date.now() }])
+      url = cover ? blurredCoverUrl(cover) : null
     } catch {
       // If the canvas cannot be read, retain the previous background.
+      return
     }
+    // The same picture again (songs of one album): nothing to fade.
+    setLayers((prev) =>
+      (prev.at(-1)?.url ?? null) === url
+        ? prev
+        : [...prev.slice(-1), { url, id: ++layerId }],
+    )
   }, [cover, showArt])
 
   // Remember which covers have faded in (after they are drawn).
@@ -88,6 +89,7 @@ export function AppBackdrop() {
     }, 1300)
     root.dataset.lgBg = mode
     if (latest) root.style.setProperty('--lg-bg-cover', `url(${latest})`)
+    else root.style.removeProperty('--lg-bg-cover')
     return () => {
       window.clearTimeout(settle)
       delete root.dataset.lgFading
@@ -121,7 +123,7 @@ export function AppBackdrop() {
       aria-hidden
       className="fixed inset-0 -z-10 overflow-hidden bg-[hsl(240_14%_5%)] pointer-events-none"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_20%_0%,rgb(70_70_90/0.35),transparent_60%),radial-gradient(90%_70%_at_100%_100%,rgb(40_40_60/0.4),transparent_60%)]" />
+      <div className="absolute inset-0" style={{ background: PLAIN }} />
 
       {mode !== 'off' &&
         layers.map((layer) => (
@@ -134,7 +136,11 @@ export function AppBackdrop() {
               // shown comes back at once instead of fading in a second time.
               !(switching && faded.has(layer)) && 'animate-backdrop-in',
             )}
-            style={{ backgroundImage: `url(${layer.url})` }}
+            style={
+              layer.url
+                ? { backgroundImage: `url(${layer.url})` }
+                : { background: PLAIN }
+            }
           />
         ))}
 

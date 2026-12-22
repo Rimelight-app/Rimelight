@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { useCoverPicture } from '@/app/hooks/use-cover-picture'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
-import { blurredCoverCanvas, loadCover, rgb } from '@/utils/coverImage'
+import { blurredCoverCanvas, rgb } from '@/utils/coverImage'
 
 /** Width of the canvas the backdrop is drawn into; CSS stretches it. */
 const CANVAS_WIDTH = 192
@@ -12,7 +12,9 @@ const FPS = 30
 /** Cross-fade between two covers, in ms. */
 const FADE_MS = 1200
 
-type Layer = { cover: HTMLCanvasElement; since: number }
+/** `cover` null: no picture, the plain colours come back. `look` tells two
+ * copies of the same picture apart from two different ones. */
+type Layer = { cover: HTMLCanvasElement | null; look: string; since: number }
 
 /**
  * Slowly turning, pre-blurred copies of the cover with drifting colour
@@ -26,7 +28,6 @@ type Layer = { cover: HTMLCanvasElement; since: number }
  */
 export function GradientBackdrop() {
   const song = usePlayerCurrentSong()
-  const coverArt = song?.coverArt
   const palette = usePaletteStore((s) => s.palette)
   const still = useReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -35,27 +36,27 @@ export function GradientBackdrop() {
   paletteRef.current = palette
   const redraw = useRef<() => void>(() => undefined)
 
-  // Load each new cover into a small pre-blurred canvas and fade it in.
+  // Each new cover becomes a small pre-blurred canvas and fades in. A song of
+  // the same album often has its own copy of the same picture: that isn't a
+  // change (0.7.5).
+  const picture = useCoverPicture(song?.coverArt)
   useEffect(() => {
-    if (!coverArt) return
-    let cancelled = false
-    loadCover(getSimpleCoverArtUrl(coverArt, 'song', '150'))
-      .then((img) => {
-        if (cancelled) return
-        const cover = blurredCoverCanvas(img, 40, 3)
-        if (!cover) return
-        // Keep the previous cover underneath until the new one is opaque.
-        layers.current = [
-          ...layers.current.slice(-1),
-          { cover, since: performance.now() },
-        ]
-        redraw.current()
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
+    const cover = picture ? blurredCoverCanvas(picture, 40, 3) : null
+    let look = ''
+    try {
+      look = cover?.toDataURL() ?? ''
+    } catch {
+      look = picture?.src ?? ''
     }
-  }, [coverArt])
+    const last = layers.current.at(-1)
+    if (last ? last.look === look : !cover) return
+    // Keep the previous cover underneath until the new one is opaque.
+    layers.current = [
+      ...layers.current.slice(-1),
+      { cover, look, since: performance.now() },
+    ]
+    redraw.current()
+  }, [picture])
 
   // Repaint at once with new colours (relevant when the motion is off).
   // biome-ignore lint/correctness/useExhaustiveDependencies: palette is read through a ref
@@ -191,6 +192,12 @@ function paint(
   for (const layer of layers) {
     const fade = Math.min(1, (now - layer.since) / FADE_MS)
     const eased = 1 - (1 - fade) ** 3
+    if (!layer.cover) {
+      ctx.globalAlpha = eased
+      ctx.fillStyle = rgb(d, 1)
+      ctx.fillRect(0, 0, w, h)
+      continue
+    }
     disc(
       ctx,
       layer.cover,
