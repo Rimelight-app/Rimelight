@@ -262,6 +262,12 @@ internal object Scroll {
             }
         }
 
+        /**
+         * Still for [ms] without an event, as a finger that rests sends none. [hold] asks the guard at every
+         * event, and a slow answer made a rest of 260 ms last up to 500: a long press, not a drag.
+         */
+        fun rest(ms: Long) = SystemClock.sleep(ms)
+
         fun up() = send(MotionEvent.ACTION_UP)
     }
 
@@ -366,7 +372,7 @@ internal object Scroll {
         SystemClock.sleep(1_500)
     }
 
-    /** Eight drags of a finger that first rests 260 ms: past the page's 200 ms hold, short of a long press (400 ms). */
+    /** Eight drags of a finger that first rests about 200 ms (150 and the guard's check): well short of a long press. */
     private fun UiAutomatorTestScope.held(mark: (String) -> Unit) {
         val a = area()
         SystemClock.sleep(1_000)
@@ -375,7 +381,7 @@ internal object Scroll {
             val down = i % 4 < 2
             val from = if (down) a.bottom else a.top
             val f = Finger(a.left + a.width() / 3, from)
-            f.hold(260)
+            f.rest(150)
             f.move(if (down) from - a.height() / 2 else from + a.height() / 2, 900)
             f.hold(120)
             f.up()
