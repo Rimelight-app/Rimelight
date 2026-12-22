@@ -7,6 +7,7 @@ import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
 import { songArtworkArtists } from '@/api/artworkArtists'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
+import { setBarCover } from '@/app/components/fullscreen/cover-flight'
 import { MarqueeTitle } from '@/app/components/fullscreen/marquee-title'
 import { ImageLoader } from '@/app/components/image-loader'
 import { ArtistLine } from '@/app/components/player/artist-line'
@@ -36,6 +37,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
   const getImageColor = useCallback(async () => {
     const img = getImageElement()
     if (!img) return
+    const { src } = img
 
     let color = randomCSSHexColor(true)
 
@@ -47,6 +49,9 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
     } catch {
       logger.error('[TrackInfo] - Unable to get image average color.')
     }
+
+    // Another song's cover is there by now: this colour is the old one's.
+    if (getImageElement()?.src !== src) return
 
     if (color !== currentSongColor) {
       setCurrentSongColor(color)
@@ -87,8 +92,14 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
         aria-label={t('rimelight.openNowPlaying')}
         title={t('rimelight.openNowPlaying')}
       >
-        <div className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] relative">
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all duration-200 group-hover:bg-black/45 group-hover:opacity-100">
+        <div
+          ref={setBarCover}
+          className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] relative"
+        >
+          <div
+            data-cover-hover
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all duration-200 group-hover:bg-black/45 group-hover:opacity-100"
+          >
             <Maximize2 className="size-4" strokeWidth={2} />
           </div>
           <ImageLoader id={song.coverArt} type="song" size={400}>

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronDown, ListMusic, MicVocal } from 'lucide-react'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { songArtworkArtists } from '@/api/artworkArtists'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
@@ -11,17 +11,29 @@ import { SongRating } from '@/app/components/rating/song-rating'
 import { Drawer, DrawerContent, DrawerTitle } from '@/app/components/ui/drawer'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useAppWindow } from '@/app/hooks/use-app-window'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { useAppStore } from '@/store/app.store'
-import { usePlayerCurrentSong, usePlayerFullscreen } from '@/store/player.store'
+import {
+  usePlayerCurrentSong,
+  usePlayerFullscreen,
+  usePlayerStore,
+} from '@/store/player.store'
 import { loadCover } from '@/utils/coverImage'
 import { isLinux, isWindows } from '@/utils/desktop'
 import { FullscreenControls } from './controls'
+import {
+  barStill,
+  setBigPicture,
+  setFullCover,
+  stopFlight,
+} from './cover-flight'
 import { FullscreenDragHandler } from './drag-handler'
 import { GradientBackdrop } from './gradient-backdrop'
 import { LikeButton } from './like-button'
 import { LyricsTab } from './lyrics'
 import { FullscreenProgress } from './progress'
 import { FullscreenSongQueue } from './queue'
+import { createSheetMotion } from './sheet-motion'
 import { twoFrames, useFullscreenStage } from './stage'
 import { VolumeContainer } from './volume-container'
 
@@ -31,87 +43,124 @@ const MemoQueue = memo(FullscreenSongQueue)
 
 type Panel = 'lyrics' | 'queue' | 'none'
 
+/**
+ * The fullscreen player. Its sheet and the cover that travels with it are
+ * moved by sheet-motion.ts (0.7.5); this decides when, and what is mounted.
+ * vaul's drawer still owns the dialog: Escape, layers and dismissal.
+ */
 export function FullscreenMode() {
-  const { handleDrawerAnimationEnd } = useAppWindow()
+  const { handleFullscreen } = useAppWindow()
   const { isFullscreen, setIsFullscreen } = usePlayerFullscreen()
-  // Keep the player mounted while the sheet slides down, so closing does not
-  // show an empty gradient. Unmounted once the close animation is over.
-  const [showContent, setShowContent] = useState(isFullscreen)
+  // Mounted from the press that opens it until it has slid out again.
+  const [mounted, setMounted] = useState(isFullscreen)
   // True once the sheet has finished sliding in. Its glass blur is then
   // switched off (themes.css): the opaque backdrop covers it completely, yet
   // the compositor redrew it for every backdrop frame. While the sheet moves,
   // its anti-aliased top edge lets the blurred page through, so the blur
   // stays on for the open and close animations and nothing looks different.
   const [settled, setSettled] = useState(false)
+  const [sheet, setSheet] = useState<HTMLDivElement | null>(null)
+  const liquid = useIsLiquid()
+  const still = useReducedMotion()
+  const invoker = useRef<HTMLElement | null>(null)
 
-  useEffect(() => {
-    if (isFullscreen) {
-      setShowContent(true)
-      return
-    }
-    setSettled(false)
-    const timer = window.setTimeout(() => setShowContent(false), 700)
-    return () => window.clearTimeout(timer)
+  const windowRef = useRef(handleFullscreen)
+  windowRef.current = handleFullscreen
+  const [motion] = useState(() =>
+    createSheetMotion((to) => {
+      // Arrived. Open: the page behind is covered and needn't be drawn.
+      // Closed: the glass bends again and the player goes.
+      setSettled(to === 1)
+      if (to) useFullscreenStage.setState({ behindHidden: true })
+      else {
+        useFullscreenStage.setState({ behindHidden: false, lensPaused: false })
+        setMounted(false)
+      }
+      windowRef.current(to === 1)
+    }),
+  )
+
+  useLayoutEffect(() => {
+    if (!isFullscreen) return
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused !== document.body)
+      invoker.current = focused
+    // The big cover and the backdrop's small one start loading now, next to
+    // everything else; the slide doesn't wait for them (until 0.7.4 Liquid
+    // Glass waited up to 250 ms). The picture that travels is the bar's.
+    const art = usePlayerStore.getState().songlist.currentSong?.coverArt
+    if (art)
+      for (const size of ['800', '150'])
+        loadCover(getSimpleCoverArtUrl(art, 'song', size)).catch(() => {})
+    setMounted(true)
   }, [isFullscreen])
 
-  // Liquid Glass (0.7.0): the sheet starts to move only once what it shows is
-  // ready, and the page behind is drawn again before it slides down, so it
-  // slides smoothly instead of jumping in with a grey block (Hristo's
-  // recording, 15 Dec 2026). Glass keeps opening at once (drawerOpen follows
-  // isFullscreen).
-  const liquid = useIsLiquid()
-  const song = usePlayerCurrentSong()
-  const [liquidOpen, setLiquidOpen] = useState(isFullscreen)
-  const coverRef = useRef(song?.coverArt)
-  coverRef.current = song?.coverArt
-  useEffect(() => {
-    if (!liquid) return
+  useLayoutEffect(() => {
+    motion.attach(sheet)
+    // The keyboard goes with the player, so Tab doesn't reach what it covers.
+    sheet?.focus({ preventScroll: true })
+    return () => motion.attach(null)
+  }, [motion, sheet])
+
+  useLayoutEffect(() => {
+    if (!sheet) return
     let cancelled = false
+    const start = (to: 0 | 1) => {
+      if (cancelled) return
+      motion.go(to, { still })
+    }
+    sheet.inert = !isFullscreen
     if (isFullscreen) {
-      useFullscreenStage.setState({ lensPaused: true })
-      // The cover (big one and the backdrop's small one) decoded first; at
-      // most 250 ms, so a slow server doesn't hold the player back.
-      const id = coverRef.current
-      const ready = id
-        ? Promise.all(
-            ['800', '150'].map((size) =>
-              loadCover(getSimpleCoverArtUrl(id, 'song', size))
-                .then((img) => img.decode?.())
-                .catch(() => undefined),
-            ),
-          )
-        : Promise.resolve()
-      Promise.race([ready, new Promise((r) => setTimeout(r, 250))])
-        .then(twoFrames)
-        .then(() => {
-          if (!cancelled) setLiquidOpen(true)
-        })
-    } else {
-      // Show the page behind first, then slide down over it.
-      useFullscreenStage.setState({ behindHidden: false })
-      twoFrames().then(() => {
-        if (!cancelled) setLiquidOpen(false)
-      })
-      // In case the close animation's end isn't reported (e.g. closed while
-      // still opening), the bending comes back anyway.
-      const t = window.setTimeout(
-        () => useFullscreenStage.setState({ lensPaused: false }),
-        900,
-      )
+      // Liquid Glass: nothing bends while the sheet moves over it; the page's
+      // pieces are drawn once without their lenses before it does.
+      if (liquid) useFullscreenStage.setState({ lensPaused: true })
+      if (liquid && !motion.moving()) twoFrames().then(() => start(1))
+      else start(1)
       return () => {
         cancelled = true
-        window.clearTimeout(t)
       }
     }
+    setSettled(false)
+    const back = () => {
+      const el = invoker.current
+      const now = document.activeElement
+      if (
+        el?.isConnected &&
+        (!now || now === document.body || sheet.contains(now))
+      )
+        el.focus({ preventScroll: true })
+    }
+    // Closed before it set off (Escape at once): nothing to slide out.
+    if (!motion.moving() && motion.progress() === 0) {
+      useFullscreenStage.setState({ behindHidden: false, lensPaused: false })
+      setMounted(false)
+      back()
+      return
+    }
+    // The page behind is drawn again before the sheet uncovers it. When it
+    // was never hidden (closed while opening), the sheet turns round at once.
+    const hidden = liquid && useFullscreenStage.getState().behindHidden
+    useFullscreenStage.setState({ behindHidden: false })
+    const leave = () => {
+      if (cancelled) return
+      back()
+      start(0)
+    }
+    if (hidden && !still) twoFrames().then(leave)
+    else leave()
     return () => {
       cancelled = true
     }
-  }, [isFullscreen, liquid])
-  const drawerOpen = liquid ? isFullscreen && liquidOpen : isFullscreen
+  }, [isFullscreen, liquid, motion, sheet, still])
+
+  // Reduced motion turned on half-way: straight to where it was going.
+  useLayoutEffect(() => {
+    if (still) motion.finish()
+  }, [motion, still])
 
   return (
     <Drawer
-      open={drawerOpen}
+      open={mounted}
       onOpenChange={setIsFullscreen}
       fixed={true}
       handleOnly={true}
@@ -121,80 +170,113 @@ export function FullscreenMode() {
     >
       <DrawerTitle className="sr-only">Now playing</DrawerTitle>
       <DrawerContent
-        onAnimationEnd={(event) => {
-          handleDrawerAnimationEnd(event)
-          if (event.target === event.currentTarget) {
-            const open = event.currentTarget.dataset.state === 'open'
-            setSettled(open)
-            // Liquid Glass: hide the page behind only once covered; the
-            // glass bends again once the sheet has gone.
-            if (liquid)
-              useFullscreenStage.setState(
-                open ? { behindHidden: true } : { lensPaused: false },
-              )
-          }
-        }}
+        ref={setSheet}
         data-cp-settled={settled && isFullscreen ? '' : undefined}
-        className="cp-fullscreen-drawer h-screen w-screen rounded-t-none border-none select-none cursor-default mt-0 bg-transparent"
+        className="cp-fullscreen-drawer h-screen w-screen rounded-t-none border-none select-none cursor-default mt-0 bg-transparent outline-none"
         showHandle={false}
         aria-describedby={undefined}
       >
         <MemoBackdrop />
         <FullscreenDragHandler />
-        {showContent && <NowPlaying onClose={() => setIsFullscreen(false)} />}
+        <NowPlaying onClose={() => setIsFullscreen(false)} />
       </DrawerContent>
     </Drawer>
   )
 }
 
-// Keep the last decoded artwork visible while the next track loads.
-// The video overlay stays mounted independently above these two images.
-function TrackCover({ src, alt }: { src?: string; alt: string }) {
-  const [shown, setShown] = useState<string>()
-  const [previous, setPrevious] = useState<string>()
+type Shown = { src: string; cors: boolean; art?: string; fade: boolean }
+
+/**
+ * The still cover. It starts with the player bar's picture when that is the
+ * same artwork (it is on screen already), and changes to the big one without
+ * a fade; another song's cover fades in over the last one, which stays until
+ * the new one is decoded. The video overlay stays mounted independently above.
+ */
+function TrackCover({
+  src,
+  art,
+  alt,
+}: {
+  src?: string
+  art?: string
+  alt: string
+}) {
+  const [shown, setShown] = useState<Shown | null>(() => {
+    const still = barStill(art)
+    return still ? { ...still, art, fade: false } : null
+  })
+  const [previous, setPrevious] = useState<Shown>()
   useEffect(() => {
     if (!src) {
       setPrevious(undefined)
-      setShown(undefined)
+      setShown(null)
+      setBigPicture(null)
       return
     }
-    if (src === shown) return
     let stale = false
-    const image = new Image()
-    image.src = src
-    image.decode().then(
-      () => {
+    // With CORS first, like the bar's picture and the loading above: one
+    // copy in the cache for all of them. A server without it: as before.
+    const load = async () => {
+      const image = await loadCover(src).catch(() => {
+        const plain = new Image()
+        plain.src = src
+        return plain
+      })
+      await image.decode()
+      return image
+    }
+    load().then(
+      (image) => {
         if (stale) return
-        setPrevious(shown)
-        setShown(src)
+        setBigPicture(image)
+        setShown((now) => {
+          if (now?.src === image.src) return now
+          const same = now !== null && now.art === art
+          setPrevious(now ?? undefined)
+          return {
+            src: image.src,
+            cors: image.crossOrigin !== null,
+            art,
+            fade: !same,
+          }
+        })
       },
       () => {
-        if (!stale) {
-          setPrevious(undefined)
-          setShown(undefined)
-        }
+        if (stale) return
+        setPrevious(undefined)
+        setShown((now) => (now?.art === art ? now : null))
       },
     )
     return () => {
       stale = true
     }
-  }, [src, shown])
+  }, [src, art])
+  useEffect(() => () => setBigPicture(null), [])
   if (!src || !shown) return null
   return (
     <>
-      {previous && (
+      {previous && previous.src !== shown.src && (
         <img
-          key={previous}
+          key={previous.src}
           alt=""
-          src={previous}
+          src={previous.src}
+          crossOrigin={previous.cors ? 'anonymous' : undefined}
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
       <img
-        key={shown}
-        src={shown}
-        alt={shown === src ? alt : ''}
-        className="relative h-full w-full object-cover cp-cover-in"
+        key={shown.src}
+        src={shown.src}
+        crossOrigin={shown.cors ? 'anonymous' : undefined}
+        decoding="sync"
+        alt={shown.art === art ? alt : ''}
+        className={clsx(
+          'relative h-full w-full object-cover',
+          shown.fade && 'cp-cover-in',
+        )}
+        onLoad={() => {
+          if (!shown.fade) setPrevious(undefined)
+        }}
         onAnimationEnd={() => setPrevious(undefined)}
       />
     </>
@@ -239,7 +321,11 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
   const [panel, setPanel] = useState<Panel>('lyrics')
   const song = usePlayerCurrentSong()
   const hideFavorites = useAppStore().pages.hideFavoritesSection
-  const toggle = (p: Panel) => setPanel((cur) => (cur === p ? 'none' : p))
+  const toggle = (p: Panel) => {
+    // The cover is about to rest somewhere else.
+    stopFlight('panel changed')
+    setPanel((cur) => (cur === p ? 'none' : p))
+  }
   const hasPanel = panel !== 'none'
 
   return (
@@ -288,12 +374,17 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
         {/* Player column */}
         <div className="mx-auto flex w-full max-w-[min(540px,45vh)] flex-col gap-5">
           <div
+            ref={setFullCover}
             className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-white/10"
             data-testid="fullscreen-cover"
           >
             <ImageLoader id={song.coverArt} type="song" size={800}>
               {(src) => (
-                <TrackCover src={src} alt={`${song.artist} - ${song.title}`} />
+                <TrackCover
+                  src={src}
+                  art={song.coverArt}
+                  alt={`${song.artist} - ${song.title}`}
+                />
               )}
             </ImageLoader>
             {/* Live cover over the static one once it has a frame; the same

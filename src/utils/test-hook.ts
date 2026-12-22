@@ -1,3 +1,4 @@
+import { flightLog } from '@/app/components/fullscreen/cover-flight'
 import { lensMapStats } from '@/app/components/liquid/lens'
 import { audioEngine } from '@/app/hooks/use-audio-context'
 import { useConnectionStore } from '@/service/connection'
@@ -124,6 +125,7 @@ export function installTestHook() {
       effects: useEffectsStore,
       levelProbe: createLevelProbe(),
       lensMapStats,
+      coverFlight: flightLog,
     },
   })
 }
