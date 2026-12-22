@@ -43,6 +43,8 @@ export interface IContributor {
 }
 
 export interface ISong {
+  /** Only in the queue: this entry's own key (utils/queue-entries.ts). */
+  queueKey?: string
   id: string
   parent: string
   isDir: boolean

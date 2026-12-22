@@ -1,5 +1,6 @@
 import { EpisodeWithPodcast } from './responses/podcasts'
 import { Radio } from './responses/radios'
+import type { RemovedEntry } from '@/utils/queue-entries'
 import { ISong } from './responses/song'
 
 export enum LoopState {
@@ -212,7 +213,12 @@ export interface IPlayerActions {
   replaceQueueOrder: (reorder: (songs: ISong[]) => ISong[]) => void
   /** Drag and drop in the queue: moves the song at `from` to `to`. */
   moveInQueue: (from: number, to: number) => void
+  /** Removes every copy of a song from the queue. */
   removeSongFromQueue: (id: string) => void
+  /** Removes one entry (0.7.5); the next song goes on if it was playing. */
+  removeQueueEntry: (queueKey: string) => RemovedEntry<ISong> | null
+  /** Puts it back; false when the queue was edited since. */
+  restoreQueueEntry: (removed: RemovedEntry<ISong>) => boolean
   setMainDrawerState: (state: boolean) => void
   setQueueState: (state: boolean) => void
   toggleQueueAction: () => void

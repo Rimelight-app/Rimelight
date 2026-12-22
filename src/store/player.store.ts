@@ -28,6 +28,13 @@ import { areSongListsEqual } from '@/utils/compareSongLists'
 import { isDesktop } from '@/utils/desktop'
 import { discordRpc } from '@/utils/discordRpc'
 import {
+  freshEntries,
+  matchKeys,
+  removeEntry,
+  restoreEntry,
+  withKeys,
+} from '@/utils/queue-entries'
+import {
   addNextSongList,
   moveItem,
   movedIndex,
@@ -189,6 +196,27 @@ const playerStorage: PersistStorage<PlayerSnapshot> | undefined = json && {
   },
 }
 
+/** The entry's index: by its key, else (an older queue) by the song. */
+function entryIndex(list: ISong[], entry: ISong | undefined) {
+  if (!entry) return -1
+  const byKey = entry.queueKey
+    ? list.findIndex((s) => s.queueKey === entry.queueKey)
+    : -1
+  return byKey >= 0 ? byKey : list.findIndex((s) => s.id === entry.id)
+}
+
+/** A saved queue with keys on its entries (0.7.4 and older had none). */
+function keyedSongList(saved: ISongList): ISongList {
+  if (saved.currentList?.every((s) => s.queueKey)) return saved
+  const currentList = withKeys(saved.currentList ?? [])
+  return {
+    ...saved,
+    currentList,
+    originalList: matchKeys(currentList, saved.originalList ?? []),
+    shuffledList: matchKeys(currentList, saved.shuffledList ?? []),
+  }
+}
+
 export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
   subscribeWithSelector(
     persist(
@@ -346,12 +374,13 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
           },
           actions: {
             setSongList: (
-              songlist,
+              songs,
               index,
               shuffle = false,
               playbackSource = null,
             ) => {
               const { currentList, currentSongIndex } = get().songlist
+              const songlist = withKeys(songs)
 
               const listsAreEqual = areSongListsEqual(currentList, songlist)
               const songHasChanged = currentSongIndex !== index
@@ -412,7 +441,8 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 })
               }
             },
-            playSong: (song) => {
+            playSong: (picked) => {
+              const [song] = withKeys([picked])
               const { isPlaying } = get().playerState
               const songIsAlreadyPlaying = get().actions.checkActiveSong(
                 song.id,
@@ -454,8 +484,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 return
               }
 
+              // The same new keys in the queue and its unshuffled order.
+              const added = freshEntries(list)
               get().actions.replaceQueueOrder((songs) =>
-                placeAfterCurrent(songs, current.id, list),
+                placeAfterCurrent(songs, current.id, added),
               )
               set((state) => {
                 state.playerState.playbackContext.source = null
@@ -471,8 +503,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 return
               }
 
+              // The same new keys in the queue and its unshuffled order.
+              const added = freshEntries(list)
               get().actions.replaceQueueOrder((songs) =>
-                placeAtEnd(songs, current.id, list),
+                placeAtEnd(songs, current.id, added),
               )
               if (!keepSource) {
                 set((state) => {
@@ -488,10 +522,8 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
 
               const nextCurrent = reorder(currentList)
               const nextOriginal = reorder(originalList)
-              const index = nextCurrent.findIndex((s) => s.id === current.id)
-              const originalIndex = nextOriginal.findIndex(
-                (s) => s.id === current.id,
-              )
+              const index = entryIndex(nextCurrent, current)
+              const originalIndex = entryIndex(nextOriginal, current)
 
               set((state) => {
                 state.songlist.currentList = nextCurrent
@@ -699,9 +731,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               if (isPlayingOneOrLess || isPlayingLastSong) return
 
               if (isShuffleActive) {
-                const currentSongId = get().songlist.currentSong.id
-                const index = get().songlist.originalList.findIndex(
-                  (song) => song.id === currentSongId,
+                const index = entryIndex(
+                  get().songlist.originalList,
+                  currentList[currentSongIndex],
                 )
 
                 // The playing song is not in the original order (e.g. it was
@@ -1031,6 +1063,53 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 state.songlist.originalSongIndex = updatedOriginalIndex
               })
             },
+            removeQueueEntry: (queueKey) => {
+              const result = removeEntry(get().songlist, queueKey)
+              if (!result) return null
+              const { lists, wasCurrent, wasLast, removed } = result
+              if (!lists.currentList.length) {
+                get().actions.clearPlayerState()
+                return removed
+              }
+              if (wasCurrent) {
+                get().actions.resetProgress()
+                get().actions.resetAccumulatedTime()
+                get().actions.setHasSyncedTheCurrentTrack(false)
+                get().actions.setHasScrobbledTheCurrentTrack(false)
+              }
+              set((state) => {
+                Object.assign(state.songlist, {
+                  currentList: lists.currentList,
+                  originalList: lists.originalList,
+                  shuffledList: lists.shuffledList,
+                  currentSongIndex: lists.currentSongIndex,
+                  originalSongIndex: lists.originalSongIndex,
+                })
+                // The last song was playing: nothing follows it, so the one
+                // before it is selected but doesn't start by itself.
+                if (wasCurrent && wasLast) state.playerState.isPlaying = false
+              })
+              return removed
+            },
+            restoreQueueEntry: (removed) => {
+              const { mediaType } = get().playerState
+              if (mediaType !== 'song') return false
+              const lists = restoreEntry(get().songlist, removed)
+              if (!lists) return false
+              // Only the lists and the index of the entry that plays: its
+              // position and whether it is paused stay as they are. A queue
+              // that was empty comes back paused (clearPlayerState).
+              set((state) => {
+                Object.assign(state.songlist, {
+                  currentList: lists.currentList,
+                  originalList: lists.originalList,
+                  shuffledList: lists.shuffledList,
+                  currentSongIndex: lists.currentSongIndex,
+                  originalSongIndex: lists.originalSongIndex,
+                })
+              })
+              return true
+            },
             setMainDrawerState: (status) => {
               set((state) => {
                 state.playerState.mainDrawerState = status
@@ -1039,6 +1118,17 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             setQueueState: (status) => {
               set((state) => {
                 state.playerState.queueState = status
+              })
+            },
+            // Every way into and out of the right-hand panel goes through here
+            // (0.7.5). The three flags used to be toggled one by one, and two
+            // clicks in one moment could leave the panel's flag on with
+            // neither tab: a closed panel whose button had to be pressed twice.
+            showPanel: (tab) => {
+              set((state) => {
+                state.playerState.mainDrawerState = tab !== null
+                state.playerState.queueState = tab === 'queue'
+                state.playerState.lyricsState = tab === 'lyrics'
               })
             },
             toggleQueueAction: () => {
@@ -1058,6 +1148,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 mainDrawerState && lyricsState ? null : 'lyrics',
               )
             },
+            closeDrawer: () => get().actions.showPanel(null),
             setHasSyncedTheCurrentTrack: (value) => {
               set((state) => {
                 state.playerState.hasSyncedTheCurrentTrack = value
@@ -1085,17 +1176,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             handleSongEnded: () => {
               const { loopState } = get().playerState
-            // Every way into and out of the right-hand panel goes through here
-            // (0.7.5). The three flags used to be toggled one by one, and two
-            // clicks in one moment could leave the panel's flag on with
-            // neither tab: a closed panel whose button had to be pressed twice.
-            showPanel: (tab) => {
-              set((state) => {
-                state.playerState.mainDrawerState = tab !== null
-                state.playerState.queueState = tab === 'queue'
-                state.playerState.lyricsState = tab === 'lyrics'
-              })
-            },
               const {
                 hasNextSong,
                 playNextSong,
@@ -1228,7 +1308,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             if (!value) return
 
             const newState = {
-              songlist: value,
+              songlist: keyedSongList(value),
             }
 
             merged = merge(merged, newState)

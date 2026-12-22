@@ -1,16 +1,20 @@
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
+  KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
   useRef,
   useState,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { QUEUE_RESTORED, removeFromQueue } from '@/service/queue-undo'
 import {
   usePlayerActions,
   usePlayerIsPlaying,
   usePlayerSonglist,
+  usePlayerStore,
 } from '@/store/player.store'
 import {
   queueAutoScroll,
@@ -29,8 +33,9 @@ const EDGE = 48
 type DragState = { from: number; to: number; offset: number }
 
 export function FullscreenSongQueue() {
+  const { t } = useTranslation()
   const { setSongList, moveInQueue } = usePlayerActions()
-  const { currentList, currentSong } = usePlayerSonglist()
+  const { currentList, currentSongIndex } = usePlayerSonglist()
   const isPlaying = usePlayerIsPlaying()
 
   const parentRef = useRef<HTMLDivElement>(null)
@@ -86,14 +91,15 @@ export function FullscreenSongQueue() {
 
   // Follow the playing song when it changes (not when the queue is
   // reordered around it, which would make the list jump after a drag).
-  const currentId = currentSong.id
-  const listRef = useRef(currentList)
-  listRef.current = currentList
+  // By its own entry (0.7.5): the same song further down is another row.
+  const playing = currentList[currentSongIndex]
+  const currentKey = playing?.queueKey ?? playing?.id
+  const indexRef = useRef(currentSongIndex)
+  indexRef.current = currentSongIndex
   useEffect(() => {
-    if (!currentId) return
-    const index = listRef.current.findIndex((song) => song.id === currentId)
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'start' })
-  }, [currentId, virtualizer])
+    if (currentKey)
+      virtualizer.scrollToIndex(indexRef.current, { align: 'start' })
+  }, [currentKey, virtualizer])
 
   const count = currentList.length
 
@@ -265,8 +271,13 @@ export function FullscreenSongQueue() {
     const onCancel = (e: PointerEvent) => {
       if (mine(e)) endDrag(false)
     }
+    // Escape is the drag's alone: it doesn't also close the panel or the
+    // fullscreen player (0.7.5).
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') endDrag(false)
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      endDrag(false)
     }
     const onBlur = () => endDrag(false)
     // The wheel moves the list under a still pointer: place the row again.
@@ -278,14 +289,14 @@ export function FullscreenSongQueue() {
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', onBlur)
     viewport?.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', onBlur)
       viewport?.removeEventListener('scroll', onScroll)
     }
@@ -347,10 +358,91 @@ export function FullscreenSongQueue() {
     releasePress.current = release
   }
 
+  // The keyboard in the list (0.7.5): one row takes Tab, the arrows move,
+  // Enter plays, Delete removes. `focusKey` is that row's entry.
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const wantFocus = useRef(false)
+  const focusIndex = Math.max(
+    0,
+    focusKey
+      ? currentList.findIndex((s) => s.queueKey === focusKey)
+      : currentSongIndex,
+  )
+  const focusRow = useCallback(
+    (index: number) => {
+      const entry = usePlayerStore.getState().songlist.currentList[index]
+      if (!entry?.queueKey) return
+      wantFocus.current = true
+      setFocusKey(entry.queueKey)
+      virtualizer.scrollToIndex(index)
+    },
+    [virtualizer],
+  )
+  // Once the row is drawn (it may have been scrolled to just now).
+  useEffect(() => {
+    if (!wantFocus.current) return
+    const row = parentRef.current?.querySelector<HTMLElement>(
+      `[data-row-index="${focusIndex}"]`,
+    )
+    if (!row) return
+    wantFocus.current = false
+    row.focus({ preventScroll: true })
+  })
+
+  const remove = (index: number) => {
+    const entry = currentList[index]
+    if (!entry?.queueKey) return
+    // The keyboard stays in the list: on the row that takes its place.
+    const inList = parentRef.current?.contains(document.activeElement)
+    if (!removeFromQueue(entry.queueKey)) return
+    const left = usePlayerStore.getState().songlist.currentList.length
+    if (inList && left) focusRow(Math.min(index, left - 1))
+  }
+  // Undo from the message: the row that came back.
+  useEffect(() => {
+    const back = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail
+      focusRow(
+        usePlayerStore
+          .getState()
+          .songlist.currentList.findIndex((s) => s.queueKey === key),
+      )
+    }
+    window.addEventListener(QUEUE_RESTORED, back)
+    return () => window.removeEventListener(QUEUE_RESTORED, back)
+  }, [focusRow])
+
+  const play = (index: number) => {
+    if (index !== currentSongIndex) setSongList(currentList, index)
+  }
+  const onRowKey = (e: ReactKeyboardEvent, index: number) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || drag) return
+    const target = e.target as HTMLElement
+    if (target.closest('button') && e.key !== 'Delete') return
+    const page = Math.max(
+      1,
+      Math.floor((getScrollElement()?.clientHeight ?? ROW) / ROW) - 1,
+    )
+    const to = {
+      ArrowUp: index - 1,
+      ArrowDown: index + 1,
+      PageUp: index - page,
+      PageDown: index + page,
+      Home: 0,
+      End: count - 1,
+    }[e.key]
+    if (to !== undefined) focusRow(Math.min(count - 1, Math.max(0, to)))
+    else if (e.key === 'Enter') play(index)
+    else if (e.key === 'Delete') remove(index)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
   if (currentList.length === 0)
     return (
       <div className="flex justify-center items-center">
-        <span>No songs in queue</span>
+        <span>{t('rimelight.queue.empty')}</span>
       </div>
     )
 
@@ -370,6 +462,8 @@ export function FullscreenSongQueue() {
           position: 'relative',
         }}
         className={drag ? 'select-none cursor-grabbing' : undefined}
+        role="list"
+        aria-label={t('fullscreen.queue')}
       >
         {virtualizer.getVirtualItems().map((virtualRow) => {
           const index = virtualRow.index
@@ -393,19 +487,25 @@ export function FullscreenSongQueue() {
           }
           return (
             <QueueItem
-              key={entry.id}
+              key={entry.queueKey ?? `${entry.id}-${index}`}
               data-row-index={index}
-              data-state={currentSong.id === entry.id ? 'active' : 'inactive'}
+              data-state={index === currentSongIndex ? 'active' : 'inactive'}
               data-dragging={isDragged ? '' : undefined}
               index={index}
               song={entry}
-              isPlaying={currentSong.id === entry.id && isPlaying}
+              isPlaying={index === currentSongIndex && isPlaying}
+              role="listitem"
+              aria-current={index === currentSongIndex || undefined}
+              aria-label={`${index + 1}. ${entry.title} – ${entry.artist}`}
+              aria-posinset={index + 1}
+              aria-setsize={count}
+              tabIndex={index === focusIndex ? 0 : -1}
+              onFocus={() => setFocusKey(entry.queueKey ?? null)}
+              onKeyDown={(e) => onRowKey(e, index)}
+              onRemove={() => remove(index)}
               onPointerDown={(e) => onPointerDown(e, index)}
               onClick={() => {
-                if (suppressClick.current) return
-                if (currentSong.id !== entry.id) {
-                  setSongList(currentList, index)
-                }
+                if (!suppressClick.current) play(index)
               }}
               style={{
                 position: 'absolute',

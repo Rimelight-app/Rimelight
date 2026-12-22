@@ -2,6 +2,7 @@ import {
   CircleAlert,
   ListEnd,
   ListStart,
+  ListX,
   MonitorSmartphone,
   WifiOff,
   X,
@@ -21,6 +22,7 @@ import {
   pauseHere,
 } from '@/service/handoff'
 import { ageText } from '@/service/queue-handoff'
+import { dismissUndo, undoRemove, useQueueUndo } from '@/service/queue-undo'
 import { useHandoffStore } from '@/store/handoff.store'
 
 type Pill =
@@ -129,6 +131,7 @@ export function QueuePill() {
           </span>
         </div>
       )}
+      <UndoPill />
       <OfflinePill />
       <HandoffPill />
     </div>
@@ -267,6 +270,78 @@ function HandoffPill() {
         aria-label={t(`${k}.dismiss`)}
         className={closeButton}
         onClick={closeLeftBehind}
+      >
+        <X className="size-4" />
+      </button>
+    </div>
+  )
+}
+
+/** How long Undo is offered, not counting while it is pointed at or focused. */
+const UNDO_MS = 8000
+
+/**
+ * "Removed from queue" with Undo (0.7.5, service/queue-undo.ts). Said once
+ * (the container is a polite live region) and never takes the focus. The
+ * time stops while the pointer or the keyboard is on it.
+ */
+function UndoPill() {
+  const { t } = useTranslation()
+  const offer = useQueueUndo((s) => s.offer)
+  const [held, setHeld] = useState(false)
+  const [glassRef, surface] = usePillGlass()
+  const id = offer?.id
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a newer removal starts its own time
+  useEffect(() => setHeld(false), [id])
+  useEffect(() => {
+    if (id === undefined || held) return
+    const timer = window.setTimeout(dismissUndo, UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [id, held])
+
+  if (!offer) return null
+  const { title } = offer.removed.entry
+  return (
+    <div
+      key={offer.id}
+      ref={glassRef}
+      data-testid="undo-pill"
+      className={cn(
+        surface,
+        'cp-undo pointer-events-auto flex max-w-[min(520px,calc(100vw-32px))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-[13px] font-medium text-white/90',
+        'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
+      )}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        dismissUndo()
+      }}
+    >
+      <ListX className="size-4 shrink-0 text-white/70" strokeWidth={2} />
+      <span className="shrink-0">{t('rimelight.queue.removed')}</span>
+      <span className="min-w-0 truncate text-white/60" title={title}>
+        {title}
+      </span>
+      <button
+        type="button"
+        data-testid="undo-remove"
+        className={cn(pillButton, 'ml-1')}
+        onClick={() => undoRemove()}
+      >
+        {t('rimelight.queue.undo')}
+      </button>
+      <button
+        type="button"
+        data-testid="undo-dismiss"
+        aria-label={t('rimelight.handoff.dismiss')}
+        className={closeButton}
+        onClick={dismissUndo}
       >
         <X className="size-4" />
       </button>

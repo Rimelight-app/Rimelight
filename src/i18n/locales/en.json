@@ -898,7 +898,9 @@
     "search": {
       "placeholder": "Search songs, albums and artists",
       "hint": "Type to search your whole library.",
-      "none": "Nothing found for “{{query}}”."
+      "none": "Nothing found for “{{query}}”.",
+      "failed": "Couldn't search for “{{query}}”",
+      "updating": "Updating results"
     },
     "settings": {
       "streaming": {
@@ -1096,7 +1098,12 @@
       "nothing": "No saved queue on the server",
       "failed": "Something went wrong",
       "playlistSaved": "Playlist “{{name}}” created",
-      "clear": "Clear queue (keeps the playing song)"
+      "clear": "Clear queue (keeps the playing song)",
+      "remove": "Remove “{{title}}” from the queue",
+      "removeShort": "Remove from queue",
+      "removed": "Removed from queue",
+      "undo": "Undo",
+      "empty": "No songs in the queue"
     },
     "shuffleLibrary": {
       "label": "Shuffle library",
@@ -1243,6 +1250,35 @@
     "liquidGlass": {
       "pickerDescription": "How Rimelight looks. It changes at once.",
       "reduced": "Reduce visual effects is on, so Liquid Glass shows plain frosted glass instead of bending what is behind it."
+    },
+    "lyrics": {
+      "follow": "Follow lyrics"
+    },
+    "seek": {
+      "label": "Playback position",
+      "value": "{{elapsed}} of {{total}}",
+      "live": "Live, no fixed length",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds"
+    },
+    "albums": {
+      "failed": "Couldn't load albums",
+      "moreFailed": "Couldn't load more albums",
+      "none": "No albums match",
+      "noneText": "Try another filter, or show all albums.",
+      "clear": "Show all albums",
+      "editSearch": "Edit search"
+    },
+    "artists": {
+      "failed": "Couldn't load artists"
+    },
+    "songs": {
+      "failed": "Couldn't load songs",
+      "moreFailed": "Couldn't load more songs"
     }
   },
   "perf": {
