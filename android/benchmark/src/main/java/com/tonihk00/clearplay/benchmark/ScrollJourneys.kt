@@ -24,6 +24,13 @@ import com.tonihk00.clearplay.benchmark.Smooth.toLibrary
  *  - fling: four fast 70 ms flings, each left to settle (two down, two up)
  *  - reverse: eight short swipes in alternating directions, 150 ms apart
  *  - settle: the last fling settling
+ * 1.7.3 adds what the Albums report named and the list above misses, on the Albums grid only:
+ *  - Zigzag: one finger that never lifts, up and down for 12 s (every change of direction is under it)
+ *  - Catch: a fling stopped by a new finger, which then drags the other way
+ *  - Hold: a finger that rests before it drags (shorter than a long press, longer than the page's own hold)
+ *  - Dock: a drag right after a tap on the tab bar
+ *  - Cold: rows not seen before, then the same rows again
+ *  - Long: three minutes of swipes, one marker a minute
  * The loop journeys swipe for 30 s instead. Each finger goes down and moves at once (no hold),
  * so no row sees a long press.
  */
@@ -34,6 +41,8 @@ internal object Scroll {
         "scrollAlbums", "scrollAlbumsLoop", "scrollArtists", "scrollSongs", "scrollPlaylists",
         "scrollFavorites", "scrollGenres", "scrollAlbumDetail", "scrollArtistDetail", "scrollPlaylistDetail",
         "scrollSearch", "scrollStats", "scrollQueue", "scrollTabsLoop",
+        "scrollAlbumsZigzag", "scrollAlbumsCatch", "scrollAlbumsHold", "scrollAlbumsDock", "scrollAlbumsCold",
+        "scrollAlbumsLong",
     )
 
     private val density get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
@@ -43,7 +52,8 @@ internal object Scroll {
             "scrollSettings", "scrollSettingsLoop", "scrollSettingsPlaying" -> settingsTop()
             "scrollLiveCovers" -> settingsRow("Live covers")
             "scrollAppIcon" -> settingsRow("App icon")
-            "scrollAlbums", "scrollAlbumsLoop", "scrollTabsLoop" -> libraryTab("Albums")
+            "scrollAlbums", "scrollAlbumsLoop", "scrollTabsLoop", "scrollAlbumsZigzag", "scrollAlbumsCatch",
+            "scrollAlbumsHold", "scrollAlbumsDock", "scrollAlbumsCold", "scrollAlbumsLong" -> libraryTab("Albums")
             "scrollArtists" -> libraryTab("Artists")
             "scrollSongs" -> libraryTab("Songs")
             "scrollPlaylists" -> libraryTab("Playlists")
@@ -65,6 +75,12 @@ internal object Scroll {
         when (test) {
             "scrollSettingsLoop", "scrollAlbumsLoop" -> loop(mark)
             "scrollTabsLoop" -> tabsLoop(mark)
+            "scrollAlbumsZigzag" -> zigzag(mark)
+            "scrollAlbumsCatch" -> catches(mark)
+            "scrollAlbumsHold" -> held(mark)
+            "scrollAlbumsDock" -> afterDock(mark)
+            "scrollAlbumsCold" -> cold(mark)
+            "scrollAlbumsLong" -> long(mark)
             "scrollSettingsPlaying" -> {
                 miniPlayer("Play")
                 SystemClock.sleep(1_000)
@@ -310,6 +326,108 @@ internal object Scroll {
         while (SystemClock.elapsedRealtime() < end) {
             stroke(a, down = i++ % 4 < 2, fraction = .5f, ms = 220, stop = false)
             SystemClock.sleep(450)
+        }
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** One finger, down for 12 s, going up and down over half the area once a second. */
+    private fun UiAutomatorTestScope.zigzag(mark: (String) -> Unit) {
+        val a = area()
+        repeat(2) {   // away from the top, so both directions scroll
+            stroke(a, down = true, fraction = .6f, ms = 220, stop = false)
+            SystemClock.sleep(900)
+        }
+        SystemClock.sleep(1_000)
+        mark("zigzag")
+        val f = Finger(a.left + a.width() / 3, a.bottom)
+        repeat(12) {
+            f.move(a.bottom - a.height() / 2, 500)
+            f.move(a.bottom, 500)
+        }
+        f.hold(120)
+        f.up()
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** Eight flings, each caught 250 ms later by a finger that drags it back. */
+    private fun UiAutomatorTestScope.catches(mark: (String) -> Unit) {
+        val a = area()
+        SystemClock.sleep(1_000)
+        mark("catch")
+        repeat(8) { i ->
+            stroke(a, down = i % 4 < 2, fraction = .7f, ms = 70, stop = false)
+            SystemClock.sleep(250)
+            stroke(a, down = i % 4 >= 2, fraction = .4f, ms = 500, stop = true)
+            SystemClock.sleep(500)
+        }
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** Eight drags of a finger that first rests 260 ms: past the page's 200 ms hold, short of a long press (400 ms). */
+    private fun UiAutomatorTestScope.held(mark: (String) -> Unit) {
+        val a = area()
+        SystemClock.sleep(1_000)
+        mark("held")
+        repeat(8) { i ->
+            val down = i % 4 < 2
+            val from = if (down) a.bottom else a.top
+            val f = Finger(a.left + a.width() / 3, from)
+            f.hold(260)
+            f.move(if (down) from - a.height() / 2 else from + a.height() / 2, 900)
+            f.hold(120)
+            f.up()
+            SystemClock.sleep(900)
+        }
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** Six drags, each 100 ms after a tap on the tab bar's own Library tab (which takes the page to its top). */
+    private fun UiAutomatorTestScope.afterDock(mark: (String) -> Unit) {
+        val a = area()
+        SystemClock.sleep(1_000)
+        mark("dock")
+        repeat(6) {
+            bottomTab("Library").checkedClick()
+            SystemClock.sleep(100)
+            stroke(a, down = true, fraction = .5f, ms = 700, stop = true)
+            SystemClock.sleep(900)
+        }
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** Fourteen swipes down through rows not shown since the app started, then back up over the same rows. */
+    private fun UiAutomatorTestScope.cold(mark: (String) -> Unit) {
+        val a = area()
+        SystemClock.sleep(1_000)
+        for ((name, down) in listOf("cold" to true, "warm" to false)) {
+            mark(name)
+            repeat(14) {
+                stroke(a, down, fraction = .6f, ms = 220, stop = false)
+                SystemClock.sleep(450)
+            }
+            SystemClock.sleep(1_000)
+        }
+        mark("settle")
+        SystemClock.sleep(1_500)
+    }
+
+    /** Three minutes of [loop]'s swipes, a marker at each minute. */
+    private fun UiAutomatorTestScope.long(mark: (String) -> Unit) {
+        val a = area()
+        SystemClock.sleep(1_000)
+        var i = 0
+        for (minute in 1..3) {
+            mark("minute" + "ABC"[minute - 1])
+            val end = SystemClock.elapsedRealtime() + 60_000
+            while (SystemClock.elapsedRealtime() < end) {
+                stroke(a, down = i++ % 4 < 2, fraction = .5f, ms = 220, stop = false)
+                SystemClock.sleep(450)
+            }
         }
         mark("settle")
         SystemClock.sleep(1_500)
