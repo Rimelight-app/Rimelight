@@ -38,6 +38,8 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.tonihk00.clearplay.ui.theme.Cp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.max
@@ -48,17 +50,23 @@ import kotlin.math.min
  * bitmap and stretched (bilinear scaling finishes the blur for free), under a dark wash.
  * Nothing here blurs live; the only per-frame cost is drawing one small bitmap.
  */
-/** The current cover blurred once into a small bitmap (null until loaded). */
+private const val BACKDROP_GRACE_MS = 200L
+
+/** The current cover blurred once into a small bitmap; null until loaded, and for a song without a cover. */
 @Composable
 fun rememberBlurredCover(coverArt: String?): ImageBitmap? {
     val client = LocalClient.current
     val context = LocalContext.current
-    var blurred by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Another account: nothing of the last one's stays.
+    var blurred by remember(client) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(coverArt, client) {
-        if (coverArt == null) return@LaunchedEffect
-        val req = coverRequest(context, client, coverArt, 150)?.newBuilder()?.allowHardware(false)?.build() ?: return@LaunchedEffect
-        val result = SingletonImageLoader.get(context).execute(req) as? SuccessResult ?: return@LaunchedEffect
-        blurred = withContext(Dispatchers.Default) { blurOnce(result.image.toBitmap()).asImageBitmap() }
+        val req = coverArt?.let { coverRequest(context, client, it, 150) }?.newBuilder()?.allowHardware(false)?.build()
+        // The last song's colours stay only while this one's are on their way, and not for long.
+        val grace = launch { if (req != null) delay(BACKDROP_GRACE_MS); blurred = null }
+        val result = req?.let { SingletonImageLoader.get(context).execute(it) } as? SuccessResult
+        val new = result?.let { withContext(Dispatchers.Default) { blurOnce(it.image.toBitmap()).asImageBitmap() } }
+        grace.cancel()
+        blurred = new
     }
     return blurred
 }
