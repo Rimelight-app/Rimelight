@@ -266,11 +266,17 @@ fun libraryCache(): com.tonihk00.clearplay.data.LibraryCache? =
     runCatching { com.tonihk00.clearplay.ClearPlayApp.instance.libraryCache }.getOrNull()
 
 @Composable
-fun <T> LoadBox(state: Load<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+fun <T> LoadBox(
+    state: Load<T>,
+    modifier: Modifier = Modifier,
+    /** The page's shapes while its first answer is on the way; null = a turning ring. */
+    waiting: (@Composable () -> Unit)? = null,
+    content: @Composable (T) -> Unit,
+) {
     when (state) {
         is Load.Done -> content(state.value)
         Load.Reading -> Unit
-        Load.Loading -> Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+        Load.Loading -> if (waiting != null) com.tonihk00.clearplay.ui.components.Waiting(shapes = waiting) else Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(28.dp), color = Cp.TextSoft, strokeWidth = 2.dp, trackColor = Cp.Muted)
         }
         is Load.Failed -> {

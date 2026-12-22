@@ -488,6 +488,10 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
         } else OfflineState(onDownloads, retry)
     }
     if (albums.isEmpty() && end) return EmptyState(R.drawable.ic_disc_3, "No albums yet")
+    if (albums.isEmpty()) {
+        if (loading) com.tonihk00.clearplay.ui.components.Waiting { com.tonihk00.clearplay.ui.components.WaitingTiles(pad) }
+        return
+    }
     // Live covers in the grid (Settings → Live covers → Albums grid); null, and nothing at all, when off.
     val gridLive = com.tonihk00.clearplay.ui.components.rememberGridLive(grid) { albums }
     androidx.compose.runtime.CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalGridLive provides gridLive) {
@@ -547,7 +551,7 @@ private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.Music
 fun ArtistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
     val state by rememberLoad("artists", disk = com.tonihk00.clearplay.ui.DiskCached("artists", kotlinx.serialization.builtins.ListSerializer(Artist.serializer()))) { artists() }
-    LoadBox(state) { list: List<Artist> ->
+    LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad, androidx.compose.foundation.shape.CircleShape) }) { list: List<Artist> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_user, "No artists yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
             items(list, key = { it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }
@@ -594,6 +598,7 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
             val song = s.edited()
             SongRow(song, { actions.play(songs, i) }, { actions.songMenu(song) }, playing = s.id == playingId)
         }
+        if (songs.isEmpty()) item { com.tonihk00.clearplay.ui.components.Waiting(Modifier.fillParentMaxHeight()) { com.tonihk00.clearplay.ui.components.WaitingRows() } }
         if (paged.error != null) item { MoreFailed { paged.tries++ } }
     }
 }
@@ -602,7 +607,7 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
 fun PlaylistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
     val state by rememberLoad("playlists", disk = com.tonihk00.clearplay.ui.DiskCached("playlists", kotlinx.serialization.builtins.ListSerializer(Playlist.serializer()))) { playlists() }
-    LoadBox(state) { list: List<Playlist> ->
+    LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Playlist> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_list_music, "No playlists yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
             items(list, key = { it.id }) {
@@ -616,7 +621,7 @@ fun PlaylistsTab(pad: PaddingValues) {
 fun FavoritesTab(pad: PaddingValues, playingId: String?) {
     val actions = LocalActions.current
     val state by rememberLoad("starred", disk = com.tonihk00.clearplay.ui.DiskCached("favorites", Starred.serializer())) { starred() }
-    LoadBox(state) { s: Starred -> FavoritesContent(s, pad, playingId, actions) }
+    LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { s: Starred -> FavoritesContent(s, pad, playingId, actions) }
 }
 
 @Composable
@@ -651,7 +656,7 @@ fun FavoritesContent(s: Starred, pad: PaddingValues, playingId: String?, actions
 fun GenresTab(pad: PaddingValues) {
     val actions = LocalActions.current
     val state by rememberLoad("genres", disk = com.tonihk00.clearplay.ui.DiskCached("genres", kotlinx.serialization.builtins.ListSerializer(Genre.serializer()))) { genres() }
-    LoadBox(state) { list: List<Genre> ->
+    LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Genre> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_tag, "No genres yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
             items(list, key = { it.value }) {

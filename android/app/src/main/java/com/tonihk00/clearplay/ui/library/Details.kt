@@ -229,7 +229,7 @@ fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () ->
     val state by rememberLoad(id) { album(id) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { a -> AlbumContent(a, bottomPadding, playingId) }
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp), cover = null) } }) { a -> AlbumContent(a, bottomPadding, playingId) }
         }) {
             BackButton(onBack)
             (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfAlbum(a.id, a.name)) }
@@ -260,7 +260,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: ()
     val state by rememberLoad(id) { playlist(id) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { p: Playlist ->
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { p: Playlist ->
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                     item {
                         DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner, queue = p.name)
@@ -280,7 +280,7 @@ fun GenreScreen(name: String, bottomPadding: Dp, playingId: String?, onBack: () 
     val state by rememberLoad(name) { songsByGenre(name, 300) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { songs: List<Song> ->
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { songs: List<Song> ->
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                     item { DetailHeader("Genre", name, songs.firstOrNull()?.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")), songs) }
                     songCard(songs, playingId, actions, numbered = false)
@@ -305,7 +305,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
     }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { (a: Artist, songs: List<Song>) ->
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage(round = true) { com.tonihk00.clearplay.ui.components.WaitingTiles(PaddingValues(horizontal = 12.dp)) } }) { (a: Artist, songs: List<Song>) ->
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
