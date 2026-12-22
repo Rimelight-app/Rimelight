@@ -52,6 +52,9 @@ export function LibraryTabs() {
       </GlassPiece>
     )
 
+  // The bar's corners are 10 px and the tabs sit 1 px of border and 2 px of
+  // padding inside it, so theirs are 7 px: both arcs share a centre and the
+  // gap is even all the way round (0.7.5; the tabs were full pills).
   return (
     <div className="glass-chip electron-no-drag flex items-center gap-0.5 rounded-[10px] p-0.5">
       {tabs.map((tab) => {
@@ -60,8 +63,10 @@ export function LibraryTabs() {
           <Link
             key={tab.route}
             to={tab.route}
+            aria-current={active ? 'page' : undefined}
             className={cn(
-              'px-3.5 h-7 inline-flex items-center rounded-full text-[13px] font-medium',
+              'px-3.5 h-7 inline-flex items-center rounded-[7px] text-[13px] font-medium outline-none',
+              'focus-visible:ring-2 focus-visible:ring-white/70',
               'text-white/55 transition-colors duration-200 hover:text-white/90',
               active && 'bg-white/[0.12] text-white',
             )}

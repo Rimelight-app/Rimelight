@@ -46,6 +46,8 @@ export function PlayerQueueButton({ disabled }: PlayerSongListButtonProps) {
             )}
             disabled={disabled}
             onClick={handleClick}
+            aria-label={t('queue.title')}
+            aria-pressed={isActive}
             data-testid="player-queue-button"
             onContextMenu={(e) => {
               e.preventDefault()

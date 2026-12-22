@@ -37,6 +37,8 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
         onClick={() => {
           trigger(starCurrentSong(), !isSongStarred)
         }}
+        aria-label={likeTooltip}
+        aria-pressed={isSongStarred}
         data-testid="player-like-button"
       >
         <Heart

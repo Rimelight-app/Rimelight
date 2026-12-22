@@ -16,6 +16,7 @@ export function PlayerExpandButton({ disabled }: PlayerExpandButtonProps) {
     <Button
       variant="ghost"
       className="rounded-full w-10 h-10 p-0 text-secondary-foreground"
+      aria-label={t('fullscreen.switchButton')}
       data-testid="track-fullscreen-button"
       disabled={disabled}
       onClick={() => setIsFullscreen(true)}

@@ -31,6 +31,8 @@ export function PlayerLyricsButton({ disabled }: PlayerLyricsButtonProps) {
         )}
         onClick={handleClick}
         disabled={disabled}
+        aria-label={t('fullscreen.lyrics')}
+        aria-pressed={isActive}
         data-testid="player-lyrics-button"
       >
         <MicVocalIcon className={clsx('w-4 h-4', isActive && 'text-primary')} />

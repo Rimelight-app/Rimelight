@@ -119,6 +119,7 @@ export function PlayerControls({
           className={clsx(isShuffleActive && 'player-button-active')}
           disabled={!song || isPlayingOneSong() || !hasNext}
           onClick={toggleShuffle}
+          aria-pressed={isShuffleActive}
           data-testid="player-button-shuffle"
           tooltip={shuffleTooltip}
         >
@@ -191,6 +192,7 @@ export function PlayerControls({
           )}
           disabled={!song}
           onClick={toggleLoop}
+          aria-pressed={loopState !== LoopState.Off}
           data-testid="player-button-loop"
           tooltip={repeatTooltip}
         >
@@ -220,6 +222,7 @@ function PlayerButton({ className, tooltip, ...props }: PlayerButtonProps) {
           'relative rounded-full size-10 p-0 [&_svg]:pointer-events-none [&_svg]:size-[18px] [&_svg]:shrink-0',
           className,
         )}
+        aria-label={tooltip}
         {...props}
       />
     </SimpleTooltip>
