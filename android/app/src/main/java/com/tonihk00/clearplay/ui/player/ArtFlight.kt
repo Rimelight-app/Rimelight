@@ -21,6 +21,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -55,7 +56,7 @@ import com.tonihk00.clearplay.ui.theme.Cp
  */
 @Stable
 class ArtFlight {
-    class Art(val song: String, val root: IntSize, val images: List<Bitmap>)
+    class Art(val song: String, val root: IntSize, val images: List<Bitmap>, val best: Boolean)
 
     /** What flies, looked up when a flight starts; null = the ordinary covers. */
     var art by mutableStateOf<Art?>(null)
@@ -96,15 +97,21 @@ class ArtFlight {
             mini != null && full != null && progress > 0f && progress < 1f
     }
 
-    /** The mini player was tapped. [images]: the cover as it is in memory, biggest first; empty = don't fly. */
-    fun opening(images: () -> List<Bitmap>) {
+    /**
+     * The playing song's cover as it is in memory now, biggest first; empty = don't fly. [best]:
+     * the largest there will be is among them (however small the original), so there is nothing to wait for.
+     */
+    class Covers(val song: String?, val images: List<Bitmap>, val best: Boolean)
+
+    /** The mini player was tapped. */
+    fun opening(images: () -> Covers) {
         if (flying) return // turned round on its way down: goes on from where it is
         art = null
         if (shown == null && mini != null) start(images())
     }
 
     /** The player starts closing or being pulled down. */
-    fun closing(images: () -> List<Bitmap>) {
+    fun closing(images: () -> Covers) {
         if (!flying) {
             // Only from a player at rest with its cover showing; anything else closes as it always did.
             if (shown?.value == 1f && coverPanel && coverSettled && full != null && mini != null) start(images()) else art = null
@@ -114,11 +121,17 @@ class ArtFlight {
     /** The player closes now: the pulled part of the way counts as done. */
     fun closed() { closeMs = if (art != null) (BackMotion.MS * (1f - pulled())).toInt().coerceAtLeast(1) else BackMotion.MS }
 
-    fun images(better: List<Bitmap>) { art?.let { if (better.isNotEmpty()) art = Art(it.song, it.root, better) } }
+    /** Takes [now] for the flight under way: the same song's cover, and only a sharper one. */
+    fun upgrade(now: Covers) {
+        val a = art ?: return
+        if (!flying || now.song != a.song) return
+        val sharper = (now.images.firstOrNull()?.width ?: 0) > a.images.first().width
+        if (sharper || now.best && !a.best) art = Art(a.song, a.root, if (sharper) now.images else a.images, now.best)
+    }
 
-    private fun start(images: List<Bitmap>) {
+    private fun start(c: Covers) {
         val s = song
-        art = if (images.isEmpty() || s == null || rootSize == IntSize.Zero) null else Art(s, rootSize, images)
+        art = if (c.images.isEmpty() || s == null || c.song != s || rootSize == IntSize.Zero) null else Art(s, rootSize, c.images, c.best)
     }
 
     fun end() { art = null }
@@ -169,16 +182,18 @@ private val FullRadius = 24.dp
 
 /** Draws the travelling cover: one rounded picture, no layout and no layer of its own. */
 @Composable
-fun ArtFlightOverlay(flight: ArtFlight, images: () -> List<Bitmap>) {
+fun ArtFlightOverlay(flight: ArtFlight, images: () -> ArtFlight.Covers) {
+    // The effect below outlives many songs: it must ask for the one playing now, not the one that
+    // played when it started (a cover of that one in a larger size replaced the right one).
+    val covers by rememberUpdatedState(images)
     DisposableEffect(flight) { onDispose { flight.end(); flight.root = null } }
     LaunchedEffect(flight) { snapshotFlow { flight.progress >= 1f }.collect { if (it) flight.end() } }
     // Opened before the big picture was loaded (the first time): take it as soon as the player has it.
     LaunchedEffect(flight) {
         snapshotFlow { flight.flying }.collect { flying ->
-            while (flying && flight.flying && (flight.art?.images?.first()?.width ?: 0) < 600) {
+            while (flying && flight.flying && flight.art?.best == false) {
                 withFrameNanos { }
-                val now = images()
-                if (now.firstOrNull() !== flight.art?.images?.firstOrNull()) flight.images(now)
+                flight.upgrade(covers())
             }
         }
     }

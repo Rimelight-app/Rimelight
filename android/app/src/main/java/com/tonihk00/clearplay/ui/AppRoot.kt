@@ -472,11 +472,14 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // the moment the player starts moving.
             playerVisibility.targetState = fullOpen && current != null
             // The cover that travels between the mini player and the full player.
-            androidx.compose.runtime.SideEffect { flight.song = current?.let { it.id + "|" + it.coverArt } }
+            val flightSong = current?.let { "${it.id}|${it.coverArt}|${client?.server?.baseUrl}" }
+            androidx.compose.runtime.SideEffect { flight.song = flightSong }
+            val coverKeys = remember(context, client, current?.coverArt) { coverMemoryKeys(context, client, current?.coverArt) }
             val covers = {
                 val song = current
-                if (reduce || imeUp || song == null || liveCoverOf(app, settings.liveCovers, song)) emptyList()
-                else coversInMemory(context, client, song.coverArt)
+                if (reduce || imeUp || song == null || liveCoverOf(app, settings.liveCovers, song)) {
+                    com.tonihk00.clearplay.ui.player.ArtFlight.Covers(flightSong, emptyList(), best = true)
+                } else coversInMemory(context, flightSong, coverKeys)
             }
             val openFromMini = { flight.opening(covers); fullOpen = true }
             val covered = playerVisibility.currentState && playerVisibility.isIdle && playerVisibility.targetState && !revealing
@@ -587,13 +590,17 @@ private fun liveCoverOf(app: ClearPlayApp, on: com.tonihk00.clearplay.data.LiveC
     return app.liveCoversOrNull()?.known(q) != null
 }
 
-/** The covers of [coverArt] that are decoded already, biggest first. Never loads anything. */
-private fun coversInMemory(context: android.content.Context, client: SubsonicClient?, coverArt: String?): List<android.graphics.Bitmap> {
-    val cache = coil3.SingletonImageLoader.get(context).memoryCache ?: return emptyList()
-    return listOf(600, 300, 150).mapNotNull { px ->
-        val key = coverArt?.let { com.tonihk00.clearplay.ui.components.coverRequest(context, client, it, px) }?.memoryCacheKey
-        (key?.let { cache[coil3.memory.MemoryCache.Key(it)] }?.image as? coil3.BitmapImage)?.bitmap
+/** The names of [coverArt]'s sizes in the memory cache, biggest first. */
+private fun coverMemoryKeys(context: android.content.Context, client: SubsonicClient?, coverArt: String?): List<coil3.memory.MemoryCache.Key?> =
+    listOf(600, 300, 150).map { px ->
+        coverArt?.let { com.tonihk00.clearplay.ui.components.coverRequest(context, client, it, px) }?.memoryCacheKey?.let { coil3.memory.MemoryCache.Key(it) }
     }
+
+/** The covers under [keys] that are decoded already. Never loads anything. */
+private fun coversInMemory(context: android.content.Context, song: String?, keys: List<coil3.memory.MemoryCache.Key?>): com.tonihk00.clearplay.ui.player.ArtFlight.Covers {
+    val cache = coil3.SingletonImageLoader.get(context).memoryCache
+    val found = keys.map { key -> (key?.let { cache?.get(it) }?.image as? coil3.BitmapImage)?.bitmap }
+    return com.tonihk00.clearplay.ui.player.ArtFlight.Covers(song, found.filterNotNull(), best = found.first() != null)
 }
 
 private fun isUnmetered(context: android.content.Context): Boolean {
