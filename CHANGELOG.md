@@ -71,7 +71,7 @@ Measured on 0.7.4 and 0.7.5 with the same automated tests, on the same test comp
 | Page elements left over after opening and closing the panel | 0 after 100 times | 0 after 500 times |
 | Width a window of 1102 px has after ten restarts at 125 % | 1112 px | 1107 px, from the first restart on |
 
-The panel's slide itself drops as many frames as in 0.7.4 on that machine, which draws the whole window on its processor. How smooth it is on a real screen was judged by eye.
+The panel's slide itself drops about as many frames as in 0.7.4 on that machine, which draws the whole window on its processor. How smooth it is on a real screen was judged by eye.
 
 ## [0.7.4] - 2026-12-21
 
