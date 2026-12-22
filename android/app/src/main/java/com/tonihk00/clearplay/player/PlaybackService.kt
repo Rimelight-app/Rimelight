@@ -192,14 +192,17 @@ class PlaybackService : MediaLibraryService() {
         )
         // Songs that can't be played: retry once, then skip with a message; pause when the server
         // can't be reached; stop after 3 in a row or on the last song (PlaybackErrors).
+        var lastAnswer = com.tonihk00.clearplay.data.ConnectionMonitor.Answer.Ok
         player.addListener(
             PlaybackErrors(
                 player, scope,
                 isLocalItem = { item -> item.toSong().isLocal || app.playsFromDownload(item.mediaId) },
                 serverAnswers = {
                     val c = app.client
-                    c != null && (kotlinx.coroutines.withTimeoutOrNull(5_000) { runCatching { c.ping() }.isSuccess } ?: false)
+                    lastAnswer = if (c == null) com.tonihk00.clearplay.data.ConnectionMonitor.Answer.None else app.connection.ask(c)
+                    lastAnswer == com.tonihk00.clearplay.data.ConnectionMonitor.Answer.Ok
                 },
+                loginRefused = { lastAnswer == com.tonihk00.clearplay.data.ConnectionMonitor.Answer.Refused },
                 songGone = { id ->
                     val c = app.client
                     c != null && try {

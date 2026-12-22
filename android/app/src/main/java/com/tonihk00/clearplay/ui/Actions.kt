@@ -76,6 +76,9 @@ enum class AlbumBulk { Play, Shuffle, PlayNext, AddToQueue, Download, RemoveDown
 /** False while the server can't be reached (the library then shows downloads). */
 val LocalOnline = compositionLocalOf { true }
 
+/** Offline because the server no longer takes the login: logging in again helps, waiting doesn't. */
+val LocalLoginRefused = compositionLocalOf { false }
+
 object NoActions : UiActions
 
 val LocalActions = staticCompositionLocalOf<UiActions> { NoActions }

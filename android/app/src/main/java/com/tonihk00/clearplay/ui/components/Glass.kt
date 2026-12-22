@@ -211,6 +211,8 @@ fun MetaChip(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 12.dp, vertical = 5.dp),
         style = MaterialTheme.typography.labelMedium,
         color = Cp.TextSoft,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     )
 }
 

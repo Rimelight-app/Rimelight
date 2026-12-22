@@ -241,6 +241,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     val dlSongs = remember(dlSongsRaw, lastUrl) { dlSongsRaw.map(app::withOfflineCover) }
     val library by app.library.collectAsState()
     val online by app.connection.online.collectAsState()
+    val loginRefused by app.connection.loginRefused.collectAsState()
     val sleep by player.sleep.collectAsState()
     var fullOpen by remember { mutableStateOf(false) }
     val playerVisibility = remember { androidx.compose.animation.core.MutableTransitionState(false) }
@@ -457,6 +458,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
         LocalDownloadedSongs provides dlSongs,
         LocalLibrary provides library,
         LocalOnline provides (client == null || online),
+        com.tonihk00.clearplay.ui.LocalLoginRefused provides (client != null && loginRefused),
         LocalToast provides toast::show,
         LocalConnectionLost provides { app.connection.recheck() },
         com.tonihk00.clearplay.ui.components.LocalSheetHost provides sheetHost,

@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +60,56 @@ class V173ConnectionTest {
         slow.complete(false); idle()
         seen += m.online.value
         assertEquals(listOf(true), seen)
+    }
+
+    private fun raw(answer: suspend () -> String) = SubsonicClient(ServerConfig("http://raw.local", "demo", "t", "s"), HttpClient(MockEngine {
+        respond(answer(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+    }))
+
+    private fun refusal(code: Int) = """{"subsonic-response":{"status":"failed","error":{"code":$code,"message":"no"}}}"""
+
+    /** Changed password: still offline (downloads, nothing sent), but the app knows why, and when it is over. */
+    @Test fun aRefusedLoginIsNotAMissingServer() {
+        var answer = refusal(40)
+        val c = raw { answer }
+        val m = ConnectionMonitor(RuntimeEnvironment.getApplication(), scope) { c }
+        idle()
+        assertEquals(false to true, m.online.value to m.loginRefused.value)
+        answer = refusal(0); m.recheck(); idle()
+        assertEquals("some other error", false to false, m.online.value to m.loginRefused.value)
+        answer = refusal(41); m.recheck(); idle()
+        assertTrue(m.loginRefused.value)
+        // Put right on the server: the next try, 20 s later, finds out by itself.
+        answer = """{"subsonic-response":{"status":"ok"}}"""
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
+        assertEquals(true to false, m.online.value to m.loginRefused.value)
+    }
+
+    @Test fun aNameThatCannotBeFoundIsTriedAgainAndThenLeftAlone() {
+        var asked = 0
+        val c = client("dns") { if (asked++ == 0) throw java.net.UnknownHostException("dns.local") else true }
+        val m = ConnectionMonitor(RuntimeEnvironment.getApplication(), scope) { c }
+        idle()
+        assertEquals(false to false, m.online.value to m.loginRefused.value)
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
+        assertTrue(m.online.value)
+        assertEquals(2, asked)
+        ShadowLooper.idleMainLooper(120, java.util.concurrent.TimeUnit.SECONDS); idle()
+        assertEquals("nothing is asked while all is well", 2, asked)
+    }
+
+    /** Wi-Fi, mobile data, VPN, Wi-Fi again within moments, the server away: one check at a time, one retry each 20 s. */
+    @Test fun changingNetworksLeaveOneRetry() {
+        var asked = 0
+        val c = client("away") { asked++; false }
+        val m = ConnectionMonitor(RuntimeEnvironment.getApplication(), scope) { c }
+        repeat(6) { m.recheck(); idle() }
+        val before = asked
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
+        assertEquals(before + 1, asked)
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
+        assertEquals(before + 2, asked)
+        assertFalse(m.online.value)
     }
 
     @Test fun anAnswerForAnEarlierServerIsDropped() {

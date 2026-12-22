@@ -138,6 +138,18 @@ class V161FixesTest {
         p.release()
     }
 
+    /** 1.7.3: the server answers but refuses the login: paused as before, and the message says what is wrong. */
+    @Test fun aRefusedLoginPausesAndSaysSo() = runBlocking {
+        val p = player(5, 2)
+        val rec = Recorded()
+        val e = PlaybackErrors(p, this, { false }, { false }, { false }, { rec.unreachable++ }, { rec.messages += it }, loginRefused = { true })
+        e.onPlayerError(failure); settle()
+        assertFalse(p.playWhenReady)
+        assertEquals("the queue stays where it is", 2 to 5, p.currentMediaItemIndex to p.mediaItemCount)
+        assertEquals(listOf("Your server no longer accepts this login. Paused."), rec.messages)
+        p.release()
+    }
+
     @Test fun startingTheSameSongAgainDuringTheCheckWins() = runBlocking {
         val p = player(5, 2)
         val rec = Recorded()

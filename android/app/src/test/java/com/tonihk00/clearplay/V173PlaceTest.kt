@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.data.api.Album
@@ -105,5 +106,34 @@ class V173PlaceTest {
         rule.mainClock.advanceTimeBy(600); rule.waitForIdle()
         sees("One Artist 50")
         go(0); sees("One Album 40")
+    }
+
+    /** Offline because the login is refused: the header offers the way out; narrow, with large text. */
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun aRefusedLoginOffersToLogInAgain() {
+        var logins = 0
+        var refused by mutableStateOf(false)
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            ClearPlayTheme(reduceMotion = true) {
+                CompositionLocalProvider(
+                    LocalLibrary provides OfflineLibrary(emptyList()), LocalConnectionLost provides {},
+                    com.tonihk00.clearplay.ui.LocalOnline provides false,
+                    com.tonihk00.clearplay.ui.LocalLoginRefused provides refused,
+                    com.tonihk00.clearplay.ui.LocalLogInAgain provides { logins++ },
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.5f),
+                ) { Box(Modifier.fillMaxSize()) { LibraryScreen(0.dp, null) } }
+            }
+        }
+        sees("Offline")
+        refused = true; rule.waitForIdle()
+        rule.onNode(hasText("Offline")).assertDoesNotExist()
+        val chip = rule.onNode(hasText("Log in again") and androidx.compose.ui.test.hasClickAction())
+        chip.assertIsDisplayed()
+        val box = chip.fetchSemanticsNode()
+        val d = box.layoutInfo.density.density
+        assertEquals("room for a finger", true, box.size.height / d >= 48f && box.size.width / d >= 48f)
+        chip.performClick()
+        assertEquals(1, logins)
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Shuffle library")).assertIsDisplayed()
     }
 }

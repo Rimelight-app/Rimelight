@@ -22,6 +22,13 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private val _online = MutableStateFlow(hasNetwork())
     val online: StateFlow<Boolean> = _online
+    private val _loginRefused = MutableStateFlow(false)
+    /**
+     * The server answers, but no longer takes this login (a changed password, a removed user). The app
+     * stays offline then ([online]: its library is the downloads, nothing is sent), but it isn't the
+     * network's fault, and only a new login helps.
+     */
+    val loginRefused: StateFlow<Boolean> = _loginRefused
     private var retry: Job? = null
     private var check: Job? = null
     /** What reachability depends on, as last seen (see [NetKey]). */
@@ -78,31 +85,38 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
             // first real check look like coming back online, and every cold start downloaded
             // the whole library again for Statistics (ClearPlayApp's reconnect refresh).
             val c = client() ?: return@launch
-            val ok = when {
-                !hasNetwork() -> false
-                else -> answers(c)
-            }
+            val answer = if (hasNetwork()) ask(c) else Answer.None
             // Another server meanwhile: this answer says nothing about it.
             if (client() !== c) return@launch recheck()
-            _online.value = ok
+            say(answer)
             retry?.cancel()
-            if (!ok) {
+            if (answer != Answer.Ok) {
                 retry = scope.launch {
                     while (isActive && !_online.value) {
                         delay(20_000)
                         // The current server each time (the account may have changed).
                         val now = client() ?: break
-                        val back = hasNetwork() && answers(now)
-                        if (back && client() === now) _online.value = true
+                        val again = if (hasNetwork()) ask(now) else Answer.None
+                        if (client() === now) say(again)
                     }
                 }
             }
         }
     }
 
+    private fun say(answer: Answer) {
+        _loginRefused.value = answer == Answer.Refused
+        _online.value = answer == Answer.Ok
+    }
+
+    enum class Answer { Ok, Refused, None }
+
     /** A check that was called off says nothing: that is thrown on, not taken for "no answer". */
-    private suspend fun answers(c: SubsonicClient): Boolean =
-        withTimeoutOrNull(5_000) { com.tonihk00.clearplay.ui.attempt { c.ping() }.isSuccess } ?: false
+    suspend fun ask(c: SubsonicClient): Answer = withTimeoutOrNull(5_000) {
+        com.tonihk00.clearplay.ui.attempt { c.ping() }.fold({ Answer.Ok }) {
+            if (com.tonihk00.clearplay.ui.classifyPageError(it) == com.tonihk00.clearplay.ui.PageError.Auth) Answer.Refused else Answer.None
+        }
+    } ?: Answer.None
 
     companion object {
         /** A capabilities callback asks the server again only when something that matters changed. */

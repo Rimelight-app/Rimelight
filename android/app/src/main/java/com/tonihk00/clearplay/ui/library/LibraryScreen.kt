@@ -159,11 +159,19 @@ private fun LibraryHeader() {
         Spacer(Modifier.size(12.dp))
         Text("Library", style = MaterialTheme.typography.headlineMedium)
         // Offline: the same library, built from downloads (and phone music).
-        if (!com.tonihk00.clearplay.ui.LocalOnline.current) {
-            Spacer(Modifier.size(10.dp))
-            com.tonihk00.clearplay.ui.components.MetaChip("Offline")
+        Box(Modifier.weight(1f).padding(start = 10.dp)) {
+            val logIn = com.tonihk00.clearplay.ui.LocalLogInAgain.current
+            when {
+                com.tonihk00.clearplay.ui.LocalOnline.current -> Unit
+                // The server is there and says no: a new login is what helps.
+                com.tonihk00.clearplay.ui.LocalLoginRefused.current && logIn != null -> Box(
+                    Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = logIn).heightIn(min = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) { com.tonihk00.clearplay.ui.components.MetaChip("Log in again") }
+                else -> com.tonihk00.clearplay.ui.components.MetaChip("Offline")
+            }
         }
-        Spacer(Modifier.weight(1f))
         IconButtonCp(R.drawable.ic_shuffle, "Shuffle library", { actions.shuffleLibrary() }, outlined = true)
     }
 }

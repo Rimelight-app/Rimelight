@@ -44,6 +44,7 @@ object PlaybackErrorRules {
 
     val stoppedInARow = "Couldn't play $MAX_FAILURES_IN_A_ROW songs in a row. Playback stopped."
     const val unreachable = "Can't reach your server. Paused."
+    const val refused = "Your server no longer accepts this login. Paused."
 }
 
 /**
@@ -67,6 +68,8 @@ class PlaybackErrors(
     private val markUnreachable: () -> Unit,
     /** A message for the user (the app's toast when it is open; dropped otherwise). */
     private val message: (String) -> Unit,
+    /** The server did answer the last check, but refused the login. */
+    private val loginRefused: () -> Boolean = { false },
 ) : Player.Listener {
     private val retried = HashSet<String>()
     private var failuresInARow = 0
@@ -119,7 +122,7 @@ class PlaybackErrors(
                 // Stay on the song, paused; Play prepares it again (PlayerConnection.togglePlay).
                 player.playWhenReady = false
                 markUnreachable()
-                message(PlaybackErrorRules.unreachable)
+                message(if (loginRefused()) PlaybackErrorRules.refused else PlaybackErrorRules.unreachable)
             }
             PlaybackErrorRules.Decision.retry -> {
                 retried += id
