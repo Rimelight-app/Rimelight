@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { PauseIcon, PlayIcon } from 'lucide-react'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Button } from '@/app/components/ui/button'
@@ -50,6 +51,7 @@ export default function PlaySongButton({
             className="w-8 h-8 rounded-full group hover:bg-background hover:shadow-sm border-0"
             size="icon"
             variant="outline"
+            aria-label={i18n.t('rimelight.names.play')}
             onClick={(e) => {
               e.stopPropagation()
               togglePlayPause()
@@ -74,6 +76,7 @@ export default function PlaySongButton({
               className="w-8 h-8 rounded-full group hover:bg-background hover:shadow-sm border-0"
               size="icon"
               variant="outline"
+              aria-label={i18n.t('rimelight.names.pause')}
               onClick={(e) => {
                 e.stopPropagation()
                 togglePlayPause()
@@ -97,6 +100,7 @@ export default function PlaySongButton({
               className="w-8 h-8 rounded-full group hover:bg-background hover:shadow-sm border-0"
               size="icon"
               variant="outline"
+              aria-label={i18n.t('rimelight.names.play')}
               onClick={(e) => {
                 e.stopPropagation()
                 handlePlayButton()

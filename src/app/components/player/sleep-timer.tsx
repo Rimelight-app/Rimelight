@@ -43,6 +43,9 @@ export function SleepTimerButton() {
               'relative h-10 rounded-full p-2 text-secondary-foreground',
               active ? 'w-auto gap-1.5 px-3 player-button-active' : 'w-10',
             )}
+            aria-label={[t('rimelight.sleep.title'), remaining]
+              .filter(Boolean)
+              .join(', ')}
             data-testid="sleep-timer-button"
           >
             <Moon className={cn('h-4 w-4', active && 'fill-current')} />

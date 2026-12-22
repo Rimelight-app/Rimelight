@@ -83,6 +83,7 @@ export function QueueActions() {
       <SimpleTooltip text={t('rimelight.queue.save')}>
         <button
           type="button"
+          aria-label={t('rimelight.queue.save')}
           disabled={busy}
           className={btn}
           onClick={() =>
@@ -99,6 +100,7 @@ export function QueueActions() {
       <SimpleTooltip text={t('rimelight.queue.load')}>
         <button
           type="button"
+          aria-label={t('rimelight.queue.load')}
           disabled={busy}
           className={btn}
           onClick={() =>
@@ -115,6 +117,7 @@ export function QueueActions() {
       <SimpleTooltip text={t('rimelight.queue.asPlaylist')}>
         <button
           type="button"
+          aria-label={t('rimelight.queue.asPlaylist')}
           disabled={busy}
           className={btn}
           onClick={() => setNaming(true)}
@@ -125,6 +128,7 @@ export function QueueActions() {
       <SimpleTooltip text={t('rimelight.queue.clear')}>
         <button
           type="button"
+          aria-label={t('rimelight.queue.clear')}
           className={btn}
           onClick={clearQueue}
           data-testid="queue-clear"

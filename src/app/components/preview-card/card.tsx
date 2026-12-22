@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { Pause, Play } from 'lucide-react'
 import React, { ComponentPropsWithoutRef } from 'react'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
@@ -61,9 +62,10 @@ function Image({ src, alt }: ImageProps) {
 type CardButtonProps = ComponentPropsWithoutRef<'button'> & {
   onClick: () => void
   dataTestId: string
+  label: string
 }
 
-function CardButton({ onClick, dataTestId, children }: CardButtonProps) {
+function CardButton({ onClick, dataTestId, label, children }: CardButtonProps) {
   return (
     <div className="w-full h-full flex items-end justify-end p-3 rounded-2xl bg-gradient-to-t from-black/0 to-transparent group-hover:from-black/45 transition-all duration-300 absolute inset-0 z-10">
       <Button
@@ -75,6 +77,7 @@ function CardButton({ onClick, dataTestId, children }: CardButtonProps) {
           onClick()
         }}
         data-testid={dataTestId}
+        aria-label={label}
       >
         {children}
       </Button>
@@ -88,7 +91,11 @@ interface PlayPauseButtonProps {
 
 function PlayButton({ onClick }: PlayPauseButtonProps) {
   return (
-    <CardButton dataTestId="card-play-button" onClick={onClick}>
+    <CardButton
+      dataTestId="card-play-button"
+      label={i18n.t('rimelight.names.play')}
+      onClick={onClick}
+    >
       <Play className="size-4 fill-current" strokeWidth={2.5} />
     </CardButton>
   )
@@ -96,7 +103,11 @@ function PlayButton({ onClick }: PlayPauseButtonProps) {
 
 function PauseButton({ onClick }: PlayPauseButtonProps) {
   return (
-    <CardButton dataTestId="card-pause-button" onClick={onClick}>
+    <CardButton
+      dataTestId="card-pause-button"
+      label={i18n.t('rimelight.names.pause')}
+      onClick={onClick}
+    >
       <Pause className="size-4 fill-current" strokeWidth={2.5} />
     </CardButton>
   )

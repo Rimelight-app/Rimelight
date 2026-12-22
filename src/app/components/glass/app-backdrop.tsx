@@ -18,6 +18,14 @@ type Layer = { url: string | null; id: number }
 const PLAIN =
   'radial-gradient(120% 80% at 20% 0%, rgb(70 70 90 / 0.35), transparent 60%), radial-gradient(90% 70% at 100% 100%, rgb(40 40 60 / 0.4), transparent 60%), hsl(240 14% 5%)'
 
+/**
+ * How bright a cover may be behind the text in the Normal background (0.7.5,
+ * coverImage.ts, glareOf): what is left of it under the wash's lightest part
+ * is about 100 of 255 in both themes. Vivid is left as bright as it is; Dim
+ * is dark enough by itself.
+ */
+const MOST_LIGHT = { glass: 154, liquid: 222 }
+
 let layerId = 0
 
 /** Covers that have already faded in. */
@@ -52,7 +60,14 @@ export function AppBackdrop() {
     if (!showArt) return
     let url: string | null = null
     try {
-      url = cover ? blurredCoverUrl(cover) : null
+      url = cover
+        ? blurredCoverUrl(cover, {
+            most:
+              mode === 'normal'
+                ? MOST_LIGHT[liquid ? 'liquid' : 'glass']
+                : undefined,
+          })
+        : null
     } catch {
       // If the canvas cannot be read, retain the previous background.
       return
@@ -63,7 +78,7 @@ export function AppBackdrop() {
         ? prev
         : [...prev.slice(-1), { url, id: ++layerId }],
     )
-  }, [cover, showArt])
+  }, [cover, liquid, mode, showArt])
 
   // Remember which covers have faded in (after they are drawn).
   useEffect(() => {

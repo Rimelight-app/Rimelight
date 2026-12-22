@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { LibraryTabs } from '@/app/components/glass/library-tabs'
@@ -26,7 +27,7 @@ function NavCapsule() {
     >
       <button
         type="button"
-        aria-label="Back"
+        aria-label={i18n.t('rimelight.names.back')}
         className={button(canGoBack)}
         disabled={!canGoBack}
         onClick={goBack}
@@ -35,7 +36,7 @@ function NavCapsule() {
       </button>
       <button
         type="button"
-        aria-label="Forward"
+        aria-label={i18n.t('rimelight.names.forward')}
         className={button(canGoForward)}
         disabled={!canGoForward}
         onClick={goForward}

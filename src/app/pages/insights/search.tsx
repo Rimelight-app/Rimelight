@@ -95,7 +95,7 @@ function SongRow({
             {song.artist} · {song.album}
           </span>
         </span>
-        <span className="text-[12px] tabular-nums text-white/45">
+        <span className="text-[12px] tabular-nums text-white/50">
           {convertSecondsToTime(song.duration)}
         </span>
         <span className="sr-only">{index}</span>
@@ -188,7 +188,7 @@ export default function SearchPage() {
               spellCheck={false}
               autoCorrect="off"
               onKeyDown={onKey}
-              className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
+              className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/50"
             />
             {value && (
               <button
@@ -218,7 +218,7 @@ export default function SearchPage() {
             spellCheck={false}
             autoCorrect="off"
             onKeyDown={onKey}
-            className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
+            className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/50"
           />
           {value && (
             <button
@@ -237,7 +237,7 @@ export default function SearchPage() {
       )}
 
       {!query && (
-        <p className="mt-16 text-center text-sm text-white/45">
+        <p className="mt-16 text-center text-sm text-white/50">
           {t('rimelight.search.hint')}
         </p>
       )}
@@ -313,7 +313,7 @@ export default function SearchPage() {
             <div className="mb-3 flex items-baseline justify-between">
               <h2 className="text-xl font-semibold tracking-tight">
                 {t('sidebar.songs')}
-                <span className="ml-2 text-[13px] font-normal text-white/45">
+                <span className="ml-2 text-[13px] font-normal text-white/50">
                   {songs.length}
                   {songs.length === SONGS ? '+' : ''}
                 </span>

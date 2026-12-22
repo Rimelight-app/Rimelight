@@ -74,6 +74,7 @@ export function PlayerVolume({
 type MuteButtonProps = ComponentPropsWithoutRef<typeof Button>
 
 export function MuteButton({ className, disabled, ...props }: MuteButtonProps) {
+  const { t } = useTranslation()
   const { volume, setVolume, handleVolumeWheel } = usePlayerVolume()
   const lastVolumeRef = useRef<number>(0)
   const fixed = useVolumeFixed()
@@ -99,6 +100,9 @@ export function MuteButton({ className, disabled, ...props }: MuteButtonProps) {
 
   return (
     <Button
+      aria-label={t(
+        `player.tooltips.volume.${isMute ? 'unmute' : 'mute'}`,
+      )}
       {...props}
       disabled={disabled || fixed}
       variant="ghost"

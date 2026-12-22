@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { clsx } from 'clsx'
 import { Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -61,6 +62,8 @@ export function TableLikeButton({
   return (
     <Button
       variant="ghost"
+      aria-label={i18n.t('rimelight.names.favorite')}
+      aria-pressed={isStarred}
       className={clsx(
         'w-8 h-8 p-1 rounded-full transition-opacity hover:bg-background/80',
         !isStarred && 'opacity-0 group-hover/tablerow:opacity-100',

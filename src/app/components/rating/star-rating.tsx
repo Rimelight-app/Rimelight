@@ -120,7 +120,10 @@ export function StarRating({
             onClick={(e) => select(e, star)}
             onPointerDown={(e) => e.stopPropagation()}
             className={clsx(
-              'flex items-center justify-center rounded-full px-[1.5px] py-0.5 outline-none',
+              'relative flex items-center justify-center rounded-full px-[1.5px] py-0.5 outline-none',
+              // Easier to hit: the star takes the pointer a little above and
+              // below its picture as well (0.7.5).
+              "after:absolute after:inset-x-0 after:inset-y-[-5px] after:content-['']",
               'transition-transform duration-150 ease-out active:scale-90',
               'focus-visible:ring-1 focus-visible:ring-white/40',
               hover === star && 'scale-[1.18]',

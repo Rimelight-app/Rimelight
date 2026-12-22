@@ -1279,6 +1279,20 @@
     "songs": {
       "failed": "Couldn't load songs",
       "moreFailed": "Couldn't load more songs"
+    },
+    "names": {
+      "back": "Back",
+      "forward": "Forward",
+      "account": "Account and app menu",
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close",
+      "play": "Play",
+      "pause": "Pause",
+      "more": "More options",
+      "favorite": "Favorite",
+      "volume": "Volume"
     }
   },
   "perf": {

@@ -176,7 +176,7 @@ function Hero() {
             </>
           ) : null}
           {added && (
-            <span className="italic text-white/45">
+            <span className="italic text-white/50">
               · {t('rimelight.np.added', { when: added })}
             </span>
           )}
@@ -284,7 +284,7 @@ function FromThisAlbum() {
                   active && 'bg-white/[0.1]',
                 )}
               >
-                <span className="flex w-5 justify-end text-white/45 tabular-nums">
+                <span className="flex w-5 justify-end text-white/50 tabular-nums">
                   {active && isPlaying ? (
                     <EqualizerBars size={14} className="text-white" />
                   ) : (
@@ -299,7 +299,7 @@ function FromThisAlbum() {
                 >
                   {s.title}
                 </span>
-                <span className="tabular-nums text-white/45">
+                <span className="tabular-nums text-white/50">
                   {convertSecondsToTime(s.duration)}
                 </span>
               </button>
@@ -400,7 +400,7 @@ function AboutArtist() {
                 )}
               </>
             ) : (
-              <p className="mt-1 text-[13px] text-white/45">
+              <p className="mt-1 text-[13px] text-white/50">
                 {t('rimelight.np.noBio')}
               </p>
             )}
@@ -408,7 +408,7 @@ function AboutArtist() {
         </div>
         {info?.similarArtist && info.similarArtist.length > 0 && (
           <div className="mt-4">
-            <p className="mb-2 text-[12px] text-white/45">
+            <p className="mb-2 text-[12px] text-white/50">
               {t('rimelight.np.similar')}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -462,7 +462,7 @@ function AboutArtist() {
                   {a.name}
                 </p>
                 {a.year ? (
-                  <p className="text-[11px] text-white/40">{a.year}</p>
+                  <p className="text-[11px] text-white/50">{a.year}</p>
                 ) : null}
               </Link>
             ))}
@@ -484,7 +484,7 @@ function ServerListeners() {
   return (
     <Panel title={t('rimelight.nowPlaying.kicker')}>
       {!data || data.length === 0 ? (
-        <p className="flex items-center gap-2 text-[13px] text-white/45">
+        <p className="flex items-center gap-2 text-[13px] text-white/50">
           <Radio className="size-4" />
           {t('rimelight.nowPlaying.empty')}
         </p>
@@ -508,7 +508,7 @@ function ServerListeners() {
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 {e.username}
               </span>
-              <span className="text-[11px] text-white/45">
+              <span className="text-[11px] text-white/50">
                 {deviceName(e.playerName ?? '')}
                 {' · '}
                 {e.minutesAgo === 0

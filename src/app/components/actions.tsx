@@ -65,6 +65,7 @@ function Button({
       variant={isPrimary ? 'default' : 'ghost'}
       // Liquid Glass (0.7.0) styles these by role (liquid.css).
       data-action={isPrimary ? 'primary' : 'secondary'}
+      aria-label={isPrimary && label ? undefined : tooltip}
       {...props}
     >
       {children}
@@ -96,6 +97,7 @@ function Dropdown({ tooltip, options }: DropdownProps) {
             'transition-colors duration-200',
           )}
           variant="ghost"
+          aria-label={tooltip}
         >
           <SimpleTooltip text={tooltip}>
             <div className="size-10 rounded-full flex justify-center items-center">

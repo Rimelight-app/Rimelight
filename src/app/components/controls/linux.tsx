@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { ComponentPropsWithoutRef } from 'react'
 import { useAppWindow } from '@/app/hooks/use-app-window'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,7 @@ export function Linux({ className, ...props }: LinuxProps) {
       {...props}
     >
       <ControlButton
+        aria-label={i18n.t('rimelight.names.minimize')}
         onClick={minimizeWindow}
         className="m-0 aspect-square size-[26px] cursor-default rounded-full p-0 hover:bg-foreground/10 active:bg-foreground/20"
       >
@@ -38,6 +40,9 @@ export function Linux({ className, ...props }: LinuxProps) {
         )}
       </ControlButton>
       <ControlButton
+        aria-label={i18n.t(
+          `rimelight.names.${isMaximized ? 'restore' : 'maximize'}`,
+        )}
         onClick={maximizeWindow}
         className="m-0 aspect-square size-[26px] cursor-default rounded-full p-0 hover:bg-foreground/10 active:bg-foreground/20"
       >
@@ -54,6 +59,7 @@ export function Linux({ className, ...props }: LinuxProps) {
         )}
       </ControlButton>
       <ControlButton
+        aria-label={i18n.t('rimelight.names.close')}
         onClick={closeWindow}
         className="m-0 aspect-square size-[26px] cursor-default rounded-full p-0 hover:bg-windows-red group active:bg-windows-red"
       >

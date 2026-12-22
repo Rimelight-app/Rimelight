@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { ReactNode } from 'react'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -13,6 +14,7 @@ export function PopoverVolume({ children }: { children: ReactNode }) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
+          aria-label={i18n.t('rimelight.names.volume')}
           data-testid="player-volume-popover-button"
           className="rounded-full w-10 h-10 p-2 text-secondary-foreground data-[state=open]:bg-accent"
         >

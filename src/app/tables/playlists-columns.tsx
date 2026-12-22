@@ -110,7 +110,11 @@ export function playlistsColumns(): ColumnDefType<Playlist>[] {
       },
       header: () => (
         <SimpleTooltip text={i18n.t('table.columns.duration')}>
-          <ClockIcon className="w-4 h-4" />
+          <ClockIcon
+            role="img"
+            className="w-4 h-4"
+            aria-label={i18n.t('table.columns.duration')}
+          />
         </SimpleTooltip>
       ),
       cell: ({ row }) => {

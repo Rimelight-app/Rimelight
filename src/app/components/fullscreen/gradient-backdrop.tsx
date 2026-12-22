@@ -3,7 +3,7 @@ import { useCoverPicture } from '@/app/hooks/use-cover-picture'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
-import { blurredCoverCanvas, rgb } from '@/utils/coverImage'
+import { blurredCoverCanvas, glareOf, rgb } from '@/utils/coverImage'
 
 /** Width of the canvas the backdrop is drawn into; CSS stretches it. */
 const CANVAS_WIDTH = 192
@@ -14,7 +14,16 @@ const FADE_MS = 1200
 
 /** `cover` null: no picture, the plain colours come back. `look` tells two
  * copies of the same picture apart from two different ones. */
-type Layer = { cover: HTMLCanvasElement | null; look: string; since: number }
+type Layer = {
+  cover: HTMLCanvasElement | null
+  look: string
+  since: number
+  /** Black over it, for a very bright cover (coverImage.ts, glareOf). */
+  dark: number
+}
+
+/** How bright a cover may be here before it is darkened for the text. */
+const MOST_LIGHT = 150
 
 /**
  * Slowly turning, pre-blurred copies of the cover with drifting colour
@@ -53,7 +62,12 @@ export function GradientBackdrop() {
     // Keep the previous cover underneath until the new one is opaque.
     layers.current = [
       ...layers.current.slice(-1),
-      { cover, look, since: performance.now() },
+      {
+        cover,
+        look,
+        since: performance.now(),
+        dark: glareOf(cover, MOST_LIGHT),
+      },
     ]
     redraw.current()
   }, [picture])
@@ -189,9 +203,11 @@ function paint(
   ctx.fillRect(0, 0, w, h)
 
   // Two oversized copies of the cover turning in opposite directions.
+  let dark = 0
   for (const layer of layers) {
     const fade = Math.min(1, (now - layer.since) / FADE_MS)
     const eased = 1 - (1 - fade) ** 3
+    dark += (layer.dark - dark) * eased
     if (!layer.cover) {
       ctx.globalAlpha = eased
       ctx.fillStyle = rgb(d, 1)
@@ -246,6 +262,11 @@ function paint(
     27.5 * vmax * (1 + 0.2 * s3),
     rgb(c, 0.65),
   )
+  if (dark > 0) {
+    ctx.globalAlpha = dark
+    ctx.fillStyle = '#000'
+    ctx.fillRect(0, 0, w, h)
+  }
   ctx.globalAlpha = 1
 }
 

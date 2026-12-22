@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
@@ -17,6 +18,7 @@ export function NavigationButtons() {
           variant="ghost"
           size="sm"
           className="size-8 p-0 rounded-md"
+          aria-label={i18n.t('rimelight.names.back')}
           disabled={!canGoBack}
           onClick={goBack}
         >
@@ -28,6 +30,7 @@ export function NavigationButtons() {
           variant="ghost"
           size="sm"
           className="size-8 p-0 rounded-md"
+          aria-label={i18n.t('rimelight.names.forward')}
           disabled={!canGoForward}
           onClick={goForward}
         >

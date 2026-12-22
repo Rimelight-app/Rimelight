@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import clsx from 'clsx'
 import { EllipsisVertical } from 'lucide-react'
 import { ReactNode, useState } from 'react'
@@ -26,6 +27,7 @@ export function TableActionButton({
         <Button
           variant="ghost"
           size="icon"
+          aria-label={i18n.t('rimelight.names.more')}
           className={clsx(
             'w-8 h-8 p-1 rounded-full hover:bg-background/80',
             'data-[state=open]:bg-accent data-[state=open]:opacity-100',

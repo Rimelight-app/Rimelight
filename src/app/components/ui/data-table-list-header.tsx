@@ -15,7 +15,7 @@ export function DataTableListHeader<TData>({
     <div
       className={clsx(
         'p-2 h-10 flex items-center justify-start align-middle text-[12px] font-medium',
-        'text-white/45',
+        'text-white/50',
         '[&:has([role=checkbox])]:pr-4',
         columnDef.className,
       )}

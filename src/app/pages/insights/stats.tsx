@@ -71,7 +71,7 @@ function BarList({
 }) {
   const { t } = useTranslation()
   if (items.length === 0)
-    return <p className="text-sm text-white/45">{t('rimelight.stats.empty')}</p>
+    return <p className="text-sm text-white/50">{t('rimelight.stats.empty')}</p>
   const max = Math.max(...items.map((i) => i[metric]), 1)
 
   return (
@@ -234,7 +234,7 @@ export default function StatsPage() {
           <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
             <Section title={t('rimelight.stats.topSongs')}>
               {data.topSongs.length === 0 ? (
-                <p className="text-sm text-white/45">
+                <p className="text-sm text-white/50">
                   {t('rimelight.stats.empty')}
                 </p>
               ) : (
@@ -244,7 +244,7 @@ export default function StatsPage() {
                       key={s.key}
                       className="flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.06]"
                     >
-                      <span className="w-5 text-right text-[12px] tabular-nums text-white/40">
+                      <span className="w-5 text-right text-[12px] tabular-nums text-white/50">
                         {i + 1}
                       </span>
                       <img

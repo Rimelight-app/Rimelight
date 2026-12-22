@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import clsx from 'clsx'
 import { type HTMLProps } from 'react'
 import { useAppWindow } from '@/app/hooks/use-app-window'
@@ -17,13 +18,18 @@ export function Windows({ className, ...props }: HTMLProps<HTMLDivElement>) {
 
   return (
     <div className={cn('h-header flex p-0', className)} {...props}>
-      <ControlButton onClick={minimizeWindow} className={regularButton}>
+      <ControlButton aria-label={i18n.t('rimelight.names.minimize')}
+        onClick={minimizeWindow} className={regularButton}>
         <Icons.minimizeWin />
       </ControlButton>
-      <ControlButton onClick={maximizeWindow} className={regularButton}>
+      <ControlButton aria-label={i18n.t(
+          `rimelight.names.${isMaximized ? 'restore' : 'maximize'}`,
+        )}
+        onClick={maximizeWindow} className={regularButton}>
         {!isMaximized ? <Icons.maximizeWin /> : <Icons.maximizeRestoreWin />}
       </ControlButton>
       <ControlButton
+        aria-label={i18n.t('rimelight.names.close')}
         onClick={closeWindow}
         className={clsx(
           regularButton,

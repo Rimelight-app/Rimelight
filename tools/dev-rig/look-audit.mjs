@@ -43,7 +43,7 @@ const s = await launch({
   fresh: true,
   args: SCALE === 1 ? [] : [`--force-device-scale-factor=${SCALE}`],
 })
-const { win } = s
+const { app, win } = s
 await win.route(/\/rest\/getCoverArt/, (route) =>
   cover === 'missing'
     ? route.fulfill({ status: 404, body: '', headers: { 'access-control-allow-origin': '*' } })
@@ -157,13 +157,15 @@ for (const theme of THEMES) {
     await win.reload()
     await win.waitForFunction(() => window.__cp && document.querySelector('[data-testid=player-queue-button]'), null, { timeout: 20000 })
     await sleep(1500)
-    await win.evaluate(({ list, z }) => {
+    await win.evaluate(({ list }) => {
       window.__cp.app.getState().update.setOpenDialog(false)
       const a = window.__cp.player.getState().actions
       a.setSongList(list, 0)
       a.setPlayingState(false)
-      if (z !== 1) document.documentElement.style.fontSize = `${16 * z}px`
-    }, { list: queue, z: ZOOM })
+    }, { list: queue })
+    // Ctrl + and the desktop's larger text both arrive as a zoom.
+    if (ZOOM !== 1)
+      await app.evaluate(({ BrowserWindow, webContents }, z) => webContents.getAllWebContents().map((c) => BrowserWindow.fromWebContents(c)).find(Boolean).webContents.setZoomFactor(z), ZOOM)
     await sleep(1500)
     for (const [name, open] of Object.entries(screens)) {
       if (ONLY && !ONLY.test(name)) continue

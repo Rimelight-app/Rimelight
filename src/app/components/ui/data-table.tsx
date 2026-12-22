@@ -447,7 +447,7 @@ export function DataTable<TData, TValue>({
           <div className="w-72 relative">
             <Input
               autoFocus
-              className="glass-chip h-9 rounded-full border-white/10 pl-4 text-[13px] placeholder:text-white/40 focus-visible:ring-1 focus-visible:ring-white/30 focus-visible:ring-offset-0"
+              className="glass-chip h-9 rounded-full border-white/10 pl-4 text-[13px] placeholder:text-white/50 focus-visible:ring-1 focus-visible:ring-white/30 focus-visible:ring-offset-0"
               placeholder={t('sidebar.search')}
               value={inputValue ?? ''}
               onChange={(event) =>
@@ -502,7 +502,7 @@ export function DataTable<TData, TValue>({
                       <div
                         key={header.id}
                         className={clsx(
-                          'p-2 h-10 flex items-center justify-start align-middle text-[12px] font-medium text-white/45 [&:has([role=checkbox])]:pr-4',
+                          'p-2 h-10 flex items-center justify-start align-middle text-[12px] font-medium text-white/50 [&:has([role=checkbox])]:pr-4',
                           columnDef.className,
                         )}
                         style={columnDef.style}
