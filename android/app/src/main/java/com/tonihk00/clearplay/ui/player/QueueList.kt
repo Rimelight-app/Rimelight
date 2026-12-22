@@ -120,6 +120,8 @@ private class QueueEdit {
     }
 }
 
+private const val FRAME_120_NS = 1_000_000_000f / 120
+
 /** The row being held or dragged. */
 private class QueueDrag {
     var key by mutableStateOf<String?>(null)
@@ -234,7 +236,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     }
 
     // Scroll by itself while the held row is within 64 dp of an edge, faster closer to it (at
-    // most 14 dp a frame), until the first or the last place; asleep anywhere else. Each edge zone
+    // most 14 dp a frame at 120 Hz, as fast at any other rate), until the first or the last place; asleep anywhere else. Each edge zone
     // is at most a third of the list's height: in a short list (landscape, about one row high) two
     // 64 dp zones would overlap and every drag would scroll up.
     val edgeMaxPx = with(density) { 64.dp.toPx() }
@@ -255,9 +257,11 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
         while (isActive) {
             // Asleep until the row is near an edge (no frames meanwhile).
             snapshotFlow { edgeSpeed() != 0f }.first { it }
+            var last = withFrameNanos { it }
             while (true) {
-                withFrameNanos { }
-                val speed = edgeSpeed()
+                val now = withFrameNanos { it }
+                val speed = edgeSpeed() * ((now - last) / FRAME_120_NS).coerceAtMost(4f)
+                last = now
                 if (speed == 0f) break
                 val used = list.dispatchRawDelta(speed)
                 val busy = settleSwaps()
@@ -387,7 +391,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                     past = entry.index < state.index || entry.index == state.index && entry.key != playingKey,
                     lift = lift,
                     onClick = { controls.skipTo(entry.index) },
-                    onRemove = { controls.removeAt(entry.index) },
+                    onRemove = { controls.removeAt(entry.index, entry.song.id) },
                     glass = glass,
                     frosted = frosted,
                     modifier = Modifier

@@ -120,11 +120,15 @@ class QueueStore(private val file: File) {
 
         /** At most [MAX_SONGS] songs around [index], and where [index] lands in them. */
         fun window(songs: List<Song>, index: Int): Pair<List<Song>, Int> {
-            if (songs.size <= MAX_SONGS || index !in songs.indices) return songs to index
-            val before = minOf(index, MAX_BEFORE)
-            val start = index - before
-            val end = minOf(songs.size, start + MAX_SONGS)
-            return songs.subList(start, end).toList() to before
+            val keep = windowOf(songs.size, index)
+            return if (keep.count() == songs.size) songs to index else songs.subList(keep.first, keep.last + 1).toList() to index - keep.first
+        }
+
+        /** Which of [size] songs [window] keeps. */
+        fun windowOf(size: Int, index: Int): IntRange {
+            if (size <= MAX_SONGS || index !in 0 until size) return 0 until size
+            val start = index - minOf(index, MAX_BEFORE)
+            return start until minOf(size, start + MAX_SONGS)
         }
     }
 }

@@ -1,0 +1,83 @@
+package com.tonihk00.clearplay.ui.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.tonihk00.clearplay.R
+import com.tonihk00.clearplay.player.PlayerConnection
+import com.tonihk00.clearplay.ui.components.GlassTint
+import com.tonihk00.clearplay.ui.components.IconButtonCp
+import com.tonihk00.clearplay.ui.components.ShortMotion
+import com.tonihk00.clearplay.ui.components.liveGlass
+import com.tonihk00.clearplay.ui.theme.Cp
+import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
+import kotlinx.coroutines.delay
+
+private const val UNDO_MS = 5_000L
+
+/** Undo ends after five seconds, or as long as accessibility asks for, wherever its pill shows. */
+@Composable
+fun UndoTimeout(controls: PlayerControls) {
+    val removed = controls.removed?.collectAsState()?.value
+    val access = LocalAccessibilityManager.current
+    LaunchedEffect(removed) {
+        if (removed == null) return@LaunchedEffect
+        delay(access?.calculateRecommendedTimeoutMillis(UNDO_MS, containsIcons = true, containsText = true, containsControls = true) ?: UNDO_MS)
+        controls.dismissUndo()
+    }
+}
+
+/** "Removed … Undo" after a song left the queue, one at a time. */
+@Composable
+fun UndoPill(controls: PlayerControls, modifier: Modifier = Modifier) {
+    val removed = controls.removed?.collectAsState()?.value
+    // What it said stays readable while it fades.
+    var last by remember { mutableStateOf<PlayerConnection.Removed?>(null) }
+    if (removed != null) last = removed
+    val ms = if (LocalReduceMotion.current) 0 else ShortMotion.RESULT_MS
+    AnimatedVisibility(removed != null, modifier, enter = fadeIn(tween(ms)), exit = fadeOut(tween(ms)), label = "undo") {
+        val shown = last ?: return@AnimatedVisibility
+        Row(
+            Modifier.liveGlass(null, CircleShape, opaque = true, tint = GlassTint.Neutral).padding(start = 18.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Removed ${shown.title}",
+                style = MaterialTheme.typography.labelLarge, color = Cp.TextStrong, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Box(
+                Modifier.padding(start = 6.dp).clip(CircleShape).clickable(role = Role.Button) { controls.undoRemove(shown) }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Undo", style = MaterialTheme.typography.labelLarge, color = Cp.Primary) }
+            IconButtonCp(R.drawable.ic_x, "Dismiss", controls::dismissUndo, size = 40.dp, iconSize = 16.dp, tint = Cp.TextSoft)
+        }
+    }
+}

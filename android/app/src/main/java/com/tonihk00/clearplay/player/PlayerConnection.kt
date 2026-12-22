@@ -129,6 +129,10 @@ class PlayerConnection(
                 override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                     if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) jumps++
                 }
+                override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && _removed.value?.fits(c, serverKey()) == false) dismissUndo()
+                }
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = dismissUndo()
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     // Counted for the UI (published with this event's onEvents, which follows).
                     starts++
@@ -288,9 +292,65 @@ class PlayerConnection(
         controller?.run { seekToDefaultPosition(index); play() }
     }
 
-    fun removeAt(index: Int) {
-        controller?.removeMediaItem(index)
+    /**
+     * A song just taken out of the queue, for Undo: the item itself, its place and the songs around
+     * it. No copy of the queue is kept. It holds only while its place can still be told ([fits]).
+     */
+    class Removed internal constructor(
+        val title: String,
+        internal val item: MediaItem,
+        internal val index: Int,
+        internal val before: String?,
+        internal val after: String?,
+        /** The queue without it: how many songs, and the last one. */
+        internal val size: Int,
+        internal val last: String?,
+        internal val server: String,
+    ) {
+        /** Is [c]'s queue still the one it was taken from (songs added at the end don't matter)? */
+        internal fun fits(c: Player, server: String): Boolean {
+            fun id(i: Int) = if (i in 0 until c.mediaItemCount) c.getMediaItemAt(i).mediaId else null
+            if (server != this.server || c.mediaItemCount < size) return false
+            if (size == 0) return c.mediaItemCount == 0
+            // Itself in its old place: the list was started again.
+            if (id(index) == item.mediaId && after != item.mediaId) return false
+            return id(index - 1) == before && (after == null || id(index) == after) && id(size - 1) == last
+        }
     }
+
+    private val _removed = MutableStateFlow<Removed?>(null)
+    /** What Undo would put back; null once it can't, or was dismissed. */
+    val removed: StateFlow<Removed?> = _removed
+
+    /** Takes out the song at [index]; with [id], the nearest copy of that song if the queue moved on meanwhile. */
+    fun removeAt(index: Int, id: String? = null) {
+        val c = controller ?: return
+        val all = 0 until c.mediaItemCount
+        val at = if (id == null || index in all && c.getMediaItemAt(index).mediaId == id) index
+        else all.filter { c.getMediaItemAt(it).mediaId == id }.minByOrNull { kotlin.math.abs(it - index) } ?: return
+        if (at !in all) return
+        val item = c.getMediaItemAt(at)
+        val size = all.last
+        c.removeMediaItem(at)
+        fun idAt(i: Int) = if (i in 0 until c.mediaItemCount) c.getMediaItemAt(i).mediaId else null
+        _removed.value = if (c.mediaItemCount != size) null
+        else Removed(item.toSong().title, item, at, idAt(at - 1), idAt(at), size, idAt(size - 1), serverKey())
+    }
+
+    /** Puts the removed song back in its place, once. What plays goes on; an emptied queue comes back paused. */
+    fun undoRemove(which: Removed) {
+        val c = controller ?: return
+        if (_removed.value !== which) return
+        _removed.value = null
+        if (!which.fits(c, serverKey())) return
+        if (which.size == 0) {
+            c.pause()
+            c.setMediaItem(which.item)
+            c.prepare()
+        } else c.addMediaItem(which.index, which.item)
+    }
+
+    fun dismissUndo() { _removed.value = null }
 
     /** Moves a queue entry (dragged in the queue); the playing song keeps playing. */
     fun move(from: Int, to: Int) {
@@ -337,6 +397,7 @@ class PlayerConnection(
 
     /** Called on logout: stop and forget the queue. */
     fun reset() {
+        dismissUndo()
         controller?.run { stop(); clearMediaItems() }
         filler?.setEndless(false)
     }

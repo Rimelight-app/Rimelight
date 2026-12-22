@@ -82,7 +82,12 @@ interface PlayerControls {
     fun toggleShuffle() {}
     fun cycleRepeat() {}
     fun skipTo(index: Int) {}
-    fun removeAt(index: Int) {}
+    /** [id]: the song meant, should the queue have changed since it was drawn. */
+    fun removeAt(index: Int, id: String? = null) {}
+    /** The song just removed from the queue, while Undo can put it back. */
+    val removed: kotlinx.coroutines.flow.StateFlow<com.tonihk00.clearplay.player.PlayerConnection.Removed?>? get() = null
+    fun undoRemove(which: com.tonihk00.clearplay.player.PlayerConnection.Removed) {}
+    fun dismissUndo() {}
     fun move(from: Int, to: Int) {}
     fun clearQueue() {}
     fun position(): Long = 0
@@ -259,7 +264,10 @@ fun FullPlayer(
                         }
                         Panel.Queue -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
                             SmallHeader(song)
-                            QueueList(state, controls, Modifier.weight(1f).animateEnterExit(slide, stay), glass = queueGlass)
+                            Box(Modifier.weight(1f)) {
+                                QueueList(state, controls, Modifier.animateEnterExit(slide, stay), glass = queueGlass)
+                                UndoPill(controls, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp))
+                            }
                         }
                     }
                 }

@@ -177,7 +177,10 @@ private class PlayerControlsImpl(private val p: PlayerConnection) : PlayerContro
     override fun toggleShuffle() = p.toggleShuffle()
     override fun cycleRepeat() = p.cycleRepeat()
     override fun skipTo(index: Int) = p.skipTo(index)
-    override fun removeAt(index: Int) = p.removeAt(index)
+    override fun removeAt(index: Int, id: String?) = p.removeAt(index, id)
+    override val removed get() = p.removed
+    override fun undoRemove(which: PlayerConnection.Removed) = p.undoRemove(which)
+    override fun dismissUndo() = p.dismissUndo()
     override fun move(from: Int, to: Int) = p.move(from, to)
     override fun clearQueue() = p.clearQueue()
     override fun position(): Long = p.positionMs
@@ -471,6 +474,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             // all (they redrew on every progress tick behind an opaque screen). They come back
             // the moment the player starts moving.
             playerVisibility.targetState = fullOpen && current != null
+            com.tonihk00.clearplay.ui.player.UndoTimeout(controls)
             // The cover that travels between the mini player and the full player.
             val flightSong = current?.let { "${it.id}|${it.coverArt}|${client?.server?.baseUrl}" }
             androidx.compose.runtime.SideEffect { flight.song = flightSong }
@@ -515,6 +519,8 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                     .then(hidden).padding(bottom = dockHeight).then(cluster),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // The queue itself offers Undo; here it is for a queue that is gone with its last song.
+                if (current == null) com.tonihk00.clearplay.ui.player.UndoPill(controls, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 ToastHost(toast, haze, Modifier.padding(bottom = 8.dp))
                 if (client != null) {
                     com.tonihk00.clearplay.ui.player.HandoffPills(

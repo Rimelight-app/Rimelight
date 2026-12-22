@@ -133,12 +133,13 @@ class QueueWatcher(
         val count = player.mediaItemCount
         if (count == 0) return null
         val items = (0 until count).map(player::getMediaItemAt)
-        val songs = items.map { it.toSong() }
-        val (window, at) = QueueStore.window(songs, player.currentMediaItemIndex.coerceIn(0, count - 1))
+        // Only the songs that are kept are read (JSON each): a queue can be ten times as long.
+        val current = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        val keep = QueueStore.windowOf(count, current)
         return SavedPlayback(
             server = serverKey(),
-            songs = window,
-            index = at,
+            songs = keep.map { items[it].toSong() },
+            index = current - keep.first,
             positionMs = player.currentPosition.coerceAtLeast(0),
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,

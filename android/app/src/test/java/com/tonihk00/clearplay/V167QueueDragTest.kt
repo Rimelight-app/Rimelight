@@ -57,7 +57,7 @@ class V167QueueDragTest {
             state = state.copy(queue = q, index = q.indexOfFirst { it.id == state.current?.id })
         }
         override fun skipTo(index: Int) { calls += "skipTo $index" }
-        override fun removeAt(index: Int) { calls += "removeAt $index" }
+        override fun removeAt(index: Int, id: String?) { calls += "removeAt $index" }
         override fun togglePlay() { calls += "togglePlay" }
     }
 
