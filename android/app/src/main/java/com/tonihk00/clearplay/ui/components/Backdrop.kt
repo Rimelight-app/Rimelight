@@ -13,7 +13,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,9 +105,16 @@ fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content
         // Fill transparent gaps in the Library list (z = 0) without sampling the pinned header.
         val source = if (backdropHaze == null) Modifier else Modifier.hazeSource(backdropHaze, zIndex = -1f)
         BackdropLayer(LocalPageBackdrop.current, source, kept = true)
-        content()
+        Box(Modifier.sideInsets()) { content() }
     }
 }
+
+/**
+ * On its side the phone has its camera and, with three buttons, the navigation bar left and right:
+ * backgrounds go under them, what can be read or tapped doesn't. Nothing in portrait.
+ */
+@Composable
+fun Modifier.sideInsets(): Modifier = windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
 
 private const val FADE_MS = 700
 

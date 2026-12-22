@@ -1,6 +1,7 @@
 package com.tonihk00.clearplay.ui.player
 
 import com.tonihk00.clearplay.ui.liquid.*
+import com.tonihk00.clearplay.ui.components.sideInsets
 import com.tonihk00.clearplay.ui.components.LiveCoverLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -20,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,6 +72,7 @@ import com.tonihk00.clearplay.ui.components.PlayButton
 import com.tonihk00.clearplay.ui.components.StarRating
 import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlin.math.roundToInt
 
 /** What the player screens can ask the player to do. */
 interface PlayerControls {
@@ -182,7 +183,7 @@ fun FullPlayer(
                 if (queueGlass != null && queueGlass.sourcesOn) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
             ),
         ) { backdrop() }
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().sideInsets().systemBarsPadding()) {
             // Grab handle: pull down anywhere outside the lyrics to minimise.
             Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Cp.TextFaint.copy(alpha = 0.5f)))
@@ -374,32 +375,55 @@ fun rememberPullToDismiss(onDismiss: () -> Unit): PullToDismiss {
 private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, settled: Boolean = true, controls: @Composable () -> Unit) {
     val flight = LocalArtFlight.current
     androidx.compose.runtime.SideEffect { flight?.coverSettled = settled }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val side = minOf(maxWidth - 56.dp, maxHeight - 330.dp).coerceAtLeast(160.dp)
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(1f))
-            Cover(
-                song.coverArt,
-                if (flight != null) Modifier.size(side).fullArt(flight, 36.dp)
-                else Modifier.size(side).shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
-                Cp.BigCoverShape,
-                sizePx = 600,
-                overlay = {
-                    // Paused while lyrics or the queue cover the cover.
-                    LiveCoverLayer(
-                        com.tonihk00.clearplay.live.LivePlace.FullPlayer,
-                        androidx.compose.runtime.remember(song.id, song.album) { com.tonihk00.clearplay.live.LiveCoverRules.forSong(song) },
-                        if (coverShown) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
-                    )
-                },
-            )
-            Spacer(Modifier.height(22.dp))
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                TitleBlock(song, streamCap)
-                Spacer(Modifier.height(10.dp))
-                controls()
+    androidx.compose.ui.layout.Layout({
+        Cover(
+            song.coverArt,
+            if (flight != null) Modifier.fullArt(flight, 36.dp)
+            else Modifier.shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
+            Cp.BigCoverShape,
+            sizePx = 600,
+            overlay = {
+                // Paused while lyrics or the queue cover the cover.
+                LiveCoverLayer(
+                    com.tonihk00.clearplay.live.LivePlace.FullPlayer,
+                    androidx.compose.runtime.remember(song.id, song.album) { com.tonihk00.clearplay.live.LiveCoverRules.forSong(song) },
+                    if (coverShown) com.tonihk00.clearplay.live.LiveMode.Play else com.tonihk00.clearplay.live.LiveMode.Off,
+                )
+            },
+        )
+        TitleBlock(song, streamCap)
+        Column { controls() }
+    }, Modifier.fillMaxSize()) { (cover, title, buttons), room ->
+        val w = room.maxWidth; val h = room.maxHeight
+        val edge = 24.dp.roundToPx(); val between = 10.dp.roundToPx()
+        // On its side there is no height for one below the other: the seek bar and the buttons were
+        // below the screen's end. The buttons come first, then the text, and the cover takes the rest.
+        val beside = w > h && h < 490.dp.roundToPx() && w >= 520.dp.roundToPx()
+        val side = if (beside) minOf(h - 8.dp.roundToPx(), ((w - 3 * edge) * .45f).toInt())
+            else minOf(w - 56.dp.roundToPx(), h - 330.dp.roundToPx()).coerceAtLeast(160.dp.roundToPx())
+        val textWidth = if (beside) w - 3 * edge - side else w - 2 * edge
+        val low = buttons.measure(androidx.compose.ui.unit.Constraints.fixedWidth(textWidth))
+        val text = title.measure(androidx.compose.ui.unit.Constraints(textWidth, textWidth, 0, (h - low.height - between).coerceAtLeast(0)))
+        val block = text.height + between + low.height
+        if (beside) {
+            val art = cover.measure(androidx.compose.ui.unit.Constraints.fixed(side, side))
+            layout(w, h) {
+                art.placeRelative(edge, (h - side) / 2)
+                val top = ((h - block) / 2).coerceAtLeast(0)
+                text.placeRelative(2 * edge + side, top)
+                low.placeRelative(2 * edge + side, top + text.height + between)
             }
-            Spacer(Modifier.weight(2f))
+        } else {
+            val gap = 22.dp.roundToPx()
+            val fits = minOf(side, h - gap - block).let { if (it < 72.dp.roundToPx()) 0 else it }
+            val art = cover.measure(androidx.compose.ui.unit.Constraints.fixed(fits, fits))
+            val group = block + if (fits > 0) fits + gap else 0
+            layout(w, h) {
+                val top = ((h - group) / 3f).roundToInt().coerceAtLeast(0)
+                art.placeRelative((w - fits) / 2, top)
+                text.placeRelative(edge, top + group - block)
+                low.placeRelative(edge, top + group - low.height)
+            }
         }
     }
 }
@@ -408,30 +432,41 @@ private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown:
 private fun TitleBlock(song: Song, streamCap: Pair<Int, String>?) {
     val actions = LocalActions.current
     Row(verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
+        // These lines keep their room when a song has less to say, so the seek bar and the buttons
+        // below stay where they are from song to song, and when the first one starts to play.
+        WhatFits(Modifier.weight(1f), first = intArrayOf(0, 1, 4, 2, 3)) {
             Text(song.title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
             Text(
                 listOfNotNull(song.artist, song.album).joinToString(" · "),
                 style = MaterialTheme.typography.titleMedium,
                 color = Cp.TextSoft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { song.albumId?.let(actions::openAlbum) },
+                modifier = Modifier.padding(top = 4.dp).clickable { song.albumId?.let(actions::openAlbum) },
             )
-            // These lines keep their room when a song has less to say, so the seek bar and the buttons
-            // below stay where they are from song to song, and when the first one starts to play.
             Reserved({ Row { Text("", style = MaterialTheme.typography.labelMedium); HiResBadge() } }, Modifier.padding(top = 6.dp)) { QualityLine(song, streamCap) }
             Reserved({ Text("", style = MaterialTheme.typography.labelMedium) }, Modifier.padding(top = 2.dp)) {
                 OutputLine(song, com.tonihk00.clearplay.player.AudioPath.state.collectAsState().value)
             }
-            Spacer(Modifier.height(4.dp))
-            if (!song.isLocal) StarRating(song.userRating, { actions.rate(song, it) }, Modifier.padding(start = 0.dp), starSize = StarSize)
-            else Spacer(Modifier.height(StarSize + 10.dp))
+            if (!song.isLocal) StarRating(song.userRating, { actions.rate(song, it) }, Modifier.padding(top = 4.dp), starSize = StarSize)
+            else Spacer(Modifier.height(StarSize + 14.dp))
         }
         if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) })
     }
 }
+
+/** A column that leaves lines out when it isn't high enough for all, keeping those named [first] as long as they fit. */
+@Composable
+private fun WhatFits(modifier: Modifier, first: IntArray, lines: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(lines, modifier) { all, room ->
+        val each = all.map { it.measure(room.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)) }
+        val shown = BooleanArray(each.size); var height = 0
+        for (i in first) if (i in each.indices && height + each[i].height <= room.maxHeight) { shown[i] = true; height += each[i].height } else break
+        layout(room.maxWidth, height) {
+            var y = 0
+            each.forEachIndexed { i, line -> if (shown[i]) { line.placeRelative(0, y); y += line.height } }
+        }
+    }
 
 private val StarSize = 17.dp
 

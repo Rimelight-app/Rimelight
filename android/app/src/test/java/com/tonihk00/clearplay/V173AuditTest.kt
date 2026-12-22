@@ -53,7 +53,7 @@ import java.io.File
 class V173AuditTest(private val screen: String, private val look: String) {
     companion object {
         private val screens = listOf("albums", "songs", "favorites", "downloads", "album", "search", "player", "lyrics", "queue")
-        private val looks = listOf("w320-1.0", "w360-1.3", "w411-2.0", "w360-1.0-rtl")
+        private val looks = listOf("w320-1.0", "w360-1.3", "w411-2.0", "w360-1.0-rtl", "w780h360-1.0", "w780h360-1.3", "w780h360-2.0", "w360h600-2.0")
         /**
          * Side by side as designed, closer together than 48 dp: more room means moving what is drawn, which is the owner's
          * decision. Their height is full; the numbers are the least a finger has, so a change can't make it less.
@@ -88,7 +88,7 @@ class V173AuditTest(private val screen: String, private val look: String) {
 
     @Test fun controlsHaveRoomAndAName() {
         val (w, font) = look.split("-")
-        org.robolectric.RuntimeEnvironment.setQualifiers("$w" + "dp-h800dp-xhdpi")
+        org.robolectric.RuntimeEnvironment.setQualifiers((if ('h' in w) w.replace("h", "dp-h") + "dp-land" else w + "dp-h800dp") + "-xhdpi")
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(
@@ -145,6 +145,12 @@ class V173AuditTest(private val screen: String, private val look: String) {
             n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layout)
             if (layout.any { it.didOverflowWidth }) found += "CUT '$label'"
         }
+        // What plays and seeks is on the screen, whole, whichever way the phone is held.
+        if (screen in setOf("player", "lyrics", "queue")) for (what in listOf("Previous", "Pause", "Next", "Shuffle", "Repeat", "Close")) {
+            val n = taps.lastOrNull { name(it) == what }
+            if (n == null || n.boundsInRoot.bottom > view.bottom || n.size.height > n.boundsInRoot.height + 1) found += "OFF SCREEN '$what'"
+        }
+        if (screen in setOf("player", "lyrics", "queue") && nodes.none { SemanticsActions.SetProgress in it.config && it.boundsInRoot.height >= 24 * px }) found += "OFF SCREEN seek bar"
         // Playing runs left to right in every language.
         fun left(what: String) = taps.lastOrNull { name(it) == what }?.boundsInRoot?.left
         val previous = left("Previous"); val next = left("Next"); val play = left("Pause")

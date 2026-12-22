@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.ui.components.sideInsets
 import com.tonihk00.clearplay.ui.components.GlassField
 import com.tonihk00.clearplay.ui.components.Logo
 import com.tonihk00.clearplay.ui.components.PrimaryPill
@@ -81,7 +82,7 @@ fun LoginScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().sideInsets().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

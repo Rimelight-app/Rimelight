@@ -71,6 +71,7 @@ import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.player.PlayerState
+import com.tonihk00.clearplay.ui.components.sideInsets
 import com.tonihk00.clearplay.ui.components.BackdropLayer
 import com.tonihk00.clearplay.ui.components.CoverBackdrop
 import com.tonihk00.clearplay.ui.components.CpIcon
@@ -522,7 +523,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             } else Modifier
             Column(
                 Modifier.align(Alignment.BottomCenter).then(skipDraw).hazeSource(hazeState, zIndex = 1f)
-                    .then(hidden).padding(bottom = dockHeight).then(cluster),
+                    .then(hidden).sideInsets().padding(bottom = dockHeight).then(cluster),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // The queue itself offers Undo; here it is for a queue that is gone with its last song.
@@ -955,7 +956,7 @@ private fun DockContent(
     onTab: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
+    Column(modifier.fillMaxWidth().sideInsets().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
         if (LocalLiquidMode.current == LiquidMode.Off) MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
         if (LocalLiquidMode.current != LiquidMode.Off) {
             com.tonihk00.clearplay.ui.liquid.GlassTabBar(selected?.ordinal ?: 0, haze, { onTab(Tab.entries[it]) }) {
