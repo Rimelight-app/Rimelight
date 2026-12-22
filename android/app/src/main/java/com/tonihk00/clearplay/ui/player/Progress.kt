@@ -10,11 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,7 +32,21 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.player.PlaybackTiming
 import com.tonihk00.clearplay.ui.components.formatDuration
@@ -54,7 +69,7 @@ import kotlin.math.roundToInt
 fun rememberPosition(
     position: () -> Long, playing: Boolean, key: Any?, intervalMs: Long = 250,
     timing: StateFlow<PlaybackTiming>? = null, shown: Boolean = true,
-): State<Long> {
+): MutableLongState {
     val posState = remember(key) { mutableLongStateOf(position()) }
     var pos by posState
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -88,26 +103,62 @@ fun rememberPosition(
  * Thin white track with a grab-to-seek area, elapsed and total time underneath. The position is
  * read where it's drawn: each 250 ms tick redraws only the track (its own layer) and, once a
  * second, the elapsed time; nothing else in the full player recomposes or re-records.
+ *
+ * [songKey] names this playing of the song: when another starts under the finger, the drag is over
+ * and seeks nothing. The finger's area is 48 dp high, more than the 24 dp the track takes up.
+ * TalkBack hears it as a slider with the times; the arrow keys move it by [KEY_STEP_MS].
  */
 @Composable
 fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: Any?, onSeek: (Long) -> Unit, modifier: Modifier = Modifier, timing: StateFlow<PlaybackTiming>? = null) {
     val pos = rememberPosition(position, playing, songKey, timing = timing)
-    var dragging by remember { mutableStateOf(false) }
-    var dragFrac by remember { mutableFloatStateOf(0f) }
-    fun frac() = if (dragging) dragFrac else if (durationMs > 0) (pos.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    var dragging by remember(songKey, durationMs) { mutableStateOf(false) }
+    var dragFrac by remember(songKey, durationMs) { mutableFloatStateOf(0f) }
+    val seek by rememberUpdatedState(onSeek)
+    fun frac() = if (dragging) dragFrac else if (durationMs > 0) (pos.longValue.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    fun seekTo(ms: Long) {
+        if (durationMs <= 0) return
+        val to = ms.coerceIn(0, durationMs)
+        // Shown at once: the player's own answer comes with the next tick.
+        pos.longValue = to
+        seek(to)
+    }
     // Read while drawing only: growing under the finger redraws the track, it doesn't lay it out again.
     val thickness = animateDpAsState(if (dragging) 6.dp else 4.dp, tween(Cp.ControlMs), label = "thick")
+    // What accessibility reads: a value every so often, not on each tick (a focused slider is read out when it changes).
+    val spoken by remember(songKey, durationMs, pos) { derivedStateOf { pos.longValue / SPOKEN_STEP_MS } }
 
     Column(modifier) {
         Box(
-            Modifier.fillMaxWidth().height(24.dp)
-                .pointerInput(durationMs) {
-                    detectTapGestures { o -> if (durationMs > 0) onSeek((o.x / size.width * durationMs).toLong()) }
+            Modifier.fillMaxWidth().height(24.dp).wrapContentHeight(unbounded = true).height(48.dp)
+                .then(
+                    if (durationMs <= 0) Modifier.semantics { contentDescription = "Song position"; disabled() }
+                    else Modifier
+                        .semantics {
+                            contentDescription = "Song position"
+                            val at = (spoken * SPOKEN_STEP_MS).coerceIn(0, durationMs)
+                            stateDescription = "${formatDuration((at / 1000).toInt())} of ${formatDuration((durationMs / 1000).toInt())}"
+                            progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..durationMs.toFloat())
+                            setProgress { seekTo(it.toLong()); true }
+                        }
+                        .onKeyEvent { e ->
+                            val step = when (e.key) {
+                                Key.DirectionLeft -> -KEY_STEP_MS
+                                Key.DirectionRight -> KEY_STEP_MS
+                                else -> return@onKeyEvent false
+                            }
+                            if (e.type == KeyEventType.KeyDown) seekTo(position() + step)
+                            true
+                        }
+                        .focusable(),
+                )
+                .pointerInput(songKey, durationMs) {
+                    detectTapGestures { o -> seekTo((o.x / size.width * durationMs).toLong()) }
                 }
-                .pointerInput(durationMs) {
+                .pointerInput(songKey, durationMs) {
+                    if (durationMs <= 0) return@pointerInput
                     detectHorizontalDragGestures(
                         onDragStart = { o -> dragging = true; dragFrac = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { dragging = false; if (durationMs > 0) onSeek((dragFrac * durationMs).toLong()) },
+                        onDragEnd = { seekTo((dragFrac * durationMs).toLong()); dragging = false },
                         onDragCancel = { dragging = false },
                     ) { change, _ -> dragFrac = (change.position.x / size.width).coerceIn(0f, 1f) }
                 },
@@ -123,12 +174,15 @@ fun SeekBar(position: () -> Long, durationMs: Long, playing: Boolean, songKey: A
                 if (dragging) drawCircle(Color.White, high * 1.4f, Offset(size.width * frac, top + high / 2))
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            ElapsedText({ ((if (dragging) (dragFrac * durationMs).toLong() else pos.value) / 1000).toInt() }, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+            ElapsedText({ ((if (dragging) (dragFrac * durationMs).toLong() else pos.longValue) / 1000).toInt() }, Modifier.weight(1f))
             Text(formatDuration((durationMs / 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint)
         }
     }
 }
+
+private const val KEY_STEP_MS = 5_000L
+private const val SPOKEN_STEP_MS = 15_000L
 
 /** The elapsed time: recomposes (in its own small layer) only when the second changes. */
 @Composable

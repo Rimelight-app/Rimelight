@@ -238,7 +238,7 @@ fun FullPlayer(
                     when (p) {
                         Panel.None -> Box(Modifier.fillMaxSize().leaving(p != panel)) {
                             CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
-                                SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
+                                SeekBar(controls::position, state.durationMs, state.isPlaying, "${raw.id}#${state.starts}", controls::seekTo, timing = controls.timing)
                                 Spacer(Modifier.height(6.dp))
                                 TransportRow(state, controls)
                             }
@@ -271,7 +271,7 @@ fun FullPlayer(
                 ) {
                     Column(Modifier.leaving(panel == Panel.None).padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
                         Spacer(Modifier.height(10.dp))
-                        SeekBar(controls::position, state.durationMs, state.isPlaying, raw.id, controls::seekTo, timing = controls.timing)
+                        SeekBar(controls::position, state.durationMs, state.isPlaying, "${raw.id}#${state.starts}", controls::seekTo, timing = controls.timing)
                         Spacer(Modifier.height(6.dp))
                         TransportRow(state, controls)
                     }
