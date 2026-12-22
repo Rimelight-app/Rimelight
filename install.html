@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install – Rimelight</title>
+<meta name="description" content="How to install Rimelight on Linux, Windows and Android, sign in to your Navidrome server, and keep it up to date.">
+<link rel="canonical" href="https://rimelight-app.github.io/Rimelight/install.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rimelight">
+<meta property="og:title" content="Install – Rimelight">
+<meta property="og:description" content="How to install Rimelight on Linux, Windows and Android, sign in to your Navidrome server, and keep it up to date.">
+<meta property="og:url" content="https://rimelight-app.github.io/Rimelight/install.html">
+<meta property="og:image" content="https://rimelight-app.github.io/Rimelight/assets/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14191d">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="r">
+<header id="top" style="position: relative">
+<div aria-hidden="true" style="position: absolute; inset: 0"><img src="assets/img/band-water.webp" width="1780" height="650" fetchpriority="high" alt="" style="position: absolute; inset: 0; width: 100%; height: calc(100% - 4px); object-fit: cover; object-position: 50% 70%"><div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,25,29,.38) 0%, rgba(20,25,29,.60) 52%, #14191d 100%)"></div></div>
+<nav class="n" aria-label="Main" style="position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 32px; padding: 24px clamp(24px, 4vw, 56px)">
+<a href="index.html" style="gap: 12px; font-family: Newsreader, Georgia, serif; font-size: 26px; letter-spacing: -0.01em; text-decoration: none"><img src="assets/icon.svg" width="34" height="34" alt="" style="width: 34px; height: 34px; border-radius: 8px">Rimelight</a>
+<div class="g" style="display: flex; align-items: center; gap: 34px"><a href="features.html">Features</a><a href="continue.html">Continue</a><a href="android.html">Android</a><a href="install.html" aria-current="page">Install</a><a href="about.html">About</a><a href="help.html">Help</a><a href="https://github.com/Rimelight-app/Rimelight">GitHub</a></div>
+<a class="b" href="install.html">Download</a>
+</nav>
+<div class="w" style="position: relative; padding-top: 104px; padding-bottom: 96px">
+<h1 style="max-width: 860px">Install Rimelight.</h1>
+<p style="margin-top: 28px; max-width: 620px; font-size: 20px; line-height: 1.55">A few minutes on Linux, Windows or Android. All you need is your music: on a Navidrome server, or in a folder on your computer or phone.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 30px; margin-top: 40px"><a class="l" href="#linux" style="display: inline-flex; align-items: center; min-height: 40px">Linux</a><a class="l" href="#windows" style="display: inline-flex; align-items: center; min-height: 40px">Windows</a><a class="l" href="#android" style="display: inline-flex; align-items: center; min-height: 40px">Android</a><a class="l" href="#first" style="display: inline-flex; align-items: center; min-height: 40px">First start</a><a class="l" href="#tips" style="display: inline-flex; align-items: center; min-height: 40px">Set up your server</a><a class="l" href="#update" style="display: inline-flex; align-items: center; min-height: 40px">Updates</a></div>
+</div>
+</header>
+<main id="main">
+<section class="w" id="which">
+<table class="t">
+<thead><tr><th scope="col" style="width: 30%">Your system</th><th scope="col" style="width: 34%">File</th><th scope="col" style="width: 36%">Good to know</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fedora, RHEL, openSUSE</th><td>Rimelight-*.rpm</td><td>64-bit</td></tr>
+<tr><th scope="row">Debian, Ubuntu, Mint</th><td>Rimelight-*.deb</td><td>64-bit</td></tr>
+<tr><th scope="row">Any other Linux</th><td>Rimelight-*.AppImage</td><td>Runs without installing</td></tr>
+<tr><th scope="row">Windows 10 and 11</th><td>Rimelight-*-win-x64.exe</td><td>64-bit, mpv included</td></tr>
+<tr><th scope="row">Android 8 or newer</th><td>F-Droid, or the APK</td><td>Bit-perfect USB needs Android 14</td></tr>
+</tbody>
+</table>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px"><a class="b" href="https://github.com/Rimelight-app/Rimelight/releases/latest">Download for Linux and Windows</a><a class="b q" href="https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.2">Download the APK</a></div>
+</section>
+<section class="w" id="linux" style="padding-top: 136px"><div class="k2" style="align-items: start">
+<div><h2>Linux</h2><p class="s" style="margin-top: 20px; max-width: 420px">Download the file for your distribution, open a terminal in that folder, and run the command. After an .rpm or .deb, Rimelight appears among your apps.</p></div>
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div><h3 style="margin-bottom: 12px">Fedora and RHEL</h3><code class="c">sudo dnf install ./Rimelight-*.rpm</code></div>
+<div><h3 style="margin-bottom: 12px">Debian, Ubuntu, Mint</h3><code class="c">sudo apt install ./Rimelight-*.deb</code></div>
+<div><h3 style="margin-bottom: 12px">AppImage</h3><code class="c">chmod +x Rimelight-*.AppImage&#10;./Rimelight-*.AppImage</code></div>
+<div><h3 style="margin-bottom: 12px">For bit-perfect playback</h3><code class="c">sudo dnf install mpv&#10;sudo apt install mpv</code><p class="m" style="margin-top: 12px">Only the line for your system. It’s optional, and also needed for ALAC files.</p></div>
+</div></div></section>
+<section class="w" id="windows" style="padding-top: 136px"><div class="k2" style="align-items: start">
+<div><h2>Windows</h2><p class="s" style="margin-top: 20px; max-width: 420px">One installer with everything in it.</p></div>
+<ol class="o">
+<li><h3>Run the installer</h3><p class="s" style="margin-top: 8px">Download the <b>.exe</b> and open it.</p></li>
+<li><h3>If Windows warns you</h3><p class="s" style="margin-top: 8px">The installer isn’t code-signed yet, so SmartScreen may stop it the first time. Check that you downloaded it from the GitHub page above, then choose <b>More info → Run anyway</b>.</p></li>
+<li><h3>Choose a folder and finish</h3><p class="s" style="margin-top: 8px">You’ll find Rimelight in the Start menu and on the desktop.</p></li>
+</ol></div></section>
+<section class="w" id="android" style="padding-top: 136px"><div class="k2" style="align-items: start">
+<div><h2>Android</h2><p class="s" style="margin-top: 20px; max-width: 420px">F-Droid is the easiest way, because updates arrive on their own. Droid-ify and Neo Store work the same way.</p>
+<div style="display: inline-block; margin-top: 32px; padding: 16px; border-radius: 16px; background: #ffffff"><img src="assets/fdroid-qr.png" width="570" height="570" loading="lazy" decoding="async" alt="QR code that adds the Rimelight repository to F-Droid" style="display: block; width: 180px; height: 180px"></div></div>
+<div>
+<ol class="o">
+<li><h3>Add the repository</h3><p class="s" style="margin-top: 8px">In F-Droid, open <b>Settings → Repositories</b>, tap <b>+</b>, and scan the code or paste this address:</p><div style="margin-top: 14px"><code class="c">https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1c7421bf96a90f90d8b073364cb33b4ca9317d26a661</code></div></li>
+<li><h3>Install Rimelight</h3><p class="s" style="margin-top: 8px">Search for Rimelight and tap Install.</p></li>
+</ol>
+<p class="m">Prefer a single file? Download the <a class="l" href="https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.2">APK from GitHub</a>, open it on the phone, and allow installs from your browser. Both are signed with the same key, so either one can update the other.</p>
+</div></div></section>
+<section class="w" id="first" style="padding-top: 136px"><div class="k2" style="align-items: start">
+<div><h2>First start</h2><p class="s" style="margin-top: 20px; max-width: 420px">Sign in to your server once. Rimelight remembers it.</p></div>
+<div>
+<ol class="o">
+<li><h3>Enter your server’s address</h3><p class="s" style="margin-top: 8px">With <b>http://</b> or <b>https://</b> and the port, for example:</p><div style="margin-top: 14px"><code class="c">http://192.168.1.10:4533</code></div></li>
+<li><h3>Enter your username and password</h3><p class="s" style="margin-top: 8px">The same ones you use for Navidrome. Press <b>Connect</b>.</p></li>
+<li><h3>Add your address for away from home</h3><p class="s" style="margin-top: 8px">In <b>Settings → Servers</b>, add your Tailscale or public address too, and turn on <b>Use the fastest server at start</b>.</p></li>
+</ol>
+<p class="m">No server? Choose <b>Use music on this computer</b>, or <b>Use music on this phone</b>, on the same page.</p>
+</div></div></section>
+<section class="w" id="tips" style="padding-top: 136px">
+<h2 style="max-width: 720px">Get more from your server.</h2>
+<table class="t" style="margin-top: 48px">
+<thead><tr><th scope="col" style="width: 30%">If you want</th><th scope="col" style="width: 70%">Do this in Navidrome or your music folder</th></tr></thead>
+<tbody>
+<tr><th scope="row">Synced lyrics</th><td>Put an .lrc file with the same name next to each song, or save synced lyrics inside the file.</td></tr>
+<tr><th scope="row">Start radio and similar music</th><td>Add a Last.fm API key to Navidrome. Without it, you get songs of the same genre.</td></tr>
+<tr><th scope="row">Last.fm or ListenBrainz</th><td>Link your account in Navidrome: your user, then Personal.</td></tr>
+<tr><th scope="row">A lower bitrate away from home</th><td>Turn on transcoding, which uses ffmpeg.</td></tr>
+</tbody>
+</table>
+</section>
+<section class="w" id="update" style="padding-top: 136px"><div class="k2" style="align-items: start">
+<h2>Updates</h2>
+<div style="display: flex; flex-direction: column; gap: 28px">
+<div><h3>On the computer</h3><p class="s" style="margin-top: 8px">Rimelight looks for a new version when it starts. Choose <b>Install and Restart</b>, or do it later.</p></div>
+<div><h3>On the phone</h3><p class="s" style="margin-top: 8px">F-Droid updates it. A new APK installs over the old one and keeps everything.</p></div>
+<div><h3>Coming from ClearPlay</h3><p class="s" style="margin-top: 8px">It’s the same app under a new name. Your servers, settings and queue carry over.</p></div>
+</div></div></section>
+<div style="height: 152px"></div>
+</main>
+<footer class="ft" style="border-top: 1px solid rgba(236,240,241,.13); padding: 72px 0 64px">
+<div class="w">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 40px 48px">
+<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome and other OpenSubsonic servers.</p><p class="m" style="margin-top: 12px">Desktop 0.7.4<br>Android 1.7.2</p></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Pages</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="index.html">Home</a></li><li><a href="features.html">Features</a></li><li><a href="continue.html">Continue</a></li><li><a href="android.html">Android</a></li><li><a href="install.html">Install</a></li><li><a href="about.html">About</a></li><li><a href="help.html">Help</a></li></ul></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Project</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight">Source code</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Legal</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="about.html#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a></li></ul></div>
+</div>
+<p class="m" style="margin-top: 56px; max-width: 900px; font-size: 14px">Screenshots show the developer’s own music library. Album artwork, lyrics, artist names and photos belong to their artists, labels and rights holders. Navidrome, Subsonic, OpenSubsonic, Symfonium, Linux, Windows, Android, Android Auto, F-Droid, Last.fm, ListenBrainz, LRCLIB, Tailscale and GitHub are names or trademarks of their owners. Rimelight is an independent project, not affiliated with or endorsed by any of them.</p>
+<p class="m" style="margin-top: 16px; font-size: 14px">© 2026 Rimelight contributors</p>
+</div>
+</footer>
+</div>
+</body>
+</html>

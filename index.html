@@ -3,686 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rimelight – a frosted-glass music player for Navidrome</title>
-<meta name="description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers on Linux, Windows and Android, with synced lyrics, bit-perfect playback and a choice of two looks: frosted Glass or the new Liquid Glass.">
-<meta name="claude:search" content="Landing page for Rimelight, a free open-source music player for Navidrome and Subsonic servers on Linux, Windows and Android. Visitors read about every feature, try an interactive Liquid Glass demo, browse real app screenshots, see customization options, download it and read the FAQ and legal notices. Warm near-black frosted-glass look that matches the app, scroll animations. A product website or app homepage.">
-<meta property="og:title" content="Rimelight">
-<meta property="og:description" content="A calm, frosted-glass music player for your Navidrome server, now with a Liquid Glass theme on the desktop. Linux, Windows and Android.">
-<meta property="og:image" content="https://rimelight-app.github.io/Rimelight/assets/screenshot-home.webp">
-<meta name="theme-color" content="#0c0b0a">
+<title>Rimelight, a calm music player for Navidrome</title>
+<meta name="description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
+<link rel="canonical" href="https://rimelight-app.github.io/Rimelight/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rimelight">
+<meta property="og:title" content="Rimelight, a calm music player for Navidrome">
+<meta property="og:description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
+<meta property="og:url" content="https://rimelight-app.github.io/Rimelight/">
+<meta property="og:image" content="https://rimelight-app.github.io/Rimelight/assets/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14191d">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/fonts/inter-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(assets/fonts/inter-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-:root{color-scheme:dark;--bg:#0c0b0a;--ink:#f4f4f5;--soft:rgba(244,244,245,.78);--faint:rgba(244,244,245,.62);--acc:#e8d3bc;--glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.1);--line:rgba(255,255,255,.12);--ease:cubic-bezier(.22,1,.36,1)}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:88px}
-body{margin:0;background:var(--bg);position:relative;isolation:isolate;color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(1100px 620px at 50% -12%,rgba(112,98,86,.6),transparent 70%),radial-gradient(1000px 520px at 50% 60%,rgba(66,56,48,.45),transparent 72%),linear-gradient(180deg,#121110 0%,#1b1816 38%,#262120 60%,#100f0e 100%)}
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-a{color:var(--ink)}
-img{max-width:100%}
-.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font:inherit;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;border:0;transition:transform .5s var(--ease),background .3s,box-shadow .5s var(--ease)}
-.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.97)}
-:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
-.pri{background:#f4f4f5;color:#121110;box-shadow:0 8px 30px -8px rgba(0,0,0,.5)}.pri:hover{background:#fff;box-shadow:0 14px 40px -8px rgba(0,0,0,.6)}
-.sec{background:var(--glass);border:1px solid var(--line);color:var(--ink);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}.sec:hover{background:rgba(255,255,255,.12)}
-.rv{opacity:0;transform:translateY(32px);transition:opacity 1s var(--ease),transform 1s var(--ease),filter 1s var(--ease);transition-delay:calc(var(--i,0)*80ms)}.rv.in{opacity:1;transform:none}
-.rv.l{transform:translateX(-40px)}.rv.r{transform:translateX(40px)}.rv.z{transform:scale(.94);filter:blur(6px)}.rv.in.l,.rv.in.r,.rv.in.z{transform:none;filter:none}
-.eyebrow{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:14px}
-h2{margin:0;font-size:clamp(32px,4.5vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.035em}
-h2 em,h1 em{font-style:normal;color:var(--acc)}
-.sec-h{max-width:680px;margin-bottom:48px}.sec-h p{margin:16px 0 0;color:var(--soft)}
-.center{text-align:center;margin-left:auto;margin-right:auto}
-section{position:relative}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.rv{opacity:1;transform:none;filter:none}}
-</style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<a class="vh" href="#main">Skip to content</a>
-
-<style>
-nav{position:fixed;inset:0 0 auto;z-index:20;transition:background .5s,border-color .5s;border-bottom:1px solid transparent}
-nav.on{background:rgba(16,14,13,.62);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border-color:var(--line)}
-nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;height:72px}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;font-size:19px;letter-spacing:-.01em}
-.brand svg{width:36px;height:36px}.brand .disc{transform-origin:50px 50px;transition:transform 1.2s var(--ease)}.brand:hover .disc{transform:rotate(360deg)}
-.links{display:flex;align-items:center;gap:2px}.links a:not(.btn){position:relative;padding:12px 12px;color:var(--soft);text-decoration:none;font-size:15px;transition:color .3s}.links a:not(.btn):hover,.links a.cur{color:var(--ink)}
-.links a:not(.btn)::after{content:"";position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);transform:scaleX(0);transition:transform .5s var(--ease)}.links a.cur::after{transform:none}
-.links .btn{min-height:44px;padding:0 18px;font-size:15px;margin-left:8px}
-.prog{position:absolute;left:0;bottom:-1px;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(var(--p,0));background:linear-gradient(90deg,transparent,var(--acc))}
-@media(max-width:960px){.links a.hide{display:none}}
-</style>
-<nav id="nav"><div class="wrap">
-<a class="brand" href="#top" aria-label="Rimelight, back to top"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#F4F4F5"/><g class="disc"><circle cx="50" cy="50" r="31" fill="#0B0B0E"/><circle cx="50.78" cy="50" r="25.63" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="52.32" cy="50" r="21.02" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="54.56" cy="50" r="17.11" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="57.4" cy="50" r="13.8" fill="#F4F4F5"/></g></svg>Rimelight</a>
-<div class="links"><a class="hide" href="#liquid">Liquid Glass</a><a class="hide" href="#features">Features</a><a class="hide" href="#customize">Customize</a><a class="hide" href="#android">Android</a><a class="hide" href="#download">Download</a><a class="hide" href="#faq">FAQ</a><a class="btn sec" href="https://github.com/Rimelight-app/Rimelight">GitHub</a></div>
-</div><div class="prog" id="prog" aria-hidden="true"></div></nav>
-
-<style>
-.hero{position:relative;padding:168px 0 0;text-align:center;overflow-x:clip}
-.glow{position:absolute;left:50%;top:420px;width:min(1100px,100vw);height:760px;translate:-50% 0;background:radial-gradient(closest-side,rgba(150,128,108,.32),rgba(90,76,64,.2) 55%,transparent);filter:blur(30px);animation:breathe 9s ease-in-out infinite;pointer-events:none}
-@keyframes breathe{50%{opacity:.7;scale:1.06}}
-.hero .wrap{position:relative}
-.up{opacity:0;animation:up 1.1s var(--ease) forwards;animation-delay:calc(var(--d)*110ms + 100ms)}
-@keyframes up{from{opacity:0;transform:translateY(24px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-.pill{display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;color:var(--soft)}
-.pill i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:pulse 2.4s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.4}}
-h1{margin:28px auto 0;max-width:900px;font-size:clamp(40px,7vw,80px);line-height:1.02;font-weight:800;letter-spacing:-.045em}
-.lead{margin:24px auto 0;max-width:620px;font-size:clamp(17px,2vw,20px);color:var(--soft)}
-.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:36px}
-.plat{margin-top:20px;font-size:14px;color:var(--faint)}
-.stage{perspective:1600px;margin-top:64px}
-.shot{position:relative;transform:rotateX(var(--rx,16deg)) scale(var(--sc,.94));transform-origin:50% 0;transition:transform .15s linear;border-radius:20px;padding:6px;background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.03));box-shadow:0 40px 120px -30px rgba(0,0,0,.7),0 30px 60px -20px rgba(0,0,0,.6)}
-.shot img{display:block;width:100%;height:auto;border-radius:15px}
-.shot::after{content:"";position:absolute;inset:6px;border-radius:15px;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.09) 45%,transparent 60%);background-size:250% 100%;background-position:120% 0;animation:sheen 1.8s 1.2s var(--ease) forwards}
-@keyframes sheen{to{background-position:-60% 0}}
-</style>
-<header class="hero" id="top">
-<div class="glow" aria-hidden="true"></div>
-<div class="wrap">
-<a class="pill up" href="#liquid" style="--d:0;text-decoration:none"><i></i>Desktop v0.7.0: the new Liquid Glass theme</a>
-<h1 class="up" style="--d:1">Your Navidrome library, behind <em>frosted glass.</em></h1>
-<p class="lead up" style="--d:2">Rimelight is a calm, minimal music player for your own Navidrome server, or any OpenSubsonic server. Synced lyrics, bit-perfect playback, and a window that takes its colours from the album you're playing, in frosted Glass or the new Liquid Glass.</p>
-<div class="cta up" style="--d:3"><a class="btn pri" href="#download">Download for free</a><a class="btn sec" href="#features">See what it does</a></div>
-<p class="plat up" style="--d:3">Linux · Windows · Android · Android Auto</p>
-<div class="stage up" style="--d:4"><div class="shot" id="shot"><img class="zoom" src="assets/screenshot-home.webp" width="2200" height="1192" alt="Rimelight home page with a featured track, the Recently played and Most played album rows, and the player bar showing FLAC Hi-Res 24-bit 44.1 kHz" fetchpriority="high"></div></div>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="r">
+<header id="top" style="position: relative; padding-bottom: 120px">
+<div aria-hidden="true" style="position: absolute; inset: 0">
+<img src="assets/img/frost-night.webp" width="1780" height="1780" fetchpriority="high" alt="" style="position: absolute; inset: 0; width: 100%; height: calc(100% - 4px); object-fit: cover; object-position: 50% 0">
+<img class="a-w" src="assets/img/water-night.webp" width="1780" height="1780" alt="" style="position: absolute; inset: 0; width: 100%; height: calc(100% - 4px); object-fit: cover; object-position: 50% 0">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: linear-gradient(180deg, rgba(20,25,29,0) 0%, #14191d 100%)"></div>
 </div>
+<nav class="n" aria-label="Main" style="position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px 32px; padding: 24px clamp(24px, 4vw, 56px)">
+<a href="index.html" style="gap: 12px; font-family: Newsreader, Georgia, serif; font-size: 26px; letter-spacing: -0.01em; text-decoration: none"><img src="assets/icon.svg" width="34" height="34" alt="" style="width: 34px; height: 34px; border-radius: 8px">Rimelight</a>
+<div class="g" style="display: flex; align-items: center; gap: 34px"><a href="features.html">Features</a><a href="continue.html">Continue</a><a href="android.html">Android</a><a href="install.html">Install</a><a href="about.html">About</a><a href="help.html">Help</a><a href="https://github.com/Rimelight-app/Rimelight">GitHub</a></div>
+<a class="b" href="install.html">Download</a>
+</nav>
+
+<div style="position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 72px 24px 0">
+<h1 style="font-size: clamp(54px, 8vw, 116px); line-height: 0.98; letter-spacing: -0.035em">Your music,<br>behind glass.</h1>
+<p style="margin-top: 28px; font-size: 19px; line-height: 1.55">A calm player for your own Navidrome server.<br>On Linux, Windows and Android.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px"><a class="b" href="install.html">Install Rimelight</a><a class="b q" href="features.html">See every feature</a></div>
+</div>
+<figure style="position: relative; width: min(1120px, 100% - 48px); margin: 72px auto 0">
+<div style="position: relative; aspect-ratio: 2240 / 1213; border-radius: 16px; box-shadow: 0 0 0 1px rgba(236,240,241,.16), 0 40px 90px -24px rgba(0,0,0,.70)">
+<img src="assets/img/album-glass.jpg" srcset="assets/img/album-glass-1200.jpg 1200w, assets/img/album-glass.jpg 2240w" sizes="(max-width: 1168px) calc(100vw - 48px), 1120px" width="2240" height="1213" fetchpriority="high" alt="An album page in the Glass theme: a soft grey window with the cover, the songs, the queue beside them and a frosted player bar" style="position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px">
+<img class="a-g" src="assets/img/album-lg.jpg" srcset="assets/img/album-lg-1200.jpg 1200w, assets/img/album-lg.jpg 2240w" sizes="(max-width: 1168px) calc(100vw - 48px), 1120px" width="2240" height="1213" alt="The same page in the Liquid Glass theme: darker, with clear glass capsules for the tabs and the player, and the songs bending as they pass beneath it" style="position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px">
+<input class="a-r" type="range" min="0" max="100" value="50" step="0.1" aria-label="Compare Glass and Liquid Glass" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: ew-resize; touch-action: pan-y">
+<div class="a-l" aria-hidden="true" style="position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgba(255,255,255,.85); pointer-events: none"><span style="position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: #ecf0f1; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.45)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14191d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"></path></svg></span></div>
+</div>
+<figcaption style="display: flex; justify-content: space-between; gap: 32px; margin-top: 32px">
+<div style="max-width: 300px"><strong style="display: block; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.15; letter-spacing: -0.015em">Glass</strong><span class="s" style="display: block; margin-top: 6px; font-size: 16px; line-height: 1.5; text-wrap: balance">Frosted and quiet. The look you start with.</span></div>
+<div style="max-width: 300px; text-align: right"><strong style="display: block; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.15; letter-spacing: -0.015em">Liquid Glass</strong><span class="s" style="display: block; margin-top: 6px; font-size: 16px; line-height: 1.5; text-wrap: balance">Clear, like water. It bends whatever passes beneath it.</span></div>
+</figcaption>
+</figure>
 </header>
-
 <main id="main">
-<style>
-.marq{margin-top:96px;padding:22px 0;border-block:1px solid var(--line);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-.mt{display:flex;gap:12px;width:max-content;animation:mq 60s linear infinite}
-.marq:hover .mt{animation-play-state:paused}
-@keyframes mq{to{transform:translateX(-50%)}}
-.mt span{white-space:nowrap;padding:10px 18px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:15px;color:var(--soft)}
-</style>
-<div class="marq" aria-label="Highlights"><div class="mt" id="mt"></div></div>
-
-<style>
-#liquid{padding:130px 0 0}
-.lgrid{display:grid;grid-template-columns:1fr 1.2fr;gap:56px;align-items:center}
-@media(max-width:900px){.lgrid{grid-template-columns:1fr;gap:36px}}
-.new{display:inline-flex;align-items:center;gap:8px}
-.new b{padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.08em;color:#121110;background:linear-gradient(90deg,#ffd6d6,#fff1c9,#d3f5dc,#cfe6ff,#e6d6ff)}
-.lg{position:relative;margin:0;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#0c0b0a;aspect-ratio:4/3.1;box-shadow:0 40px 90px -30px rgba(0,0,0,.75);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.lg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.lg.drag{cursor:grabbing}.lg.hot{cursor:pointer}
-.lgo{position:absolute;inset:0;pointer-events:none;font-size:12px;color:#f4f4f5;text-shadow:0 1px 6px rgba(0,0,0,.55)}
-.pc{position:absolute;display:flex;align-items:center;justify-content:center;gap:4px}
-.lg.flat .pc{background:rgba(28,26,24,.5);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
-.pc svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
-#lg-tabs span{padding:5px 10px;border-radius:999px;font-weight:500;color:rgba(244,244,245,.82);white-space:nowrap}
-#lg-tabs span.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
-#lg-rail{flex-direction:column;justify-content:flex-start;gap:6px;padding:7px 0}
-#lg-rail i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:rgba(244,244,245,.8)}
-#lg-rail i.on{background:rgba(255,255,255,.16);color:#fff}
-#lg-rail i:last-child{margin-top:auto}
-#lg-bar{justify-content:flex-start;gap:10px;padding:0 8px}
-#lg-bar img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.4)}
-#lg-bar .t{display:grid;line-height:1.25;min-width:0;flex:1}
-#lg-bar .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lg-bar .t span{color:rgba(244,244,245,.72);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lg-bar .c{display:flex;align-items:center;gap:10px;flex:none}
-#lg-bar .pp{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f4f4f5;color:#121110}
-#lg-bar .pp svg{fill:currentColor;stroke:none;filter:none;width:14px;height:14px}
-#lg-bar .e{display:flex;gap:10px;flex:1;justify-content:flex-end;padding-right:6px}
-@media(max-width:520px){#lg-bar .e{display:none}#lg-bar .t{flex:1}}
-@media(max-width:520px){#lg-tabs span{padding:5px 7px}}
-.lgctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-top:18px}
-.lgctl .seg{margin:0}
-.lgctl .small{flex:1 1 200px}
-.lgnote{margin:14px 0 0}
-</style>
-<section id="liquid"><div class="wrap"><div class="lgrid">
-<div class="txt rv l"><span class="eyebrow new">New in desktop 0.7.0 <b>NEW</b></span><h2>Liquid Glass.<br><em>It bends the light.</em></h2><p style="color:var(--soft);margin:16px 0 0">A second look for Rimelight on Linux and Windows. The controls float over your library as pieces of glass that bend what passes beneath them, while covers, lists and text stay sharp and run edge to edge underneath.</p>
-<ul class="ticks"><li><b>Real bending glass:</b> the rim of every piece bends what is behind it. Red, green and blue bend slightly differently, so a thin rainbow fringe shows along the edge.</li><li><b>A new layout:</b> back/forward, the library tabs and your account float at the top, the navigation is a glass rail, and the player bar is a glass capsule.</li><li><b>Clear glass</b> for the player bar, menus, pop-overs and tooltips, with text kept readable even over a white cover.</li><li><b>Cover background in four looks:</b> Off, Dim, Normal and Vivid, coloured only by the song that's playing.</li><li>Switch between Glass and Liquid Glass in <b>Settings → Appearance</b>. The window cross-fades and the music keeps playing.</li></ul>
-<p class="small" style="margin:20px 0 0">Glass stays the default and looks exactly as before. Liquid Glass is dark only for now and asks more of the graphics card; without graphics acceleration, or with Reduce effects on, it shows frosted glass instead.</p></div>
-<div class="rv r">
-<figure class="lg" id="lg"><canvas id="lgc" aria-hidden="true"></canvas>
-<div class="lgo" aria-hidden="true">
-<div class="pc" id="lg-back"></div>
-<div class="pc" id="lg-tabs"><span class="on">Albums</span><span>Artists</span><span>Songs</span><span class="x">Playlists</span></div>
-<div class="pc" id="lg-acct"></div>
-<div class="pc" id="lg-rail"></div>
-<div class="pc" id="lg-bar"><img id="lg-cov" alt=""><div class="t"><b id="lg-tt"></b><span id="lg-ta"></span></div><div class="c" id="lg-c"></div><div class="e" id="lg-e"></div></div>
+<section class="w" id="continue" style="padding-top: 104px">
+<div class="k2" style="align-items: end">
+<h2>Pause here.<br>Continue there.</h2>
+<p style="max-width: 470px">Start an album on the computer, leave the house, and carry on from the same second on your phone. It works in both directions, through your own server.</p>
 </div>
-<figcaption class="vh">Interactive demo of the Liquid Glass theme: album covers scroll under floating glass controls that bend them at the edges.</figcaption></figure>
-<div class="lgctl"><div class="seg" id="lgseg" role="group" aria-label="Cover background in Liquid Glass"><button type="button" data-m="3" aria-pressed="false">Vivid</button><button type="button" data-m="2" aria-pressed="false">Normal</button><button type="button" data-m="1" aria-pressed="true">Dim</button><button type="button" data-m="0" aria-pressed="false">Off</button></div><span class="small" id="lghint">Try it: drag the page under the glass, or click a cover to play it.</span></div>
-<p class="small lgnote">Drawn live in your browser with covers from the developer's library: an illustration of the theme, not a screenshot.</p>
+<div style="position: relative; margin-top: 64px; padding-bottom: 7%">
+<img class="p" src="assets/img/continue-pc.jpg" srcset="assets/img/continue-pc-1200.jpg 1200w, assets/img/continue-pc.jpg 1900w" sizes="(max-width: 1168px) 84vw, 941px" width="1900" height="1029" loading="lazy" decoding="async" alt="Rimelight on the computer in Liquid Glass. CENTERSTAGE is paused, and Continue on other devices is turned on in Settings" style="width: 84%">
+<img class="ph" src="assets/img/ph-cont-lg.jpg" srcset="assets/img/ph-cont-lg-480.jpg 480w, assets/img/ph-cont-lg.jpg 900w" sizes="(max-width: 1168px) 32vw, 358px" width="900" height="1324" loading="lazy" decoding="async" alt="Rimelight on the phone a minute later. A pill says Paused on Rimelight desktop, CENTERSTAGE, 1 min ago, with a Continue button" style="position: absolute; right: 0; bottom: 0; width: 32%; border-radius: clamp(12px, 2.2vw, 26px)">
 </div>
-</div></div></section>
+<ol class="o" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 56px; margin-top: 72px">
+<li><h3>Turn it on, once</h3><p class="s" style="margin-top: 10px; font-size: 16px">On the computer: <b>Settings → Player &amp; Audio → Queue</b>. On the phone: <b>Settings → Player</b>. Switch on <b>Continue on other devices</b>.</p></li>
+<li><h3>Listen as usual</h3><p class="s" style="margin-top: 10px; font-size: 16px">Rimelight saves your queue and your place to your server whenever the song changes or you pause.</p></li>
+<li><h3>Press Continue</h3><p class="s" style="margin-top: 10px; font-size: 16px">Open the other device and a small pill offers the song. Press it, and the music picks up where you were.</p></li>
+</ol>
+<p style="margin-top: 20px"><a class="l" href="continue.html">How Continue works, and what it can’t do</a></p>
+</section>
 
-<style>
-#features{padding:130px 0 20px}
-.show{display:grid;grid-template-columns:1.25fr 1fr;gap:64px;align-items:center;margin-bottom:140px}
-.show.flip{grid-template-columns:1fr 1.25fr}.show.flip .media{order:2}
-@media(max-width:900px){.show,.show.flip{grid-template-columns:1fr;gap:32px;margin-bottom:96px}.show.flip .media{order:0}}
-.media{position:relative}
-.frame{position:relative;border-radius:18px;padding:5px;background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.03));box-shadow:0 40px 90px -30px rgba(0,0,0,.75);transform:perspective(1400px) rotateY(var(--ry,0deg));transition:transform .8s var(--ease)}
-.frame img{display:block;width:100%;height:auto;border-radius:13px}
-.show .frame{--ry:-5deg}.show.flip .frame{--ry:5deg}
-.show .media:hover .frame{--ry:0deg}
-.halo{position:absolute;inset:10% 5%;z-index:-1;background:radial-gradient(closest-side,var(--h,rgba(150,128,108,.45)),transparent);filter:blur(40px);opacity:.8}
-.txt h3{margin:0;font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-weight:800;letter-spacing:-.03em}
-.txt>p{margin:16px 0 0;color:var(--soft)}
-.ticks{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:12px}
-.ticks li{position:relative;padding-left:32px;color:var(--soft);font-size:16px}
-.ticks li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:rgba(232,211,188,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8d3bc' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat}
-.ticks b{color:var(--ink);font-weight:600}
-.duo{position:relative;padding-bottom:12%}
-.duo .frame{width:84%}
-.duo .phone{position:absolute;right:0;bottom:0;width:30%;border-radius:22px;padding:5px;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.05));box-shadow:0 30px 70px -20px rgba(0,0,0,.8);transform:translateY(var(--py,0));transition:transform .2s linear}
-.duo .phone img{display:block;border-radius:18px;width:100%;height:auto}
-.zoom{cursor:zoom-in}
-</style>
-<section id="features"><div class="wrap">
-<div class="sec-h rv"><span class="eyebrow">Features</span><h2>Made for listening, <em>not for fiddling.</em></h2><p>Everything a good music player needs, in an app that stays quiet and out of the way. These are real screenshots from a real Navidrome library.</p></div>
-
-<div class="show">
-<div class="media rv l"><div class="halo" style="--h:rgba(120,150,210,.45)"></div><div class="frame"><img class="zoom" loading="lazy" src="assets/shots/fullscreen.webp" width="1600" height="900" alt="The fullscreen player with a large cover, controls and synced lyrics on the right"></div></div>
-<div class="txt rv r"><span class="eyebrow">Synced lyrics</span><h3>Lyrics that glide with the song.</h3><p>The current line is large and bright, the rest fade gently with distance, and the whole list glides from line to line.</p>
-<ul class="ticks"><li><b>Fullscreen or side panel:</b> read along in the big player, or open lyrics next to any page</li><li>From <code>.lrc</code> files or lyrics embedded in your music, served by your server</li><li>Three text sizes. Optional lookup on LRCLIB for songs without lyrics</li><li>Lyrics added on the server later show up on their own</li></ul></div>
+<section class="w" id="speed" style="padding-top: 168px">
+<div class="k2" style="align-items: end">
+<h2>Less work,<br>smoother motion.</h2>
+<p style="max-width: 470px">Versions 0.7.1 to 0.7.4 were about one thing: giving your computer less to do, so everything that moves stays smooth. The same tests, before and after:</p>
 </div>
+<table class="t big" style="margin-top: 64px">
+<thead><tr><th scope="col" style="width: 52%">Test</th><th scope="col" style="width: 17%">Before</th><th scope="col" style="width: 16%">Now</th><th scope="col" style="width: 15%">Change</th></tr></thead>
+<tbody>
+<tr><th scope="row">Scroll a 10 000-song playlist</th><td class="o">24.8 s</td><td>2.9 s</td><td>−88 %</td></tr>
+<tr><th scope="row">Scroll the album grid</th><td class="o">17.4 s</td><td>4.3 s</td><td>−76 %</td></tr>
+<tr><th scope="row">Change between five songs</th><td class="o">2.4 s</td><td>0.8 s</td><td>−66 %</td></tr>
+<tr><th scope="row">Open and close the side panel</th><td class="o">10.7 s</td><td>4.9 s</td><td>−54 %</td></tr>
+<tr><th scope="row">Pauses over 50 ms while scrolling that playlist</th><td class="o">44</td><td>7</td><td>−84 %</td></tr>
+<tr><th scope="row">Writes to disk in 30 seconds of playing</th><td class="o">148</td><td>8</td><td>−95 %</td></tr>
+<tr><th scope="row">Wait before a closing side panel turns round</th><td class="o">2 frames</td><td>None</td><td>Instant</td></tr>
+</tbody>
+</table>
+<p class="m" style="margin-top: 22px; max-width: 800px">Seconds are the time the app’s main thread was busy, in Liquid Glass at 150 % scale. Pauses were counted in Glass at 100 % scale. Version 0.7.0 against 0.7.1 on the same slow test computer, with two CPU cores and no graphics card; the last row is 0.7.3 against 0.7.4. <a class="l" href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">All measurements</a></p>
+</section>
 
-<div class="show flip">
-<div class="media rv r"><div class="halo" style="--h:rgba(190,50,40,.45)"></div><div class="frame"><img class="zoom" loading="lazy" src="assets/shots/side-lyrics.webp" width="1600" height="862" alt="An artist page with a large portrait, biography and the lyrics side panel"></div></div>
-<div class="txt rv l"><span class="eyebrow">Artists and albums</span><h3>Pages that feel like the record.</h3><p>A large cover or portrait, the details at a glance, and frosted track lists. The whole window takes its colour from what you're playing.</p>
-<ul class="ticks"><li>Artist biography, similar artists, top songs and discography</li><li><b>Start radio</b> from any song, album or artist for an endless queue of similar music</li><li>Likes and 1–5 star ratings, saved to your server</li><li>Albums and playlists with thousands of songs open quickly</li></ul></div>
+<section class="w" id="inside" style="padding-top: 168px">
+<h2 style="max-width: 760px">Everything a good player needs, and nothing in the way.</h2>
+<figure style="margin: 64px 0 0"><img class="p" src="assets/img/lyrics.jpg" srcset="assets/img/lyrics-1200.jpg 1200w, assets/img/lyrics.jpg 2240w" sizes="(max-width: 1168px) calc(100vw - 48px), 1120px" width="2240" height="1213" loading="lazy" decoding="async" alt="The fullscreen player: a large cover and controls on the left, synced lyrics on the right with the current line large and bright">
+<figcaption class="k2" style="margin-top: 32px; align-items: start"><h3>Lyrics that glide with the song</h3><p class="s" style="max-width: 470px">Synced lyrics from your own files, fullscreen or in a panel beside any page. Click a line to jump to it.</p></figcaption></figure>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 72px 48px; margin-top: 112px">
+<figure style="margin: 0"><img class="p" src="assets/img/eq-lg.jpg" srcset="assets/img/eq-lg-700.jpg 700w, assets/img/eq-lg.jpg 1500w" sizes="(max-width: 960px) calc(100vw - 48px), 520px" width="1500" height="988" loading="lazy" decoding="async" alt="Settings, Player and Audio, in Liquid Glass: the audio engine, the output device and the 10-band equalizer"><figcaption style="margin-top: 28px"><h3>Sound you can shape, or leave alone</h3><p class="s" style="margin-top: 10px">A 10-band equalizer with presets, or the bit-perfect engine that sends every song to your DAC unchanged.</p></figcaption></figure>
+<figure style="margin: 0"><img class="p" src="assets/img/stats-pc.jpg" srcset="assets/img/stats-pc-700.jpg 700w, assets/img/stats-pc.jpg 1105w" sizes="(max-width: 960px) calc(100vw - 48px), 520px" width="1105" height="728" loading="lazy" decoding="async" alt="The Statistics page: hours listened, total plays, top artists and top genres" style="aspect-ratio: 1500 / 988; object-fit: cover; object-position: 0 0"><figcaption style="margin-top: 28px"><h3>See how you really listen</h3><p class="s" style="margin-top: 10px">Hours, plays, top artists, genres and decades, worked out from the play counts on your own server.</p></figcaption></figure>
 </div>
+</section>
 
-<div class="show">
-<div class="media rv l"><div class="halo" style="--h:rgba(40,130,130,.45)"></div><div class="frame"><img class="zoom" loading="lazy" src="assets/shots/stats.webp" width="1600" height="867" alt="Listening statistics with hours listened, total plays, top artists and genres, and the queue panel"></div></div>
-<div class="txt rv r"><span class="eyebrow">Statistics</span><h3>See how you really listen.</h3><p>A statistics page built from your own library and play counts. No account, no cloud, nothing leaves your server.</p>
-<ul class="ticks"><li>Hours listened, total plays and how much of your library you've explored</li><li>Top artists, genres, songs and albums, plus listening by decade and by format</li><li>A Now Playing page with the album, the artist and their discography</li><li>See who else is listening on your server right now</li></ul></div>
+<section class="w" id="phone" style="padding-top: 168px">
+<div class="k2">
+<div>
+<h2>The same glass, in your pocket.</h2>
+<p class="s" style="margin-top: 24px; max-width: 450px">Rimelight for Android is a native app with both looks, synced lyrics and statistics. It adds offline downloads, home-screen widgets and Android Auto, and it switches to your downloads by itself when the server can’t be reached.</p>
+<p style="margin-top: 24px"><a class="l" href="android.html">What the phone app adds</a></p>
 </div>
-
-<div class="show flip">
-<div class="media rv r"><div class="duo"><div class="halo"></div><div class="frame"><img class="zoom" loading="lazy" src="assets/shots/continue-desktop.webp" width="1400" height="799" alt="Rimelight on the computer offering to continue the song that was paused on the phone"></div><div class="phone" data-par><img class="zoom" loading="lazy" src="assets/shots/continue-android.webp" width="720" height="931" alt="Rimelight for Android offering to continue the song playing on the computer"></div></div></div>
-<div class="txt rv l"><span class="eyebrow">Continue on other devices</span><h3>Pause on your phone. Continue on your computer.</h3><p>Press Continue and the other device picks up the same song at the same second, through your own server, whether it's still playing or paused.</p>
-<ul class="ticks"><li>Works both ways between the computer and Android</li><li>Apps that read Navidrome's saved queue, such as Symfonium, work too</li><li>Your queue and position are saved on your server, not in someone's cloud</li></ul></div>
-</div>
-
-<div class="show">
-<div class="media rv l"><div class="halo" style="--h:rgba(170,150,130,.4)"></div><div class="frame"><img class="zoom" loading="lazy" src="assets/shots/album.webp" width="1600" height="864" alt="An album page with the cover, info chips, play controls and the frosted track list"></div></div>
-<div class="txt rv r"><span class="eyebrow">Your library</span><h3>All of it, one click away.</h3><p>Albums, artists, songs, playlists, favourites and genres, plus a search that answers as you type.</p>
-<ul class="ticks"><li><b>Ctrl+K</b> for quick search and commands</li><li>Shuffle the whole library, Play next and Add to queue, drag to reorder</li><li>Clear the queue and the playing song keeps going</li><li>Keep playing similar music when the queue runs out</li></ul></div>
-</div>
-</div></section>
-
-<style>
-.band{padding:40px 0 120px}
-.qual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:48px;align-items:center;padding:56px;border-radius:28px;background:linear-gradient(135deg,rgba(150,128,108,.24),rgba(255,255,255,.03) 60%);border:1px solid var(--line);overflow:hidden;position:relative}
-@media(max-width:600px){.qual{padding:32px 24px}}
-.meter{display:flex;flex-direction:column;gap:14px;padding:28px;border-radius:20px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
-.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.tag{padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.1);font-size:13px;font-weight:700;letter-spacing:.02em}.tag.hi{background:#f4f4f5;color:#121110}
-.spec{color:var(--soft);font-size:16px}
-.path{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--acc)}.path i{width:8px;height:8px;border-radius:50%;background:#8fe3a8;box-shadow:0 0 10px #8fe3a8}
-.bar{height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
-.bar b{display:block;height:100%;width:0;background:var(--ink);border-radius:4px;transition:width 2.4s var(--ease) .3s}
-.in .bar b{width:38%}
-.eq{display:flex;align-items:flex-end;gap:6px;height:84px}
-.eq span{flex:1;border-radius:4px;background:linear-gradient(#f4ece3,rgba(232,211,188,.2));height:12%;transition:height 1.4s var(--ease);transition-delay:calc(var(--i)*60ms)}
-.in .eq span{height:var(--h);animation:dance 3.2s ease-in-out calc(1.6s + var(--i)*.17s) infinite}
-@keyframes dance{50%{height:calc(var(--h) * .72)}}
-.small{font-size:14px;color:var(--faint)}
-.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:16px}
-.mini{padding:22px;border-radius:18px;background:var(--glass);border:1px solid var(--line)}
-.mini h4{margin:0 0 6px;font-size:17px;font-weight:600}.mini p{margin:0;font-size:15px;color:var(--soft)}
-</style>
-<section class="band" id="sound"><div class="wrap">
-<div class="qual rv z">
-<div><span class="eyebrow">Sound</span><h2>See what you're <em>really</em> hearing.</h2><p style="color:var(--soft);margin:16px 0 0;max-width:480px">The player bar shows the format, bit depth, sample rate and bitrate of every track, with a Hi-Res badge. Turn on the optional bit-perfect engine and each song reaches your DAC unchanged, at its own sample rate and bit depth.</p></div>
-<div class="meter" aria-label="Example of the quality line, output path and equaliser">
-<div class="row"><span class="tag">FLAC</span><span class="tag hi">HI-RES</span><span class="spec">24-bit · 96 kHz · 2 650 kbps</span></div>
-<div class="path"><i></i>Bit-perfect · 96 kHz · 24-bit</div>
-<div class="bar"><b></b></div>
-<div class="eq" id="eq"></div>
-<div class="small">10-band equalizer with presets, shown as an example</div>
+<div style="display: flex; justify-content: center; align-items: flex-start; gap: 28px">
+<img class="ph" src="assets/img/ph-glass.jpg" srcset="assets/img/ph-glass-480.jpg 480w, assets/img/ph-glass.jpg 900w" sizes="250px" width="900" height="1840" loading="lazy" decoding="async" alt="The library on the phone in the Glass theme: album covers in two columns, with the player and tabs below" style="width: min(44%, 250px)">
+<img class="ph" src="assets/img/ph-player.jpg" srcset="assets/img/ph-player-480.jpg 480w, assets/img/ph-player.jpg 900w" sizes="250px" width="900" height="1840" loading="lazy" decoding="async" alt="The player on the phone in Liquid Glass, tinted deep red by the cover" style="width: min(44%, 250px); margin-top: 64px">
 </div>
 </div>
-<div class="specs">
-<div class="mini rv" style="--i:0"><h4>Bit-perfect engine</h4><p>Optional mpv engine with exclusive access to your DAC: ALSA on Linux, WASAPI exclusive on Windows.</p></div>
-<div class="mini rv" style="--i:1"><h4>Gapless playback</h4><p>Albums play without a pause between songs, with both audio engines.</p></div>
-<div class="mini rv" style="--i:2"><h4>Shape the sound</h4><p>10-band EQ with presets and preamp, ReplayGain, mono, playback speed and output device choice.</p></div>
-<div class="mini rv" style="--i:3"><h4>Stream on mobile data</h4><p>Cap the bitrate (320 to 96 kbps; Opus, MP3 or AAC). Only songs above the cap are converted.</p></div>
+</section>
+<section style="position: relative; margin-top: 152px; text-align: center">
+<div aria-hidden="true" style="position: absolute; inset: 0"><img src="assets/img/band-water.webp" width="1780" height="650" loading="lazy" decoding="async" alt="" style="position: absolute; left: 0; top: 4px; width: 100%; height: calc(100% - 8px); object-fit: cover"><div style="position: absolute; inset: 0; background: linear-gradient(180deg, #14191d 0%, rgba(20,25,29,.30) 34%, rgba(20,25,29,.30) 66%, #14191d 100%)"></div></div>
+<div class="w" style="position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 152px; padding-bottom: 152px">
+<h2>Free, and yours to keep.</h2>
+<p style="margin-top: 20px; max-width: 520px">Open source under the MIT licence. No account and no tracking.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px"><a class="b" href="install.html">Install Rimelight</a><a class="b q" href="https://github.com/Rimelight-app/Rimelight">Read the source</a></div>
 </div>
-</div></section>
-
-<style>
-#customize{padding:40px 0 120px}
-.cust{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:start}
-@media(max-width:900px){.cust{grid-template-columns:1fr}}
-.demo{position:sticky;top:110px;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#0b0a09;aspect-ratio:4/3.1}
-@media(max-width:900px){.demo{position:relative;top:0}}
-.demo .bgc{position:absolute;inset:-20%;background:url(assets/shots/demo-cover.webp) center/cover;filter:blur(50px) saturate(1.5);opacity:var(--bo,.55);transition:opacity .9s var(--ease)}
-.demo .ui{position:absolute;inset:0;padding:28px;display:flex;flex-direction:column;gap:18px}
-.demo .card{display:flex;gap:18px;align-items:center;padding:18px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-.demo .cov{width:96px;height:96px;flex:none;border-radius:12px;background:url(assets/shots/demo-cover.webp) center/cover;box-shadow:0 12px 30px -10px rgba(0,0,0,.7)}
-.demo .lines{display:grid;gap:10px;flex:1}.demo .lines i{display:block;height:10px;border-radius:6px;background:rgba(255,255,255,.18)}.demo .lines i:first-child{width:70%;height:14px;background:rgba(255,255,255,.55)}.demo .lines i:nth-child(2){width:45%}
-.demo .rows{display:grid;gap:8px}.demo .rows i{display:block;height:40px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06)}.demo .rows i:first-child{background:rgba(255,255,255,.12)}
-.seg{display:inline-flex;margin-top:auto;align-self:center;padding:5px;gap:4px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.seg button{font:inherit;font-size:14px;font-weight:600;color:var(--soft);background:none;border:0;padding:9px 16px;border-radius:999px;cursor:pointer;transition:background .4s var(--ease),color .3s}
-.seg button[aria-pressed=true]{background:#f4f4f5;color:#121110}
-.demo figcaption{position:absolute;left:0;right:0;top:0;padding:12px 28px;font-size:13px;color:var(--faint)}
-.opts{display:grid;gap:12px}
-.opt{display:flex;gap:16px;padding:18px 20px;border-radius:16px;background:var(--glass);border:1px solid var(--line);transition:border-color .4s,background .4s,transform .6s var(--ease),opacity 1s var(--ease)}
-.opt.in:hover{border-color:rgba(255,255,255,.26);background:rgba(255,255,255,.08);transform:translateX(4px)}
-.opt svg{flex:none;width:22px;height:22px;margin-top:2px;fill:none;stroke:var(--acc);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.opt h4{margin:0;font-size:16px;font-weight:600}.opt p{margin:4px 0 0;font-size:15px;color:var(--soft)}
-.opt small{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600;color:var(--soft);vertical-align:2px}
-</style>
-<section id="customize"><div class="wrap">
-<div class="sec-h rv"><span class="eyebrow">Customize</span><h2>Quiet by default. <em>Yours</em> when you want.</h2><p>Rimelight looks good out of the box, and lets you tune how it looks, what it shows and how it plays.</p></div>
-<div class="cust">
-<figure class="demo rv z" id="demo" style="margin:0"><div class="bgc"></div><figcaption>Try it: the cover background in Glass</figcaption><div class="ui"><div class="card" style="margin-top:22px"><div class="cov" role="img" aria-label="Album cover"></div><div class="lines"><i></i><i></i><i style="width:30%"></i></div></div><div class="rows"><i></i><i></i><i></i></div>
-<div class="seg" role="group" aria-label="Cover background strength"><button type="button" data-v=".9" aria-pressed="false">Vivid</button><button type="button" data-v=".55" aria-pressed="true">Normal</button><button type="button" data-v=".25" aria-pressed="false">Dim</button><button type="button" data-v="0" aria-pressed="false">Off</button></div></div></figure>
-<div class="opts" id="opts"></div>
-</div>
-</div></section>
-
-<style>
-#all{padding:40px 0 120px}
-.cats{columns:3 320px;column-gap:16px}
-.cat{break-inside:avoid;margin:0 0 16px;padding:28px;border-radius:20px;background:var(--glass);border:1px solid var(--line);position:relative;overflow:hidden}
-.cat::before{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--x,50%) var(--y,0%),rgba(255,236,215,.09),transparent 45%);opacity:0;transition:opacity .4s;pointer-events:none}
-.cat:hover::before{opacity:1}
-.cat h3{margin:0 0 14px;font-size:19px;font-weight:700;display:flex;align-items:center;gap:12px}
-.cat h3 span{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.1)}
-.cat h3 svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.cat ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
-.cat li{position:relative;padding-left:18px;font-size:15px;color:var(--soft);line-height:1.5}
-.cat li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.7}
-</style>
-<section id="all"><div class="wrap">
-<div class="sec-h rv"><span class="eyebrow">Everything</span><h2>The full list.</h2><p>Every feature of Rimelight on the computer and the phone, in one place.</p></div>
-<div class="cats" id="cats"></div>
-</div></section>
-
-<style>
-#android{padding:40px 0 120px;overflow:hidden}
-.phones{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:20px 0 80px}
-.ph{flex:0 0 auto;width:min(23%,250px);border-radius:30px;padding:6px;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.04));box-shadow:0 40px 80px -30px rgba(0,0,0,.85)}
-.ph.in{transform:translateY(calc(var(--o,0px) + var(--py,0px)));transition:transform .2s linear,opacity 1s var(--ease)}
-.ph img{display:block;width:100%;height:auto;border-radius:24px}
-.ph:nth-child(even){--o:48px}
-@media(max-width:760px){.phones{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px 24px 40px;margin:0 -24px}.ph{width:62%;scroll-snap-align:center}.ph:nth-child(even){--o:0px}}
-.achips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px}
-.achips span{padding:10px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:15px;color:var(--soft)}
-</style>
-<section id="android"><div class="wrap">
-<div class="sec-h center rv" style="text-align:center"><span class="eyebrow">Rimelight for Android</span><h2>The same glass, <em>in your pocket.</em></h2><p>A native Android app with the same look, synced lyrics and statistics, plus offline downloads, a home-screen widget and Android Auto.</p></div>
-<div class="phones">
-<div class="ph rv" style="--i:0" data-par><img class="zoom" loading="lazy" src="assets/shots/android-album.webp" width="540" height="1129" alt="Rimelight for Android: an album page with the track list and the frosted player bar"></div>
-<div class="ph rv" style="--i:1" data-par><img class="zoom" loading="lazy" src="assets/shots/android-now-playing.webp" width="540" height="1126" alt="Rimelight for Android: the now playing screen with the cover, quality details and controls"></div>
-<div class="ph rv" style="--i:2" data-par><img class="zoom" loading="lazy" src="assets/shots/android-stats.webp" width="540" height="1127" alt="Rimelight for Android: listening statistics with hours, plays and top artists"></div>
-<div class="ph rv" style="--i:3" data-par><img class="zoom" loading="lazy" src="assets/shots/android-settings.webp" width="540" height="1132" alt="Rimelight for Android: frosted settings with servers, library and streaming quality"></div>
-</div>
-<div class="achips rv"><span>Offline downloads</span><span>Android Auto</span><span>Home-screen widgets</span><span>USB DAC bit-perfect</span><span>Music on the phone</span><span>25 app icon colours</span><span>Live album covers</span><span>Android 8 or newer</span></div>
-</div></section>
-
-<style>
-#download{padding:40px 0 120px}
-.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
-.dcard{display:flex;flex-direction:column;gap:12px;padding:32px;border-radius:22px;background:var(--glass);border:1px solid var(--line);transition:transform .6s var(--ease),border-color .4s,opacity 1s var(--ease)}
-.dcard.in:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.26)}
-.dcard h3{font-size:24px;margin:0;display:flex;align-items:center;gap:12px}
-.dcard h3 svg{width:26px;height:26px;fill:none;stroke:var(--acc);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.dcard p{margin:0;color:var(--soft);font-size:16px}
-.dcard .btn:first-of-type{margin-top:auto}
-.cmd{padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid var(--line);font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--soft);overflow-wrap:anywhere}
-.cmd span{color:var(--faint)}
-.qr{display:flex;gap:16px;align-items:center}.qr img{width:96px;height:96px;border-radius:12px;background:#fff;padding:6px;flex:none}
-.note{margin-top:20px;font-size:14px;color:var(--faint)}
-</style>
-<section id="download"><div class="wrap">
-<div class="sec-h rv"><span class="eyebrow">Download</span><h2>Get <em>Rimelight</em></h2><p>Free and open source under the MIT licence. You need your own Navidrome server or another OpenSubsonic server, or just music folders on your computer or phone.</p></div>
-<div class="dl">
-<div class="dcard rv" style="--i:0"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg>Linux</h3><p>AppImage for any distribution, .deb for Debian and Ubuntu, .rpm for Fedora.</p><div class="cmd"><span>$</span> sudo dnf install ./Rimelight-*.rpm</div><a class="btn pri" href="https://github.com/Rimelight-app/Rimelight/releases/latest">Latest release</a></div>
-<div class="dcard rv" style="--i:1"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>Windows</h3><p>Installer for 64-bit Windows 10 and 11, with mpv included for bit-perfect playback.</p><p class="small">The installer isn't code-signed yet, so SmartScreen may warn on first run: More info → Run anyway.</p><a class="btn pri" href="https://github.com/Rimelight-app/Rimelight/releases/latest">Latest release</a></div>
-<div class="dcard rv" style="--i:2"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Android</h3><p>Add the Rimelight repo in F-Droid (or Droid-ify, Neo Store) and updates arrive on their own. Or get the APK.</p>
-<div class="qr"><img src="assets/fdroid-qr.png" width="180" height="180" alt="QR code to add the Rimelight F-Droid repository" loading="lazy"><div class="cmd" id="repo">https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1c7421bf96a90f90d8b073364cb33b4ca9317d26a661</div></div>
-<button class="btn sec" id="copy" type="button">Copy repo address</button><a class="btn pri" href="https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.6.6">APK on GitHub</a></div>
-</div>
-<p class="note rv">Coming from ClearPlay? Rimelight is the same app under a new name. Your servers, settings and queue carry over.</p>
-</div></section>
-
-<style>
-#faq{padding:40px 0 60px}
-.faq{max-width:820px;margin:0 auto;display:grid;gap:12px}
-details{border-radius:18px;background:var(--glass);border:1px solid var(--line);transition:background .4s,border-color .4s,opacity 1s var(--ease),transform 1s var(--ease)}
-details[open]{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
-summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;font-weight:600;font-size:17px}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"";flex:none;width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg) translateY(-3px);transition:transform .5s var(--ease)}
-details[open] summary::after{transform:rotate(225deg) translateY(-3px)}
-.ans p{margin:0;padding:0 24px 22px;color:var(--soft);font-size:16px;animation:fadein .6s var(--ease)}
-@keyframes fadein{from{opacity:0;transform:translateY(-6px)}}
-</style>
-<section id="faq"><div class="wrap">
-<div class="sec-h center rv" style="text-align:center"><span class="eyebrow">FAQ</span><h2>Good to know</h2></div>
-<div class="faq" id="faqs"></div>
-</div></section>
+</section>
 </main>
-
-<style>
-footer{margin-top:100px;border-top:1px solid var(--line);padding:56px 0 48px;font-size:14px;color:var(--faint);background:rgba(0,0,0,.25)}
-.ft{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:40px}
-@media(max-width:800px){.ft{grid-template-columns:1fr}}
-.ft h4{margin:0 0 12px;font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
-.ft ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-footer a{color:var(--soft);transition:color .3s}footer a:hover{color:var(--acc)}
-.legal{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);display:grid;gap:12px;line-height:1.6}
-.legal p{margin:0}
-</style>
-<footer><div class="wrap">
-<div class="ft">
-<div><a class="brand" href="#top" style="color:var(--ink)"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:30px;height:30px"><rect x="2" y="2" width="96" height="96" rx="22" fill="#F4F4F5"/><circle cx="50" cy="50" r="31" fill="#0B0B0E"/><circle cx="50.78" cy="50" r="25.63" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="52.32" cy="50" r="21.02" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="54.56" cy="50" r="17.11" fill="none" stroke="#F4F4F5" stroke-width="1.9"/><circle cx="57.4" cy="50" r="13.8" fill="#F4F4F5"/></svg>Rimelight</a><p style="margin:14px 0 0;max-width:340px">A calm, frosted-glass music player for Navidrome and other OpenSubsonic servers, on Linux, Windows and Android.</p></div>
-<div><h4>Project</h4><ul><li><a href="https://github.com/Rimelight-app/Rimelight">Source code on GitHub</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
-<div><h4>Legal</h4><ul><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a></li></ul></div>
+<footer class="ft" style="border-top: 1px solid rgba(236,240,241,.13); padding: 72px 0 64px">
+<div class="w">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 40px 48px">
+<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome and other OpenSubsonic servers.</p><p class="m" style="margin-top: 12px">Desktop 0.7.4<br>Android 1.7.2</p></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Pages</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="index.html">Home</a></li><li><a href="features.html">Features</a></li><li><a href="continue.html">Continue</a></li><li><a href="android.html">Android</a></li><li><a href="install.html">Install</a></li><li><a href="about.html">About</a></li><li><a href="help.html">Help</a></li></ul></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Project</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight">Source code</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
+<div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Legal</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="about.html#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a></li></ul></div>
 </div>
-<div class="legal">
-<p>Rimelight is free, open-source software released under the <a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a>. It is provided “as is”, without warranty of any kind, express or implied; see the licence for the full terms. Rimelight began as a fork of <a href="https://github.com/victoralvesf/aonsoku">Aonsoku</a>, Copyright © 2026 Victor Alves (MIT). Rimelight's design, logo and its own features are original work.</p>
-<p>Third-party components keep their own licences: the Inter typeface (SIL Open Font Licence 1.1; also used on this website, <a href="assets/fonts/OFL.txt">licence text</a>), Lucide icons (ISC), music-metadata (MIT). The Windows installer includes an unmodified build of mpv (GPL 2.0 or later), run as a separate program; its exact source code is attached to every release. Details are in <a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">NOTICE.md</a>.</p>
-<p>Navidrome, Subsonic, OpenSubsonic, Symfonium, Linux, Windows, Android, Android Auto, F-Droid, Last.fm, ListenBrainz, LRCLIB and GitHub are names or trademarks of their respective owners. Rimelight is an independent project and is not affiliated with, sponsored or endorsed by any of them.</p>
-<p>The screenshots and the interactive demos show the developer's own music library. Album artwork, artist names, photos and lyrics shown in them belong to their respective artists, labels and rights holders, and appear only to illustrate how the app works. Rimelight does not provide any music; it plays music from servers and folders you choose.</p>
-<p id="privacy"><b style="color:var(--soft)">Privacy.</b> This website sets no cookies and uses no analytics, ads or trackers, and it loads no fonts or scripts from other sites. It is hosted on GitHub Pages; GitHub may record technical data such as your IP address when you visit, as described in the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. The app has no account and sends no data to the developer. It connects to the servers you add, checks GitHub for new versions, and uses outside services only if you turn them on, such as LRCLIB for missing lyrics or animated album covers. Your password is never saved in settings backups.</p>
-<p>© 2026 Rimelight contributors.</p>
+<p class="m" style="margin-top: 56px; max-width: 900px; font-size: 14px">Screenshots show the developer’s own music library. Album artwork, lyrics, artist names and photos belong to their artists, labels and rights holders. Navidrome, Subsonic, OpenSubsonic, Symfonium, Linux, Windows, Android, Android Auto, F-Droid, Last.fm, ListenBrainz, LRCLIB, Tailscale and GitHub are names or trademarks of their owners. Rimelight is an independent project, not affiliated with or endorsed by any of them.</p>
+<p class="m" style="margin-top: 16px; font-size: 14px">© 2026 Rimelight contributors</p>
 </div>
-</div></footer>
-
-<style>
-dialog.lb{padding:0;border:0;background:transparent;max-width:min(1500px,94vw);max-height:92vh;overflow:visible}
-dialog.lb::backdrop{background:rgba(8,7,6,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-dialog.lb img{display:block;max-width:min(1500px,94vw);max-height:84vh;width:auto;height:auto;border-radius:16px;box-shadow:0 40px 120px -20px #000}
-dialog.lb[open]{animation:lbin .5s var(--ease)}
-@keyframes lbin{from{opacity:0;transform:scale(.94)}}
-dialog.lb button{position:absolute;top:-16px;right:-16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(30,28,26,.85);color:var(--ink);font-size:22px;cursor:pointer;backdrop-filter:blur(12px)}
-dialog.lb p{margin:12px 0 0;text-align:center;color:var(--soft);font-size:14px}
-</style>
-<dialog class="lb" id="lb" aria-label="Screenshot"><button type="button" id="lbx" aria-label="Close">×</button><img id="lbi" alt=""><p id="lbc"></p></dialog>
-
-<script>
-{
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const ic={
-play:'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4V8Z"/>',
-wave:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
-server:'<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
-folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
-phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
-shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z"/>',
-image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
-home:'<path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
-eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-bars:'<path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/>',
-film:'<rect x="2" y="2" width="20" height="20" rx="2.18"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>',
-side:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
-sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
-key:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
-palette:'<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.96 6.01 17.46 2 12 2Z"/>',
-widget:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>',
-layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>'};
-const sv=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[n]}</svg>`;
-
-const chips=['Liquid Glass theme','Synced lyrics','Bit-perfect playback','Gapless playback','10-band EQ','Continue on other devices','Offline downloads','Android Auto','Home-screen widgets','Live album covers','Listening statistics','Start radio','Several servers','Music on this computer','Sleep timer','ReplayGain','1–5 star ratings','Settings backup','MPRIS and media keys','Hi-Res badge','Scrobbling'];
-$('#mt').innerHTML=[...chips,...chips].map((c,i)=>`<span${i>=chips.length?' aria-hidden="true"':''}>${c}</span>`).join('');
-
-const opts=[
-['layers','Theme <small>Desktop</small>','Glass, the default, or Liquid Glass. Switch in Settings → Appearance; it changes at once, without a restart.'],
-['image','Cover background','Vivid, Normal, Dim or Off: how strongly the playing album tints the window. Glass and Liquid Glass each have their own four looks.'],
-['home','Open on start','Start on Home, Library, Search or Statistics.'],
-['mic','Lyrics size','Three sizes for the fullscreen lyrics.'],
-['eye','What the player bar shows','Show or hide the audio quality, and choose whether the output path appears in the player bar or only in Settings.'],
-['film','Live album covers','Animated covers on the album page, the player bar and the fullscreen player, each with its own switch. Off by default.'],
-['bars','Visualizer','Optional spectrum bars on the Now Playing page.'],
-['side','Sidebar and Home','Show or hide Artists, Songs, Albums, Genres, Radios, Favourites and Playlists. Turn the Home carousel’s auto-scroll and loop on or off.'],
-['gauge','Reduce visual effects','Lighter effects for older graphics cards, and Rimelight follows your system’s reduce-motion setting.'],
-['sliders','Sound','EQ presets and preamp, ReplayGain, mono, speed, output device, audio engine and streaming quality.'],
-['key','Desktop habits','Tray icon, keyboard shortcuts, song progress on the Windows taskbar, and keeping the computer awake while music plays.'],
-['palette','App icon <small>Android</small>','Choose from 25 colour versions of the app icon.'],
-['widget','Widgets <small>Android</small>','Home-screen widgets in three sizes. Set the background, what they show, a shuffle button, text size and button colours.']];
-$('#opts').innerHTML=opts.map((o,i)=>`<div class="opt rv" style="--i:${i%4}">${sv(o[0])}<div><h4>${o[1]}</h4><p>${o[2]}</p></div></div>`).join('');
-
-const cats=[
-['play','Listening',['Albums, artists, songs, playlists, favourites and genres','Time-synced lyrics in fullscreen or in a side panel on any page','Queue with Play next, Add to the end and drag to reorder','Shuffle the whole library; clearing the queue keeps the playing song','Keep playing similar music when the queue runs out','Start radio from a song, an album or an artist','Likes and 1–5 star ratings, saved to your server','Sleep timer: minutes or end of the song','Internet radio stations from your server','Ctrl+K quick search and commands']],
-['wave','Sound and quality',['Format, bit depth, sample rate, bitrate and a Hi-Res badge in the player bar','Optional bit-perfect engine (mpv) with exclusive access to your DAC','Reads what your device supports and converts only what it can’t play','Gapless playback, with the next song loaded ahead of time','10-band equalizer with presets and preamp','ReplayGain, mono, playback speed and output device choice','ALAC, FLAC, MP3, Ogg/Opus, AAC and WAV']],
-['server','Your server',['Several saved servers (home, Tailscale, a friend’s) with a latency check','Connect to the fastest server automatically at start','Streaming-quality cap: Original, or 320 to 96 kbps in Opus, MP3 or AAC','Plays reach Navidrome and on to Last.fm or ListenBrainz','Missed plays are queued and retried, with an activity log','Continue on other devices, at the same second','Save the queue as a playlist; rescan the library','Opens even when the server is off, and reconnects by itself']],
-['folder','No server? No problem',['Add music folders on your computer and use the whole app without a server','Lyrics from .lrc files or embedded in your files','Cover art, likes, ratings, playlists and play counts','Folders are rescanned at start; only new or changed files are read']],
-['bars','Discover your listening',['Statistics: hours listened, plays and how much of your library you’ve explored','Top artists, genres, songs and albums, by decade and by format','Now Playing page with the album, the artist and their discography','Artist biographies and similar artists','See who’s listening on your server right now']],
-['monitor','Desktop',['Linux (AppImage, .deb, .rpm) and Windows 10/11','Two themes: Glass, or Liquid Glass with glass that bends the light','System media controls: MPRIS on Linux, media keys on Windows','Tray icon and keyboard shortcuts','Song progress on the Windows taskbar button','Keeps the computer awake while music plays','Checks GitHub for new versions and offers to install them','Settings backup and restore, shared with Android']],
-['phone','Android',['Native app for Android 8 or newer, installed with F-Droid or from GitHub','Offline downloads of albums, playlists, artists and genres','Switches to your downloads by itself when the server can’t be reached','Use the phone’s own music, with or without a server','Bit-perfect output to a USB DAC (Android 14 or newer)','Android Auto: Home, Library, Playlists, Downloads, search and Start radio','Home-screen widgets in three sizes','Separate bitrate caps for Wi-Fi and mobile data','The queue survives Android closing the app']],
-['shield','Privacy',['No account and no tracking','Talks only to the servers you add','LRCLIB lookup and live covers are optional and off by default','Passwords are never saved in settings backups','Free and open source under the MIT licence']]];
-$('#cats').innerHTML=cats.map((c,i)=>`<div class="cat rv" style="--i:${i%3}"><h3><span>${sv(c[0])}</span>${c[1]}</h3><ul>${c[2].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
-
-const faqs=[
-['Which servers does it work with?','Rimelight speaks the Subsonic and OpenSubsonic API and is tested with Navidrome 0.64. Other servers such as Gonic should work for the basics; a few features use OpenSubsonic extensions that Navidrome has.'],
-['Do I need a server at all?','No. Choose “Use music on this computer” and add your music folders, or use the phone’s own music on Android. Artist biographies, similar artists and Start radio need a server.'],
-['Is playback bit-perfect?','With the optional mpv engine, yes: each song reaches your DAC unchanged, at its own sample rate and bit depth. On Linux it needs mpv installed (sudo dnf install mpv); the Windows installer includes it. The default engine mixes at the system rate.'],
-['Where do the lyrics come from?','From .lrc files next to your music or synced lyrics embedded in your files, served by your server. Looking up missing lyrics on LRCLIB is optional.'],
-['How does Continue on other devices work?','Turn it on (computer: Settings → Queue; phone: Settings → Player). Your queue and position are saved to your server, and the other device shows a pill with Continue that picks up the same song at the same second. One device can’t pause the other.'],
-['How do I get it on Android?','Add the Rimelight F-Droid repository (scan the QR code or paste the address above) and install Rimelight, or download the APK from GitHub. Both are signed with the same key, so they update each other.'],
-['What is Liquid Glass, and will it run well on my computer?','Liquid Glass is the second theme of the desktop app, new in 0.7.0: the controls are pieces of glass that bend what is behind them, with a thin rainbow edge. It asks more of the graphics card than Glass. Without graphics acceleration, or with Reduce effects on, it shows plain frosted glass instead, and Settings → Appearance tells you why. If it feels slow on your computer, Glass is the lighter choice. Liquid Glass is dark only for now.'],
-['Is there a macOS or iPhone version?','Not yet. Rimelight runs on Linux, Windows and Android.'],
-['Is it really free?','Yes. Rimelight is free and open source under the MIT licence, with no ads, no account and no paid tier.']];
-$('#faqs').innerHTML=faqs.map((f,i)=>`<details class="rv" style="--i:${i%4}"><summary>${f[0]}</summary><div class="ans"><p>${f[1]}</p></div></details>`).join('');
-
-const H=[55,70,82,64,48,52,66,78,60,44];
-$('#eq').innerHTML=H.map((h,i)=>`<span style="--h:${h}%;--i:${i}"></span>`).join('');
-
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const t=e.target.classList.contains('ph')?$$('.ph'):[e.target];t.forEach(x=>{x.classList.add('in');io.unobserve(x)})}}),{threshold:.12,rootMargin:'0px 0px -40px 0px'});
-$$('.rv').forEach(el=>io.observe(el));
-
-$$('.cat').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--x',e.clientX-r.left+'px');c.style.setProperty('--y',e.clientY-r.top+'px')}));
-
-const demo=$('#demo');
-$$('#demo .seg button').forEach(b=>b.addEventListener('click',()=>{$$('#demo .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));demo.style.setProperty('--bo',b.dataset.v)}));
-
-/* Liquid Glass demo: covers scroll under glass pieces that bend them at the rim (WebGL), with a frosted fallback */
-{
-const fig=$('#lg');let cv=$('#lgc');
-const AL=[['DOPAMINE','Lil Tecca'],['COCOON','Yeat'],['Whole Lotta Red','Playboi Carti'],['Heaven or Hell','Don Toliver'],['Life of a DON','Don Toliver'],['NITROUS','Don Toliver'],['Love Sick (deluxe)','Don Toliver'],['bigger thën everythin…','Yeat']];
-const N=AL.length,CS=224;
-if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
-const xi={left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',lib:'<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',radio:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',prev:'<path d="M19 20 9 12l10-8v16ZM5 19V5"/>',next:'<path d="m5 4 10 8-10 8V4ZM19 5v14"/>',pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',queue:'<path d="M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 12H3M16 6H3M12 18H3"/>'};
-const s2=n=>`<svg viewBox="0 0 24 24">${xi[n]||ic[n]}</svg>`;
-$('#lg-back').innerHTML=s2('left')+s2('right');
-$('#lg-acct').innerHTML=s2('user');
-$('#lg-rail').innerHTML=['home','search','lib','radio','bars','gear'].map((n,i)=>`<i${i==2?' class="on"':''}>${s2(n)}</i>`).join('');
-$('#lg-c').innerHTML=s2('prev')+`<span class="pp">${s2('pause')}</span>`+s2('next');
-$('#lg-e').innerHTML=s2('heart')+s2('queue');
-
-let W=0,H=0,dpr=1,G={},mode=1,play=6,scroll=0,auto=true,vis=false,raf=0,last=0,fade=1,t0=0,ready=false,noclick=false,idle;
-const atlas=new Image();atlas.src='assets/shots/lg-covers.webp';
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
-
-/* layout of the glass pieces (CSS px) */
-function lay(){
-  const p=10,th=32,top=10,bh=50;
-  const back={x:p,y:top,w:66,h:th,r:16},acct={x:W-p-th,y:top,w:th,h:th,r:16};
-  const tw=Math.min(W-2*(p+66+12),W<460?210:290),tabs={x:(W-tw)/2,y:top,w:tw,h:th,r:16};
-  const bar={x:p,y:H-p-bh,w:W-2*p,h:bh,r:bh/2};
-  const rail={x:p,y:top+th+10,w:44,h:bar.y-10-(top+th+10),r:22};
-  const left=p+44+12,cols=W>=500?4:W>=360?3:2,gap=12,cw=(W-left-12-gap*(cols-1))/cols,rh=cw+44;
-  G.L={back,tabs,acct,rail,bar,top:top+th+12,left,cols,gap,cw,rh,ph:rh*N,sh:[1,3,3,5,5][cols]};
-  $('#lg-tabs .x').style.display=W<460?'none':'';
-  [['lg-back',back],['lg-tabs',tabs],['lg-acct',acct],['lg-rail',rail],['lg-bar',bar]].forEach(([id,r])=>{const s=$('#'+id).style;s.left=r.x+'px';s.top=r.y+'px';s.width=r.w+'px';s.height=r.h+'px';s.borderRadius=r.r+'px'});
-}
-const glass=()=>{const L=G.L;return [[L.back,0],[L.tabs,0],[L.acct,0],[L.rail,0],[L.bar,1]]};
-
-/* the page that scrolls under the glass: one tile of album cards, repeated */
-function page(){
-  const L=G.L,c=mk(W*dpr,L.ph*dpr),x=c.getContext('2d');x.scale(dpr,dpr);
-  const fit=(t,m)=>{if(x.measureText(t).width<=m)return t;while(t.length>1&&x.measureText(t+'…').width>m)t=t.slice(0,-1);return t.replace(/[\s…]+$/,'')+'…'};
-  for(let r=0;r<N;r++)for(let k=0;k<L.cols;k++){
-    const i=(r*L.sh+k)%N,cx=L.left+k*(L.cw+L.gap),cy=r*L.rh;
-    x.save();x.beginPath();x.roundRect(cx,cy,L.cw,L.cw,10);x.clip();x.drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,cx,cy,L.cw,L.cw);x.restore();
-    x.fillStyle='rgba(244,244,245,.95)';x.font='600 12px Inter,system-ui,sans-serif';x.fillText(fit(AL[i][0],L.cw),cx,cy+L.cw+17);
-    x.fillStyle='rgba(244,244,245,.62)';x.font='400 11px Inter,system-ui,sans-serif';x.fillText(fit(AL[i][1],L.cw),cx,cy+L.cw+32);
-  }
-  return c;
-}
-
-/* window background for the playing cover: 0 Off, 1 Dim, 2 Normal, 3 Vivid */
-function back(i,m){
-  const w=Math.ceil(W/2),h=Math.ceil(H/2),c=mk(w,h),x=c.getContext('2d');
-  x.fillStyle='#0c0b0a';x.fillRect(0,0,w,h);if(m==0)return c;
-  const s=mk(10,10),sx=s.getContext('2d');sx.drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,0,0,10,10);
-  const d=sx.getImageData(0,0,10,10),a=d.data;let R=0,Gg=0,B=0;
-  for(let j=0;j<a.length;j+=4){const l=.3*a[j]+.59*a[j+1]+.11*a[j+2];for(let q=0;q<3;q++)a[j+q]=Math.max(0,Math.min(255,l+(a[j+q]-l)*1.5));R+=a[j];Gg+=a[j+1];B+=a[j+2]}
-  sx.putImageData(d,0,0);
-  if(m==1){const n=a.length/4,mx=Math.max(R,Gg,B)/n||1,k=Math.min(3,190/mx),col=`${R/n*k|0},${Gg/n*k|0},${B/n*k|0}`;
-    x.fillStyle=`rgba(${col},.09)`;x.fillRect(0,0,w,h);
-    const g=x.createRadialGradient(w/2,-h*.25,0,w/2,-h*.25,w*.75);g.addColorStop(0,`rgba(${col},.5)`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(0,0,w,h);return c}
-  const u=mk(40,40),ux=u.getContext('2d');ux.imageSmoothingQuality='high';ux.drawImage(s,0,0,40,40);
-  const z=Math.max(w,h)*1.4;x.imageSmoothingQuality='high';x.globalAlpha=m==3?.58:.3;x.drawImage(u,(w-z)/2,(h-z)/2,z,z);x.globalAlpha=1;return c;
-}
-
-/* WebGL */
-const VS='attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
-const FS=`precision highp float;varying vec2 v;
-uniform vec2 uR;uniform float uD,uM,uS,uT,uPH;uniform sampler2D uA,uB,uP;uniform vec4 uQ[5];uniform vec2 uK[5];
-float sd(vec2 p,vec4 q,float r){vec2 c=q.xy+q.zw*.5,d=abs(p-c)-q.zw*.5+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
-vec3 sc(vec2 p){p=clamp(p,vec2(0.),uR);vec2 u=p/uR;vec3 c=mix(texture2D(uA,u).rgb,texture2D(uB,u).rgb,uM);
- float y=p.y-uT+uS;if(y>=0.){vec4 t=texture2D(uP,vec2(u.x,mod(y,uPH)/uPH));c=c*(1.-t.a)+t.rgb;}
- float f=(1.-smoothstep(0.,70.,p.y))*.5+smoothstep(uR.y-95.,uR.y,p.y)*.55;return c*(1.-f);}
-vec3 bl(vec2 p,float b){if(b<.5)return sc(p);vec3 s=sc(p)*.2;for(int i=0;i<8;i++){float a=float(i)*.785398;s+=sc(p+vec2(cos(a),sin(a))*b)*.1;}return s;}
-void main(){vec2 p=vec2(v.x,1.-v.y)*uR;vec3 c=sc(p);float sh=0.;
- for(int i=0;i<5;i++){float r=uK[i].x;sh=max(sh,(1.-smoothstep(-4.,16.,sd(p-vec2(0.,5.),uQ[i],r)))*.42);}
- c*=1.-sh;
- for(int i=0;i<5;i++){vec4 q=uQ[i];float r=uK[i].x,cl=uK[i].y,d=sd(p,q,r);
-  if(d<1.){float e=.6;vec2 n=normalize(vec2(sd(p+vec2(e,0.),q,r)-sd(p-vec2(e,0.),q,r),sd(p+vec2(0.,e),q,r)-sd(p-vec2(0.,e),q,r))+1e-6);
-   float w=min(r,mix(16.,13.,cl)),t=clamp(1.+d/w,0.,1.),pf=1.-sqrt(max(0.,1.-t*t)),k=mix(12.,10.,cl),bb=mix(1.8,.9,cl);
-   vec3 g;if(pf<.002)g=bl(p,bb);else{vec2 o=-n*k*pf;g=vec3(bl(p+o*.86,bb).r,bl(p+o,bb).g,bl(p+o*1.15,bb).b);}
-   float l=dot(g,vec3(.2126,.7152,.0722));g=mix(vec3(l),g,1.18);g=mix(g,vec3(.015,.014,.018),mix(.3,.44,cl))+.022;
-   float rim=smoothstep(-2.4,-.3,d),lt=pow(max(dot(n,vec2(-.7071,-.7071)),0.),2.)+.7*pow(max(dot(n,vec2(.7071,.7071)),0.),2.);
-   g+=rim*(.1+.45*lt);g+=pf*.07;
-   float hb=smoothstep(-7.,-2.,d)*(1.-smoothstep(-2.,-.2,d));vec3 rb=.5+.5*cos(6.2832*(atan(n.y,n.x)/6.2832+p.x*.004+vec3(0.,.33,.67)));g+=hb*rb*.09;
-   c=mix(c,g,clamp(.5-d*uD,0.,1.));}}
- gl_FragColor=vec4(c,1.);}`;
-let gl=null,pr,U={},TX={},flat=false;
-function initGL(){
-  try{gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'low-power'})}catch(e){gl=null}
-  if(!gl)return false;
-  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
-  try{pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0}catch(e){gl=null;return false}
-  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
-  ['uR','uD','uM','uS','uT','uPH','uA','uB','uP','uQ','uK'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
-  ['A','B','P'].forEach((n,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);TX[n]=t});
-  gl.uniform1i(U.uA,0);gl.uniform1i(U.uB,1);gl.uniform1i(U.uP,2);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();useFlat()});
-  return true;
-}
-const up=(n,c)=>{gl.activeTexture(gl.TEXTURE0+'ABP'.indexOf(n));gl.bindTexture(gl.TEXTURE_2D,TX[n]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)};
-function useFlat(){flat=true;if(gl){const n=cv.cloneNode();cv.replaceWith(n);cv=n}gl=null;fig.classList.add('flat');G.x2=cv.getContext('2d');size()}
-
-let bgA,bgB,pg;
-function setBg(swap){
-  const c=back(play,mode);
-  if(swap&&bgB){bgA=bgB;fade=0}else{bgA=c;fade=1}
-  bgB=c;
-  if(gl){up('A',bgA);up('B',bgB)}
-  $('#lg-cov').src=coverURL(play);$('#lg-tt').textContent=AL[play][0];$('#lg-ta').textContent=AL[play][1];
-  kick();
-}
-const curl={};
-function coverURL(i){if(!curl[i]){const c=mk(96,96);c.getContext('2d').drawImage(atlas,(i%4)*CS,(i>>2)*CS,CS,CS,0,0,96,96);curl[i]=c.toDataURL('image/jpeg',.85)}return curl[i]}
-
-function size(){
-  const r=fig.getBoundingClientRect();if(!ready||!r.width)return;
-  W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);
-  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  lay();pg=page();bgA=bgB=back(play,mode);fade=1;
-  if(gl){gl.viewport(0,0,cv.width,cv.height);up('P',pg);up('A',bgA);up('B',bgB)}
-  draw();
-}
-function draw(){
-  const L=G.L;if(!L)return;const m=fade<1?(1-Math.pow(1-fade,3)):1;
-  if(gl){
-    gl.uniform2f(U.uR,W,H);gl.uniform1f(U.uD,dpr);gl.uniform1f(U.uM,m);gl.uniform1f(U.uS,scroll);gl.uniform1f(U.uT,L.top);gl.uniform1f(U.uPH,L.ph);
-    const g=glass(),q=[],k=[];g.forEach(([r,c])=>{q.push(r.x,r.y,r.w,r.h);k.push(r.r,c)});
-    gl.uniform4fv(U.uQ,q);gl.uniform2fv(U.uK,k);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return;
-  }
-  const x=G.x2;if(!x)return;x.setTransform(dpr,0,0,dpr,0,0);
-  x.globalAlpha=1;x.drawImage(bgA,0,0,W,H);x.globalAlpha=m;x.drawImage(bgB,0,0,W,H);x.globalAlpha=1;
-  for(let y=L.top-scroll+Math.max(0,Math.floor((scroll-L.top)/L.ph))*L.ph;y<H;y+=L.ph)x.drawImage(pg,0,y,W,L.ph);
-  let g=x.createLinearGradient(0,0,0,70);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,70);
-  g=x.createLinearGradient(0,H-95,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,H-95,W,95);
-}
-const still=matchMedia('(prefers-reduced-motion:reduce)');
-function loop(t){
-  raf=0;const dt=Math.min(.05,(t-(last||t))/1000);last=t;
-  let more=false;
-  if(fade<1){fade=Math.min(1,fade+dt/.9);more=true}
-  if(auto&&!drag&&!still.matches){more=true;if(t>t0){scroll+=dt*20;if(scroll>G.L.top+G.L.ph)scroll-=G.L.ph}}
-  draw();
-  if(more&&vis&&!document.hidden)raf=requestAnimationFrame(loop);else last=0;
-}
-function kick(){if(!raf&&vis)raf=requestAnimationFrame(loop)}
-
-/* dragging the page, clicking a cover */
-let drag=null;
-const inGlass=(px,py)=>glass().some(([r])=>px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h);
-function hit(px,py){
-  const L=G.L;if(inGlass(px,py))return -1;let y=py-L.top+scroll;if(y<0)return -1;y%=L.ph;
-  const r=Math.floor(y/L.rh),k=Math.floor((px-L.left)/(L.cw+L.gap));if(k<0||k>=L.cols)return -1;
-  const cx=L.left+k*(L.cw+L.gap),cy=r*L.rh;if(px>cx+L.cw||y>cy+L.cw)return -1;return (r*L.sh+k)%N;
-}
-fig.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button)return;drag={y:e.clientY,s:scroll,m:0};fig.setPointerCapture(e.pointerId)});
-fig.addEventListener('pointermove',e=>{const b=fig.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
-  if(drag){const dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dy));if(drag.m>3){fig.classList.add('drag');scroll=drag.s-dy;draw()}return}
-  fig.classList.toggle('hot',hit(px,py)>=0)});
-fig.addEventListener('pointerup',()=>{const was=drag;drag=null;fig.classList.remove('drag');
-  if(was&&was.m>3){noclick=true;auto=false;clearTimeout(idle);idle=setTimeout(()=>{auto=true;kick()},6000)}});
-fig.addEventListener('click',e=>{if(noclick){noclick=false;return}pick(e)});
-function pick(e){const b=fig.getBoundingClientRect(),i=hit(e.clientX-b.left,e.clientY-b.top);if(i>=0&&i!==play){play=i;setBg(true)}}
-fig.addEventListener('pointerleave',()=>fig.classList.remove('hot'));
-
-$$('#lgseg button').forEach(b=>b.addEventListener('click',()=>{$$('#lgseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));mode=+b.dataset.m;setBg(true)}));
-
-new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis){if(!t0)t0=performance.now()+1400;kick()}}).observe(fig);
-document.addEventListener('visibilitychange',kick);
-let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(size,60)}).observe(fig);
-
-if(matchMedia('(pointer:coarse)').matches)$('#lghint').textContent='Try it: tap a cover to play it.';
-const go=()=>{ready=true;if(!initGL())useFlat();else size();setBg(false)};
-Promise.all([atlas.decode?atlas.decode():new Promise(r=>atlas.onload=r),document.fonts?document.fonts.load('600 12px Inter').catch(()=>0):0]).then(go,()=>fig.style.display='none');
-}
-
-const cb=$('#copy');
-cb.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#repo').textContent.trim());cb.textContent='Copied'}catch(e){cb.textContent='Select the address above to copy'}setTimeout(()=>cb.textContent='Copy repo address',2200)});
-
-const lb=$('#lb'),lbi=$('#lbi'),lbc=$('#lbc');
-$$('img.zoom').forEach(im=>im.addEventListener('click',()=>{lbi.src=im.currentSrc||im.src;lbi.alt=im.alt;lbc.textContent=im.alt;lb.showModal()}));
-$('#lbx').addEventListener('click',()=>lb.close());
-lb.addEventListener('click',e=>{if(e.target===lb)lb.close()});
-
-const nav=$('#nav'),shot=$('#shot'),prog=$('#prog'),par=$$('[data-par]'),links=$$('.links a[href^="#"]');
-const secs=links.map(a=>$(a.getAttribute('href')));
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let tick=false;
-const upd=()=>{tick=false;const y=scrollY,vh=innerHeight;nav.classList.toggle('on',y>20);
-prog.style.setProperty('--p',(y/Math.max(1,document.documentElement.scrollHeight-vh)).toFixed(4));
-let cur=-1;secs.forEach((s,i)=>{if(s&&s.getBoundingClientRect().top<vh*.4)cur=i});links.forEach((a,i)=>a.classList.toggle('cur',i===cur));
-if(still){shot.style.setProperty('--rx','0deg');shot.style.setProperty('--sc','1');return}
-const p=Math.min(1,Math.max(0,y/(vh*.55)));
-shot.style.setProperty('--rx',(16*(1-p)).toFixed(2)+'deg');shot.style.setProperty('--sc',(.94+.06*p).toFixed(3));
-par.forEach((el,i)=>{const r=el.getBoundingClientRect();const c=(r.top+r.height/2-vh/2)/vh;el.style.setProperty('--py',(c*-(18+(i%2)*14)).toFixed(1)+'px')})};
-addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(upd)}},{passive:true});
-addEventListener('resize',upd);upd();
-}
-</script>
+</footer>
+</div>
+<script src="assets/home.js" defer></script>
 </body>
 </html>
