@@ -119,6 +119,7 @@ type SliderTooltipProps = React.ComponentPropsWithoutRef<
   value: string
   variant: Variant
   position?: number
+  minCharacters?: number
 }
 
 function SliderTooltip({
@@ -127,6 +128,7 @@ function SliderTooltip({
   variant,
   children,
   position,
+  minCharacters,
   ...props
 }: SliderTooltipProps) {
   // Follows the cursor: the bubble's left edge goes to the cursor and the
@@ -159,7 +161,14 @@ function SliderTooltip({
           alignOffset={alignOffset}
           {...props}
         >
-          <p>{value}</p>
+          <p
+            className="text-center"
+            style={
+              minCharacters ? { minWidth: `${minCharacters}ch` } : undefined
+            }
+          >
+            {value}
+          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -173,6 +182,9 @@ type ProgressSliderProps = React.ComponentPropsWithoutRef<
   tooltipValue?: string
   tooltipTransformer?: (value: number) => string
   live?: LiveProgress
+  /** The handle's name and its value in words (screen readers). */
+  thumbLabel?: string
+  thumbValueText?: string
 }
 
 export function ProgressSlider(props: ProgressSliderProps) {
@@ -182,6 +194,9 @@ export function ProgressSlider(props: ProgressSliderProps) {
     tooltipTransformer,
     variant = 'default',
     onValueChange,
+    onKeyDown,
+    thumbLabel,
+    thumbValueText,
     live,
     ...rest
   } = props
@@ -310,7 +325,7 @@ export function ProgressSlider(props: ProgressSliderProps) {
     <SliderPrimitive.Root
       ref={sliderRef}
       className={cn(
-        'relative h-3 flex w-full touch-none select-none items-center cursor-pointer',
+        'cp-progress relative h-3 flex w-full touch-none select-none items-center cursor-pointer data-[disabled]:cursor-default',
         className,
       )}
       onMouseOver={handleMouseOver}
@@ -324,6 +339,8 @@ export function ProgressSlider(props: ProgressSliderProps) {
         variant={variant}
         value={formattedTooltipValue}
         position={cursorPosition}
+        // As wide as the longest time of this song: the text doesn't jump.
+        minCharacters={tooltipTransformer?.(maxValue).length}
         align="start"
         sideOffset={8}
       >
@@ -367,7 +384,13 @@ export function ProgressSlider(props: ProgressSliderProps) {
           variant === 'secondary' &&
             'bg-secondary-foreground border-secondary-foreground',
         )}
-        onKeyDown={(e) => e.preventDefault()}
+        aria-label={thumbLabel}
+        aria-valuetext={thumbValueText}
+        // The bar's own keys (use-seek.ts), not Radix's one-second steps.
+        onKeyDown={(e) => {
+          onKeyDown?.(e as React.KeyboardEvent<HTMLDivElement>)
+          e.preventDefault()
+        }}
       />
       {live && (
         <LiveThumb

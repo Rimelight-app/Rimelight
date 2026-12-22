@@ -1,81 +1,53 @@
-import { useCallback, useState } from 'react'
+import clsx from 'clsx'
+import { useTranslation } from 'react-i18next'
 import { ProgressSlider } from '@/app/components/ui/slider'
-import { jumpClock } from '@/service/playback-clock'
+import { useSeek, useSpokenTime } from '@/app/hooks/use-seek'
 import {
-  usePlayerActions,
   usePlayerDuration,
   usePlayerProgress,
   usePlayerRef,
 } from '@/store/player.store'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 
-let isSeeking = false
-
 export function FullscreenProgress() {
+  const { t } = useTranslation()
+  const spoken = useSpokenTime()
   const progress = usePlayerProgress()
-  const [localProgress, setLocalProgress] = useState(progress)
   const audioPlayerRef = usePlayerRef()
   const currentDuration = usePlayerDuration()
-  const { setProgress } = usePlayerActions()
+  const { preview, seekable, bind } = useSeek(() => audioPlayerRef)
 
-  const updateAudioCurrentTime = useCallback(
-    (value: number) => {
-      isSeeking = false
-      if (audioPlayerRef) {
-        audioPlayerRef.currentTime = value
-      }
-    },
-    [audioPlayerRef],
+  const now = preview ?? progress
+  // Both times get the room an hour-long song needs from its start, so the
+  // bar doesn't move when it passes 59:59.
+  const time = clsx(
+    'text-[13px] tabular-nums text-white/60',
+    currentDuration >= 3600 ? 'min-w-[58px]' : 'min-w-[48px]',
   )
-
-  const handleSeeking = useCallback((amount: number) => {
-    isSeeking = true
-    setLocalProgress(amount)
-  }, [])
-
-  const handleSeeked = useCallback(
-    (amount: number) => {
-      updateAudioCurrentTime(amount)
-      setProgress(amount)
-      setLocalProgress(amount)
-      // The bar shows the new place at once (the engine confirms it later).
-      jumpClock(amount)
-    },
-    [setProgress, updateAudioCurrentTime],
-  )
-
-  const handleSeekedFallback = useCallback(() => {
-    if (localProgress !== progress) {
-      updateAudioCurrentTime(localProgress)
-      setProgress(localProgress)
-      jumpClock(localProgress)
-    }
-  }, [localProgress, progress, setProgress, updateAudioCurrentTime])
-
-  const currentTime = convertSecondsToTime(isSeeking ? localProgress : progress)
 
   return (
     <div className="flex items-center gap-3">
-      <div className="min-w-[48px] text-right text-[13px] tabular-nums text-white/60">
-        {currentTime}
+      <div className={clsx(time, 'text-right')}>
+        {convertSecondsToTime(now)}
       </div>
 
       <ProgressSlider
         variant="secondary"
         defaultValue={[0]}
-        value={isSeeking ? [localProgress] : [progress]}
-        live={{ duration: currentDuration, seeking: isSeeking }}
+        value={[now]}
+        live={{ duration: currentDuration, seeking: preview !== null }}
         tooltipTransformer={convertSecondsToTime}
         max={currentDuration}
         step={1}
+        disabled={!seekable}
         className="w-full h-5"
-        onValueChange={([value]) => handleSeeking(value)}
-        onValueCommit={([value]) => handleSeeked(value)}
-        onPointerUp={handleSeekedFallback}
-        onMouseUp={handleSeekedFallback}
+        thumbLabel={t('rimelight.seek.label')}
+        thumbValueText={spoken(now, currentDuration)}
+        {...bind}
+        data-testid="fullscreen-progress-slider"
       />
 
-      <div className="min-w-[48px] text-left text-[13px] tabular-nums text-white/60">
+      <div className={clsx(time, 'text-left')}>
         {convertSecondsToTime(currentDuration ?? 0)}
       </div>
     </div>
