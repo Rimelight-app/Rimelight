@@ -107,6 +107,10 @@ fun LibraryScreen(
     LaunchedEffect(current) { selection.clear() }
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     val selectAll = { visible.forEach { a -> selection[a.id] = a } }
+    // Where each tab was left (its list's saved scroll state), for this account's library only.
+    val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val library = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
+    val owner = remember(library) { ownerKey(library) }
     Column(modifier.fillMaxSize()) {
         AnimatedContent(
             selection.isNotEmpty(),
@@ -128,14 +132,16 @@ fun LibraryScreen(
                 label = "libtab",
             ) { t ->
                 val pad = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 4.dp, bottom = bottomPadding + 12.dp)
-                when (t) {
-                    0 -> AlbumsTab(pad, sel) { select(DownloadsTabIndex) }
-                    1 -> ArtistsTab(pad)
-                    2 -> SongsTab(pad, playingId)
-                    3 -> PlaylistsTab(pad)
-                    4 -> FavoritesTab(pad, playingId)
-                    5 -> GenresTab(pad)
-                    else -> DownloadsTab(pad, sel)
+                places.SaveableStateProvider("$t@$owner") {
+                    when (t) {
+                        0 -> AlbumsTab(pad, sel) { select(DownloadsTabIndex) }
+                        1 -> ArtistsTab(pad)
+                        2 -> SongsTab(pad, playingId)
+                        3 -> PlaylistsTab(pad)
+                        4 -> FavoritesTab(pad, playingId)
+                        5 -> GenresTab(pad)
+                        else -> DownloadsTab(pad, sel)
+                    }
                 }
             }
         }
@@ -163,6 +169,15 @@ private fun LibraryHeader() {
 }
 
 const val DownloadsTabIndex = 6
+
+/** Names whose library this is in saved state: the same after a restart, and without the address or the user's name. */
+private fun ownerKey(library: com.tonihk00.clearplay.data.api.MusicLibrary?): String = when (library) {
+    null -> ""
+    is com.tonihk00.clearplay.data.api.SubsonicClient ->
+        com.tonihk00.clearplay.player.CoverUris.hashOf("${library.server.user}@${library.server.baseUrl}")
+    is com.tonihk00.clearplay.data.api.OfflineLibrary -> "offline"
+    else -> System.identityHashCode(library).toString()
+}
 
 fun isOnline(context: android.content.Context): Boolean {
     val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
