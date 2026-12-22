@@ -45,7 +45,7 @@ class CoverProvider : ContentProvider() {
     /** Debug builds: who read covers (logged once per package). */
     private val readers = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
-    override fun getType(uri: Uri): String = "image/jpeg"
+    override fun getType(uri: Uri): String = context?.let { ActiveArt.find(uri, it.packageName) }?.mime ?: "image/jpeg"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw FileNotFoundException("Covers are read-only")
@@ -58,6 +58,7 @@ class CoverProvider : ContentProvider() {
             throw SecurityException("Rimelight covers are for Android Auto and the system's media controls")
         }
         if (debuggable && readers.add(caller.orEmpty())) Log.d(AutoAccess.TAG, "covers read by $caller")
+        ActiveArt.find(uri, ctx.packageName)?.let { return ParcelFileDescriptor.open(it.file, ParcelFileDescriptor.MODE_READ_ONLY) }
         val file = runBlocking(Dispatchers.IO) {
             // Right after the process starts, the signed-in account is still being read.
             withTimeoutOrNull(5_000) { app.session.first { it !is Session.Loading } }

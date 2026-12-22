@@ -248,8 +248,18 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().also { it.setSmallIcon(R.drawable.ic_stat_clearplay) },
         )
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback())
-            .setBitmapLoader(CoverBitmapLoader(this, scope))
+        // The system's media card gets the playing song's cover in full (ActiveArt); all else is the player's own.
+        val shown = ActiveArtPlayer(player)
+        val covers = CoverBitmapLoader(this, scope, onSharp = shown::show)
+        scope.launch {
+            app.session.map { app.client?.server?.baseUrl }.distinctUntilChanged().drop(1).collect {
+                shown.show(null, null)
+                ActiveArt.clear(this@PlaybackService)
+            }
+        }
+        scope.launch { app.connection.online.collect { if (it) covers.retrySmall() } }
+        session = MediaLibrarySession.Builder(this, shown, LibraryCallback())
+            .setBitmapLoader(covers)
             .setSessionActivity(open)
             // Signed out, the car's lists answer ERROR_SESSION_AUTHENTICATION_EXPIRED; FATAL turns that
             // into the platform session's STATE_ERROR with the message, which Android Auto shows.
@@ -297,7 +307,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         val app = ClearPlayApp.instance
         com.tonihk00.clearplay.widget.WidgetTrace.log("service-destroy")
-        session?.player?.let { p ->
+        (session?.player as? ActiveArtPlayer)?.raw?.let { p ->
             // Last chance to keep the queue: written synchronously, and sent to the server if
             // "Continue on other devices" is on.
             watcher?.saveBlocking()
@@ -326,6 +336,7 @@ class PlaybackService : MediaLibraryService() {
             release()
         }
         session = null
+        ActiveArt.clear(this)
         super.onDestroy()
     }
 
