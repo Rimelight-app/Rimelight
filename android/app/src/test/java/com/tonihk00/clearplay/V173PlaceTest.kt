@@ -125,7 +125,10 @@ class V173PlaceTest {
             }
         }
         sees("Offline")
+        fun tabs() = rule.onNode(hasText("Albums") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val tabsWere = tabs()
         refused = true; rule.waitForIdle()
+        assertEquals("the tabs stay in place", tabsWere, tabs())
         rule.onNode(hasText("Offline")).assertDoesNotExist()
         val chip = rule.onNode(hasText("Log in again") and androidx.compose.ui.test.hasClickAction())
         chip.assertIsDisplayed()

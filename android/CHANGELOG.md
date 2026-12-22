@@ -2,6 +2,31 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.7.3] - unreleased
+
+### Changed
+- Scrolling Albums in Liquid Glass with live glass blur is much smoother, with the same look: what lies under the glass is drawn once and moved, instead of drawn again for every piece of glass.
+- The media card on the lock screen and in the notification gets the playing song's full cover on phones that load it by address, too.
+- Songs you remove from the queue can be brought back with Undo.
+- Pages show the shapes of their content while the first answer is on its way.
+- Each Library tab comes back where you left it.
+- Failed downloads are listed with the reason and can be tried again.
+- When the server no longer accepts your login, the Library says so and offers to log in again.
+- Changing songs quickly no longer makes the background colours jump: a fade goes on from what you see.
+- The seek bar is easier to hit, works with TalkBack and arrow keys, and lets go when the song changes under your finger.
+- The seek bar and buttons in the player stay in place from song to song.
+- Dragging a queue song or an album selection to the edge scrolls at the same speed on 60, 90 and 120 Hz screens.
+- Playback controls keep their left-to-right order in right-to-left languages.
+
+### Fixed
+- Held sideways, the player shows its seek bar and buttons, and nothing lies under the camera or the navigation bar.
+- A download the server refuses, or answers with a login page, is no longer saved as a finished song.
+- Songs and Albums can be tried again when their first page fails to load.
+- Search results always belong to what you typed last.
+- When you pause while a lost connection is being retried, playback stays paused.
+- The moving cover can't show the previous song's picture any more.
+- Tab labels are no longer cut at the largest text size.
+
 ## [1.7.2] - 2026-12-21
 
 ### New animations

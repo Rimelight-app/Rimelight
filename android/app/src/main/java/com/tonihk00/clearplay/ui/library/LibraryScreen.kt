@@ -51,6 +51,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -165,7 +166,8 @@ private fun LibraryHeader() {
                 com.tonihk00.clearplay.ui.LocalOnline.current -> Unit
                 // The server is there and says no: a new login is what helps.
                 com.tonihk00.clearplay.ui.LocalLoginRefused.current && logIn != null -> Box(
-                    Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                    // Room for a finger, without making the header higher: the tabs stay where they are.
+                    Modifier.height(24.dp).wrapContentHeight(unbounded = true).clip(androidx.compose.foundation.shape.CircleShape)
                         .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = logIn).heightIn(min = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) { com.tonihk00.clearplay.ui.components.MetaChip("Log in again") }
