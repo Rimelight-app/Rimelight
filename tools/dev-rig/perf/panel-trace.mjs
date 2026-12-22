@@ -228,7 +228,6 @@ try {
   async function action({ use, name, id, opens, watch, tabChange = false, before }) {
     const token = `a${++serial}`
     await prepareInput(win, INPUT, id)
-    await before?.()
     const at = env.SCROLL === '1' ? await anchor() : undefined
     const count = await win.evaluate(() => ({ commits: window.__rc.commits, by: { ...window.__rc.byName } }))
     const events = []
@@ -237,9 +236,34 @@ try {
       cdp.on('Tracing.dataCollected', onData)
       await cdp.send('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' })
     }
-    await win.evaluate(([t, w]) => window.__panel.arm(t, w), [token, watch])
-    await sleep(QUIET)
-    if (env.BREAK !== 'input') await press(win, INPUT, id)
+    if (before) {
+      await sleep(QUIET)
+      let turned = false
+      try {
+        turned = await before()
+      } finally {
+        if (!turned && TRACE) {
+          cdp.off('Tracing.dataCollected', onData)
+          const ended = new Promise((r) => cdp.once('Tracing.tracingComplete', r))
+          await cdp.send('Tracing.end')
+          await ended
+        }
+      }
+      if (!turned) return false
+      // Armed and pressed in one go: the slide doesn't wait for the driver.
+      await win.evaluate(
+        ([t, w, b]) => {
+          window.__panel.arm(t, w)
+          if (b) document.querySelector(`[data-testid=${b}]`).click()
+        },
+        [token, watch, INPUT === 'script' ? id : null],
+      )
+      if (INPUT !== 'script') await press(win, INPUT, id)
+    } else {
+      await win.evaluate(([t, w]) => window.__panel.arm(t, w), [token, watch])
+      await sleep(QUIET)
+      if (env.BREAK !== 'input') await press(win, INPUT, id)
+    }
     await sleep(TAIL)
     const page = await win.evaluate(() => window.__panel.done())
     if (TRACE) {
@@ -287,6 +311,7 @@ try {
     rows.push(row)
     save()
     await sleep(250)
+    return true
   }
   const btn = TABS[TAB]
   const open = (use) => action({ use, name: 'open', id: btn, opens: true, watch: TAB })
@@ -299,39 +324,49 @@ try {
       await open('repeat')
       await close('repeat')
     }
-    // Reversals: the opposite press half-way through a real slide. Tests
-    // use e2e-panel-close-reversals.mjs for exact positions; here the point
-    // is what a late press costs.
+    // Reversals: the opposite press half-way through a real slide, in the
+    // same trace. Nothing is held still for it: holding an animation outlives
+    // a build's own timers and measures something nobody does. Tests use
+    // e2e-panel-close-reversals.mjs for exact positions.
     const half = async (dir) => {
-      if (env.BREAK !== 'reversal')
-        await win.evaluate((b) => document.querySelector(`[data-testid=${b}]`).click(), btn)
-      await win.waitForFunction(
-        () => {
-          // Panel and page inset together, held at the same half.
+      const ok = await win.evaluate(
+        async ({ b, skip }) => {
+          if (!skip) document.querySelector(`[data-testid=${b}]`).click()
           const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
-          const page = document.querySelector('.lg-page') ?? document.querySelector('main')
-          const moving = [...p.getAnimations(), ...page.getAnimations()].filter((a) => a instanceof CSSTransition)
-          if (!moving.some((a) => a.transitionProperty === 'transform')) return false
-          for (const a of moving) {
-            a.pause()
-            a.currentTime = Number(a.effect.getTiming().duration) / 2
+          const t0 = performance.now()
+          let seen = false
+          while (performance.now() - t0 < 1500) {
+            await new Promise((r) => requestAnimationFrame(r))
+            const a = p.getAnimations().find((x) => x instanceof CSSTransition && x.transitionProperty === 'transform')
+            if (a) {
+              seen = true
+              if (Number(a.currentTime) >= Number(a.effect.getTiming().duration) * 0.25) return 'half'
+            } else if (seen) return 'over'
           }
-          return true
+          return seen ? 'over' : 'never'
         },
-        null,
-        { timeout: 3000, polling: 'raf' },
-      ).catch(() => {
-        throw new Error(`reversal ${dir}: the slide to reverse never started`)
-      })
+        { b: btn, skip: env.BREAK === 'reversal' },
+      )
+      if (ok === 'half') return true
+      if (ok === 'never') throw new Error(`reversal ${dir}: the slide to reverse never started`)
+      // This machine drew no frame between a quarter of the slide and its
+      // end: there was nothing to turn round. Back, and try again.
+      await win.evaluate((b) => document.querySelector(`[data-testid=${b}]`).click(), btn)
+      await sleep(800)
+      return false
+    }
+    const reversal = async (o, dir) => {
+      for (let i = 0; i < 8; i++) if (await action({ use: 'repeat', id: btn, watch: TAB, ...o, before: () => half(dir) })) return
+      problems.push(`reversal ${dir}: every slide was over before a frame could show it half-way`)
     }
     for (let i = 0; i < Math.max(2, Math.ceil(N / 2)); i++) {
       await open('setup')
       rows.pop()
       try {
-        await action({ use: 'repeat', name: 'reverse-close', id: btn, opens: true, watch: TAB, before: () => half('while closing') })
+        await reversal({ name: 'reverse-close', opens: true }, 'while closing')
         await close('setup')
         rows.pop()
-        await action({ use: 'repeat', name: 'reverse-open', id: btn, opens: false, watch: TAB, before: () => half('while opening') })
+        await reversal({ name: 'reverse-open', opens: false }, 'while opening')
       } catch (e) {
         problems.push(String(e.message ?? e))
         break

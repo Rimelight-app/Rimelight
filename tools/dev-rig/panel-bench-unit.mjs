@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { analyseAction, frameWindow, intervalStats, problemsOf, windowFrames } from './perf/panel-trace-analysis.mjs'
 import { measure, summarise } from './perf/panel-bench-summary.mjs'
 
@@ -16,7 +17,7 @@ const test = (name, fn) => {
   n++
   console.log(`PASS  ${name}`)
 }
-const here = path.dirname(new URL(import.meta.url).pathname)
+const here = path.dirname(fileURLToPath(import.meta.url))
 
 // ---------------------------------------------------------------- traces
 const mark = (name, ms, pid = 1, token = 't') => ({ name: `rl:${token}:${name}`, cat: 'blink.user_timing', ph: 'I', pid, tid: 1, ts: ms * 1000 })
@@ -118,7 +119,7 @@ fs.writeFileSync(e.OUT, JSON.stringify({ schema: 'rimelight-panel-trace', versio
 function bench(mode, extra = {}) {
   const out = path.join(tmp, `${mode}-${n}`)
   const r = spawnSync(process.execPath, [path.join(here, 'perf/panel-bench.mjs')], {
-    env: { ...process.env, MODE: mode, RUNNER: `${process.execPath} ${fake}`, OUT: out, A: tmp, B: tmp, PAGES: 'albums home', SESSIONS: '1', COLD: '1', INPUTS: 'script', OVERHEAD: '0', ...extra },
+    env: { ...process.env, MODE: mode, RUNNER: JSON.stringify([process.execPath, fake]), OUT: out, A: tmp, B: tmp, PAGES: 'albums home', SESSIONS: '1', COLD: '1', INPUTS: 'script', OVERHEAD: '0', ...extra },
   })
   return { code: r.status, out, ...summarise(out), log: String(r.stdout) + String(r.stderr) }
 }

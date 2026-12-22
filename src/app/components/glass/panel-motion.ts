@@ -8,11 +8,12 @@ import {
 
 /**
  * The right-hand panel's slide (0.7.1, a state machine since 0.7.5). Opening
- * first prepares the panel where it can't be seen — its Lyrics or Queue
- * content rendered and, in Liquid Glass, its lens attached — and starts the
- * slide (and the page's narrowing with it) two frames later, so the slide's
- * first frames don't also carry that work. Closing, and reopening the same
- * tab while it still slides out, start at once.
+ * first prepares the panel where it can't be seen: its Lyrics or Queue
+ * content rendered and, in Liquid Glass, its lens attached. The slide (and
+ * the page's narrowing with it) starts in the next frame if both are there,
+ * or one later if not. Nothing moves before that frame is drawn, so what it
+ * carries can't be seen as a stutter. Closing, and reopening the same tab
+ * while it still slides out, start at once.
  */
 export const usePanelMotion = create<PanelState>()(() => CLOSED)
 
@@ -22,6 +23,13 @@ export const panelEvent = (event: PanelEvent) => {
   if (next !== now) usePanelMotion.setState(next, true)
   return next
 }
+
+/** Its content is in the page and, in Liquid Glass, so is its lens. */
+export const panelReady = (panel: HTMLElement | null) =>
+  Boolean(
+    panel?.querySelector('[data-row-index], [data-testid=lyrics-column]') &&
+      (!panel.classList.contains('lg-side-panel') || panel.dataset.lens),
+  )
 
 /** The element whose padding narrows the page: .lg-page in Liquid Glass. */
 const pageInset = () =>

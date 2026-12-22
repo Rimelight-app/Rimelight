@@ -7,14 +7,15 @@
 // Environment: A, B (built checkouts), RIG, OUT, N, PAGES, TABS, THEMES,
 //   SIZE, SESSIONS (matched blocks, A B then B A), COLD (new processes per
 //   build for the cold open), INPUTS, PLAY=1, OVERHEAD=0 (skip the untraced
-//   run), RUNNER (another command for one cell, for the tests)
+//   run), RUNNER (another command for one cell as a JSON array, for the tests)
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { MANIFEST_SCHEMA, MANIFEST_VERSION, summarise } from './panel-bench-summary.mjs'
 
 const env = process.env
-const here = path.dirname(new URL(import.meta.url).pathname)
+const here = path.dirname(fileURLToPath(import.meta.url))
 const list = (v, d) => (v ?? d).split(/[\s,]+/).filter(Boolean)
 const out = path.resolve(env.OUT ?? 'panel-bench')
 const builds = {}
@@ -80,7 +81,7 @@ fs.mkdirSync(path.join(out, 'logs'), { recursive: true })
 const save = () => fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1))
 save()
 
-const runner = env.RUNNER ? env.RUNNER.split(' ') : [process.execPath, path.join(here, 'panel-trace.mjs')]
+const runner = env.RUNNER ? JSON.parse(env.RUNNER) : [process.execPath, path.join(here, 'panel-trace.mjs')]
 const run = (entry, cmd, extra) => {
   const b = builds[entry.build]
   if (!b?.built && !env.RUNNER) {

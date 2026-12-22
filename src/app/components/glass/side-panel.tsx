@@ -13,6 +13,7 @@ import {
 } from '@/store/player.store'
 import {
   panelEvent,
+  panelReady,
   slideTransitions,
   usePanelMotion,
   whenSlideEnds,
@@ -83,13 +84,14 @@ export function SidePanel() {
     if (still) for (const a of slideTransitions(panel).all) a.finish()
   }, [openTab, still])
 
-  // Opening: prepared for two frames, then the slide (panel-motion.ts).
+  // Opening: the slide starts with the first frame that has everything in it
+  // (panel-motion.ts). Until 0.7.4 it always waited for two.
   useLayoutEffect(() => {
     if (phase !== 'preparing') return
+    const go = () => panelEvent({ type: 'ready', generation })
     let raf = requestAnimationFrame(() => {
-      raf = requestAnimationFrame(() =>
-        panelEvent({ type: 'ready', generation }),
-      )
+      if (panelReady(ref.current)) go()
+      else raf = requestAnimationFrame(go)
     })
     return () => cancelAnimationFrame(raf)
   }, [phase, generation])

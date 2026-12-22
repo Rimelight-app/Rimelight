@@ -147,6 +147,24 @@ jobs:
       - name: Unit checks (which lyrics show as synced)
         run: node tools/dev-rig/lyrics-sync-unit.mjs
 
+      - name: Unit checks (right-hand panel states - reversal, late callbacks)
+        run: node tools/dev-rig/panel-motion-unit.mjs
+
+      - name: Unit checks (album grid keeps its card in place)
+        run: node tools/dev-rig/grid-anchor-unit.mjs
+
+      - name: Unit checks (travelling cover - path, corners, turning round)
+        run: node tools/dev-rig/cover-flight-unit.mjs
+
+      - name: Unit checks (queue entries - remove one of two, Undo)
+        run: node tools/dev-rig/queue-entries-unit.mjs
+
+      - name: Unit checks (seeking - one seek per gesture, keys, spoken time)
+        run: node tools/dev-rig/seek-unit.mjs
+
+      - name: Unit checks (panel benchmark - missing data is never a number)
+        run: node tools/dev-rig/panel-bench-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 
