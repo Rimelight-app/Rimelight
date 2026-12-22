@@ -143,6 +143,16 @@ fun classifyPageError(e: Throwable): PageError = when {
     else -> PageError.Server
 }
 
+/** What a page says after [e]; offline (downloads and phone music) it loads again by itself once the server answers, so no Retry. */
+fun failedLoad(e: Throwable, library: MusicLibrary, retry: () -> Unit): Load.Failed {
+    if (!library.isRemote) return Load.Failed(com.tonihk00.clearplay.ui.login.friendlyError(e), PageError.NotFound)
+    return when (val kind = classifyPageError(e)) {
+        PageError.NotFound -> Load.Failed(e.message ?: "Not found", kind)
+        PageError.Auth -> Load.Failed("Your username or password is no longer accepted.", kind)
+        PageError.Server -> Load.Failed("The server didn't answer properly. Check that it's running, then try again.", kind, retry)
+    }
+}
+
 /** Opens the login screen for the current server ("Log in again" on an auth error); null in previews. */
 val LocalLogInAgain = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -170,7 +180,10 @@ fun screenCache(): ScreenCache = androidx.lifecycle.viewmodel.compose.viewModel(
 class Paged<T> {
     val items = androidx.compose.runtime.mutableStateListOf<T>()
     var end by androidx.compose.runtime.mutableStateOf(false)
-    var failed by androidx.compose.runtime.mutableStateOf(false)
+    /** Why the last request failed; null while asking and once it worked. The rows already there stay. */
+    var error by androidx.compose.runtime.mutableStateOf<Throwable?>(null)
+    /** Counts the taps on Retry: a new one ends the wait after a failure. */
+    var tries by androidx.compose.runtime.mutableIntStateOf(0)
     /** The first page on screen came from disk and is being loaded again. */
     var fromDisk by androidx.compose.runtime.mutableStateOf(false)
 }
@@ -234,20 +247,7 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
             if (library.isRemote && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
             // With the list from disk on screen, keep showing it.
             if (fromDisk == null) {
-                value = if (!library.isRemote) {
-                    // Offline (downloads and phone music): the page loads again by itself once the
-                    // server answers (the library switches), so no Retry.
-                    Load.Failed(com.tonihk00.clearplay.ui.login.friendlyError(it), PageError.NotFound)
-                } else {
-                    when (val kind = classifyPageError(it)) {
-                        PageError.NotFound -> Load.Failed(it.message ?: "Not found", kind)
-                        PageError.Auth -> Load.Failed("Your username or password is no longer accepted.", kind)
-                        PageError.Server -> Load.Failed(
-                            "The server didn't answer properly. Check that it's running, then try again.", kind,
-                            retry = { tries++ },
-                        )
-                    }
-                }
+                value = failedLoad(it, library) { tries++ }
             }
         })
     }

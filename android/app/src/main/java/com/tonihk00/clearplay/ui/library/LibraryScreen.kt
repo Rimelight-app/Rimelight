@@ -172,7 +172,7 @@ fun isOnline(context: android.content.Context): Boolean {
 
 /** Shown when the server can't be reached: points to the downloads. */
 @Composable
-fun OfflineState(onDownloads: () -> Unit) {
+fun OfflineState(onDownloads: () -> Unit, onRetry: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().padding(40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,6 +183,26 @@ fun OfflineState(onDownloads: () -> Unit) {
         Text("Your downloads still play.", style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint)
         Spacer(Modifier.height(8.dp))
         com.tonihk00.clearplay.ui.components.PrimaryPill("Downloads", R.drawable.ic_download, onDownloads)
+        if (onRetry != null) RetryText(onRetry)
+    }
+}
+
+@Composable
+private fun RetryText(onRetry: () -> Unit) {
+    Box(
+        Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRetry)
+            .heightIn(min = 48.dp).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text("Retry", style = MaterialTheme.typography.labelLarge, color = Cp.TextSoft) }
+}
+
+/** Under the rows that did load, when the next page failed. */
+@Composable
+private fun MoreFailed(onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Couldn't load more", style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint)
+        RetryText(onRetry)
     }
 }
 
@@ -249,6 +269,7 @@ fun Modifier.dragSelect(grid: androidx.compose.foundation.lazy.grid.LazyGridStat
             }
             applyRange(anchor)
             var edgeScroll: kotlinx.coroutines.Job? = null
+            var edgeSpeed = 0f
             while (true) {
                 // Initial pass: the album underneath never sees this gesture as a tap.
                 val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -258,13 +279,21 @@ fun Modifier.dragSelect(grid: androidx.compose.foundation.lazy.grid.LazyGridStat
                 indexAt(ch.position).takeIf { it >= 0 }?.let(::applyRange)
                 val edge = 90.dp.toPx()
                 val speed = when {
-                    ch.position.y < edge -> -18f
-                    ch.position.y > size.height - edge -> 18f
+                    ch.position.y < edge -> -EDGE_PX_PER_MS
+                    ch.position.y > size.height - edge -> EDGE_PX_PER_MS
                     else -> 0f
                 }
+                if (speed == edgeSpeed) continue
+                edgeSpeed = speed
                 edgeScroll?.cancel()
+                // By the time that passed, so it is as fast and as smooth at 60, 90 and 120 Hz.
                 if (speed != 0f) edgeScroll = scope.launch {
-                    while (true) { grid.scrollBy(speed); kotlinx.coroutines.delay(16) }
+                    var last = androidx.compose.runtime.withFrameNanos { it }
+                    while (true) {
+                        val now = androidx.compose.runtime.withFrameNanos { it }
+                        grid.scrollBy(speed * ((now - last) / 1_000_000f).coerceAtMost(EDGE_STALL_MS))
+                        last = now
+                    }
                 }
             }
             edgeScroll?.cancel()
@@ -373,7 +402,6 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
     val albums = paged.items
     var end by paged::end
     var loading by remember(client) { mutableStateOf(false) }
-    var failed by paged::failed
     val grid = rememberLazyGridState()
     val diskName = "albums-$ALBUM_SORT"
     val nearEnd by remember(albums) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
@@ -405,7 +433,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
             }
             paged.fromDisk = false
         }
-        loadPages({ !end && (nearEnd || albums.isEmpty()) }) {
+        loadPages(paged, { !end && (nearEnd || albums.isEmpty()) }) {
             val offset = albums.size
             loading = true
             val result = try {
@@ -414,11 +442,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                 loading = false
             }
             if (result.isFailure && client.isRemote) lost()
-            failed = result.isFailure && offset == 0
-            val page = result.getOrElse {
-                if (offset == 0) end = true
-                return@loadPages false
-            }
+            val page = result.getOrElse { paged.error = it; return@loadPages false }
             if (page.size < 60) end = true
             albums += page
             if (offset == 0) saveFirstPage(client, diskName, page, asked)
@@ -434,7 +458,12 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
         val visible = grid.layoutInfo.visibleItemsInfo.size
         albums.isNotEmpty() && visible > 0 && coversLoaded >= minOf(visible, albums.size)
     }
-    if (failed) return OfflineState(onDownloads)
+    paged.error?.takeIf { albums.isEmpty() }?.let { e ->
+        val retry = { paged.tries++; Unit }
+        return if (client?.isRemote != false && e is com.tonihk00.clearplay.data.api.SubsonicException) {
+            com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(e, client!!, retry)) {}
+        } else OfflineState(onDownloads, retry)
+    }
     if (albums.isEmpty() && end) return EmptyState(R.drawable.ic_disc_3, "No albums yet")
     // Live covers in the grid (Settings → Live covers → Albums grid); null, and nothing at all, when off.
     val gridLive = com.tonihk00.clearplay.ui.components.rememberGridLive(grid) { albums }
@@ -452,10 +481,15 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                 SelectableAlbum(it, sel, gridHandlesLongPress = sel != null)
             }
         }
+        if (paged.error != null) item(span = { GridItemSpan(maxLineSpan) }) { MoreFailed { paged.tries++ } }
         if (loading && !paged.fromDisk) item(span = { GridItemSpan(maxLineSpan) }) { LoadBox<Unit>(com.tonihk00.clearplay.ui.Load.Loading) {} }
     }
     }
 }
+
+/** Selecting near the top or bottom edge scrolls on: 18 px every 16 ms until 1.7.2. */
+private const val EDGE_PX_PER_MS = 18f / 16f
+private const val EDGE_STALL_MS = 48f
 
 /** The Albums grid's order (Navidrome's getAlbumList2 type); the only one the grid offers. */
 const val ALBUM_SORT = "alphabeticalByName"
@@ -463,14 +497,18 @@ const val ALBUM_SORT = "alphabeticalByName"
 /**
  * Asks for the next page ([load]) whenever the list is [wanted] to grow, one request at a time.
  * Turning round near the end leaves the request running: its page is needed on the way back, and a
- * cancelled one once passed for the end of the library. When [load] returns false (it failed), it is
- * asked again only once the list has left its end and come back.
+ * cancelled one once passed for the end of the library. When [load] returns false (it failed, and
+ * [Paged.error] says why), it is asked again once the list has left its end and come back, or on
+ * Retry ([Paged.tries]): an empty list can't leave its end.
  */
-private suspend fun loadPages(wanted: () -> Boolean, load: suspend () -> Boolean) {
-    val wants = androidx.compose.runtime.snapshotFlow(wanted)
+private suspend fun <T> loadPages(paged: com.tonihk00.clearplay.ui.Paged<T>, wanted: () -> Boolean, load: suspend () -> Boolean) {
+    // Here again, or the server is back: a first page that failed before is asked for anew.
+    paged.error = null
     while (true) {
-        wants.first { it }
-        if (!load()) wants.first { !it }
+        androidx.compose.runtime.snapshotFlow(wanted).first { it }
+        val tries = paged.tries
+        paged.error = null
+        if (!load()) androidx.compose.runtime.snapshotFlow { !wanted() || paged.tries != tries }.first { it }
     }
 }
 
@@ -498,6 +536,7 @@ fun ArtistsTab(pad: PaddingValues) {
 fun SongsTab(pad: PaddingValues, playingId: String?) {
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     val actions = LocalActions.current
+    val lost = com.tonihk00.clearplay.ui.LocalConnectionLost.current
     val paged = com.tonihk00.clearplay.ui.rememberPaged<Song>("songs")
     val songs = paged.items
     var end by paged::end
@@ -505,12 +544,23 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
     val nearEnd by remember(songs) { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 15 } }
     LaunchedEffect(client) {
         if (client == null) return@LaunchedEffect
-        loadPages({ !end && (nearEnd || songs.isEmpty()) }) {
-            val page = attempt { client.songs(200, songs.size) }.getOrElse { return@loadPages false }
+        loadPages(paged, { !end && (nearEnd || songs.isEmpty()) }) {
+            val page = attempt { client.songs(200, songs.size) }.getOrElse {
+                if (client.isRemote && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
+                paged.error = it
+                return@loadPages false
+            }
             if (page.size < 200) end = true
             songs += page
             true
         }
+    }
+    if (songs.isEmpty()) {
+        val error = paged.error
+        if (error != null && client != null) {
+            return com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(error, client) { paged.tries++ }) {}
+        }
+        if (end) return EmptyState(R.drawable.ic_music, "No songs yet")
     }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = pad) {
         item {
@@ -521,6 +571,7 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
             val song = s.edited()
             SongRow(song, { actions.play(songs, i) }, { actions.songMenu(song) }, playing = s.id == playingId)
         }
+        if (paged.error != null) item { MoreFailed { paged.tries++ } }
     }
 }
 
