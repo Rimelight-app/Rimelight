@@ -419,14 +419,37 @@ private fun TitleBlock(song: Song, streamCap: Pair<Int, String>?) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { song.albumId?.let(actions::openAlbum) },
             )
-            QualityLine(song, streamCap, Modifier.padding(top = 6.dp))
-            OutputLine(song, com.tonihk00.clearplay.player.AudioPath.state.collectAsState().value, Modifier.padding(top = 2.dp))
+            // These lines keep their room when a song has less to say, so the seek bar and the buttons
+            // below stay where they are from song to song, and when the first one starts to play.
+            Reserved({ Row { Text("", style = MaterialTheme.typography.labelMedium); HiResBadge() } }, Modifier.padding(top = 6.dp)) { QualityLine(song, streamCap) }
+            Reserved({ Text("", style = MaterialTheme.typography.labelMedium) }, Modifier.padding(top = 2.dp)) {
+                OutputLine(song, com.tonihk00.clearplay.player.AudioPath.state.collectAsState().value)
+            }
             Spacer(Modifier.height(4.dp))
-            if (!song.isLocal) StarRating(song.userRating, { actions.rate(song, it) }, Modifier.padding(start = 0.dp), starSize = 17.dp)
+            if (!song.isLocal) StarRating(song.userRating, { actions.rate(song, it) }, Modifier.padding(start = 0.dp), starSize = StarSize)
+            else Spacer(Modifier.height(StarSize + 10.dp))
         }
         if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) })
     }
 }
+
+private val StarSize = 17.dp
+
+/** [content], at least as high as [room], which is only measured: never drawn or read out. */
+@Composable
+private fun Reserved(room: @Composable () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.clearAndSetSemantics {}.layout { m, c -> val p = m.measure(c); layout(0, p.height) {} }) { room() }
+        content()
+    }
+}
+
+@Composable
+private fun HiResBadge(modifier: Modifier = Modifier) = Text(
+    "Hi-Res",
+    modifier.border(1.dp, Cp.TextFaint, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+    style = MaterialTheme.typography.labelSmall, color = Cp.TextSoft, maxLines = 1, softWrap = false,
+)
 
 /** "FLAC · 24-bit · 96 kHz · 2 304 kbps" with a Hi-Res badge, like the desktop player bar. */
 @Composable
@@ -449,13 +472,10 @@ fun QualityLine(song: Song, streamCap: Pair<Int, String>?, modifier: Modifier = 
     val converted = if (downloaded) download?.transcode
     else streamCap?.takeIf { (cap, _) -> !song.isLocal && cap > 0 && (song.bitRate ?: 0) > cap }?.let { (cap, fmt) -> cap to fmt as String? }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(parts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint, maxLines = 1)
+        // With large text the details give way, not the badge or what it is converted to.
+        Text(parts.joinToString(" · "), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (hiRes && converted == null) {
-            Text(
-                "Hi-Res",
-                Modifier.padding(start = 8.dp).border(1.dp, Cp.TextFaint, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-                style = MaterialTheme.typography.labelSmall, color = Cp.TextSoft,
-            )
+            HiResBadge(Modifier.padding(start = 8.dp))
         }
         if (converted != null) {
             Text("  →  " + (converted.second?.let { "${it.uppercase()} ${converted.first}" } ?: "${converted.first} kbps"), style = MaterialTheme.typography.labelMedium, color = Cp.TextSoft, maxLines = 1)
