@@ -66,7 +66,7 @@ class V173ArtTest {
     }
     @After fun stop() { servers.forEach { it.stop(0) } }
 
-    private fun server(px: Int, format: Bitmap.CompressFormat = Bitmap.CompressFormat.PNG, originals: () -> Boolean = { true }): Pair<SubsonicClient, MutableList<String>> {
+    private fun server(px: Int, format: Bitmap.CompressFormat = Bitmap.CompressFormat.PNG, original: ByteArray? = null, originals: () -> Boolean = { true }): Pair<SubsonicClient, MutableList<String>> {
         val asked = java.util.Collections.synchronizedList(ArrayList<String>())
         val http = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/rest/getCoverArt") { x ->
@@ -75,7 +75,8 @@ class V173ArtTest {
             if (size == null && !originals()) { x.sendResponseHeaders(500, -1); x.close(); return@createContext }
             val side = minOf(px, size ?: px)
             val out = java.io.ByteArrayOutputStream()
-            Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).compress(format, 100, out)
+            if (size == null && original != null) out.write(original)
+            else Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).compress(format, 100, out)
             x.sendResponseHeaders(200, out.size().toLong())
             x.responseBody.use { it.write(out.toByteArray()) }
         }
@@ -178,11 +179,108 @@ class V173ArtTest {
         assertEquals(900, size(p.mediaMetadata.artworkUri!!))
     }
 
+    @Test fun aTurnedPhotoIsHandedOverTheRightWayUp() {
+        val f = java.io.File.createTempFile("turned", ".jpg")
+        f.outputStream().use { Bitmap.createBitmap(500, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        android.media.ExifInterface(f.path).apply { setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "6"); saveAttributes() }
+        val (c, _) = server(px = 500, original = f.readBytes()); use(c)
+        val p = player(item(c, "a")); val b = loader(p).loadBitmapFromMetadata(p.mediaMetadata)!!
+        until("sharp URI") { sharp(p.mediaMetadata.artworkUri) }
+        assertEquals("as the app shows it", 300 to 500, b.get().width to b.get().height)
+        assertEquals("not every reader follows the camera's note", 300, size(p.mediaMetadata.artworkUri!!))
+    }
+
+    @Test fun onMobileDataBothRoutesGetTheResizedCopy() {
+        mobile = true
+        val (c, asked) = server(px = 3000); use(c)
+        val p = player(item(c, "a")); val b = loader(p).loadBitmapFromMetadata(p.mediaMetadata)!!
+        until("sharp URI") { sharp(p.mediaMetadata.artworkUri) }
+        assertEquals(max, b.get().width)
+        assertEquals(max, size(p.mediaMetadata.artworkUri!!))
+        assertEquals("never the original", listOf("$max"), asked.toList())
+    }
+
+    @Test @Config(shadows = [Embedded::class]) fun aPhoneSongsOwnPictureIsUsed() {
+        val out = java.io.ByteArrayOutputStream()
+        Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
+        Embedded.picture = out.toByteArray()
+        val (c, asked) = server(px = 100); use(c)
+        val p = player(item(c, com.tonihk00.clearplay.data.api.Song.LOCAL_PREFIX + "7"))
+        val b = loader(p).loadBitmapFromMetadata(p.mediaMetadata)!!
+        until("sharp URI") { sharp(p.mediaMetadata.artworkUri) }
+        assertEquals(1000, b.get().width)
+        assertEquals(1000, size(p.mediaMetadata.artworkUri!!))
+        assertEquals("the server has nothing to do with it", emptyList<String>(), asked.toList())
+    }
+
+    @Test fun readersAtTheSameTimeAllGetTheWholeCover() {
+        val (c, asked) = server(px = 900); use(c)
+        val p = player(item(c, "a")); loader(p).loadBitmapFromMetadata(p.mediaMetadata)
+        until("sharp URI") { sharp(p.mediaMetadata.artworkUri) }
+        val uri = p.mediaMetadata.artworkUri!!
+        val whole = provider().openFile(uri, "r").use { it.statSize }
+        val provider = provider()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        try {
+            val sizes = (1..24).map { pool.submit(java.util.concurrent.Callable { provider.openFile(uri, "r").use { it.statSize } }) }.map { it.get() }
+            assertEquals(List(24) { whole }, sizes)
+        } finally { pool.shutdownNow() }
+        assertEquals(listOf("original"), asked.toList())
+    }
+
+    @Test fun anotherAppIsRefused() {
+        val (c, _) = server(px = 900); use(c)
+        val p = player(item(c, "a")); loader(p).loadBitmapFromMetadata(p.mediaMetadata)
+        until("sharp URI") { sharp(p.mediaMetadata.artworkUri) }
+        val provider = provider()
+        org.robolectric.Shadows.shadowOf(provider as android.content.ContentProvider).setCallingPackage("com.example.other")
+        org.robolectric.shadows.ShadowBinder.setCallingUid(android.os.Process.myUid() + 1)
+        try {
+            assertThrows(SecurityException::class.java) { provider.openFile(p.mediaMetadata.artworkUri!!, "r") }
+        } finally { org.robolectric.shadows.ShadowBinder.reset() }
+    }
+
+    /** Through a real session: controllers are told once, and playback, queue and position stay. */
+    @Test fun aControllerSeesTheSharpCoverAndNothingElseChange() {
+        val (c, _) = server(px = 900); use(c)
+        val p = player(item(c, "a"), item(c, "b"))
+        val session = androidx.media3.session.MediaSession.Builder(app, p).setId("v173-art").setBitmapLoader(loader(p)).build()
+        try {
+            val future = androidx.media3.session.MediaController.Builder(app, session.token).setApplicationLooper(Looper.getMainLooper()).buildAsync()
+            until("connected") { future.isDone }
+            val controller = future.get()
+            val heard = ArrayList<Uri?>(); val other = ArrayList<String>()
+            controller.addListener(object : Player.Listener {
+                override fun onMediaMetadataChanged(m: MediaMetadata) { heard += m.artworkUri }
+                override fun onMediaItemTransition(i: MediaItem?, reason: Int) { other += "transition" }
+                override fun onTimelineChanged(t: androidx.media3.common.Timeline, reason: Int) { other += "timeline" }
+                override fun onPositionDiscontinuity(a: Player.PositionInfo, b: Player.PositionInfo, reason: Int) { other += "jump" }
+                override fun onPlaybackStateChanged(state: Int) { other += "state" }
+            })
+            until("sharp URI") { sharp(controller.mediaMetadata.artworkUri) }
+            ShadowLooper.idleMainLooper()
+            assertEquals("told once", listOf(controller.mediaMetadata.artworkUri), heard)
+            assertEquals(emptyList<String>(), other)
+            assertEquals(900, size(controller.mediaMetadata.artworkUri!!))
+            assertEquals("the queue keeps its small cover", 300, size(controller.getMediaItemAt(0).mediaMetadata.artworkUri!!))
+            controller.release()
+        } finally { session.release() }
+    }
+
     @Test fun onlyKnownNamesOpen() {
         val authority = CoverUris.authority(app.packageName)
         for (path in listOf("now/${"0".repeat(64)}", "now/../covers", "now/x", "now/${"0".repeat(64)}/x"))
             assertNull(path, ActiveArt.find(Uri.parse("content://$authority/$path"), app.packageName))
         assertNull(ActiveArt.find(Uri.parse("content://other/now/${"0".repeat(64)}"), app.packageName))
+    }
+
+    /** A phone song with a picture in its file (Robolectric reads no media files). */
+    @org.robolectric.annotation.Implements(android.media.MediaMetadataRetriever::class)
+    class Embedded {
+        @org.robolectric.annotation.Implementation fun setDataSource(context: android.content.Context, uri: Uri) = Unit
+        @org.robolectric.annotation.Implementation fun getEmbeddedPicture(): ByteArray? = picture
+        @org.robolectric.annotation.Implementation fun release() = Unit
+        companion object { var picture: ByteArray? = null }
     }
 
     @Test fun oldCoversAreDropped() {
