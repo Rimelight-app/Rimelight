@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { watchAccount } from '@/service/account-scope'
 import { isLocalServer } from '@/service/local-library'
 import { useAppStore } from '@/store/app.store'
 import {
@@ -17,6 +18,7 @@ const CHECKED = 'clearplay_fastest_checked'
  * quickest one (e.g. home LAN instead of Tailscale).
  */
 export function ServerObserver() {
+  useEffect(() => watchAccount(), [])
   useEffect(() => {
     rememberCurrentServer()
     // Extensions change when the server is updated (e.g. reportPlayback).

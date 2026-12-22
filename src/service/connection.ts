@@ -56,11 +56,17 @@ let timer: number | undefined
 let attempt = 0
 let checking = false
 
+/** Which wait an answer belongs to: another server ends it (0.7.5). */
+let watchId = 0
+
 async function check() {
   if (checking) return
   checking = true
+  const id = watchId
   try {
-    if (await serverAnswers()) {
+    const answers = await serverAnswers()
+    if (id !== watchId) return
+    if (answers) {
       logger.info('[connection] server answers again')
       stopWatching()
       useConnectionStore.setState({ unreachable: null })
@@ -72,6 +78,14 @@ async function check() {
     checking = false
   }
   schedule()
+}
+
+/** The account changed: this server's outage is no longer ours. */
+export function forgetConnection() {
+  watchId++
+  stopWatching()
+  if (useConnectionStore.getState().unreachable)
+    useConnectionStore.setState({ unreachable: null })
 }
 
 function schedule() {

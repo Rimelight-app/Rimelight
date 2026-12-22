@@ -1,13 +1,19 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Play, Search as SearchIcon, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router-dom'
 import { useDebounce } from 'use-debounce'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { GlassPiece } from '@/app/components/liquid/glass-piece'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { LoadProblem } from '@/app/components/load-problem'
 import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
 import { cn } from '@/lib/utils'
@@ -20,10 +26,15 @@ import {
 } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { retryPageLoad } from '@/utils/pageLoad'
+import { recallEntry, viewAccount } from '@/utils/view-memory'
 
 const SONGS = 60
 const ALBUMS = 18
 const ARTISTS = 12
+
+/** The same words, however they were spaced. */
+const normalise = (text: string) => text.trim().replace(/\s+/g, ' ')
 
 function SongRow({
   song,
@@ -96,12 +107,18 @@ function SongRow({
 export default function SearchPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
+  const { key: entry } = useLocation()
+  const type = useNavigationType()
   const [value, setValue] = useState(params.get('q') ?? '')
-  const [query] = useDebounce(value.trim(), 200)
+  const [query, { flush }] = useDebounce(normalise(value), 200)
   const inputRef = useRef<HTMLInputElement>(null)
   const { setSongList } = usePlayerActions()
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens
   useEffect(() => {
+    // Back from a result: the keyboard goes to that result
+    // (use-main-scroll.ts), not to the field.
+    if (type === 'POP' && recallEntry('page', entry)?.focus) return
     inputRef.current?.focus()
   }, [])
 
@@ -109,28 +126,46 @@ export default function SearchPage() {
     setParams(query ? { q: query } : {}, { replace: true })
   }, [query, setParams])
 
-  const { data, isFetching } = useQuery({
-    queryKey: ['rimelight-search', query],
-    queryFn: () =>
-      search.get({
+  // One answer per account and query. A newer query cancels the older one,
+  // so a late reply has nowhere to go.
+  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: ['rimelight-search', viewAccount(), query],
+    queryFn: ({ signal }) =>
+      search.getOrThrow({
         query,
         songCount: SONGS,
         albumCount: ALBUMS,
         artistCount: ARTISTS,
+        signal,
       }),
     enabled: query.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    retry: retryPageLoad,
   })
 
-  const songs = query ? (data?.song ?? []) : []
-  const albums = query ? (data?.album ?? []) : []
-  const artists = query ? (data?.artist ?? []) : []
+  // The last search's results stay only as a dimmed stand-in that can't be
+  // used, until this query's arrive; they are never shown as its answer.
+  const waiting = query !== '' && isPlaceholderData
+  const result = query && !error ? data : undefined
+  const songs = result?.song ?? []
+  const albums = result?.album ?? []
+  const artists = result?.artist ?? []
   const nothing =
-    query && !isFetching && !songs.length && !albums.length && !artists.length
+    query &&
+    !isFetching &&
+    !error &&
+    !waiting &&
+    !songs.length &&
+    !albums.length &&
+    !artists.length
 
   const playFrom = (index: number) => setSongList(songs, index)
   const liquid = useIsLiquid()
+  // Enter searches at once, without waiting for the typing pause.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Enter') flush()
+  }
 
   return (
     <div className="w-full px-8 pb-8 pt-6">
@@ -142,7 +177,7 @@ export default function SearchPage() {
             <SearchIcon
               className={cn(
                 'size-5 text-white/60',
-                isFetching && 'animate-pulse',
+                isFetching && 'cp-searching',
               )}
             />
             <input
@@ -152,6 +187,7 @@ export default function SearchPage() {
               placeholder={t('rimelight.search.placeholder')}
               spellCheck={false}
               autoCorrect="off"
+              onKeyDown={onKey}
               className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
             />
             {value && (
@@ -172,10 +208,7 @@ export default function SearchPage() {
       ) : (
         <div className="glass-panel flex h-14 items-center gap-3 rounded-full px-5">
           <SearchIcon
-            className={cn(
-              'size-5 text-white/60',
-              isFetching && 'animate-pulse',
-            )}
+            className={cn('size-5 text-white/60', isFetching && 'cp-searching')}
           />
           <input
             ref={inputRef}
@@ -184,6 +217,7 @@ export default function SearchPage() {
             placeholder={t('rimelight.search.placeholder')}
             spellCheck={false}
             autoCorrect="off"
+            onKeyDown={onKey}
             className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-white/40"
           />
           {value && (
@@ -208,103 +242,134 @@ export default function SearchPage() {
         </p>
       )}
       {nothing && (
-        <p className="mt-16 text-center text-sm text-white/45">
+        <p
+          className="mt-16 text-center text-sm text-white/60"
+          role="status"
+          data-testid="search-none"
+        >
           {t('rimelight.search.none', { query })}
         </p>
       )}
-
-      {artists.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-xl font-semibold tracking-tight">
-            {t('sidebar.artists')}
-          </h2>
-          <div className="flex gap-5 overflow-x-auto pb-2">
-            {artists.map((a) => (
-              <Link
-                key={a.id}
-                to={ROUTES.ARTIST.PAGE(a.id)}
-                className="group w-28 shrink-0 text-center"
-              >
-                <img
-                  src={getSimpleCoverArtUrl(
-                    a.coverArt ?? a.id,
-                    'artist',
-                    '200',
-                  )}
-                  alt=""
-                  loading="lazy"
-                  className="size-28 rounded-full object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <p className="mt-2 truncate text-[13px] font-medium">
-                  {a.name}
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {query && error ? (
+        <LoadProblem
+          className="mt-16"
+          title={t('rimelight.search.failed', { query })}
+          error={error}
+          busy={isFetching}
+          onRetry={() => refetch()}
+        />
+      ) : null}
+      {waiting && isFetching && (
+        <p className="sr-only" role="status">
+          {t('rimelight.search.updating')}
+        </p>
       )}
 
-      {songs.length > 0 && (
-        <section className="mt-8">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {t('sidebar.songs')}
-              <span className="ml-2 text-[13px] font-normal text-white/45">
-                {songs.length}
-                {songs.length === SONGS ? '+' : ''}
-              </span>
+      <div
+        ref={(el) => {
+          if (el) el.inert = waiting
+        }}
+        data-testid="search-results"
+        data-query={waiting ? undefined : query}
+        className={cn(
+          'transition-opacity duration-150',
+          // Only once it takes long enough to notice.
+          waiting && 'opacity-40 delay-150',
+        )}
+      >
+        {artists.length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-xl font-semibold tracking-tight">
+              {t('sidebar.artists')}
             </h2>
-            <button
-              type="button"
-              onClick={() => playFrom(0)}
-              className="inline-flex h-8 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-semibold text-[#121216] hover:bg-white"
-            >
-              <Play className="size-3.5 fill-current" />
-              {t('rimelight.playAll')}
-            </button>
-          </div>
-          <div className="glass-panel grid gap-x-4 rounded-[20px] p-2 xl:grid-cols-2">
-            {songs.map((song, i) => (
-              <SongRow
-                key={song.id}
-                song={song}
-                index={i}
-                onPlay={() => playFrom(i)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+            <div className="flex gap-5 overflow-x-auto pb-2">
+              {artists.map((a) => (
+                <Link
+                  key={a.id}
+                  to={ROUTES.ARTIST.PAGE(a.id)}
+                  className="group w-28 shrink-0 text-center"
+                >
+                  <img
+                    src={getSimpleCoverArtUrl(
+                      a.coverArt ?? a.id,
+                      'artist',
+                      '200',
+                    )}
+                    alt=""
+                    loading="lazy"
+                    className="size-28 rounded-full object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <p className="mt-2 truncate text-[13px] font-medium">
+                    {a.name}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
-      {albums.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-xl font-semibold tracking-tight">
-            {t('sidebar.albums')}
-          </h2>
-          <div className="grid grid-cols-3 gap-5 lg:grid-cols-4 xl:grid-cols-6">
-            {albums.map((album) => (
-              <Link
-                key={album.id}
-                to={ROUTES.ALBUM.PAGE(album.id)}
-                className="group min-w-0"
+        {songs.length > 0 && (
+          <section className="mt-8">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 className="text-xl font-semibold tracking-tight">
+                {t('sidebar.songs')}
+                <span className="ml-2 text-[13px] font-normal text-white/45">
+                  {songs.length}
+                  {songs.length === SONGS ? '+' : ''}
+                </span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => playFrom(0)}
+                className="inline-flex h-8 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-semibold text-[#121216] hover:bg-white"
               >
-                <img
-                  src={getSimpleCoverArtUrl(album.coverArt, 'album', '300')}
-                  alt=""
-                  loading="lazy"
-                  className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                <Play className="size-3.5 fill-current" />
+                {t('rimelight.playAll')}
+              </button>
+            </div>
+            <div className="glass-panel grid gap-x-4 rounded-[20px] p-2 xl:grid-cols-2">
+              {songs.map((song, i) => (
+                <SongRow
+                  key={song.id}
+                  song={song}
+                  index={i}
+                  onPlay={() => playFrom(i)}
                 />
-                <p className="mt-2 truncate text-[13px] font-medium">
-                  {album.name}
-                </p>
-                <p className="truncate text-[12px] text-white/50">
-                  {album.artist}
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+              ))}
+            </div>
+          </section>
+        )}
+
+        {albums.length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-xl font-semibold tracking-tight">
+              {t('sidebar.albums')}
+            </h2>
+            <div className="grid grid-cols-3 gap-5 lg:grid-cols-4 xl:grid-cols-6">
+              {albums.map((album) => (
+                <Link
+                  key={album.id}
+                  to={ROUTES.ALBUM.PAGE(album.id)}
+                  className="group min-w-0"
+                >
+                  <img
+                    src={getSimpleCoverArtUrl(album.coverArt, 'album', '300')}
+                    alt=""
+                    loading="lazy"
+                    className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                  />
+                  <p className="mt-2 truncate text-[13px] font-medium">
+                    {album.name}
+                  </p>
+                  <p className="truncate text-[12px] text-white/50">
+                    {album.artist}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { ArtistsFallback } from '@/app/components/fallbacks/artists.tsx'
 import { GridViewWrapper } from '@/app/components/grid-view-wrapper'
 import { HeaderTitle } from '@/app/components/header-title'
 import ListWrapper from '@/app/components/list-wrapper'
+import { LoadProblem } from '@/app/components/load-problem'
 import { MainViewTypeSelector } from '@/app/components/main-grid'
 import { DataTable } from '@/app/components/ui/data-table'
 import { useSongList } from '@/app/hooks/use-song-list'
@@ -15,6 +16,7 @@ import { subsonic } from '@/service/subsonic'
 import { useAppArtistsViewType } from '@/store/app.store'
 import { usePlayerActions } from '@/store/player.store'
 import { ISimilarArtist } from '@/types/responses/artist'
+import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 
 const MemoShadowHeader = memo(ShadowHeader)
@@ -36,9 +38,16 @@ export default function ArtistsList() {
 
   const columns = artistsColumns()
 
-  const { data: artists, isLoading } = useQuery({
+  const {
+    data: artists,
+    error,
+    isFetching,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: [queryKeys.artist.all],
-    queryFn: subsonic.artists.getAll,
+    queryFn: ({ signal }) => subsonic.artists.getAll(signal),
+    retry: retryPageLoad,
   })
 
   async function handlePlayArtistRadio(artist: ISimilarArtist) {
@@ -53,7 +62,16 @@ export default function ArtistsList() {
   }
 
   if (isLoading) return <ArtistsFallback />
-  if (!artists) return null
+  if (!artists)
+    return error ? (
+      <LoadProblem
+        className="py-32"
+        title={t('rimelight.artists.failed')}
+        error={error}
+        busy={isFetching}
+        onRetry={() => refetch()}
+      />
+    ) : null
 
   return (
     <div className="w-full h-full">

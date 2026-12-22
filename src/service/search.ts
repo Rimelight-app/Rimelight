@@ -1,4 +1,4 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClient, httpClientOrThrow } from '@/api/httpClient'
 import { useAppStore } from '@/store/app.store'
 import { ISearchResponse } from '@/types/responses/search'
 
@@ -12,7 +12,7 @@ export interface SearchQueryOptions {
   songOffset?: number
 }
 
-async function get({
+function searchRequest({
   query = '',
   artistCount = 20,
   artistOffset = 0,
@@ -21,12 +21,12 @@ async function get({
   songCount = 20,
   songOffset = 0,
   signal,
-}: SearchQueryOptions & { signal?: AbortSignal }) {
+}: Search) {
   // Navidrome expects double quotes "" but other servers expect an empty string
   const serverType = useAppStore.getState().data.serverType
   const searchAllQuery = serverType === 'navidrome' ? '""' : ''
 
-  const response = await httpClient<ISearchResponse>('/search3', {
+  return {
     method: 'GET',
     signal,
     query: {
@@ -38,11 +38,31 @@ async function get({
       songCount: songCount.toString(),
       songOffset: songOffset.toString(),
     },
-  })
+  }
+}
+
+type Search = SearchQueryOptions & { signal?: AbortSignal }
+
+async function get(options: Search) {
+  const response = await httpClient<ISearchResponse>(
+    '/search3',
+    searchRequest(options),
+  )
 
   return response?.data.searchResult3
 }
 
+/** For the pages that show the results: a failure is an error, not "nothing
+ * found" (0.7.5). */
+async function getOrThrow(options: Search) {
+  const data = await httpClientOrThrow<ISearchResponse>(
+    '/search3',
+    searchRequest(options),
+  )
+  return data.searchResult3 ?? {}
+}
+
 export const search = {
   get,
+  getOrThrow,
 }

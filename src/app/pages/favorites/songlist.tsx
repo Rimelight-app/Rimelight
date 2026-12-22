@@ -65,6 +65,7 @@ export default function SongList() {
         }
       >
         <DataTableList
+          viewKey="favorites"
           columns={columns}
           data={songlist}
           handlePlaySong={(row) => handlePlaySong(row.index)}

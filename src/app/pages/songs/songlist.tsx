@@ -8,8 +8,14 @@ import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import {
+  editPageSearch,
+  LoadProblem,
+  NothingHere,
+} from '@/app/components/load-problem'
 import { ClearFilterButton } from '@/app/components/search/clear-filter-button'
 import { ExpandableSearchInput } from '@/app/components/search/expandable-input'
+import { Button } from '@/app/components/ui/button'
 import { DataTableList } from '@/app/components/ui/data-table-list'
 import { useTotalSongs } from '@/app/hooks/use-total-songs'
 import { songsColumns } from '@/app/tables/songs-columns'
@@ -18,6 +24,7 @@ import { shuffleLibrary } from '@/service/library-shuffle'
 import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'
 import { AlbumsFilters, AlbumsSearchParams } from '@/utils/albumsFilter'
+import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
@@ -55,25 +62,44 @@ export default function SongList() {
   const filterByArtist = artistId !== '' && artistName !== ''
   const hasSomeFilter = searchFilterIsSet || filterByArtist
 
-  async function fetchSongs({ pageParam = 0 }) {
+  async function fetchSongs({
+    pageParam = 0,
+    signal,
+  }: {
+    pageParam?: number
+    signal?: AbortSignal
+  }) {
     if (filterByArtist) {
       return getArtistAllSongs(artistId)
     }
 
-    return songsSearch({
-      query: searchFilterIsSet ? query : '',
-      songCount: DEFAULT_OFFSET,
-      songOffset: pageParam,
-    })
+    return songsSearch(
+      {
+        query: searchFilterIsSet ? query : '',
+        songCount: DEFAULT_OFFSET,
+        songOffset: pageParam,
+      },
+      signal,
+    )
   }
 
-  const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } =
-    useInfiniteQuery({
-      queryKey: [queryKeys.song.all, filter, query, artistId],
-      initialPageParam: 0,
-      queryFn: fetchSongs,
-      getNextPageParam: (lastPage) => lastPage.nextOffset,
-    })
+  const {
+    data,
+    error,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+    hasNextPage,
+    refetch,
+  } = useInfiniteQuery({
+    queryKey: [queryKeys.song.all, filter, query, artistId],
+    initialPageParam: 0,
+    queryFn: fetchSongs,
+    getNextPageParam: (lastPage) => lastPage.nextOffset,
+    retry: retryPageLoad,
+  })
 
   const { data: songCountData, isLoading: songCountIsLoading } = useTotalSongs()
 
@@ -97,7 +123,7 @@ export default function SongList() {
   if (isLoading && !isFetchingNextPage) {
     return <InfinitySongListFallback />
   }
-  if (!data) return null
+  if (!data && !error) return null
 
   const songCount = (hasSomeFilter ? songlist.length : songCountData) ?? 0
 
@@ -148,14 +174,43 @@ export default function SongList() {
           liquid ? 'w-full' : 'w-full h-[calc(100%-80px)] overflow-auto'
         }
       >
-        <DataTableList
-          columns={columns}
-          data={songlist}
-          handlePlaySong={(row) => handlePlaySong(row.index)}
-          columnFilter={columnsToShow}
-          fetchNextPage={fetchNextPage}
-          hasNextPage={hasNextPage}
-        />
+        {!data ? (
+          <LoadProblem
+            className="py-24"
+            title={t('rimelight.songs.failed')}
+            error={error}
+            busy={isFetching}
+            onRetry={() => refetch()}
+          />
+        ) : searchFilterIsSet && !songlist.length ? (
+          <NothingHere title={t('rimelight.search.none', { query })}>
+            <Button size="sm" className="rounded-full" onClick={editPageSearch}>
+              {t('rimelight.albums.editSearch')}
+            </Button>
+          </NothingHere>
+        ) : (
+          <DataTableList
+            columns={columns}
+            data={songlist}
+            handlePlaySong={(row) => handlePlaySong(row.index)}
+            columnFilter={columnsToShow}
+            fetchNextPage={fetchNextPage}
+            // After a failure the list asks (Retry), not every scroll.
+            hasNextPage={hasNextPage && !isFetchNextPageError}
+            viewKey="songs"
+            footer={
+              isFetchNextPageError ? (
+                <LoadProblem
+                  className="py-5"
+                  title={t('rimelight.songs.moreFailed')}
+                  error={error}
+                  busy={isFetchingNextPage}
+                  onRetry={() => fetchNextPage()}
+                />
+              ) : undefined
+            }
+          />
+        )}
       </div>
     </div>
   )

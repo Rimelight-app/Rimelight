@@ -6,16 +6,17 @@ import {
   ISimilarArtist,
 } from '@/types/responses/artist'
 
-async function getAll() {
-  const response = await httpClient<ArtistsResponse>('/getArtists', {
+/** For the Artists page: throws a ServerError when it can't be loaded. */
+async function getAll(signal?: AbortSignal) {
+  const data = await httpClientOrThrow<ArtistsResponse>('/getArtists', {
     method: 'GET',
+    signal,
   })
-
-  if (!response) return []
 
   const artistsList: ISimilarArtist[] = []
 
-  response.data.artists.index.forEach((item) => {
+  // No index at all in an empty library.
+  data.artists?.index?.forEach((item) => {
     artistsList.push(...item.artist)
   })
 

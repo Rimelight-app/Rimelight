@@ -5,7 +5,7 @@ import { Skeleton } from '@/app/components/ui/skeleton'
 
 export function SongListFallback() {
   return (
-    <div className="w-full h-full">
+    <div className="cp-delayed-fallback w-full h-full">
       <ShadowHeaderFallback />
 
       <ListWrapper>
@@ -21,7 +21,7 @@ export function SongListFallback() {
 
 export function InfinitySongListFallback() {
   return (
-    <div className="w-full h-full">
+    <div className="cp-delayed-fallback w-full h-full">
       <ShadowHeaderFallback />
 
       <TableFallback variant="modern" length={20} type="infinity" />

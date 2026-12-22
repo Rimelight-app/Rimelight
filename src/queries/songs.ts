@@ -7,8 +7,12 @@ type SongSearchParams = Required<
   Pick<SearchQueryOptions, 'query' | 'songCount' | 'songOffset'>
 >
 
-export async function songsSearch(params: SongSearchParams) {
-  const response = await subsonic.search.get({
+export async function songsSearch(
+  params: SongSearchParams,
+  signal?: AbortSignal,
+) {
+  const response = await subsonic.search.getOrThrow({
+    signal,
     artistCount: 0,
     albumCount: 0,
     ...params,
@@ -29,7 +33,7 @@ export async function songsSearch(params: SongSearchParams) {
 }
 
 export async function getArtistAllSongs(artistId: string) {
-  const artist = await subsonic.artists.getOne(artistId)
+  const artist = await subsonic.artists.getOneOrThrow(artistId)
 
   if (!artist || !artist.album) return emptyResponse
 

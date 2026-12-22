@@ -4,7 +4,7 @@ import { subsonic } from '@/service/subsonic'
 const emptyResponse = { albums: [], nextOffset: null, albumsCount: 0 }
 
 export async function getArtistDiscography(artistId: string) {
-  const response = await subsonic.artists.getOne(artistId)
+  const response = await subsonic.artists.getOneOrThrow(artistId)
 
   if (!response || !response.album) return emptyResponse
 
@@ -21,8 +21,12 @@ interface AlbumSearch {
   offset: number
 }
 
-export async function albumSearch({ query, count, offset }: AlbumSearch) {
-  const response = await subsonic.search.get({
+export async function albumSearch(
+  { query, count, offset }: AlbumSearch,
+  signal?: AbortSignal,
+) {
+  const response = await subsonic.search.getOrThrow({
+    signal,
     query,
     songCount: 0,
     artistCount: 0,
@@ -45,8 +49,11 @@ export async function albumSearch({ query, count, offset }: AlbumSearch) {
   }
 }
 
-export async function getAlbumList(params: Required<AlbumListParams>) {
-  const response = await subsonic.albums.getAlbumList(params)
+export async function getAlbumList(
+  params: Required<AlbumListParams>,
+  signal?: AbortSignal,
+) {
+  const response = await subsonic.albums.getAlbumListOrThrow(params, signal)
 
   if (!response) return emptyResponse
   if (!response.list) return emptyResponse

@@ -14,6 +14,7 @@ import {
   YearFilter,
   YearSortOptions,
 } from '@/utils/albumsFilter'
+import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
@@ -53,27 +54,39 @@ export function useAlbumsListModel() {
 
   const [fromYear, toYear] = getYearRange()
 
-  const fetchAlbums = async ({ pageParam = 0 }) => {
+  const fetchAlbums = async ({
+    pageParam = 0,
+    signal,
+  }: {
+    pageParam?: number
+    signal?: AbortSignal
+  }) => {
     if (artistId !== '') {
       return getArtistDiscography(artistId)
     }
 
     if (currentFilter === AlbumsFilters.Search && query !== '') {
-      return albumSearch({
-        query,
-        count: defaultOffset,
-        offset: pageParam,
-      })
+      return albumSearch(
+        {
+          query,
+          count: defaultOffset,
+          offset: pageParam,
+        },
+        signal,
+      )
     }
 
-    return getAlbumList({
-      type: currentFilter,
-      size: defaultOffset,
-      offset: pageParam,
-      fromYear,
-      toYear,
-      genre,
-    })
+    return getAlbumList(
+      {
+        type: currentFilter,
+        size: defaultOffset,
+        offset: pageParam,
+        fromYear,
+        toYear,
+        genre,
+      },
+      signal,
+    )
   }
 
   function enableMainQuery() {
@@ -82,7 +95,16 @@ export function useAlbumsListModel() {
     return true
   }
 
-  const { data, fetchNextPage, hasNextPage, isLoading } = useInfiniteQuery({
+  const {
+    data,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isLoading,
+    refetch,
+  } = useInfiniteQuery({
     // The artist is part of what is fetched, so it is part of the key
     // (0.7.4): two artists' discographies no longer share a cache entry.
     queryKey: [
@@ -100,6 +122,7 @@ export function useAlbumsListModel() {
     // Coming back to Albums doesn't refetch every loaded page: albums added
     // on the server show up within 5 minutes (or after a restart).
     staleTime: 5 * 60 * 1000,
+    retry: retryPageLoad,
   })
 
   useEffect(() => {
@@ -113,7 +136,8 @@ export function useAlbumsListModel() {
         scrollTop + clientHeight >= scrollHeight - scrollHeight / 4
 
       if (isNearBottom) {
-        if (hasNextPage) fetchNextPage()
+        // After a failure the page asks (Retry), not every scroll.
+        if (hasNextPage && !isFetchNextPageError) fetchNextPage()
       }
     }, 200)
 
@@ -123,7 +147,7 @@ export function useAlbumsListModel() {
       // A check still waiting must not fetch after the page has gone.
       handleScroll.cancel()
     }
-  }, [fetchNextPage, hasNextPage])
+  }, [fetchNextPage, hasNextPage, isFetchNextPageError])
 
   function getAlbums() {
     if (!data) return { albums: [], albumsCount: 0 }
@@ -141,8 +165,27 @@ export function useAlbumsListModel() {
 
   const isEmpty = albums.length === 0 || !data
 
+  // Why the page has nothing: the whole library, a search or a filter.
+  const why =
+    currentFilter === AlbumsFilters.Search && query !== ''
+      ? ('search' as const)
+      : artistId !== '' ||
+          currentFilter === AlbumsFilters.Starred ||
+          currentFilter === AlbumsFilters.ByGenre ||
+          currentFilter === AlbumsFilters.ByYear ||
+          currentFilter === AlbumsFilters.MostPlayed ||
+          currentFilter === AlbumsFilters.RecentlyPlayed
+        ? ('filter' as const)
+        : ('library' as const)
+
   return {
     isLoading,
+    isFetching,
+    error,
+    retry: isFetchNextPageError ? fetchNextPage : refetch,
+    moreFailed: isFetchNextPageError,
+    why,
+    query,
     isEmpty,
     albums,
     albumsCount,

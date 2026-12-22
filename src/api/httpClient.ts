@@ -138,11 +138,21 @@ export async function httpClientOrThrow<T>(
   path: string,
   options: FetchOptions,
 ): Promise<T> {
+  return (await httpListOrThrow<T>(path, options)).data
+}
+
+/** The same with the list's total (Navidrome's x-total-count). */
+export async function httpListOrThrow<T>(
+  path: string,
+  options: FetchOptions,
+): Promise<{ count: number; data: T }> {
   const url = getUrl(path, options.query)
   let response: Response
   try {
     response = await fetch(url, omit(options, 'query'))
   } catch (error) {
+    // Cancelled on purpose (a newer search, another account): not a failure.
+    if ((error as Error)?.name === 'AbortError') throw error
     throw new ServerError('server', `network: ${String(error)}`)
   }
   if (!response.ok) {
@@ -168,7 +178,10 @@ export async function httpClientOrThrow<T>(
       `Subsonic error ${code}: ${data.error?.message ?? ''}`,
     )
   }
-  return data
+  return {
+    count: Number.parseInt(response.headers.get('x-total-count') || '0', 10),
+    data,
+  }
 }
 
 type SubsonicStatus = {

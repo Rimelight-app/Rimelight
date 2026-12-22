@@ -1,4 +1,8 @@
-import { httpClient, httpClientOrThrow } from '@/api/httpClient'
+import {
+  httpClient,
+  httpClientOrThrow,
+  httpListOrThrow,
+} from '@/api/httpClient'
 import {
   AlbumInfoResponse,
   AlbumListResponse,
@@ -15,7 +19,7 @@ export interface AlbumListParams {
   genre?: string
 }
 
-async function getAlbumList(params: Partial<AlbumListParams> = {}) {
+function listRequest(params: Partial<AlbumListParams>) {
   const {
     type = 'newest',
     size = 30,
@@ -25,7 +29,7 @@ async function getAlbumList(params: Partial<AlbumListParams> = {}) {
     genre,
   } = params
 
-  const response = await httpClient<AlbumListResponse>('/getAlbumList2', {
+  return {
     method: 'GET',
     query: {
       type,
@@ -35,12 +39,31 @@ async function getAlbumList(params: Partial<AlbumListParams> = {}) {
       toYear,
       genre,
     },
-  })
+  }
+}
+
+async function getAlbumList(params: Partial<AlbumListParams> = {}) {
+  const response = await httpClient<AlbumListResponse>(
+    '/getAlbumList2',
+    listRequest(params),
+  )
 
   return {
     albumsCount: response?.count,
     list: response?.data.albumList2.album,
   }
+}
+
+/** For the Albums page: a failure is an error, not an empty library (0.7.5). */
+async function getAlbumListOrThrow(
+  params: Partial<AlbumListParams>,
+  signal?: AbortSignal,
+) {
+  const { count, data } = await httpListOrThrow<AlbumListResponse>(
+    '/getAlbumList2',
+    { ...listRequest(params), signal },
+  )
+  return { albumsCount: count, list: data.albumList2?.album }
 }
 
 /** For the album page: throws a ServerError when it can't be loaded. */
@@ -76,6 +99,7 @@ async function getInfo(id: string) {
 
 export const albums = {
   getAlbumList,
+  getAlbumListOrThrow,
   getOne,
   getOneOrThrow,
   getInfo,

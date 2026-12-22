@@ -57,7 +57,7 @@ export function AlbumFallback() {
 
 export function AlbumsFallback() {
   return (
-    <div className="w-full">
+    <div className="cp-delayed-fallback w-full">
       <ShadowHeaderFallback />
 
       <ListWrapper className="flex flex-col gap-4">
