@@ -2,6 +2,67 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.7.5] - Unreleased
+
+Rimelight 0.7.5 is about staying where you are. The album you were looking at stays put while the Queue or Lyrics panel opens, Back returns to it, a song removed by mistake comes back with one click, and a drag along the progress bar moves the music once, when you let go. The fullscreen player now opens out of the cover in the player bar, as it does on Android.
+
+### Fullscreen player
+
+- **The cover travels.** Opening the fullscreen player carries the small cover from the player bar into the big one, and closing it carries it back, on the same curve and in the same 300 ms as the player itself. Press again half-way and both turn round from where they are. It works in Glass and Liquid Glass and with the queue, the lyrics or nothing beside it. With reduced motion, without a cover or with a live cover, the player simply opens.
+- The player opens at once, without waiting for the big picture. It starts from the one that is already there.
+- Escape and the arrow give the keyboard back to the button you came from.
+
+### Queue and Lyrics panel
+
+- **The album under your eyes stays there.** Opening or closing the panel deep in Albums used to move the page by hundreds of pixels, sometimes thousands, because every card above changes its height. The first album you see now keeps its place, also when you turn the panel round half-way or resize the window.
+- **It starts moving sooner.** The slide begins with the first frame that has the queue or the lyrics in it, and no longer always waits for two.
+- The last click wins, whatever happens in between: tab changes, a theme change, a new window size or reduced motion in the middle of a slide.
+- Escape closes the panel the keyboard is in. The keyboard goes back to where it was, and nothing in a closed panel can be reached with Tab.
+- In Liquid Glass the panel no longer changes to its resting look a moment before it has arrived on a busy computer.
+
+### Queue
+
+- **Remove a song, and undo it.** Point at a row (or select it with the arrow keys and press Delete) to remove that one song. If it is in the queue twice, the other one stays. A message above the player bar offers Undo for eight seconds; it puts the song back exactly where it was, also in a shuffled queue, and never interrupts what is playing.
+- The queue can be used from the keyboard: arrow keys, Home, End, Page Up and Page Down, Enter to play, Delete to remove.
+- Closing the panel in the middle of a drag leaves the queue as it was.
+
+### Seeking
+
+- **One drag, one seek.** While you drag along the progress bar the music plays on and the time shows where you would land. The song moves once, when you let go. A click or a drag used to seek twice.
+- Escape, or a song that ends while you drag, cancels it. The next song is never moved by accident.
+- The progress bar works from the keyboard: arrows for 5 seconds, Shift or Page Up and Page Down for 30, Home and End. Screen readers hear the time in words.
+- The time stays inside the window and no longer changes width at one hour.
+
+### Lyrics
+
+- **Read ahead in peace.** Scrolling through synced lyrics no longer pulls you back at every new line. With the current line still in sight it follows again after a moment; from further away it stays, and "Follow lyrics" takes you back.
+
+### Library
+
+- **Back really goes back.** To the same album at the same height, with the keyboard on it, and to the same filter, search, sort order and page of a table. Each step of the history remembers its own place, and another account never sees it.
+- **What went wrong, and what to do.** Albums, Songs, Artists and Search tell a failed connection apart from an empty library and from a search without results, with Retry, Edit search or Show all albums in its place. If only the next part of a long list fails, what is loaded stays.
+- **Search shows the answer to what you typed.** A slow answer to an earlier search can't replace a newer one. Old results fade and can't be clicked until the new ones are there, and Enter searches at once.
+- The highlight of the Library tabs follows the corners of the bar around it.
+
+### Look and touch
+
+- **Readable over any cover.** A very bright cover is now darkened behind the text in the Normal background and in the fullscreen player. White text over a white sleeve had a contrast of about 2:1; it is now above 4:1. Other covers look as before, and so does Vivid.
+- The background follows the last song you chose, however fast you skip and in whatever order the covers arrive. A missing or very slow cover gives the plain background, not the last song's.
+- The background changes from one cover to the next in half a second.
+- Icons in the player give way slightly when pressed. The button itself doesn't move.
+- Every icon button has a name for screen readers, and the rating stars and the Close button are easier to hit.
+
+### Desktop
+
+- At 125 % screen scale the window no longer grows by a few pixels on every start.
+- Signing in as somebody else clears everything loaded for the account before.
+
+### By the numbers
+
+Measured on 0.7.4 and 0.7.5 with the same automated tests, on the same test computer (a cloud machine with 2 CPU cores, no graphics card, software drawing), with a library of 50 000 songs and 5 000 albums. These numbers compare the two versions. They are not what a computer with a graphics card shows.
+
+@@TABLE@@
+
 ## [0.7.4] - 2026-12-21
 
 Rimelight 0.7.4 is a smoothness and reliability update. It concentrates on the Queue and Lyrics panel on the right, which could stutter while it opened and closed, especially in Liquid Glass, and on the parts of the app that move or resize together with it: the album grid, the page around it, the queue list and synced lyrics. Several long-standing bugs are fixed along the way: drags in the queue that could not be cancelled, the wrong copy of a song continuing after a reorder, a window that shrank on every start at 125 % or 150 % scale, and synced lyrics that showed as plain text.

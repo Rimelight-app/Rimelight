@@ -109,9 +109,9 @@ nothing about frames presented on a real display, GPU time or power.
 
 | Script | What it checks |
 |---|---|
-| `perf/panel-trace.mjs` | Each panel open/close traced on its own: main-thread script/style/layout/paint, layouts and style elements, raster, Viz draw, React commits and where they started, the heaviest frames, and Chromium's frame reporter (presented/dropped frames, presentation-interval P50/P95/P99). `THEME`, `PAGE=albums\|home\|album\|artist\|playlist`, `N`, `SIZE`, `TAB=lyrics`, `PLAY=1`, `JSON=1`; diagnostic `PROBE=fixedinset\|nopanel\|noimg\|noshadow\|nogradient\|noheaderblur\|nocards`. |
+| `perf/panel-trace.mjs` | Each panel open/close traced on its own: main-thread script/style/layout/paint, layouts and style elements, raster, Viz draw, React commits and where they started, the heaviest frames, and Chromium's frame reporter (presented/dropped frames, presentation-interval P50/P95/P99). `THEME`, `PAGE=albums\|home\|album\|artist\|playlist`, `N`, `SIZE`, `TAB=lyrics`, `PLAY=1`, `JSON=1` (rewritten in 0.7.5, see below); diagnostic `PROBE=fixedinset\|nopanel\|noimg\|noshadow\|nogradient\|noheaderblur\|nocards`. |
 | `perf/thinkpad-panel-bench.sh` | Runs panel-trace, panel-phases and the reversal check for two builds on a real Linux desktop (no Xvfb), both themes, four pages, A/B order randomised; records power source and profile; writes `summary-<power>.md` via `perf/panel-bench-summary.mjs`. |
-| `perf/panel-soak.mjs` | 100 panel toggles (Queue/Lyrics alternating): JS heap, DOM nodes, listeners and lens filters before/after (after GC), and settle time of the first vs last ten toggles. |
+| `perf/panel-soak.mjs` | Panel toggles in stages (0.7.5: warm, 10, 100, 500), each measured at rest after leaving the page: heap, DOM nodes, detached nodes, listeners, lens filters, animations and memory per process. `THEME`, `TAB=queue\|lyrics\|both`, `STAGES`, `OUT`. |
 | `perf/panel-shots.mjs` | Settled screenshots (4 pages × 2 themes × closed/open/reclosed) for `perf/pixel-diff.mjs` between builds. |
 | `perf/panel-phases.mjs` | The right-hand panel phase by phase, opening and closing separately, per tab, first use and repeats: when the slide direction is decided (`data-shown`), the transform transition's run/end/cancel, the page inset's end, the Liquid Glass hand-over (`data-settled`), grid width writes, long tasks and frame intervals up to 300 ms after the end. `THEME`, `PAGE=albums\|home\|playlist\|album`, `N`, `TAIL`. `panel-open.mjs` is kept as it was. |
 | `e2e-panel-close-reversals.mjs` | Reopening while the panel closes (seeked to 25/50/80 % of the closing transition) reverses with no frame in between; opposite tab during the close, close during preparation, 8 alternating clicks. |
@@ -125,3 +125,51 @@ nothing about frames presented on a real display, GPU time or power.
 | `e2e-command-filter.mjs` | Elements with a live backdrop filter in the Ctrl+K menu, and whether one sits inside another (`SHOTS=<dir>` saves the dialog for `perf/pixel-diff.mjs`). |
 | `liquid-perf.mjs EXP=nosample\|nolensboth` | Isolation controls for the settled gutter sample filter (`nolens` stops only the live filter). The run prints which filters are on and refuses to measure if the intended part is still on. |
 | `lyrics-sync-unit.mjs` | Which lyrics text counts as synced (CI). |
+
+## 0.7.5 checks
+
+### Comparing two builds on a real desktop
+
+```bash
+# A and B: built checkouts (RIMELIGHT_PERF_NAMES=1 pnpm electron:build in each)
+A=~/rimelight-0.7.4 B=~/rimelight-0.7.5 RIG=/tmp/rimelight-rig N=12 \
+  PAGES="albums home album artist playlist" \
+  bash tools/dev-rig/perf/thinkpad-panel-bench.sh
+```
+
+It uses its own profiles and the rig's server on port 4533, and stops if
+something else answers there. The whole plan is written to `manifest.json`
+first; a cell that fails or never runs is listed as incomplete and the exit
+status is 1. Blocks alternate A B / B A. `summary.md` has one table per
+theme, page and tab, with the first use, repeats, reversals, tab changes and
+new processes apart. Run it with `A` and `B` pointing at two builds of the
+same commit first: that is how much two identical builds differ.
+A quick look: `SESSIONS=1 COLD=0 INPUTS=script OVERHEAD=0 PAGES=albums N=6`
+(ten runs).
+
+`perf/thinkpad-compare.sh` does all of it in one go on a computer that has
+nothing set up yet: both checkouts, their builds, the rig with both
+libraries, the A/A control and the comparison.
+
+Traces hold server addresses. They are not kept unless `RAW=<dir>` is set.
+
+### Scripts
+
+| Script | What it checks |
+|---|---|
+| `perf/panel-trace.mjs` | One trace per press; each step marked in it (input, intent, content, slide start and end, lens hand-over, grid commit). The panel's content is checked before anything is measured. Frames are joined by sequence number; what a trace doesn't have is null. `KIND=cold`, `INPUT=pointer\|keyboard`, `TRACE=0` (overhead), `BREAK=…` (a deliberate failure). |
+| `perf/panel-bench.mjs`, `perf/panel-bench-summary.mjs` | The runner and the tables behind `thinkpad-panel-bench.sh`. |
+| `perf/fs-trace.mjs` | The same for the fullscreen player. `COVER=0`: the sheet alone, without the travelling cover. |
+| `perf/song-change.mjs` | Drawing and raster work in the 2 s after a skip. `WHERE=page\|full`. |
+| `perf/record.mjs` | Short films and every different picture in them. `WHAT=panel,cover,turn,seek,undo,tabs,lyrics`. Needs ffmpeg. |
+| `look-audit.mjs` | The main screens with long Bulgarian titles over a bright, a near-black and a missing cover: unnamed controls, small targets, contrast measured on the pixels behind each text. `SCALE`, `ZOOM`, `SIZE2`. |
+| `e2e-grid-anchor.mjs` | The first visible album stays while the panel opens, closes and turns round, while the user scrolls, across a column breakpoint; Back returns to the album, its place and the focus. |
+| `e2e-panel-focus.mjs` | Focus out of and back into the panel, Escape, reduced motion half-way, 25 random runs of clicks, theme and size changes in the middle of a slide. |
+| `e2e-cover-flight.mjs` | The cover's path against the reference curve, both ends within 1 px at any `SCALE`, turning round, what stays and why, `CYCLES=100`. |
+| `e2e-queue-undo.mjs`, `e2e-seek.mjs` | One entry out and back; one seek per gesture, counted at the player. |
+| `e2e-lyrics-browse.mjs`, `e2e-backdrop-race.mjs`, `e2e-loading.mjs` | Reading ahead; covers that arrive late, never or in the wrong order; failed, slow and mixed-up answers. |
+| `e2e-escape-layers.mjs`, `e2e-library-tabs.mjs` | One level per Escape and Back; the tabs' corners at 100, 125 and 150 %. |
+
+Scripts that expect the small library only (`e2e.mjs`, `e2e-local.mjs`,
+`e2e-lyrics-refresh.mjs`, `e2e-mpv.mjs`) need a rig made by `setup.sh` alone;
+with the big library added they fail on the counts.
