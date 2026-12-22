@@ -11,13 +11,24 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
+import { usePanelMotion } from '@/app/components/glass/panel-motion'
+import { useLocation } from 'react-router-dom'
 import {
   GridViewWrapperType,
-  getGridClickedItem,
-  saveGridClickedItem,
+  getGridSpot,
+  saveGridSpot,
 } from '@/utils/gridTools'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { anchorRow, pushPerPixel, scrollForItem } from './grid-anchor'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
+import {
+  claimScroll,
+  findSpot,
+  recallEntry,
+  rememberEntry,
+  type ViewSpot,
+} from '@/utils/view-memory'
 
 /**
  * One card. While the page is resized (the right-hand panel sliding in or
@@ -49,6 +60,10 @@ const GRID_SAVE_PAUSE_MS = 250
  */
 const GRID_SETTLE_MS = 150
 
+/** How far the list may be scrolled before the catch-up stops waiting for
+ * the scrolling to pause: well inside the rows drawn past the edges. */
+const GRID_MAX_LAG_ROWS = 12
+
 /** The row virtualizer only needs the scroll area's height. */
 function observeHeightOnly(
   instance: { scrollElement: Element | Window | null },
@@ -79,6 +94,10 @@ function observeAllColumns(
 }
 
 const px = (n: number) => `${n}px`
+
+/** 2xl, lg, default. */
+const columnsFor = (width: number) =>
+  width >= 1536 ? 8 : width >= 1024 ? 6 : 4
 
 function itemStyle(
   row: number,
@@ -147,16 +166,21 @@ export function GridViewWrapper<T>({
 }: GridViewWrapperProps<T>) {
   const scrollDivRef = useRef<HTMLDivElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
-  const [gridColumnsSize, setGridColumnsSize] = useState(4)
+  // Known before the first render (0.7.5): starting with four and correcting
+  // it drew the whole grid twice, and a place restored in between was wrong.
+  const [gridColumnsSize, setGridColumnsSize] = useState(() =>
+    columnsFor(window.innerWidth),
+  )
   const [size, setSize] = useState({
     width: defaultWidth,
     height: defaultWidth + titleHeight,
   })
   const initialScrollRestored = useRef(false)
-  const isScrollingSaved = useRef(false)
-  const initialMeasurementDone = useRef(false)
 
-  const routeKey = location.pathname + location.search
+  // The router's location: until 0.7.4 this read the window's own, which is
+  // the same for every page of the app, so all album filters shared one place.
+  const { pathname, search, key: entry, state } = useLocation()
+  const routeKey = pathname + search
 
   const rows = useMemo(
     () => Math.ceil(list.length / gridColumnsSize),
@@ -196,51 +220,224 @@ export function GridViewWrapper<T>({
     }
   }, [defaultWidth, gap, gridColumnsSize, padding, titleHeight])
 
+  // The card held in place while the width changes (grid-anchor.ts): `card`
+  // is the card width it started from, `per` the push per pixel. Kept outside
+  // React: it lives in one style on the grid and ends with the next commit.
+  const hold = useRef<{ card: number; per: number; from: number } | null>(null)
+  // The row held last and where that left the page: opening and closing the
+  // panel without scrolling in between hold the same one, so they cancel out.
+  const lastHeld = useRef<{ row: number; columns: number; at: number } | null>(
+    null,
+  )
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  const virtualRef = useRef<{ scrollOffset: number | null } | null>(null)
+  const metrics = useCallback(
+    (card: number) => {
+      const scroll = scrollDivRef.current
+      const el = gridRef.current
+      if (!scroll || !el) return null
+      const pushed = hold.current
+        ? hold.current.per * (hold.current.card - card)
+        : 0
+      return {
+        card,
+        titleHeight,
+        gap,
+        rows,
+        top:
+          el.getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top +
+          scroll.scrollTop -
+          pushed,
+      }
+    },
+    [gap, rows, titleHeight],
+  )
+  /** Starts holding the first visible row. `narrower`: how much narrower the
+   * page is about to get (negative: wider), when that is known. */
+  const startHold = useCallback(
+    (narrower?: number) => {
+      const scroll = scrollDivRef.current
+      const el = gridRef.current
+      if (hold.current || !scroll || !el || scroll.scrollTop <= 0) return
+      const card = sizeRef.current.width
+      const g = metrics(card)
+      if (!g) return
+      // At the top of the page the grid starts right under the header, so
+      // its own top says how much of the view the header covers.
+      const covered = Math.min(g.top, scroll.clientHeight / 3)
+      const last = lastHeld.current
+      const row =
+        last?.columns === gridColumnsSize &&
+        Math.abs(last.at - scroll.scrollTop) < 1
+          ? last.row
+          : anchorRow(g, scroll.scrollTop, covered, scroll.clientHeight)
+      lastHeld.current = { row, columns: gridColumnsSize, at: -1 }
+      const cards = narrower === undefined ? 0 : narrower / gridColumnsSize
+      const per = pushPerPixel(
+        row,
+        scroll.scrollTop,
+        cards
+          ? {
+              narrower: cards,
+              maxScrollTop:
+                scroll.scrollHeight - scroll.clientHeight - rows * cards,
+              dpr: window.devicePixelRatio || 1,
+            }
+          : undefined,
+      )
+      if (!per) return
+      hold.current = { card, per, from: scroll.scrollTop }
+      el.style.top = `calc(${per} * (${px(card)} - var(--gw)))`
+    },
+    [gridColumnsSize, metrics, rows],
+  )
+  /** Turns the push into scroll position for card width `card`. */
+  const endHold = useCallback((card: number) => {
+    const h = hold.current
+    const scroll = scrollDivRef.current
+    const el = gridRef.current
+    if (!h || !scroll || !el) return
+    hold.current = null
+    const top = scroll.scrollTop - h.per * (h.card - card)
+    el.style.top = ''
+    scroll.scrollTop = top
+    if (lastHeld.current) lastHeld.current.at = scroll.scrollTop
+    // The virtualizer hears of it with the scroll event, a frame later; it
+    // draws the rows for this place now.
+    if (virtualRef.current) virtualRef.current.scrollOffset = scroll.scrollTop
+  }, [])
+
+  // The right-hand panel is about to move: hold before the page does. The
+  // page's inset changes by the panel's width and its gap (base.tsx).
+  useLayoutEffect(
+    () =>
+      usePanelMotion.subscribe((s, prev) => {
+        if (s.shown === prev.shown) return
+        const root = getComputedStyle(document.documentElement)
+        const width = Number.parseFloat(
+          root.getPropertyValue('--side-panel-width'),
+        )
+        if (Number.isFinite(width)) startHold((s.shown ? 1 : -1) * (width + 12))
+      }),
+    [startHold],
+  )
+
+  // The columns changed (the window crossed a breakpoint): the card that was
+  // first stays first, in its new row.
+  const refind = useRef<{ index: number; offset: number } | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for the new column count only
+  useLayoutEffect(() => {
+    const want = refind.current
+    refind.current = null
+    const scroll = scrollDivRef.current
+    const g = metrics(calculateSize().width)
+    if (!want || !scroll || !g) return
+    scroll.scrollTop = scrollForItem(
+      g,
+      gridColumnsSize,
+      want.index,
+      want.offset,
+    )
+    if (virtualRef.current) virtualRef.current.scrollOffset = scroll.scrollTop
+  }, [gridColumnsSize])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: liquid: the theme decides which element carries the page width (0.7.4)
   useLayoutEffect(() => {
     scrollDivRef.current = getMainScrollElement()
+    const scroll = scrollDivRef.current
 
     let settleTimer = 0
     let first = true
-    // 0.7.4 follow-up: the cards follow the page's width in CSS (the grid's
-    // --gw is a calc() of its container's width, see the render below), in
-    // the browser's own layout pass of every frame. Nothing here writes to
-    // the page while it narrows: the observer only restarts the catch-up
-    // timer for React and the virtualizers. Before, each frame of the
-    // right-hand panel's slide ran this observer, read the page's width and
-    // style, wrote --gw and so made the browser lay the page out twice.
+    // The cards follow the page's width in CSS (the grid's --gw is a calc()
+    // of its container's width, see the render below), in the browser's own
+    // layout pass of every frame; nothing here writes to the page while it
+    // narrows. React and the virtualizers catch up once (0.7.4 follow-up).
     let idle = 0
-    const commitSize = () => {
-      idle = 0
+    let lastScroll = 0
+    const apply = () => {
       const next = calculateSize()
+      endHold(next.width)
       // Unchanged (the first report after mounting): no React commit.
       setSize((prev) =>
         prev.width === next.width && prev.height === next.height ? prev : next,
       )
     }
+    const commitSize = () => {
+      idle = 0
+      // The user is scrolling: moving the scroll position now would stop a
+      // wheel's glide. The held card is right meanwhile; wait for a pause,
+      // unless the rows drawn so far are about to run out.
+      const h = hold.current
+      // The panel is still sliding, only slowly (a stall longer than the
+      // wait): the width isn't final. It always ends (panel-motion.ts).
+      const { phase } = usePanelMotion.getState()
+      if (phase === 'opening' || phase === 'closing') {
+        settle()
+        return
+      }
+      if (
+        h &&
+        scroll &&
+        performance.now() - lastScroll < GRID_SETTLE_MS &&
+        Math.abs(scroll.scrollTop - h.from) <
+          GRID_MAX_LAG_ROWS * sizeRef.current.height
+      ) {
+        settle()
+        return
+      }
+      flushSync(apply)
+    }
     // The catch-up re-renders the visible cards (about 10 ms on a slow
     // machine). Once the width has been still for GRID_SETTLE_MS it waits
     // for an idle moment, so it doesn't land in a frame of the Liquid Glass
-    // hand-over, a lyric glide or a cover fade (0.7.4 follow-up). Positions
-    // are already right (CSS); only the virtualizers' row range catches up.
-    const settle = () => {
+    // hand-over, a lyric glide or a cover fade (0.7.4 follow-up). What is on
+    // screen is already right (CSS), so waiting shows nothing wrong.
+    const cancel = () => {
       window.clearTimeout(settleTimer)
       if (idle) window.cancelIdleCallback(idle)
       idle = 0
+    }
+    const settle = () => {
+      cancel()
       settleTimer = window.setTimeout(() => {
         idle = window.requestIdleCallback(commitSize, { timeout: 400 })
       }, GRID_SETTLE_MS)
     }
     const handleResize = () => {
-      const width = window.innerWidth
-      const columns = width >= 1536 ? 8 : width >= 1024 ? 6 : 4 // 2xl, lg, default
+      const columns = columnsFor(window.innerWidth)
       if (first || columns !== gridColumnsSize) {
+        cancel()
+        if (!first && scroll) {
+          const card = calculateSize().width
+          // This frame's resize observers haven't run yet: hold from the old
+          // width, or the row under the header is read off the new cards.
+          startHold()
+          endHold(card)
+          const g = metrics(card)
+          if (g && scroll.scrollTop > 0) {
+            const row = anchorRow(
+              g,
+              scroll.scrollTop,
+              Math.min(g.top, scroll.clientHeight / 3),
+              scroll.clientHeight,
+            )
+            refind.current = {
+              index: row * gridColumnsSize,
+              offset: scrollForItem(g, 1, row, 0) - scroll.scrollTop,
+            }
+          }
+        }
+        const catchUp = () => {
+          setGridColumnsSize(columns)
+          apply()
+        }
+        // In this very frame, before the observer below sees the new width
+        // and holds a row of the old columns.
+        if (first) catchUp()
+        else flushSync(catchUp)
         first = false
-        window.clearTimeout(settleTimer)
-        if (idle) window.cancelIdleCallback(idle)
-        idle = 0
-        setGridColumnsSize(columns)
-        setSize(calculateSize())
       } else settle()
     }
 
@@ -252,31 +449,37 @@ export function GridViewWrapper<T>({
       }
       animationFrameId = requestAnimationFrame(handleResize)
     }
+    const scrolled = () => {
+      lastScroll = performance.now()
+    }
 
     handleResize()
     window.addEventListener('resize', resizeHandler)
+    scroll?.addEventListener('scroll', scrolled, { passive: true })
 
-    // The page (or, in Liquid Glass, .lg-page) changing width: only the
-    // catch-up timer. A height-only change needs nothing.
+    // The page (or, in Liquid Glass, .lg-page) changing width: hold the first
+    // card (the panel already did, a dragged window edge starts here, before
+    // this frame is drawn) and restart the catch-up timer. A height-only
+    // change needs nothing.
     let lastWidth = -1
     const resizeObserver = new ResizeObserver((entries) => {
       const w = entries[entries.length - 1]?.contentRect.width ?? -1
       if (w === lastWidth) return
+      if (lastWidth >= 0) startHold()
       lastWidth = w
       settle()
     })
 
-    if (scrollDivRef.current) {
-      resizeObserver.observe(scrollDivRef.current)
-      const page = liquidPage(scrollDivRef.current)
-      if (page) resizeObserver.observe(page)
+    if (scroll) {
+      const page = liquidPage(scroll)
+      resizeObserver.observe(page ?? scroll)
     }
 
     return () => {
       window.removeEventListener('resize', resizeHandler)
+      scroll?.removeEventListener('scroll', scrolled)
       cancelAnimationFrame(animationFrameId)
-      window.clearTimeout(settleTimer)
-      if (idle) window.cancelIdleCallback(idle)
+      cancel()
       resizeObserver.disconnect()
     }
   }, [calculateSize, gridColumnsSize, liquid])
@@ -303,14 +506,13 @@ export function GridViewWrapper<T>({
     ...grid.columnVirtualizer,
     observeElementRect: observeAllColumns,
   })
+  virtualRef.current = rowVirtualizer
   const layout = { padding, gap, titleHeight }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initial grid measurement
   useLayoutEffect(() => {
     rowVirtualizer.measure()
     columnVirtualizer.measure()
-
-    initialMeasurementDone.current = true
   }, [
     rowVirtualizer,
     columnVirtualizer,
@@ -318,96 +520,138 @@ export function GridViewWrapper<T>({
     grid.virtualItemWidth,
   ])
 
-  // Restoring scroll position
+  const keyOf = (item: T) => String((item as { id?: string })?.id ?? '')
+
+  // Back at the place this page was left: the same record at the same height
+  // (0.7.5). Before the first drawing, so the page never shows its top first.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the page as it opens
   useLayoutEffect(() => {
-    // Awaits initial measurement before restoring
-    if (!initialMeasurementDone.current || initialScrollRestored.current) return
-
-    const savedRowPosition = getGridClickedItem({ name: type })
-    if (!savedRowPosition) {
-      initialScrollRestored.current = true
+    if (initialScrollRestored.current) return
+    initialScrollRestored.current = true
+    // A genre opened again starts at its top, as it always did; going Back to
+    // it returns to the place.
+    const spot =
+      recallEntry(type, entry) ??
+      (type === 'genre' || state?.fromTop
+        ? undefined
+        : getGridSpot(type, routeKey))
+    const scroll = scrollDivRef.current
+    const g = metrics(calculateSize().width)
+    if (!scroll || !g) return
+    if (!spot) {
+      // Another filter of the same page: the page itself didn't change.
+      scroll.scrollTop = 0
       return
     }
-
-    const offsetTop = savedRowPosition[routeKey] ?? 0
-    if (offsetTop <= 0) {
-      initialScrollRestored.current = true
-      return
+    if (spot.top <= 0 && !spot.focus) return
+    const index = findSpot(spot, (k) => list.findIndex((x) => keyOf(x) === k))
+    const top =
+      index >= 0
+        ? scrollForItem(g, gridColumnsSize, index, spot.offset)
+        : spot.top
+    if (spot.top > 0) {
+      scroll.scrollTop = top
+      rowVirtualizer.scrollOffset = scroll.scrollTop
+      rowVirtualizer.measure()
+      claimScroll(pathname)
     }
+    if (!spot.focus) return
+    // The card that was opened gets the keyboard back once it is drawn,
+    // unless something else has taken it.
+    const raf = requestAnimationFrame(() => {
+      const card = gridRef.current?.querySelector<HTMLElement>(
+        `[data-grid-key="${CSS.escape(spot.focus ?? '')}"] a[href], [data-grid-key="${CSS.escape(spot.focus ?? '')}"] button`,
+      )
+      if (document.activeElement === document.body)
+        card?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
 
-    // 50ms timeout to ensure the grid was rendered
-    let unblock = 0
-    const restore = window.setTimeout(() => {
-      rowVirtualizer.scrollToOffset(offsetTop)
-      initialScrollRestored.current = true
-
-      // 100ms timeout to allow saving scroll position again avoiding saving wrong offsets
-      unblock = window.setTimeout(() => {
-        isScrollingSaved.current = false
-      }, 100)
-    }, 50)
-
-    // Prevent scroll saves while restoring the scroll
-    isScrollingSaved.current = true
-    // 0.7.4: leaving before the restore runs cancels it (it used to scroll
-    // whatever grid was there 50 ms later).
-    return () => {
-      window.clearTimeout(restore)
-      window.clearTimeout(unblock)
-      isScrollingSaved.current = false
-    }
-  }, [routeKey, rowVirtualizer, type])
-
-  // Saving the scroll position: when scrolling pauses and when leaving the
-  // page (0.7.1). Until 0.7.0 it was written to localStorage on every
-  // frame of a scroll.
-  const pendingSave = useRef<{ offsetTop: number; routeKey: string } | null>(
-    null,
-  )
+  // Saving the place: when scrolling pauses and when leaving the page
+  // (0.7.1). Until 0.7.0 it was written to localStorage on every frame.
+  const latest = useRef({ list, columns: gridColumnsSize, routeKey, entry })
+  const pendingSave = useRef(false)
   const saveTimer = useRef(0)
-  const lastOffset = useRef<{ offsetTop: number; routeKey: string } | null>(
-    null,
-  )
+  const spotNow = useCallback((): ViewSpot | null => {
+    const scroll = scrollDivRef.current
+    const g = metrics(calculateSize().width)
+    if (!scroll || !g) return null
+    const { list, columns } = latest.current
+    const row = anchorRow(
+      g,
+      scroll.scrollTop,
+      Math.min(g.top, scroll.clientHeight / 3),
+      scroll.clientHeight,
+    )
+    const focused = document.activeElement
+      ?.closest<HTMLElement>('[data-grid-key]')
+      ?.getAttribute('data-grid-key')
+    return {
+      top: scroll.scrollTop,
+      keys: list
+        .slice(row * columns, row * columns + 12)
+        .map((x) => String((x as { id?: string })?.id ?? '')),
+      offset: scrollForItem(g, 1, row, 0) - scroll.scrollTop,
+      focus: focused ?? undefined,
+    }
+  }, [calculateSize, metrics])
+  const spotRef = useRef<ViewSpot | null>(null)
   const flushSave = useCallback(() => {
     window.clearTimeout(saveTimer.current)
-    const p = pendingSave.current
-    pendingSave.current = null
-    if (p) saveGridClickedItem({ name: type, ...p })
+    const spot = spotRef.current
+    if (!pendingSave.current || !spot) return
+    pendingSave.current = false
+    const { routeKey, entry } = latest.current
+    rememberEntry(type, entry, spot)
+    saveGridSpot({ name: type, routeKey, spot })
   }, [type])
-
-  useEffect(() => {
-    const offsetTop = rowVirtualizer.scrollOffset ?? 0
-    // A return to the top is saved too (0.7.4: only offsets above 0 were,
-    // so going back to the top and leaving restored the old position).
-    // Only after this route has been away from the top (also by a restore),
-    // so a fresh page at 0 never overwrites a position saved earlier.
-    const scrolledAway =
-      lastOffset.current?.routeKey === routeKey &&
-      lastOffset.current.offsetTop > 0
-    lastOffset.current = { offsetTop, routeKey }
-    if (isScrollingSaved.current || !initialScrollRestored.current || !routeKey)
-      return
-    if (offsetTop < 0 || (offsetTop === 0 && !scrolledAway)) return
-
-    pendingSave.current = { offsetTop, routeKey }
+  /** Reads the place now (the page is still there) and saves it soon. */
+  const note = useCallback(() => {
+    spotRef.current = spotNow()
+    pendingSave.current = true
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(flushSave, GRID_SAVE_PAUSE_MS)
-  }, [routeKey, rowVirtualizer.scrollOffset, flushSave])
+  }, [flushSave, spotNow])
 
-  // Leaving the page (or the route changing under the same grid) saves what
-  // is still waiting.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: routeKey: also flush when the route changes
-  useEffect(() => flushSave, [flushSave, routeKey])
+  // Leaving the page (or its filter changing under the same grid) saves what
+  // is still waiting, for the page it belongs to.
+  useLayoutEffect(() => {
+    latest.current = { list, columns: gridColumnsSize, routeKey, entry }
+    return flushSave
+  }, [entry, flushSave, gridColumnsSize, list, routeKey])
   useEffect(() => {
+    const scroll = scrollDivRef.current
+    let timer = 0
+    // A return to the top is saved too (0.7.4). The place is worked out once
+    // the scrolling pauses, not on every event.
+    const onScroll = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(note, 80)
+    }
+    // A card opened by click or key: where we are at that moment.
+    const onOpen = () => note()
+    const grid = gridRef.current
+    scroll?.addEventListener('scroll', onScroll, { passive: true })
+    grid?.addEventListener('focusin', onOpen)
+    grid?.addEventListener('click', onOpen, true)
     window.addEventListener('pagehide', flushSave)
-    return () => window.removeEventListener('pagehide', flushSave)
-  }, [flushSave])
+    return () => {
+      window.clearTimeout(timer)
+      scroll?.removeEventListener('scroll', onScroll)
+      grid?.removeEventListener('focusin', onOpen)
+      grid?.removeEventListener('click', onOpen, true)
+      window.removeEventListener('pagehide', flushSave)
+    }
+  }, [flushSave, note])
 
   // The grid's own box is a size container, so 100cqw is the width the
   // cards share: the same width calculateSize() reads, without JavaScript.
   const fixed = 2 * padding + (gridColumnsSize - 1) * gap
   return (
-    <div style={{ containerType: 'inline-size' }}>
+    // The browser's own scroll anchoring would move the page as well while a
+    // card is held (and picks a card of its own choice): off for the grid.
+    <div style={{ containerType: 'inline-size', overflowAnchor: 'none' }}>
       <div
         ref={gridRef}
         style={
@@ -437,6 +681,7 @@ export function GridViewWrapper<T>({
               return (
                 <div
                   key={virtualColumn.key}
+                  data-grid-key={keyOf(child)}
                   style={itemStyle(
                     virtualRow.index,
                     virtualColumn.index,

@@ -1,17 +1,14 @@
-import { useEffect } from 'react'
 import { Location, Outlet, useLocation } from 'react-router-dom'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { useMainScroll } from '@/app/hooks/use-main-scroll'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { scrollPageToTop } from '@/utils/scrollPageToTop'
 
 export function MainRoutes() {
   const { pathname } = useLocation() as Location
   const liquid = useIsLiquid()
 
-  useEffect(() => {
-    if (pathname) scrollPageToTop()
-  }, [pathname])
+  useMainScroll()
 
   return (
     <main className="flex h-full">

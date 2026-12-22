@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { subsonic } from '@/service/subsonic'
 import { AlbumsSearchParams } from '@/utils/albumsFilter'
 import { queryKeys } from '@/utils/queryKeys'
-import { scrollPageToTop } from '@/utils/scrollPageToTop'
+import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
 export function AlbumsFilterByGenre() {
@@ -43,9 +43,8 @@ export function AlbumsFilterByGenre() {
       state.set(AlbumsSearchParams.Genre, value)
 
       return state
-    })
+    }, FROM_TOP)
     setOpen(false)
-    scrollPageToTop()
   }
 
   if (isLoading) {

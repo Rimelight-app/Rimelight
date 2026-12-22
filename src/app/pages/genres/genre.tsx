@@ -14,7 +14,6 @@ import { StickyHeader } from '@/app/components/sticky-header'
 import { useDetectSticky } from '@/app/hooks/use-detect-sticky'
 import ErrorPage from '@/app/pages/error-page'
 import { subsonic } from '@/service/subsonic'
-import { saveGridClickedItem } from '@/utils/gridTools'
 import { queryKeys } from '@/utils/queryKeys'
 
 export default function Genre() {
@@ -48,12 +47,6 @@ export default function Genre() {
   if (!data?.list) return <GenreFallback />
 
   const albums = data.list
-
-  saveGridClickedItem({
-    name: 'genre',
-    offsetTop: 0,
-    routeKey: location.pathname + location.search,
-  })
 
   const badges: BadgesData = [
     {

@@ -16,7 +16,7 @@ import {
   albumsFilterValues,
   PersistedAlbumListKeys,
 } from '@/utils/albumsFilter'
-import { scrollPageToTop } from '@/utils/scrollPageToTop'
+import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
 export function AlbumsMainFilter() {
@@ -54,8 +54,7 @@ export function AlbumsMainFilter() {
         state.delete(AlbumsSearchParams.Genre)
 
       return state
-    })
-    scrollPageToTop()
+    }, FROM_TOP)
   }
 
   return (

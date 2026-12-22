@@ -15,6 +15,7 @@ import debounce from 'lodash/debounce'
 import {
   MouseEvent,
   memo,
+  ReactNode,
   TouchEvent,
   useCallback,
   useEffect,
@@ -25,6 +26,7 @@ import {
 } from 'react'
 import { isMacOs } from 'react-device-detect'
 import { useHotkeys } from 'react-hotkeys-hook'
+import { useLocation } from 'react-router-dom'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { SelectedSongsMenuOptions } from '@/app/components/song/selected-options'
@@ -33,6 +35,12 @@ import { ColumnDefType } from '@/types/react-table/columnDef'
 import { ISong } from '@/types/responses/song'
 import { MouseButton } from '@/utils/browser'
 import { computeMultiSelectedRows } from '@/utils/dataTable'
+import {
+  claimScroll,
+  findSpot,
+  recallEntry,
+  rememberEntry,
+} from '@/utils/view-memory'
 import { DataTableListHeader } from './data-table-list-header'
 import { TableListRow } from './data-table-list-row'
 import { ScrollArea, scrollAreaViewportSelector } from './scroll-area'
@@ -57,6 +65,10 @@ interface DataTableProps<TData, TValue> {
   handlePlaySong?: (row: Row<TData>) => void
   columnFilter?: ColumnFilter[]
   noRowsMessage?: string
+  /** After the last row (a page that couldn't be loaded, with Retry). */
+  footer?: ReactNode
+  /** Names this list, so Back returns to the same row (0.7.5). */
+  viewKey?: string
   showHeader?: boolean
   allowRowSelection?: boolean
   showContextMenu?: boolean
@@ -68,12 +80,19 @@ interface DataTableProps<TData, TValue> {
   currentSongIndex?: number
 }
 
+/** A row's height. */
+const ROW = 56
+const rowKey = (record: unknown) =>
+  String((record as { id?: string })?.id ?? '')
+
 export function DataTableList<TData, TValue>({
   columns,
   data,
   handlePlaySong,
   columnFilter,
   noRowsMessage = 'No results.',
+  footer,
+  viewKey,
   showHeader = true,
   allowRowSelection = true,
   showContextMenu = true,
@@ -187,7 +206,7 @@ export function DataTableList<TData, TValue>({
     return () => ro.disconnect()
   }, [pageScroll])
 
-  const estimateSize = useCallback(() => 56, [])
+  const estimateSize = useCallback(() => ROW, [])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -196,6 +215,53 @@ export function DataTableList<TData, TValue>({
     overscan: pageScroll ? 8 : 5,
     scrollMargin: pageScroll ? scrollMargin : 0,
   })
+
+  // Back to the row this list was left at (0.7.5): the same record at the
+  // same height, or the next one that still exists.
+  const { key: entry, pathname } = useLocation()
+  const placed = useRef(false)
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const marginRef = useRef(scrollMargin)
+  marginRef.current = scrollMargin
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the rows are there
+  useLayoutEffect(() => {
+    if (!viewKey || placed.current || !rows.length) return
+    if (pageScroll && !scrollMargin) return
+    placed.current = true
+    const spot = recallEntry(viewKey, entry)
+    const scroller = getScrollElement()
+    if (!spot || !scroller || spot.top <= 0) return
+    const ids = new Map(rows.map((r, i) => [rowKey(r.original), i]))
+    const index = findSpot(spot, (k) => ids.get(k) ?? -1)
+    scroller.scrollTop =
+      index >= 0
+        ? marginRef.current * Number(pageScroll) + index * ROW - spot.offset
+        : spot.top
+    virtualizer.scrollOffset = scroller.scrollTop
+    virtualizer.measure()
+    if (pageScroll) claimScroll(pathname)
+  }, [rows.length, scrollMargin])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scroller is set once
+  useEffect(() => {
+    const scroller = getScrollElement()
+    if (!viewKey || !scroller) return
+    const save = () => {
+      if (!placed.current) return
+      const top = scroller.scrollTop
+      const from = pageScroll ? marginRef.current : 0
+      const first = Math.max(0, Math.ceil((top - from) / ROW))
+      rememberEntry(viewKey, entry, {
+        top,
+        keys: rowsRef.current
+          .slice(first, first + 12)
+          .map((r) => rowKey(r.original)),
+        offset: from + first * ROW - top,
+      })
+    }
+    scroller.addEventListener('scroll', save, { passive: true })
+    return () => scroller.removeEventListener('scroll', save)
+  }, [entry, pageScroll, viewKey, virtualizer.scrollElement])
 
   const selectAllShortcut = useCallback(
     (state = true) => {
@@ -439,6 +505,7 @@ export function DataTableList<TData, TValue>({
               rowElements
             )}
           </div>
+          {footer}
         </div>
       </div>
     )
@@ -481,6 +548,7 @@ export function DataTableList<TData, TValue>({
           >
             {rowElements}
           </div>
+          {footer}
         </ScrollArea>
       </div>
     </div>

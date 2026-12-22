@@ -8,7 +8,7 @@ import {
   YearFilter,
   YearSortOptions,
 } from '@/utils/albumsFilter'
-import { scrollPageToTop } from '@/utils/scrollPageToTop'
+import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
 export function AlbumsFilterByYear() {
@@ -39,8 +39,7 @@ export function AlbumsFilterByYear() {
       state.set(AlbumsSearchParams.YearFilter, filter)
 
       return state
-    })
-    scrollPageToTop()
+    }, FROM_TOP)
   }
 
   return (

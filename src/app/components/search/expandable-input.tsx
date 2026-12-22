@@ -12,6 +12,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Input } from '@/app/components/ui/input'
 import { AlbumsFilters, AlbumsSearchParams } from '@/utils/albumsFilter'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
+import { FROM_TOP } from '@/utils/view-memory'
 
 type SearchInputProps = ComponentPropsWithoutRef<typeof Input>
 
@@ -35,7 +36,7 @@ export function ExpandableSearchInput({ ...props }: SearchInputProps) {
         params.append(AlbumsSearchParams.MainFilter, AlbumsFilters.Search)
         params.append(AlbumsSearchParams.Query, value)
 
-        setSearchParams(params)
+        setSearchParams(params, FROM_TOP)
       } else {
         inputRef.current?.blur()
       }
@@ -47,7 +48,7 @@ export function ExpandableSearchInput({ ...props }: SearchInputProps) {
     setSearchActive(false)
     setSearchValue('')
     if (filter !== '' || query !== '') {
-      setSearchParams(new URLSearchParams())
+      setSearchParams(new URLSearchParams(), FROM_TOP)
     }
     if (inputRef.current) {
       inputRef.current.blur()

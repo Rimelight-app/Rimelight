@@ -5,6 +5,7 @@ import {
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  PaginationState,
   Row,
   RowData,
   SortingFn,
@@ -41,6 +42,7 @@ import { ColumnDefType } from '@/types/react-table/columnDef'
 import { Playlist } from '@/types/responses/playlist'
 import { ISong } from '@/types/responses/song'
 import { MouseButton } from '@/utils/browser'
+import { useEntryState } from '@/app/hooks/use-entry-state'
 import { computeMultiSelectedRows } from '@/utils/dataTable'
 import { AlbumDiscNumber } from '../album/disc-number'
 import { RowHandlers, TABLE_ROW_SIZES, TableRow } from './data-table-row'
@@ -127,8 +129,17 @@ export function DataTable<TData, TValue>({
     [columns, columnFilter],
   )
 
-  const [columnSearch, setColumnSearch] = useState<ColumnFiltersState>([])
-  const [sorting, setSorting] = useState<SortingState>([])
+  // Order, filter and page come back with Back and Forward (0.7.5).
+  const view = `table-${dataType}`
+  const [columnSearch, setColumnSearch] = useEntryState<ColumnFiltersState>(
+    `${view}-filter`,
+    [],
+  )
+  const [sorting, setSorting] = useEntryState<SortingState>(`${view}-sort`, [])
+  const [pagination, setPagination] = useEntryState<PaginationState>(
+    `${view}-page`,
+    { pageIndex: 0, pageSize: 10 },
+  )
   const [rowSelection, setRowSelection] = useState({})
   const [lastRowSelected, setLastRowSelected] = useState<number | null>(null)
 
@@ -154,6 +165,7 @@ export function DataTable<TData, TValue>({
     columns: columnFilter ? newColumns : columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: showPagination ? getPaginationRowModel() : undefined,
+    onPaginationChange: setPagination,
     onColumnFiltersChange: setColumnSearch,
     getFilteredRowModel: showSearch ? getFilteredRowModel() : undefined,
     onSortingChange: setSorting,
@@ -172,6 +184,7 @@ export function DataTable<TData, TValue>({
       columnFilters: columnSearch,
       sorting,
       rowSelection,
+      pagination,
     },
   })
 
