@@ -252,4 +252,33 @@ class V172ArtFlightTest {
         var n = 0
         while (!cond()) { check(n++ < 120) { "not true after 120 frames" }; frame(); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
     }
+
+    /** 1.7.3: the overlay kept asking for the song that played when the app started. */
+    @Test fun aLargerCoverOfAnEarlierSongIsNeverTaken() {
+        start(pictures = false)
+        val cache = coil3.SingletonImageLoader.get(app).memoryCache!!
+        fun put(art: String, px: Int, side: Int = px) = picture(side).also {
+            cache[MemoryCache.Key(coverRequest(app, client, art, px)!!.memoryCacheKey!!)] = MemoryCache.Value(it.asImage())
+        }
+        val next = FakeServer.songs.first { it.coverArt != null && it.coverArt != song.coverArt }
+        put(song.coverArt!!, 600)
+        val small = put(next.coverArt!!, 150)
+        rule.mainClock.autoAdvance = true
+        rule.runOnUiThread { conn.play(listOf(next)) }
+        waitFor(10_000) { conn.state.value.current?.id == next.id }
+        rule.runOnUiThread { exo.pause() }
+        settle()
+        rule.mainClock.autoAdvance = false
+        val titles = rule.onAllNodesWithText(next.title)
+        titles[titles.fetchSemanticsNodes().lastIndex].performClick()
+        frames(3)
+        midway()
+        assertTrue("its own small cover", flight.art!!.images.first() === small)
+        val big = put(next.coverArt!!, 600, side = 420)
+        frames(2)
+        assertTrue("its own larger one, when it is there", flight.flying && flight.art!!.images.first() === big)
+        assertTrue("420 px is all there is: no more asking", flight.art!!.best)
+        fly()
+        assertNull(flight.art)
+    }
 }
