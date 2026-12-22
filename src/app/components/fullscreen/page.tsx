@@ -34,7 +34,7 @@ import { LyricsTab } from './lyrics'
 import { FullscreenProgress } from './progress'
 import { FullscreenSongQueue } from './queue'
 import { createSheetMotion } from './sheet-motion'
-import { twoFrames, useFullscreenStage } from './stage'
+import { useFullscreenStage } from './stage'
 import { VolumeContainer } from './volume-container'
 
 const MemoBackdrop = memo(GradientBackdrop)
@@ -104,21 +104,14 @@ export function FullscreenMode() {
 
   useLayoutEffect(() => {
     if (!sheet) return
-    let cancelled = false
-    const start = (to: 0 | 1) => {
-      if (cancelled) return
-      motion.go(to, { still })
-    }
     sheet.inert = !isFullscreen
     if (isFullscreen) {
-      // Liquid Glass: nothing bends while the sheet moves over it; the page's
-      // pieces are drawn once without their lenses before it does.
+      // Liquid Glass: nothing bends while the sheet moves over it. No waiting
+      // for that to be drawn (two frames until 0.7.4): the sheet sets off in
+      // the frame that has it, from out of sight.
       if (liquid) useFullscreenStage.setState({ lensPaused: true })
-      if (liquid && !motion.moving()) twoFrames().then(() => start(1))
-      else start(1)
-      return () => {
-        cancelled = true
-      }
+      motion.go(1, { still })
+      return
     }
     setSettled(false)
     const back = () => {
@@ -137,20 +130,11 @@ export function FullscreenMode() {
       back()
       return
     }
-    // The page behind is drawn again before the sheet uncovers it. When it
-    // was never hidden (closed while opening), the sheet turns round at once.
-    const hidden = liquid && useFullscreenStage.getState().behindHidden
+    // The page behind is there again in the frame in which the sheet starts
+    // to uncover it.
     useFullscreenStage.setState({ behindHidden: false })
-    const leave = () => {
-      if (cancelled) return
-      back()
-      start(0)
-    }
-    if (hidden && !still) twoFrames().then(leave)
-    else leave()
-    return () => {
-      cancelled = true
-    }
+    back()
+    motion.go(0, { still })
   }, [isFullscreen, liquid, motion, sheet, still])
 
   // Reduced motion turned on half-way: straight to where it was going.
