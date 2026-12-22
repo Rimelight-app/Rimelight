@@ -567,7 +567,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
                     FullPlayer(state, controls, lyrics, onClose = { flight.closing(covers); flight.closed(); fullOpen = false },
                         // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
-                        backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f) }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen, onPull = { if (fullOpen) flight.closing(covers) })
+                        backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f, kept = true) }, sleep = sleep, streamCap = streamCap, onReveal = { revealing = it }, liveBlur = haze != null, open = fullOpen, onPull = { if (fullOpen) flight.closing(covers) })
                 }
             }
             com.tonihk00.clearplay.ui.player.ArtFlightOverlay(flight, covers)

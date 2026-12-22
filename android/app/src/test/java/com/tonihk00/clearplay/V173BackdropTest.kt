@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -121,37 +122,44 @@ class V173BackdropTest {
         rule.setContent {
             ClearPlayTheme {
                 CompositionLocalProvider(LocalPageBackdrop provides art, com.tonihk00.clearplay.ui.LocalBackdropMode provides mode) {
-                    key(kept) { if (kept) Page {} else Box(Modifier.fillMaxSize()) { BackdropLayer(art) } }
+                    key(kept) {
+                        // On the left a page's, on the right the full player's.
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) { if (kept) Page {} else BackdropLayer(art) }
+                            Box(Modifier.weight(1f)) { BackdropLayer(art, dim = 0.05f, kept = kept) }
+                        }
+                    }
                 }
             }
         }
         fun set(change: () -> Unit) { rule.runOnUiThread { change(); Snapshot.sendApplyNotifications() } }
-        // Of each frame the hash of every pixel, and some of the pixels to say how far off it is.
-        fun film(): List<Pair<Int, IntArray>> = buildList {
-            fun add() { val p = shot(); add(p.contentHashCode() to IntArray(p.size / 997) { p[it * 997] }) }
-            for (m in com.tonihk00.clearplay.data.Backdrop.entries) {
-                set { mode = m; art = cover }; rule.mainClock.advanceTimeBy(2_000); add()
+        fun part(v: Int, n: Int) = v shr n and 255
+        for (m in com.tonihk00.clearplay.data.Backdrop.entries) {
+            fun film(each: (Int, IntArray) -> Unit) {
+                var i = 0
+                set { mode = m; art = cover }; rule.mainClock.advanceTimeBy(2_000); each(i++, shot())
                 set { art = other }
                 // Frame by frame where the fade starts and where it ends (700 ms), then at rest.
-                repeat(8) { rule.mainClock.advanceTimeByFrame(); add() }
-                rule.mainClock.advanceTimeBy(480); add()
-                repeat(12) { rule.mainClock.advanceTimeByFrame(); add() }
-                rule.mainClock.advanceTimeBy(500); add()
+                repeat(8) { rule.mainClock.advanceTimeByFrame(); each(i++, shot()) }
+                rule.mainClock.advanceTimeBy(480); each(i++, shot())
+                repeat(12) { rule.mainClock.advanceTimeByFrame(); each(i++, shot()) }
+                rule.mainClock.advanceTimeBy(500); each(i, shot())
+            }
+            set { kept = true }
+            val one = mutableListOf<IntArray>(); film { _, p -> one += p }
+            if (m != com.tonihk00.clearplay.data.Backdrop.Off) assertTrue("the film shows something", one.map { it.contentHashCode() }.distinct().size > 7)
+            set { kept = false }
+            film { i, p ->
+                val o = one[i]
+                var off = 0; var worst = 0
+                for (k in p.indices) if (p[k] != o[k]) {
+                    off++
+                    for (n in intArrayOf(16, 8, 0)) worst = maxOf(worst, kotlin.math.abs(part(p[k], n) - part(o[k], n)))
+                }
+                // Rounding where the layer is not at the window's edge: 1 of 255, in a few pixels of 100,000.
+                assertTrue("$m frame $i: $off of ${p.size} pixels differ, by up to $worst", worst <= 1 && off * 10_000L < p.size)
             }
         }
-        rule.mainClock.advanceTimeBy(1_000)
-        val one = film()
-        set { mode = com.tonihk00.clearplay.data.Backdrop.Balanced; art = cover; kept = false }
-        rule.mainClock.advanceTimeBy(2_000)
-        val direct = film()
-        assertTrue("the film shows something", one.map { it.first }.distinct().size > 20)
-        val off = direct.indices.filter { direct[it].first != one[it].first }.map { i ->
-            fun part(v: Int, n: Int) = v shr n and 255
-            i to direct[i].second.indices.maxOf { k ->
-                listOf(16, 8, 0).maxOf { n -> kotlin.math.abs(part(direct[i].second[k], n) - part(one[i].second[k], n)) }
-            }
-        }
-        assertEquals("frames that differ, and by how much", emptyList<Pair<Int, Int>>(), off)
     }
 
     /** With pages one can look through: what is under them shows during a cross-fade only. */
