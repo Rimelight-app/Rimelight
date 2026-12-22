@@ -218,7 +218,7 @@ export interface IPlayerActions {
   toggleQueueAction: () => void
   setLyricsState: (state: boolean) => void
   toggleLyricsAction: () => void
-  toggleQueueAndLyrics: () => void
+  showPanel: (tab: 'lyrics' | 'queue' | null) => void
   closeDrawer: () => void
   setHasSyncedTheCurrentTrack: (value: boolean) => void
   setHasScrobbledTheCurrentTrack: (value: boolean) => void

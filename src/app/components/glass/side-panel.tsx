@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ListMusic, MicVocal, X } from 'lucide-react'
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { LyricsTab } from '@/app/components/fullscreen/lyrics'
@@ -11,10 +11,17 @@ import {
   useMainDrawerState,
   useQueueState,
 } from '@/store/player.store'
-import { usePanelMotion } from './panel-motion'
+import {
+  panelEvent,
+  slideTransitions,
+  usePanelMotion,
+  whenSlideEnds,
+} from './panel-motion'
+import type { PanelTab } from './panel-motion-rules'
 import { QueueActions } from './queue-actions'
 
 const MemoLyrics = memo(LyricsTab)
+const OPEN_MS = 260
 const CLOSE_MS = 200
 const MemoQueue = memo(FullscreenSongQueue)
 
@@ -24,57 +31,79 @@ const MemoQueue = memo(FullscreenSongQueue)
  */
 export function SidePanel() {
   const { t } = useTranslation()
-  const { mainDrawerState, closeDrawer } = useMainDrawerState()
-  const { lyricsState, setLyricsState } = useLyricsState()
-  const { queueState, setQueueState } = useQueueState()
+  const { mainDrawerState, closeDrawer, showPanel } = useMainDrawerState()
+  const { lyricsState } = useLyricsState()
+  const { queueState } = useQueueState()
   const open = mainDrawerState && (lyricsState || queueState)
-  const openTab: 'lyrics' | 'queue' | null = open
+  const openTab: PanelTab | null = open
     ? lyricsState
       ? 'lyrics'
       : 'queue'
     : null
 
-  // What the panel shows. While it slides out it keeps showing it, instead
-  // of going empty at the first frame of the fade (0.6.8).
-  const [shownTab, setShownTab] = useState(openTab)
+  // What the panel is doing (panel-motion-rules.ts, 0.7.5). Until 0.7.4 this
+  // was worked out from refs read and written while rendering, which a
+  // discarded render could leave wrong. Now every step is decided from the
+  // last committed state, and a late callback of an earlier slide is ignored.
+  // While the panel slides out it keeps showing its tab, instead of going
+  // empty at the first frame of the fade (0.6.8).
+  const still = useReducedMotion()
+  const { phase, tab: tabNow, switched, generation, shown } = usePanelMotion()
   const ref = useRef<HTMLElement>(null)
+  const invoker = useRef<HTMLElement | null>(null)
+
   useLayoutEffect(() => {
-    if (ref.current) ref.current.inert = !openTab
-    if (openTab) {
-      setShownTab(openTab)
-      return
-    }
     const panel = ref.current
-    if (!panel || !shownTab) return
-    // Wait only for this slide. A reopen invalidates both completion paths.
-    const slide = panel
-      .getAnimations()
-      .find(
-        (a) =>
-          a instanceof CSSTransition && a.transitionProperty === 'transform',
+    if (!panel) return
+    const focused = document.activeElement as HTMLElement | null
+    const inside = Boolean(focused && panel.contains(focused))
+    if (openTab) {
+      // Where the keyboard was when the panel was asked for.
+      if (!inside && focused && focused !== document.body)
+        invoker.current = focused
+    } else if (inside) {
+      // Closing with the focus in the panel: back to where it came from (or
+      // the tab's own button). Focus anywhere else stays where it is.
+      const back = [
+        invoker.current,
+        document.querySelector<HTMLElement>(
+          `[data-testid=player-${usePanelMotion.getState().tab}-button]`,
+        ),
+      ].find((el) => el?.isConnected && !el.closest('[inert]'))
+      if (back) back.focus({ preventScroll: true })
+      else focused?.blur()
+    }
+    // Sliding out or closed: nothing in it can be reached.
+    panel.inert = !openTab
+    panelEvent({ type: 'request', tab: openTab, still })
+    // Reduced motion, also when it is turned on half-way through a slide:
+    // the panel and the page go straight to where they were going.
+    if (still) for (const a of slideTransitions(panel).all) a.finish()
+  }, [openTab, still])
+
+  // Opening: prepared for two frames, then the slide (panel-motion.ts).
+  useLayoutEffect(() => {
+    if (phase !== 'preparing') return
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() =>
+        panelEvent({ type: 'ready', generation }),
       )
-    if (!slide) {
-      setShownTab(null)
-      return
-    }
-    let valid = true
-    const finish = () => {
-      if (valid) setShownTab(null)
-    }
-    const end = Number(slide.effect?.getComputedTiming().endTime)
-    const timer = window.setTimeout(
-      finish,
-      (Number.isFinite(end) ? end : CLOSE_MS) + 50,
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [phase, generation])
+
+  // The slide's end: the panel in place and the page's edge at rest.
+  useLayoutEffect(() => {
+    const panel = ref.current
+    if (!panel || (phase !== 'opening' && phase !== 'closing')) return
+    return whenSlideEnds(panel, phase === 'opening' ? OPEN_MS : CLOSE_MS, () =>
+      panelEvent({ type: 'finished', generation }),
     )
-    slide.finished.then(finish, finish)
-    return () => {
-      valid = false
-      window.clearTimeout(timer)
-    }
-  }, [openTab, shownTab])
+  }, [phase, generation])
+
   const tabs = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLSpanElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the selected button changes with openTab
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the selected button changes with the tab
   useLayoutEffect(() => {
     const group = tabs.current
     const marker = pill.current
@@ -88,17 +117,10 @@ export function SidePanel() {
     for (const button of group.querySelectorAll('button'))
       observer.observe(button)
     return () => observer.disconnect()
-  }, [openTab])
-  const tabNow = openTab ?? shownTab
+  }, [tabNow])
   // Switching Lyrics ↔ Queue while the panel is open fades the new one in,
   // like a page change (0.6.8). Opening the panel doesn't: it fades itself.
-  const lastTab = useRef(tabNow)
-  const switched = useRef(false)
-  if (tabNow !== lastTab.current) {
-    switched.current = Boolean(lastTab.current && tabNow)
-    lastTab.current = tabNow
-  }
-  const fadeIn = switched.current
+  const fadeIn = switched
     ? tabNow === 'queue'
       ? 'cp-tab-right'
       : 'cp-tab-left'
@@ -109,79 +131,18 @@ export function SidePanel() {
   // Closed, it is out of sight with no lens at all (follow-up 2: a closed
   // panel's lens still ran on every frame), and it slides with transform only,
   // never faded, so the page doesn't show through it half-way.
-  const hidden = !tabNow
+  const hidden = phase === 'closed'
   const glass = useGlass(ref, { thickness: 'thick', disabled: hidden })
   const liquid = glass !== 'off'
 
-  // Prepared first, then it slides (panel-motion.ts): `shown` follows `open`
-  // two frames later when opening, at once when closing.
-  const still = useReducedMotion()
-  const shown = usePanelMotion((s) => s.shown)
-  // 0.7.4: reopened while it is still sliding out with the same tab, the
-  // panel is already prepared (its content mounted, in Liquid Glass its lens
-  // attached), so it turns around in the frame of the click instead of
-  // waiting the two preparation frames of a cold open. A different tab
-  // still mounts new content first, so it keeps the preparation frames.
-  const exitingTab = useRef<typeof openTab>(null)
-  const warmReopen = useRef(false)
-  if (!openTab) exitingTab.current = shownTab
-  else if (exitingTab.current) {
-    warmReopen.current = exitingTab.current === openTab
-    exitingTab.current = null
-  }
-  useLayoutEffect(() => {
-    const warm = open && warmReopen.current
-    warmReopen.current = false
-    if (!open || still || warm) {
-      usePanelMotion.setState({ shown: open })
-      return
-    }
-    let raf = requestAnimationFrame(() => {
-      raf = requestAnimationFrame(() =>
-        usePanelMotion.setState({ shown: true }),
-      )
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [open, still])
   const slidIn = open && shown
 
-  // Keep the live lens until the panel and page have moved apart.
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (!node || glass !== 'full' || !slidIn) return
-    const slide = node
-      .getAnimations()
-      .find(
-        (a) =>
-          a instanceof CSSTransition && a.transitionProperty === 'transform',
-      )
-    let active = true
-    const finish = () => {
-      if (active) node.dataset.settled = ''
-    }
-    if (slide) slide.finished.then(finish, finish)
-    else finish()
-    return () => {
-      active = false
-      delete node.dataset.settled
-    }
-  }, [slidIn, glass])
-
-  const show = (tab: 'lyrics' | 'queue') => {
-    setLyricsState(tab === 'lyrics')
-    setQueueState(tab === 'queue')
-  }
-
-  const tab = (
-    id: 'lyrics' | 'queue',
-    label: string,
-    Icon: typeof MicVocal,
-  ) => {
+  const tab = (id: PanelTab, label: string, Icon: typeof MicVocal) => {
     const active = id === tabNow
     return (
       <button
         type="button"
-        onClick={() => show(id)}
+        onClick={() => showPanel(id)}
         aria-pressed={active}
         data-testid={`side-panel-${id}`}
         className={clsx(
@@ -206,10 +167,23 @@ export function SidePanel() {
       ref={ref}
       aria-hidden={!open}
       style={{
-        transitionDuration: slidIn ? '260ms' : `${CLOSE_MS}ms`,
+        transitionDuration: `${slidIn ? OPEN_MS : CLOSE_MS}ms`,
         transitionTimingFunction: 'var(--cp-settle)',
       }}
       data-shown={slidIn || undefined}
+      // The live lens stays until the panel and the page have moved apart;
+      // then the still sample of the gutter takes over (liquid.css).
+      data-settled={
+        open && phase === 'open' && glass === 'full' ? '' : undefined
+      }
+      onKeyDown={(e) => {
+        // Escape closes the panel the keyboard is in, one level only: a menu,
+        // a drag or a field that used the key has already said so.
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.preventDefault()
+        e.stopPropagation()
+        closeDrawer()
+      }}
       className={clsx(
         liquid
           ? `${glassClass(glass, 'thick')} lg-gutter lg-side-panel rounded-[28px]`

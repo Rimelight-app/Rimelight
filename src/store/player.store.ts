@@ -1042,20 +1042,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
             },
             toggleQueueAction: () => {
-              const { mainDrawerState, lyricsState, queueState } =
-                get().playerState
-              const {
-                toggleQueueAndLyrics,
-                setQueueState,
-                setMainDrawerState,
-              } = get().actions
-
-              if (mainDrawerState && lyricsState) {
-                toggleQueueAndLyrics()
-              } else {
-                setQueueState(!queueState)
-                setMainDrawerState(!mainDrawerState)
-              }
+              const { mainDrawerState, queueState } = get().playerState
+              get().actions.showPanel(
+                mainDrawerState && queueState ? null : 'queue',
+              )
             },
             setLyricsState: (status) => {
               set((state) => {
@@ -1063,35 +1053,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
             },
             toggleLyricsAction: () => {
-              const { mainDrawerState, lyricsState, queueState } =
-                get().playerState
-              const {
-                toggleQueueAndLyrics,
-                setLyricsState,
-                setMainDrawerState,
-              } = get().actions
-
-              if (mainDrawerState && queueState) {
-                toggleQueueAndLyrics()
-              } else {
-                setLyricsState(!lyricsState)
-                setMainDrawerState(!mainDrawerState)
-              }
-            },
-            toggleQueueAndLyrics: () => {
-              const { queueState, lyricsState } = get().playerState
-
-              set((state) => {
-                state.playerState.queueState = !queueState
-                state.playerState.lyricsState = !lyricsState
-              })
-            },
-            closeDrawer: () => {
-              set((state) => {
-                state.playerState.mainDrawerState = false
-                state.playerState.queueState = false
-                state.playerState.lyricsState = false
-              })
+              const { mainDrawerState, lyricsState } = get().playerState
+              get().actions.showPanel(
+                mainDrawerState && lyricsState ? null : 'lyrics',
+              )
             },
             setHasSyncedTheCurrentTrack: (value) => {
               set((state) => {
@@ -1120,6 +1085,17 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             handleSongEnded: () => {
               const { loopState } = get().playerState
+            // Every way into and out of the right-hand panel goes through here
+            // (0.7.5). The three flags used to be toggled one by one, and two
+            // clicks in one moment could leave the panel's flag on with
+            // neither tab: a closed panel whose button had to be pressed twice.
+            showPanel: (tab) => {
+              set((state) => {
+                state.playerState.mainDrawerState = tab !== null
+                state.playerState.queueState = tab === 'queue'
+                state.playerState.lyricsState = tab === 'lyrics'
+              })
+            },
               const {
                 hasNextSong,
                 playNextSong,
@@ -1647,21 +1623,19 @@ export const useMainDrawerState = () =>
   usePlayerStore((state) => ({
     mainDrawerState: state.playerState.mainDrawerState,
     setMainDrawerState: state.actions.setMainDrawerState,
-    toggleQueueAndLyrics: state.actions.toggleQueueAndLyrics,
+    showPanel: state.actions.showPanel,
     closeDrawer: state.actions.closeDrawer,
   }))
 
 export const useQueueState = () =>
   usePlayerStore((state) => ({
     queueState: state.playerState.queueState,
-    setQueueState: state.actions.setQueueState,
     toggleQueueAction: state.actions.toggleQueueAction,
   }))
 
 export const useLyricsState = () =>
   usePlayerStore((state) => ({
     lyricsState: state.playerState.lyricsState,
-    setLyricsState: state.actions.setLyricsState,
     toggleLyricsAction: state.actions.toggleLyricsAction,
   }))
 

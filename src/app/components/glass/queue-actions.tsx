@@ -44,6 +44,13 @@ export function QueueActions() {
     return (
       <form
         onSubmit={savePlaylist}
+        onKeyDown={(e) => {
+          // Escape leaves the name field, not the panel around it.
+          if (e.key !== 'Escape') return
+          e.preventDefault()
+          e.stopPropagation()
+          setNaming(false)
+        }}
         className="flex items-center gap-1.5 px-2 pb-2"
       >
         <input
