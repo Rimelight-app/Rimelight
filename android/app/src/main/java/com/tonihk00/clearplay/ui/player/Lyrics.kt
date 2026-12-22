@@ -137,6 +137,8 @@ fun SyncedLyrics(
     DisposableEffect(motion) { onDispose { motion.stop() } }
     // True shortly before a line change: frames start flowing early (see below).
     var warm by remember(motion) { mutableStateOf(false) }
+    // The last line has glided in: nothing moves by itself any more.
+    var over by remember(motion) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val clock = timing ?: remember(playing) { MutableStateFlow(PlaybackTiming(progressing = playing)) }
     LaunchedEffect(motion, fixedPositionMs, clock, live, lifecycle) {
@@ -149,6 +151,7 @@ fun SyncedLyrics(
             try {
                 clock.collectLatest { t ->
                     warm = false
+                    over = false
                     // What changed while nobody looked isn't a step to glide through.
                     var jumped = first || t.jumps != jumps
                     first = false
@@ -171,6 +174,7 @@ fun SyncedLyrics(
                             min(wait, early)
                         },
                     )
+                    if (t.progressing) { delay(LAST_GLIDE_MS); over = true }
                 }
             } finally {
                 warm = false
@@ -184,14 +188,16 @@ fun SyncedLyrics(
     // again. A screen recording pins the rate, which is why it never showed in recordings.
     // So while synced lyrics are on screen and playing, the window asks for the screen's top
     // refresh rate (released when you leave the lyrics or pause).
-    HighRefreshRate(playing && live && fixedPositionMs == null && !LocalReduceMotion.current)
+    HighRefreshRate(playing && live && !over && fixedPositionMs == null && !LocalReduceMotion.current)
     // Second safeguard, for phones that don't honour that request: ~[WARM_UP_MS] before each
     // line change the lyrics draw every frame (the text moves by 0.02 px, invisible), so the
     // system's own "content is moving" detection has already sped the screen up when the glide
     // starts. preferredFrameRate below also votes for the high rate wherever that is supported.
     val tick = remember { mutableIntStateOf(0) }
-    LaunchedEffect(warm) {
-        if (warm) while (isActive) withFrameNanos { tick.intValue++ }
+    // Motion turned off, or the lyrics left, during a warm-up: it ends at once.
+    val warming = warm && live && !LocalReduceMotion.current
+    LaunchedEffect(warming) {
+        if (warming) while (isActive) withFrameNanos { tick.intValue++ }
     }
 
     // The column's offset as last drawn (see the Column below); a plain holder, not state.
@@ -309,7 +315,7 @@ fun HighRefreshRate(on: Boolean) {
         val now = display.mode
         val top = display.supportedModes
             .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
-            .maxByOrNull { it.refreshRate } ?: return@DisposableEffect onDispose {}
+            .maxByOrNull { it.refreshRate } ?: now
         // Put back as they were: another part of the window may have asked for something.
         val modeBefore = window.attributes.preferredDisplayModeId
         val rateBefore = window.attributes.preferredRefreshRate
@@ -340,6 +346,9 @@ private const val VISIBLE_MARGIN_PX = 200f
 
 /** How long before a line change the lyrics start drawing every frame (see SyncedLyrics). */
 private const val WARM_UP_MS = 350L
+
+/** Longer than any glide: after the last line the screen may slow down again. */
+private const val LAST_GLIDE_MS = 1_500L
 
 @Composable
 fun NoLyrics(modifier: Modifier = Modifier, loading: Boolean) {

@@ -41,6 +41,9 @@ import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.SongRow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val SLOW_MS = 500L
 
 /** Searches as you type (60 songs, 18 albums, 12 artists), like the desktop search page. */
 @Composable
@@ -50,28 +53,39 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
     val cache = com.tonihk00.clearplay.ui.screenCache()
     fun key(q: String) = "search@${System.identityHashCode(client)}:$q"
     var result by remember(client) { mutableStateOf(cache.map[key(query.trim())] as SearchResult?) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember(client) { mutableStateOf(false) }
+    // The answer is taking long: the last query's results stop standing in for this one's.
+    var slow by remember(client) { mutableStateOf(false) }
     // Retry after a failed search: the same query again (it only re-ran when the text changed).
     var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(query, client, attempt) {
         val q = query.trim()
-        if (q.isEmpty() || client == null) { result = null; return@LaunchedEffect }
+        slow = false
+        if (q.isEmpty() || client == null) { result = null; failed = false; return@LaunchedEffect }
         (cache.map[key(q)] as SearchResult?)?.let { result = it; failed = false; return@LaunchedEffect }
+        // An earlier query's failure says nothing about this one.
+        failed = false
         delay(220)
+        val late = launch { delay(SLOW_MS); result = null; slow = true }
         try {
             // More artists than are shown, ranked here (the server sorts them by name only).
             val found = com.tonihk00.clearplay.data.api.SearchRanking.ranked(q, client.search(q, artists = 40), 12)
             result = found
             failed = false
             cache.map[key(q)] = found
+            slow = false
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Typing on cancels the search before: that isn't a failure (it used to leave
             // "Search failed" on screen, even over results already found for this query).
             throw e
         } catch (e: Exception) {
+            result = null
             failed = true
+            slow = false
+        } finally {
+            late.cancel()
         }
     }
     LaunchedEffect(Unit) { if (autoFocus && query.isEmpty()) runCatching { focus.requestFocus() } }
@@ -88,7 +102,8 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
             )
         }) { inset ->
             com.tonihk00.clearplay.ui.components.DelayedContent(result == null && !failed && query.isNotBlank(), query.isBlank(), Modifier.fillMaxSize()) {
-                SearchResults(result, query, failed, bottomPadding, playingId, topInset = inset,
+                if (slow && query.isNotBlank()) com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.Load.Loading, Modifier.padding(top = inset)) {}
+                else SearchResults(result, query, failed, bottomPadding, playingId, topInset = inset,
                     onRetry = { failed = false; attempt++ })
             }
         }
