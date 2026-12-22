@@ -70,6 +70,28 @@ enum class DownloadError(val text: String) {
     }
 }
 
+/**
+ * A Subsonic server refuses with "200 OK" and an error in JSON or XML, and a hotel's network answers
+ * everything with its login page: saved as they came, they were songs that never played. Such an
+ * answer gets the status that says what it is, so the download fails with that reason.
+ */
+internal object OnlyMusic : okhttp3.Interceptor {
+    private val code = Regex("""["\s]code"?\s*[:=]\s*"?(\d+)""")
+
+    override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+        val answer = chain.proceed(chain.request())
+        val type = answer.body.contentType() ?: return answer
+        val text = type.type == "text" || type.subtype.contains("json") || type.subtype.contains("xml")
+        if (!answer.isSuccessful || !text) return answer
+        val status = when (runCatching { code.find(answer.peekBody(4_096).string())?.groupValues?.get(1)?.toInt() }.getOrNull()) {
+            40, 41, 42, 43, 44, 50 -> 401 // wrong login, or one that may not do this
+            70 -> 404
+            else -> 502
+        }
+        return answer.newBuilder().code(status).build()
+    }
+}
+
 /** Downloads that aren't playable yet: [running] (or waiting), and the [failed] ones with their reason, if it is known. */
 data class PendingDownloads(val running: List<Song> = emptyList(), val failed: List<Pair<Song, DownloadError>> = emptyList(), val waitingForWifi: Boolean = false)
 
@@ -83,7 +105,7 @@ data class PendingDownloads(val running: List<Song> = emptyList(), val failed: L
 class Downloads(private val context: Context, private val scope: CoroutineScope) {
     private val db = StandaloneDatabaseProvider(context)
     val cache = SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), db)
-    private val upstream: DataSource.Factory = OkHttpDataSource.Factory(OkHttpClient())
+    private val upstream: DataSource.Factory = OkHttpDataSource.Factory(OkHttpClient.Builder().addInterceptor(OnlyMusic).build())
 
     val manager = DownloadManager(context, db, cache, upstream, Executors.newFixedThreadPool(2)).apply {
         maxParallelDownloads = 2
