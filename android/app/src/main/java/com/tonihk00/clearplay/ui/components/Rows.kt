@@ -3,6 +3,7 @@ package com.tonihk00.clearplay.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,6 +116,9 @@ fun SongRow(
     }
 }
 
+/** The cover's corners, 4 dp further out. */
+private val TileShape = RoundedCornerShape(Cp.Radius + 4.dp)
+
 /**
  * Album tile. Long-press starts selecting; while selecting ([selected] not null) a tap
  * toggles it, and a selected tile shrinks slightly with a white ring and check.
@@ -131,8 +135,15 @@ fun AlbumCard(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val on = selected == true
     val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 0.92f else 1f, androidx.compose.animation.core.tween(Cp.ControlMs, easing = Cp.EaseOutSoft), label = "sel")
+    // The Albums grid only (LocalGridLive is set there): its live tiles.
+    val gridLive = LocalGridLive.current
     Column(
-        modifier.clip(RoundedCornerShape(Cp.Radius + 4.dp))   // the cover's corners, 4 dp further out
+        // A tile is drawn once and kept as one picture: while the grid scrolls it only moves, and every glass over
+        // it draws it again (P0, 1.7.3). A tile showing its live cover changes all the time, so it isn't kept.
+        modifier.graphicsLayer {
+            shape = TileShape; clip = true
+            compositingStrategy = if (gridLive != null && album.id in gridLive.playing) CompositingStrategy.Auto else CompositingStrategy.Offscreen
+        }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick?.let { lc -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); lc() } },
@@ -140,8 +151,6 @@ fun AlbumCard(
             .padding(4.dp),
     ) {
         Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-            // The Albums grid only (LocalGridLive is set there): its live tiles.
-            val gridLive = LocalGridLive.current
             SquareCover(album.coverArt, shape = Cp.Shape, overlay = {
                 if (gridLive != null) LiveCoverLayer(
                     com.tonihk00.clearplay.live.LivePlace.AlbumsGrid,
