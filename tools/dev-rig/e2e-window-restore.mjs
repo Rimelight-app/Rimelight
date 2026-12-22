@@ -54,10 +54,13 @@ for (let i = 0; i < restarts; i++) {
   app = await start()
   await app.firstWindow()
   sizes.push(await size(app))
-  await new Promise((r) => setTimeout(r, 400))
+  // Long enough for the window to have settled, as when somebody uses it.
+  await new Promise((r) => setTimeout(r, 1600))
   await app.close()
 }
 fs.rmSync(userData, { recursive: true, force: true })
-const stable = sizes.every(([w, h]) => Math.abs(w - first[0]) <= 1 && Math.abs(h - first[1]) <= 1)
+// One rounding of the first size is the screen's; anything after that would
+// add up from start to start.
+const stable = sizes.slice(1).every(([w, h]) => Math.abs(w - first[0]) <= 5 && Math.abs(h - first[1]) <= 5 && w === sizes[1][0] && h === sizes[1][1])
 console.log(`${stable ? 'PASS' : reportOnly ? 'INFO' : 'FAIL'}  window size across ${restarts} restarts at scale ${scale}: ${sizes.map((x) => x.join('×')).join(' → ')}`)
 process.exit(stable || reportOnly ? 0 : 1)

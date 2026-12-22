@@ -40,6 +40,9 @@ const windowStore = new RimelightStore<State>({
 
 const eventHandlingDelay = 100
 
+/** By now the desktop has given a new window its place and size. */
+const settledDelay = 1000
+
 function hasBounds(state: State) {
   return (
     state &&
@@ -131,6 +134,16 @@ export class StatefulBrowserWindow extends BrowserWindow {
 
   private state: State | null = null
 
+  /**
+   * What this window was asked to be when it opened, and what the desktop made
+   * of it (0.7.5). The two can differ by a few pixels: at 125 % scale not
+   * every size exists on the screen. Saving the result as the next wish let
+   * the window grow a little on every start.
+   */
+  private asked: Partial<Rectangle> = {}
+  private given: Rectangle | null = null
+  private givenTimer?: ReturnType<typeof setTimeout>
+
   constructor(options: BrowserWindowConstructorOptions & ExtraOptions) {
     const { supportMaximize } = options
 
@@ -147,6 +160,10 @@ export class StatefulBrowserWindow extends BrowserWindow {
     } = newOptions
 
     this.state = { x, y, width, height, isMaximized }
+    this.asked = { x, y, width, height }
+    this.givenTimer = setTimeout(() => {
+      if (!this.isDestroyed() && this.isNormal()) this.given = this.getBounds()
+    }, settledDelay)
 
     this.manage(supportMaximize)
   }
@@ -164,6 +181,7 @@ export class StatefulBrowserWindow extends BrowserWindow {
 
   private unmanage() {
     clearTimeout(this.stateChangeTimer)
+    clearTimeout(this.givenTimer)
 
     this.removeListener('resize', this.stateChangeHandler)
     this.removeListener('move', this.stateChangeHandler)
@@ -194,10 +212,14 @@ export class StatefulBrowserWindow extends BrowserWindow {
     try {
       const winBounds = this.getBounds()
       if (this.isNormal()) {
-        this.state!.x = winBounds.x
-        this.state!.y = winBounds.y
-        this.state!.width = winBounds.width
-        this.state!.height = winBounds.height
+        const given = this.given
+        for (const k of ['x', 'y', 'width', 'height'] as const) {
+          // As it opened: the wish is what is saved, not its rounding.
+          this.state![k] =
+            given && winBounds[k] === given[k]
+              ? (this.asked[k] ?? winBounds[k])
+              : winBounds[k]
+        }
       }
       this.state!.isMaximized = this.isMaximized()
       this.state!.displayBounds = screen.getDisplayMatching(winBounds).bounds
