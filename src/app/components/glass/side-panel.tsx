@@ -24,6 +24,8 @@ const MemoLyrics = memo(LyricsTab)
 const OPEN_MS = 260
 const CLOSE_MS = 200
 const MemoQueue = memo(FullscreenSongQueue)
+// Its buttons and their tooltips have nothing to do with the slide (0.7.5).
+const MemoQueueActions = memo(QueueActions)
 
 /**
  * Right-hand frosted panel with lyrics or the queue, available on every page.
@@ -251,7 +253,7 @@ export function SidePanel() {
         )}
         {tabNow === 'queue' && (
           <div key="queue" className={clsx('flex h-full flex-col', fadeIn)}>
-            <QueueActions />
+            <MemoQueueActions />
             <div className="min-h-0 flex-1">
               <MemoQueue />
             </div>

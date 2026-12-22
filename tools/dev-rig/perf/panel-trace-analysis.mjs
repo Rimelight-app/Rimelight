@@ -15,7 +15,7 @@
 import { framesFromTrace } from './trace-frames.mjs'
 
 export const SCHEMA = 'rimelight-panel-trace'
-export const VERSION = 2
+export const VERSION = 3
 
 /** Page marks (performance.mark names) in the order they can happen. */
 export const MARKS = [
@@ -56,8 +56,9 @@ export function intervalStats(values) {
 /**
  * The page's marks in trace time (µs). Marks are named rl:<token>:<name>, so
  * another window's or an earlier action's marks are never picked up. The
- * first of each counts, except gridCommit (the last).
+ * first of each counts; of the ends and the grid commit, the last.
  */
+const LAST = new Set(['gridCommit', 'slideEnd', 'pageEnd'])
 export function readMarks(events, token) {
   const prefix = `rl:${token}:`
   const marks = {}
@@ -66,7 +67,7 @@ export function readMarks(events, token) {
     if (typeof e.name !== 'string' || !e.name.startsWith(prefix)) continue
     const name = e.name.slice(prefix.length)
     pid = e.pid
-    if (name === 'gridCommit') marks[name] = Math.max(marks[name] ?? 0, e.ts)
+    if (LAST.has(name)) marks[name] = Math.max(marks[name] ?? 0, e.ts)
     else if (marks[name] === undefined || e.ts < marks[name]) marks[name] = e.ts
   }
   return { marks, pid }
@@ -79,16 +80,26 @@ const FATE = {
   STATE_NO_UPDATE_DESIRED: 'idle',
 }
 
+/** Two reports of one picture on screen end at the same moment. */
+const SAME_PICTURE_US = 1000
+
 /**
  * Every frame of the window's layer tree. The renderer process is the one
  * the page's marks came from; in it, the layer tree with the most frames is
  * the window (`hosts` lists all candidates so the choice can be checked).
  * Null when the trace has no frame reporter events at all.
+ *
+ * Chromium can report one frame twice: the compositor's own part on time,
+ * and the main thread's part later, in the picture of a following frame.
+ * Both reports carry the frame's sequence number; they are one frame here,
+ * and its fate is what happened first: `partial` when it was shown without
+ * the main thread's part, `dropped` when nothing of it was shown in time.
  */
 export function windowFrames(events, pid) {
   const open = new Map()
   const hosts = new Map()
   let any = false
+  let unnumbered = 0
   for (const e of events) {
     if (e.name !== 'PipelineReporter') continue
     any = true
@@ -99,27 +110,39 @@ export function windowFrames(events, pid) {
       open.delete(key)
       const fr = b?.args?.frame_reporter ?? b?.args?.chrome_frame_reporter
       if (!fr) continue
-      const host = `${b.pid}:${fr.layer_tree_host_id}`
-      if (!hosts.has(host)) hosts.set(host, { pid: b.pid, frames: [] })
-      hosts.get(host).frames.push({
-        begin: b.ts,
-        end: e.ts,
-        fate: FATE[fr.state] ?? 'unknown',
-        animating: Boolean(
-          fr.has_compositor_animation ||
-            fr.has_main_animation ||
-            fr.has_smooth_input_main,
-        ),
-      })
+      const id = `${b.pid}:${fr.layer_tree_host_id}`
+      if (!hosts.has(id)) hosts.set(id, { pid: b.pid, frames: new Map() })
+      const { frames } = hosts.get(id)
+      const seq = fr.frame_sequence ?? `u${++unnumbered}`
+      const fate = FATE[fr.state] ?? 'unknown'
+      const animating = Boolean(
+        fr.has_compositor_animation ||
+          fr.has_main_animation ||
+          fr.has_smooth_input_main,
+      )
+      const was = frames.get(seq)
+      if (!was) frames.set(seq, { begin: b.ts, end: e.ts, fate, animating })
+      else {
+        was.begin = Math.min(was.begin, b.ts)
+        was.animating ||= animating
+        // "Nothing to show" from one part doesn't speak for the other.
+        if (was.fate === 'idle' || (fate !== 'idle' && e.ts < was.end)) {
+          was.fate = fate
+          was.end = e.ts
+        }
+      }
     }
   }
   if (!any) return { frames: null, host: null, hosts: [] }
-  const list = [...hosts.entries()].map(([id, h]) => ({ id, ...h }))
+  const list = [...hosts.entries()].map(([id, h]) => ({
+    id,
+    pid: h.pid,
+    frames: [...h.frames.values()].sort((a, b) => a.end - b.end),
+  }))
   const mine = list
     .filter((h) => pid === null || h.pid === pid)
     .sort((a, b) => b.frames.length - a.frames.length)
   const chosen = mine[0] ?? null
-  chosen?.frames.sort((a, b) => a.end - b.end)
   return {
     frames: chosen ? chosen.frames : null,
     host: chosen?.id ?? null,
@@ -136,7 +159,8 @@ export function windowFrames(events, pid) {
 /**
  * Frame fates and presentation intervals between two times (µs). An interval
  * is measured only inside one run of animation: a frame that wanted no
- * update, or carried no animation, ends the run.
+ * update, or carried no animation, ends the run. Two frames that reached the
+ * screen in one picture make no interval of their own.
  */
 export function frameWindow(frames, from, to) {
   if (!frames || !Number.isFinite(from) || !Number.isFinite(to)) return null
@@ -150,6 +174,7 @@ export function frameWindow(frames, from, to) {
       continue
     }
     if (f.fate === 'dropped' || f.fate === 'unknown') continue
+    if (prev && f.end - prev.end < SAME_PICTURE_US) continue
     if (prev) intervals.push(r2((f.end - prev.end) / 1000))
     prev = f
   }

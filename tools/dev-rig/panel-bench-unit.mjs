@@ -21,10 +21,10 @@ const here = path.dirname(new URL(import.meta.url).pathname)
 // ---------------------------------------------------------------- traces
 const mark = (name, ms, pid = 1, token = 't') => ({ name: `rl:${token}:${name}`, cat: 'blink.user_timing', ph: 'I', pid, tid: 1, ts: ms * 1000 })
 let id = 0
-const frame = (begin, end, state = 'STATE_PRESENTED_ALL', { pid = 1, host = 1, anim = true } = {}) => {
+const frame = (begin, end, state = 'STATE_PRESENTED_ALL', { pid = 1, host = 1, anim = true, seq } = {}) => {
   id++
   return [
-    { name: 'PipelineReporter', ph: 'b', pid, tid: 9, id, ts: begin * 1000, args: { chrome_frame_reporter: { state, layer_tree_host_id: host, has_compositor_animation: anim } } },
+    { name: 'PipelineReporter', ph: 'b', pid, tid: 9, id, ts: begin * 1000, args: { chrome_frame_reporter: { state, layer_tree_host_id: host, has_compositor_animation: anim, ...(seq === undefined ? {} : { frame_sequence: seq }) } } },
     { name: 'PipelineReporter', ph: 'e', pid, tid: 9, id, ts: end * 1000 },
   ]
 }
@@ -52,6 +52,27 @@ test('partial and dropped frames are counted apart', () => {
 test('a quiet frame ends a run of animation', () => {
   const { frames } = windowFrames([...frame(0, 10), ...frame(10, 26), ...frame(26, 40, 'STATE_NO_UPDATE_DESIRED', { anim: false }), ...frame(400, 410), ...frame(410, 426)], 1)
   assert.deepEqual(frameWindow(frames, 0, 1e9).intervals, [16, 16])
+})
+test('two reports of one frame are one frame, two frames in one picture one interval', () => {
+  const f = [
+    // 1: shown without its main part at 1050; that part came with 2 at 1066.
+    ...frame(1034, 1050, 'STATE_PRESENTED_PARTIAL', { seq: 1 }),
+    ...frame(1034, 1066, 'STATE_PRESENTED_ALL', { seq: 1 }),
+    ...frame(1050, 1066, 'STATE_PRESENTED_PARTIAL', { seq: 2 }),
+    // 3 and 4 reach the screen together.
+    ...frame(1066, 1098, 'STATE_PRESENTED_ALL', { seq: 3 }),
+    ...frame(1082, 1098.2, 'STATE_PRESENTED_ALL', { seq: 4 }),
+    // 5: the compositor had nothing, the main thread did.
+    ...frame(1098, 1104, 'STATE_NO_UPDATE_DESIRED', { seq: 5 }),
+    ...frame(1098, 1114, 'STATE_PRESENTED_ALL', { seq: 5 }),
+    // 6: missed; its main part was seen much later.
+    ...frame(1114, 1130, 'STATE_DROPPED', { seq: 6 }),
+    ...frame(1114, 1170, 'STATE_PRESENTED_ALL', { seq: 6 }),
+    ...frame(1154, 1170, 'STATE_PRESENTED_ALL', { seq: 7 }),
+  ]
+  const w = analyseAction([...marks, ...f], { token: 't' }).phases.slide.frames
+  assert.deepEqual([w.complete, w.partial, w.dropped, w.total], [4, 2, 1, 7])
+  assert.deepEqual(w.intervals, [16, 32, 16, 56])
 })
 test('the window is the marks\' process, not the busiest one', () => {
   const busy = Array.from({ length: 50 }, (_, i) => frame(1000 + i * 8, 1008 + i * 8, 'STATE_DROPPED', { pid: 2, host: 7 })).flat()
@@ -92,7 +113,7 @@ const phases = { slide: { frames: e.MODE === 'nopresentation' ? null : { complet
 const row = { use: 'repeat', action: 'open', marks: { intent: 1 }, firstMotion: e.MODE === 'nopresentation' ? null : 40, commits: 5, phases }
 const meta = { window: { width: 1, height: 1 }, viewport: { width: 1, height: 1, dpr: 1 }, display: { hz: null, scaleFactor: 1 }, session: {}, gpu: {}, fixture: {}, presentation: 'simulated', softwareCompositing: true }
 const rows = e.MODE === 'badrow' && e.PAGE === 'home' ? [row, { use: 'repeat' }] : [row, { ...row, use: 'first' }]
-fs.writeFileSync(e.OUT, JSON.stringify({ schema: 'rimelight-panel-trace', version: 2, meta, rows, problems: [] }))
+fs.writeFileSync(e.OUT, JSON.stringify({ schema: 'rimelight-panel-trace', version: 3, meta, rows, problems: [] }))
 `)
 function bench(mode, extra = {}) {
   const out = path.join(tmp, `${mode}-${n}`)

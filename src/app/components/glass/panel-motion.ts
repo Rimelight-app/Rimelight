@@ -43,36 +43,43 @@ export function slideTransitions(panel: HTMLElement) {
   }
 }
 
+/** Longest wait past a slide's own length (a hidden window, a stalled one). */
+const MOST_LATE_MS = 1200
+
 /**
  * Calls `done` once the slide that is running now is over: the panel has
- * arrived and the page's edge has stopped moving. A transition that was
- * replaced (a reversal) also ends the wait; the caller's generation decides
- * whether that still matters. Bounded, in case the browser never reports the
- * end (a hidden window). Returns the cancel.
+ * arrived and the page's edge has stopped moving. Asked of the browser again
+ * each time it reports an end: under load Chromium can end a transition once
+ * at 0 ms and start it again, and one frame of moving glass would show. A
+ * transition that was replaced (a reversal) also ends the wait; the caller's
+ * generation decides whether that still matters. Returns the cancel.
  */
 export function whenSlideEnds(
   panel: HTMLElement,
-  fallbackMs: number,
+  slideMs: number,
   done: () => void,
 ) {
-  const { all } = slideTransitions(panel)
+  const latest = performance.now() + slideMs + MOST_LATE_MS
   let waiting = true
   let timer = 0
-  const finish = () => {
+  let turn = 0
+  const look = () => {
     if (!waiting) return
-    waiting = false
     window.clearTimeout(timer)
-    done()
+    const { all } = slideTransitions(panel)
+    if (!all.length || performance.now() >= latest) {
+      waiting = false
+      done()
+      return
+    }
+    const mine = ++turn
+    const again = () => {
+      if (mine === turn) look()
+    }
+    timer = window.setTimeout(again, slideMs + 50)
+    Promise.allSettled(all.map((a) => a.finished)).then(again)
   }
-  if (!all.length) finish()
-  else {
-    const ends = all.map((a) => {
-      const end = Number(a.effect?.getComputedTiming().endTime)
-      return Number.isFinite(end) ? end : fallbackMs
-    })
-    timer = window.setTimeout(finish, Math.max(...ends) + 50)
-    Promise.allSettled(all.map((a) => a.finished)).then(finish)
-  }
+  look()
   return () => {
     waiting = false
     window.clearTimeout(timer)

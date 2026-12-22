@@ -70,8 +70,9 @@ export const RECORDER = () => {
     ready,
     arm(token, tab) {
       const times = {}
+      const LAST = new Set(['gridCommit', 'slideEnd', 'pageEnd'])
       const mark = (k, at) => {
-        if (k !== 'gridCommit' && times[k] !== undefined) return
+        if (!LAST.has(k) && times[k] !== undefined) return
         const t = at ?? performance.now()
         times[k] = t
         performance.mark(`rl:${token}:${k}`, { startTime: t })
@@ -92,7 +93,11 @@ export const RECORDER = () => {
       }
       const mo = new MutationObserver((list) => {
         for (const m of list)
-          if (m.attributeName === 'data-shown' && m.target === panel())
+          if (
+            times.input !== undefined &&
+            m.attributeName === 'data-shown' &&
+            m.target === panel()
+          )
             mark('shown')
         look()
       })
@@ -102,14 +107,25 @@ export const RECORDER = () => {
         attributes: true,
         attributeFilter: ['data-shown', 'data-settled'],
       })
-      const mine = (e) => e.target === panel() && e.propertyName === 'transform'
+      // Only what the input caused: before a reversal's press, the slide it
+      // turns round is already there.
+      const mine = (e) =>
+        times.input !== undefined &&
+        e.target === panel() &&
+        e.propertyName === 'transform'
       const on = {
         transitionrun: (e) => mine(e) && mark('slideRun'),
         transitionstart: (e) => mine(e) && mark('slideStart'),
         transitioncancel: (e) => mine(e) && mark('slideCancel'),
         transitionend: (e) => {
+          // Under load Chromium can report an end at 0 ms and start again.
+          if (e.elapsedTime === 0) return
           if (mine(e)) mark('slideEnd')
-          else if (e.target === page && e.propertyName.startsWith('padding'))
+          else if (
+            times.input !== undefined &&
+            e.target === page &&
+            e.propertyName.startsWith('padding')
+          )
             mark('pageEnd')
         },
       }
@@ -181,7 +197,7 @@ export const panelState = (win) =>
     const active = lines.find((l) => Number(l.style.opacity) === 1)
     return {
       exists: true,
-      open: p.getAttribute('aria-hidden') === 'false' && p.hasAttribute('data-shown'),
+      open: p.getAttribute('aria-hidden') !== 'true' && p.hasAttribute('data-shown'),
       onScreen: r.right <= innerWidth + 1 && r.left < innerWidth,
       moving: p.getAnimations().some((a) => a.transitionProperty === 'transform'),
       tab: p.querySelector('[aria-pressed=true]')?.dataset.testid?.replace('side-panel-', '') ?? null,

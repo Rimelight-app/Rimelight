@@ -308,7 +308,7 @@ try {
       await win.waitForFunction(
         () => {
           // Panel and page inset together, held at the same half.
-          const p = document.querySelector('aside[aria-hidden]')
+          const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
           const page = document.querySelector('.lg-page') ?? document.querySelector('main')
           const moving = [...p.getAnimations(), ...page.getAnimations()].filter((a) => a instanceof CSSTransition)
           if (!moving.some((a) => a.transitionProperty === 'transform')) return false
