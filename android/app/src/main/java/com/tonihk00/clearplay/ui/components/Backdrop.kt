@@ -8,12 +8,11 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,16 +22,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -46,6 +50,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Window-wide backdrop, as on the desktop: the current cover blurred ONCE into a tiny
@@ -97,13 +102,76 @@ fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content
     }
 }
 
+private const val FADE_MS = 700
+
+/** A blurred cover filling the page and 1.12x larger, its middle in the middle. */
+private fun DrawScope.fillingCover(cover: ImageBitmap?, alpha: Float) {
+    if (cover == null || alpha == 0f) return
+    val by = max(size.width / cover.width, size.height / cover.height)
+    val w = (cover.width * by).roundToInt(); val h = (cover.height * by).roundToInt()
+    scale(1.12f) {
+        translate(((size.width - w) / 2f).roundToInt().toFloat(), ((size.height - h) / 2f).roundToInt().toFloat()) {
+            drawImage(cover, dstSize = IntSize(w, h), alpha = alpha, filterQuality = FilterQuality.High)
+        }
+    }
+}
+
+/**
+ * The covers' cross-fade with never more than two pictures. A change half-way goes on from the blend
+ * that shows, mixed once into a small picture; Crossfade kept each cover of a row of quick skips as a
+ * full-screen layer until the last fade was over.
+ */
+internal class CoverFade(first: ImageBitmap?) {
+    var from by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var to by mutableStateOf(first)
+        private set
+    /** How much of [to] shows, and how little of [from]. */
+    val shown = Animatable(1f)
+    val still get() = shown.value == 1f
+
+    suspend fun show(next: ImageBitmap?, ms: Int) {
+        if (next !== to) {
+            from = if (still) to else blended(from, to, shown.value)
+            to = next
+            shown.snapTo(0f)
+        }
+        if (ms == 0) shown.snapTo(1f) else if (!still) shown.animateTo(1f, tween(ms, easing = Cp.EaseOutSoft))
+        from = null
+    }
+
+    private fun blended(a: ImageBitmap?, b: ImageBitmap?, f: Float): ImageBitmap? {
+        val size = b ?: a ?: return null
+        val out = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out); val paint = Paint(Paint.FILTER_BITMAP_FLAG); val all = Rect(0, 0, out.width, out.height)
+        if (a != null) { paint.alpha = ((1f - f) * 255).roundToInt(); canvas.drawBitmap(a.asAndroidBitmap(), null, all, paint) }
+        if (b != null) { paint.alpha = (f * 255).roundToInt(); canvas.drawBitmap(b.asAndroidBitmap(), null, all, paint) }
+        return out.asImageBitmap()
+    }
+}
+
+/** True for a moment after the app comes back to the front: the song may have changed while it was away. */
+@Composable
+private fun rememberJustBack(): () -> Boolean {
+    val at = remember { longArrayOf(0L, 0L) } // left, back
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) at[0] = android.os.SystemClock.uptimeMillis()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && at[0] != 0L) at[1] = android.os.SystemClock.uptimeMillis()
+        }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    return { at[1] != 0L && android.os.SystemClock.uptimeMillis() - at[1] < 500 }
+}
+
 /**
  * [kept]: held as one picture while nothing in it changes. Its four full-screen layers (base, corner
  * light, cover, wash) were blended again under every scrolled frame, and again in each glass's input.
  * Not while the covers cross-fade: they are drawn as they are then (as layers inside the kept one they
  * were missing from the fade's first frame).
  */
-@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Float = 0f, kept: Boolean = false) {
     val mode = com.tonihk00.clearplay.ui.LocalBackdropMode.current
@@ -117,10 +185,12 @@ fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Flo
     // Clipped: the cover is drawn 1.12x (below), and unclipped it hung ~6 % of the width past each
     // side of the page, outside the dark wash. A page sliding over another showed that overhang as
     // a bright, undimmed strip along its edge (1.6.3). At rest the window clips it, so nothing else changes.
-    val fade = updateTransition(show, label = "backdrop")
+    val fade = remember { CoverFade(show) }
+    val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
+    val back = rememberJustBack()
+    LaunchedEffect(show) { fade.show(show, if (reduce || back()) 0 else FADE_MS) }
     val layer = if (!kept) Modifier else Modifier.graphicsLayer {
-        val still = fade.currentState == fade.targetState && !fade.isRunning
-        compositingStrategy = if (still) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        compositingStrategy = if (fade.still) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
     Box(modifier.fillMaxSize().then(layer).clipToBounds().background(Cp.Base)) {
         // Faint cool light in the corners, visible before any cover loads.
@@ -129,17 +199,12 @@ fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Flo
                 Brush.radialGradient(listOf(Color(70, 70, 90).copy(alpha = 0.35f), Color.Transparent), Offset(200f, 0f), 1400f),
             ),
         )
-        fade.Crossfade(animationSpec = tween(700, easing = Cp.EaseOutSoft)) { bmp ->
-            if (bmp != null) {
-                Image(
-                    bmp,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.High,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.12f; scaleY = 1.12f },
-                )
-            }
-        }
+        // Both read and drawn in one go: as two composables, the leaving cover came a frame late, after
+        // the new one had already gone to nothing (one dark frame at each change).
+        Spacer(Modifier.fillMaxSize().graphicsLayer { }.drawBehind {
+            fillingCover(fade.from, 1f - fade.shown.value)
+            fillingCover(fade.to, fade.shown.value)
+        })
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
