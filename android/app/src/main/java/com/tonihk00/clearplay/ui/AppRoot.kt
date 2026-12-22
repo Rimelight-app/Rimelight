@@ -505,7 +505,7 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 hazeState, LocalLiquidMode.current != LiquidMode.Off && haze != null, pageMotion,
                 modifier = Modifier.fillMaxSize().then(skipDraw), after = hidden,
             ) {
-                com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop)
+                com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, Modifier.underPages(nav))
                 CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {
                     AppNavHost(nav, pages)
                 }
@@ -644,6 +644,18 @@ private class PageArgs {
 }
 
 private fun dec(s: String?) = URLDecoder.decode(s.orEmpty(), "UTF-8")
+
+/**
+ * For what lies under the pages: drawn only while more than one page shows, i.e. while they cross-fade
+ * or slide. Every page is an opaque sheet with the same backdrop (Page), so under a page at rest the
+ * window's own was never seen. The GPU still filled the window with it (four layers), and each
+ * glass's input with its part, on every scrolled frame. Read while drawing: nothing recomposes.
+ */
+@Composable
+internal fun Modifier.underPages(nav: androidx.navigation.NavController): Modifier {
+    val shown = nav.visibleEntries.collectAsState()
+    return drawWithContent { if (shown.value.size != 1) drawContent() }
+}
 
 @Composable
 private fun AppNavHost(nav: NavHostController, p: PageArgs) {
