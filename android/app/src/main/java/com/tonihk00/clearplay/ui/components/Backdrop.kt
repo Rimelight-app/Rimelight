@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -90,13 +92,20 @@ fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content
     Box(modifier.fillMaxSize()) {
         // Fill transparent gaps in the Library list (z = 0) without sampling the pinned header.
         val source = if (backdropHaze == null) Modifier else Modifier.hazeSource(backdropHaze, zIndex = -1f)
-        BackdropLayer(LocalPageBackdrop.current, source)
+        BackdropLayer(LocalPageBackdrop.current, source, kept = true)
         content()
     }
 }
 
+/**
+ * [kept]: held as one picture while nothing in it changes. Its four full-screen layers (base, corner
+ * light, cover, wash) were blended again under every scrolled frame, and again in each glass's input.
+ * Not while the covers cross-fade: they are drawn as they are then (as layers inside the kept one they
+ * were missing from the fade's first frame).
+ */
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
-fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Float = 0f) {
+fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Float = 0f, kept: Boolean = false) {
     val mode = com.tonihk00.clearplay.ui.LocalBackdropMode.current
     // Dark wash over the cover, same stops as the desktop's vivid / normal / dim modes.
     val wash = when (mode) {
@@ -108,14 +117,19 @@ fun BackdropLayer(blurred: ImageBitmap?, modifier: Modifier = Modifier, dim: Flo
     // Clipped: the cover is drawn 1.12x (below), and unclipped it hung ~6 % of the width past each
     // side of the page, outside the dark wash. A page sliding over another showed that overhang as
     // a bright, undimmed strip along its edge (1.6.3). At rest the window clips it, so nothing else changes.
-    Box(modifier.fillMaxSize().clipToBounds().background(Cp.Base)) {
+    val fade = updateTransition(show, label = "backdrop")
+    val layer = if (!kept) Modifier else Modifier.graphicsLayer {
+        val still = fade.currentState == fade.targetState && !fade.isRunning
+        compositingStrategy = if (still) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    Box(modifier.fillMaxSize().then(layer).clipToBounds().background(Cp.Base)) {
         // Faint cool light in the corners, visible before any cover loads.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.radialGradient(listOf(Color(70, 70, 90).copy(alpha = 0.35f), Color.Transparent), Offset(200f, 0f), 1400f),
             ),
         )
-        Crossfade(show, animationSpec = tween(700, easing = Cp.EaseOutSoft), label = "backdrop") { bmp ->
+        fade.Crossfade(animationSpec = tween(700, easing = Cp.EaseOutSoft)) { bmp ->
             if (bmp != null) {
                 Image(
                     bmp,
