@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 
 /** Only isolated emulators may use the standard rules, which can change system state. */
@@ -61,12 +62,14 @@ object Journeys {
     /** The horizontal tab strip is also scrollable and appears before the album grid. */
     private fun UiDevice.albumGrid() = findObjects(By.scrollable(true))
         .filter { it.visibleBounds.height() > displayHeight / 3 }
-        .maxByOrNull { it.visibleBounds.height() } ?: error("No album grid")
+        .maxByOrNull { it.visibleBounds.height() }?.also { clearOfBars(it) } ?: error("No album grid")
+
+    /** A page reaches under the mini player and the tab bar, and a swipe that starts on those moves nothing: start above them. */
+    fun UiDevice.clearOfBars(page: UiObject2) = page.setGestureMargins(displayWidth / 6, displayHeight / 20, displayWidth / 6, displayHeight / 5)
 
     /** Five flings down the Albums grid, then back up. */
     fun UiAutomatorTestScope.flingAlbums() {
         val grid = device.albumGrid()
-        grid.setGestureMargin(device.displayWidth / 6)
         fun visibleCells() = grid.children.map { it.visibleBounds to it.childCount }
         val start = visibleCells()
         val first = grid.children.firstOrNull()
@@ -123,6 +126,7 @@ object Journeys {
         var tries = 0
         while (row == null && tries++ < 15) {
             val page = d.findObject(By.scrollable(true)) ?: fail("Settings doesn't scroll")
+            d.clearOfBars(page)
             page.checkedScroll(Direction.DOWN, 0.6f)
             row = d.findObject(By.text("Live glass blur"))
         }

@@ -110,7 +110,8 @@ internal fun UiDevice.checkedClick(x: Int, y: Int) {
 
 internal fun UiDevice.checkedBack() {
     JourneyGuard.before()
-    check(pressBack())
+    // pressBack also waits a second for the page to change, which a busy emulator can miss; the journeys check the page themselves.
+    check(pressBack() || JourneyGuard.emulator)
 }
 
 internal fun UiObject2.checkedText(value: String) {
