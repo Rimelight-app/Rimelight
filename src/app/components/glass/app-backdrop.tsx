@@ -4,7 +4,10 @@ import {
   useLiquidCoverColor,
 } from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
-import { useCoverPicture } from '@/app/hooks/use-cover-picture'
+import {
+  BACKDROP_FADE_MS,
+  useCoverPicture,
+} from '@/app/hooks/use-cover-picture'
 import { cn } from '@/lib/utils'
 import { FALLBACK_PALETTE, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
@@ -85,7 +88,7 @@ export function AppBackdrop() {
     if (!showArt) return
     const timer = window.setTimeout(() => {
       for (const layer of layers) faded.add(layer)
-    }, 1300)
+    }, BACKDROP_FADE_MS + 100)
     return () => window.clearTimeout(timer)
   }, [layers, showArt])
 
@@ -101,7 +104,7 @@ export function AppBackdrop() {
     if (mode !== 'off' && cover) root.dataset.lgFading = ''
     const settle = window.setTimeout(() => {
       delete root.dataset.lgFading
-    }, 1300)
+    }, BACKDROP_FADE_MS + 100)
     root.dataset.lgBg = mode
     if (latest) root.style.setProperty('--lg-bg-cover', `url(${latest})`)
     else root.style.removeProperty('--lg-bg-cover')

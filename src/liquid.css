@@ -54,7 +54,7 @@
 }
 
 /* A new song's colour: the few layers that use --lg-cover change over
-   1.2 s themselves (0.7.1). Until 0.7.0 the root did, and as the colour is
+   500 ms themselves (0.7.1; 1.2 s until 0.7.5). Until 0.7.0 the root did, and as the colour is
    inherited every element of the page was restyled on every frame of it. */
 :root.liquid-glass
   :is(
@@ -64,7 +64,7 @@
     .lg-table-bg,
     .lg-login-fields
   ) {
-  transition: --lg-cover 1.2s ease;
+  transition: --lg-cover 500ms cubic-bezier(0, 0, 0.2, 1);
 }
 
 /* ---------------------------------------------------------------- canvas */

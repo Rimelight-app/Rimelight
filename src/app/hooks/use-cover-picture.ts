@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { loadCover } from '@/utils/coverImage'
 
+/**
+ * The backgrounds' fade from one cover to the next (0.7.5; 1200 ms before,
+ * most of it a change nobody sees while the whole window is drawn on every
+ * frame: half the drawing work of a song change, tools/dev-rig/perf/
+ * song-change.mjs). Also in tailwind.config.js, backdrop-in.
+ */
+export const BACKDROP_FADE_MS = 500
+
 /** How long the last song's picture may stand in for one still loading. */
 export const COVER_WAIT_MS = 2500
 

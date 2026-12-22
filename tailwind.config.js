@@ -116,7 +116,8 @@ module.exports = {
         marquee: 'marquee var(--tw-marquee-time) linear 2s infinite',
         'slide-down': 'slide-down 0.3s ease-out',
         'slide-up': 'slide-up 0.3s ease-out',
-        'backdrop-in': 'backdrop-in 1.2s cubic-bezier(0.22, 1, 0.36, 1) both',
+        // BACKDROP_FADE_MS in hooks/use-cover-picture.ts
+        'backdrop-in': 'backdrop-in 500ms cubic-bezier(0, 0, 0.2, 1) both',
       },
       gridTemplateColumns: {
         player:

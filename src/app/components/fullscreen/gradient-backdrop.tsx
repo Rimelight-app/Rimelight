@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { useCoverPicture } from '@/app/hooks/use-cover-picture'
+import {
+  BACKDROP_FADE_MS,
+  useCoverPicture,
+} from '@/app/hooks/use-cover-picture'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
@@ -9,8 +12,6 @@ import { blurredCoverCanvas, glareOf, rgb } from '@/utils/coverImage'
 const CANVAS_WIDTH = 192
 /** Redraws per second. The motion is very slow, so this is plenty. */
 const FPS = 30
-/** Cross-fade between two covers, in ms. */
-const FADE_MS = 1200
 
 /** `cover` null: no picture, the plain colours come back. `look` tells two
  * copies of the same picture apart from two different ones. */
@@ -113,7 +114,7 @@ export function GradientBackdrop() {
       if (!canvas || !ctx) return
       if (still && layers.current.length) {
         const latest = layers.current[layers.current.length - 1]
-        latest.since = now - FADE_MS
+        latest.since = now - BACKDROP_FADE_MS
         if (layers.current.length > 1) layers.current = [latest]
       }
       const t = still ? 0 : (now - start) / 1000
@@ -130,7 +131,7 @@ export function GradientBackdrop() {
       const list = layers.current
       if (
         list.length > 1 &&
-        (still || now - list[list.length - 1].since > FADE_MS)
+        (still || now - list[list.length - 1].since > BACKDROP_FADE_MS)
       ) {
         layers.current = list.slice(-1)
       }
@@ -205,7 +206,7 @@ function paint(
   // Two oversized copies of the cover turning in opposite directions.
   let dark = 0
   for (const layer of layers) {
-    const fade = Math.min(1, (now - layer.since) / FADE_MS)
+    const fade = Math.min(1, (now - layer.since) / BACKDROP_FADE_MS)
     const eased = 1 - (1 - fade) ** 3
     dark += (layer.dark - dark) * eased
     if (!layer.cover) {
