@@ -2,6 +2,7 @@ package com.tonihk00.clearplay
 
 import com.tonihk00.clearplay.ui.liquid.PageMotion
 import com.tonihk00.clearplay.ui.liquid.PageSettleMs
+import com.tonihk00.clearplay.ui.liquid.PageWakeMs
 import com.tonihk00.clearplay.ui.liquid.PageUnshareMs
 import android.os.Looper
 import androidx.compose.runtime.snapshots.Snapshot
@@ -71,10 +72,11 @@ class PageMotionTest {
     @Test fun aRestingFingerWakesThePageUntilItMovesLiftsOrHolds() = runTest {
         val m = motion()
         assertFalse(m.waking)
-        m.down(); assertTrue(m.waking)
-        wait(250); assertTrue(m.waking)
+        m.down(); wait(PageWakeMs - 1); assertFalse("a tap or a flick needs no extra frames", m.waking)
+        wait(2); assertTrue(m.waking)
+        wait(200); assertTrue(m.waking)
         m.step(); assertFalse("the scroll draws its own frames", m.waking)
-        m.up(); m.down(); m.up(); assertFalse("a tap", m.waking)
+        m.up(); m.down(); wait(PageWakeMs + 10); m.up(); assertFalse("lifted", m.waking)
         wait(1_000); assertFalse(m.waking)
         m.down(); wait(PageHoldMs - 1); assertTrue(m.waking)
         wait(2); assertFalse("held", m.waking); assertTrue(m.shared)

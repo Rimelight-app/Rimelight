@@ -16,6 +16,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -50,6 +51,9 @@ internal const val PageHoldLeadMs = 60L
 /** Never sooner than this, however short the long press. */
 internal const val PageHoldLeastMs = 200L
 
+/** A finger rests this long before the page wakes the GPU for it ([PageMotion.waking]). */
+internal const val PageWakeMs = 50L
+
 /** The page stops sharing this long after the last reason to share ended (it is still by then). */
 internal const val PageUnshareMs = 600L
 
@@ -79,9 +83,10 @@ internal class PageMotion(
     var shared by mutableStateOf(false)
         private set
     /**
-     * A finger rests on the page and may drag it any moment: the page draws itself over and over, the
-     * same picture. A phone's GPU idles at its lowest clock and takes about ten heavy frames to speed
-     * up; those were the first frames of the drag, each two to four screen refreshes late (Moto).
+     * A finger has rested on the page for [PageWakeMs] and may drag it any moment: the page and the
+     * glass over it draw themselves over and over, the same picture. A phone's GPU idles at its lowest
+     * clock and takes about ten heavy frames to speed up; those were the first frames of the drag,
+     * each two to four screen refreshes late (Moto). A finger that drags or taps at once wakes nothing.
      */
     var waking by mutableStateOf(false)
         private set
@@ -101,11 +106,13 @@ internal class PageMotion(
         last = downAt
         pressed = true
         scrolled = false
-        waking = true
+        waking = false
         start()
         holdJob?.cancel()
         holdJob = scope.launch {
-            delay(holdMs)
+            delay(PageWakeMs)
+            waking = true
+            delay(holdMs - PageWakeMs)
             waking = false
             if (pressed && !scrolled) {
                 pageHeld = true
@@ -248,7 +255,9 @@ internal fun HazePage(
         LaunchedEffect(motion) {
             snapshotFlow { motion.waking }.collectLatest { if (it) while (true) withFrameNanos { frames.intValue++ } }
         }
-        Modifier.drawWithContent { frames.intValue; drawContent() }.hazeSource(haze, inputSharing = if (motion.shared) HazeInputSharing.Always else HazeInputSharing.Never)
+        Modifier.hazeSource(haze, inputSharing = if (motion.shared) HazeInputSharing.Always else HazeInputSharing.Never)
+            // Inside the source, in a layer of its own: redrawn, it makes every glass sample again, as a scroll does.
+            .graphicsLayer {}.drawWithContent { frames.intValue; drawContent() }
             .nestedScroll(motion)
             .pointerInput(motion) {
                 // Observe only (Initial pass, nothing consumed): the page's own gestures are untouched.
