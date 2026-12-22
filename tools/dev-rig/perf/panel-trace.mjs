@@ -1,34 +1,73 @@
-// 0.7.4 follow-up: the right-hand panel's open and close, attributed from a
-// Chromium trace instead of rAF timestamps. Each action (one open or one
-// close) is traced on its own, from just before the click to 700 ms after.
+// The right-hand panel's open, close, reversal and tab change, one Chromium
+// trace per action. Rewritten in 0.7.5: the panel and its content are checked
+// before anything is measured, each step is marked in the trace, the window
+// is matched to its own frame stream, and what the trace doesn't have is
+// null. The numbers: panel-trace-analysis.mjs. Driving: panel-actions.mjs.
 //
-// Per action it reports, from the renderer main thread (trace-frames.mjs):
-//   script / style / layout / paint self time (ms), layouts and the layout
-//   objects they touched, style recalcs and elements, the worst frame's work;
-// from the whole trace:
-//   raster   RasterTask time on the raster threads (ms)
-//   gpu      GPU-process main-thread time, where the trace shows it (ms)
-//   frames   Chromium's own frame reporter (PipelineReporter): presented,
-//            dropped and partial frames, when the build records them;
-// and from a React DevTools-style hook: commits and the components that
-// rendered, so a re-render during the slide shows by name.
-//
-// Usage (from tools/dev-rig):
-//   THEME=glass|liquid-glass PAGE=albums|home|album|artist|playlist N=6
-//   RIMELIGHT_APP=<app> perf/xrun.sh node perf/panel-trace.mjs
-// JSON=1 prints one JSON line per action; a summary line per direction is
-// always printed. Under Xvfb (software compositing) the GPU numbers describe
-// SwiftShader/CPU work, not Iris Xe.
-import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './lib.mjs'
-import { framesFromTrace } from './trace-frames.mjs'
+// Usage (from tools/dev-rig, app built with RIMELIGHT_PERF_NAMES=1):
+//   THEME=glass|liquid-glass PAGE=albums|home|album|artist|playlist
+//   TAB=queue|lyrics N=6 SIZE=1920x1080 RIMELIGHT_APP=<app>
+//   perf/xrun.sh node perf/panel-trace.mjs
+//   KIND=warm|cold     cold: only the first open and close of a new process
+//   INPUT=script|pointer|keyboard   how the button is pressed
+//   PLAY=1             music (and lyrics) running
+//   SCROLL=1           scrolled deep into the page first; the first visible
+//                      card and its offset are compared afterwards
+//   TRACE=0            no tracing: callbacks and page marks only (overhead)
+//   OUT=<file.json>    the result document
+//   RAW=<dir>          keeps the traces (private: they hold server addresses)
+//   BREAK=reversal|input|trace  makes a step fail on purpose (tests)
+//   PROBE=…            diagnostic page styles, see PROBES below
+// Exits 1 when a step failed or a result is incomplete; what was measured
+// is still written. Under Xvfb the presentation times are `simulated`.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import {
+  api,
+  findAlbum,
+  findPlaylist,
+  launch,
+  RIG,
+  repo,
+  sleep,
+} from './lib.mjs'
+import {
+  assertPanel,
+  panelState,
+  prepareInput,
+  press,
+  REACT_HOOK,
+  RECORDER,
+  TABS,
+} from './panel-actions.mjs'
+import {
+  analyseAction,
+  intervalStats,
+  problemsOf,
+  SCHEMA,
+  VERSION,
+} from './panel-trace-analysis.mjs'
 
-const THEME = process.env.THEME || 'liquid-glass'
-const PAGE = process.env.PAGE || 'albums'
-const N = Number(process.env.N || 6)
+const env = process.env
+const THEME = env.THEME || 'liquid-glass'
+const PAGE = env.PAGE || 'albums'
+const TAB = env.TAB || 'queue'
+const KIND = env.KIND || 'warm'
+const INPUT = env.INPUT || 'script'
+const N = Number(env.N || 6)
+const PLAY = env.PLAY === '1'
+const TRACE = env.TRACE !== '0'
+const SIZE = (env.SIZE || '1920x1080').split('x').map(Number)
+if (!TABS[TAB]) throw new Error(`TAB must be queue or lyrics, not ${TAB}`)
+const other = TAB === 'queue' ? 'lyrics' : 'queue'
+const QUIET = 400
+const TAIL = 900
 const CATS = [
   'devtools.timeline',
   'disabled-by-default-devtools.timeline',
   'disabled-by-default-devtools.timeline.frame',
+  'blink.user_timing',
   'blink',
   'cc',
   'viz',
@@ -37,257 +76,302 @@ const CATS = [
   'graphics.pipeline',
 ].join(',')
 
-const HOOK = () => {
-  if (window.__rc) return
-  const S = (window.__rc = { commits: 0, byName: {} })
-  const nameOf = (f) => {
-    const t = f.type
-    if (!t) return '?'
-    const inner = t.render || t.type || t
-    return t.displayName || inner.displayName || inner.name || t.name || 'anonymous'
-  }
-  const COMPONENT = new Set([0, 1, 11, 14, 15])
-  const walk = (root) => {
-    const stack = [root]
-    while (stack.length) {
-      const f = stack.pop()
-      const alt = f.alternate
-      if (COMPONENT.has(f.tag) && alt && f.flags & 1) {
-        const n = nameOf(f)
-        S.byName[n] = (S.byName[n] || 0) + 1
-        // Where an update started: the nearest component above did no work.
-        let p = f.return
-        while (p && !COMPONENT.has(p.tag)) p = p.return
-        if (!p || !(p.flags & 1) || !p.alternate) {
-          let chain = n
-          let q = p
-          for (let k = 0; k < 3 && q; k++) {
-            chain = `${nameOf(q)}>${chain}`
-            q = q.return
-            while (q && !COMPONENT.has(q.tag)) q = q.return
-          }
-          S.roots = S.roots || {}
-          S.roots[chain] = (S.roots[chain] || 0) + 1
-        }
-      }
-      if (!alt || f.child !== alt.child) {
-        let c = f.child
-        while (c) {
-          stack.push(c)
-          c = c.sibling
-        }
-      }
-    }
-  }
-  const renderers = new Map()
-  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
-    renderers,
-    supportsFiber: true,
-    inject(r) {
-      renderers.set(renderers.size + 1, r)
-      return renderers.size
-    },
-    onCommitFiberRoot(_id, root) {
-      S.commits++
-      try {
-        walk(root.current)
-      } catch {}
-    },
-    onCommitFiberUnmount() {},
-    onPostCommitFiberRoot() {},
-    onScheduleFiberRoot() {},
-    checkDCE() {},
-  }
-}
-
-const s = await launch({
-  userData: `${RIG}/userdata-panel-trace-${THEME}-${PAGE}`,
-  size: (process.env.SIZE || '1920x1080').split('x').map(Number),
-  fresh: true,
-})
-const { win, cdp } = s
-await win.context().addInitScript(HOOK)
-await win.reload()
-await sleep(2500)
-const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter(
-  (x) => x.artist === 'Perf Rig',
-)
-await win.evaluate((list) => {
-  window.__cp.app.getState().update.setOpenDialog(false)
-  const a = window.__cp.player.getState().actions
-  a.setSongList(list, 0)
-  a.setPlayingState(false)
-}, songs)
-await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), THEME)
-const big = await findAlbum('Big Album')
-const hash = {
-  albums: '/library/albums',
-  home: '/',
-  album: `/library/albums/${big.id}`,
-  artist: `/library/artists/${big.artistId}`,
-  playlist: `/library/playlists/${(await findPlaylist('Big Playlist 10000')).id}`,
-}[PAGE]
-await win.evaluate((h) => (window.location.hash = h), hash)
-await sleep(4500)
-// PROBE (diagnostic only, never a shipping setting):
-//   fixedinset  the page keeps its closed inset while the panel slides over it
-//   nopanel     the page inset changes, the panel itself is not drawn
-//   noresize    the grid ignores width changes during the action (--gw frozen)
+// Diagnostic only, never a shipping setting.
 const PROBES = {
+  // The page keeps its closed inset while the panel slides over it.
   fixedinset:
     'main.pr-\\[calc\\(var\\(--side-panel-width\\)\\+24px\\)\\]{padding-right:.75rem!important}:root.liquid-glass .lg-page{padding-right:12px!important}',
+  // The inset changes, the panel isn't drawn.
   nopanel: 'aside[aria-hidden]{visibility:hidden!important}',
   noimg: '#main-scroll-area img{visibility:hidden!important}',
   noshadow: '#main-scroll-area .group.aspect-square{box-shadow:none!important}',
-  nogradient: '#main-scroll-area .group.aspect-square .bg-gradient-to-t{background-image:none!important}',
-  noheaderblur: '#main-scroll-area [class*=backdrop-blur]{backdrop-filter:none!important}',
-  nocards: '#main-scroll-area [data-testid=card-image-link]{visibility:hidden!important}',
+  noheaderblur:
+    '#main-scroll-area [class*=backdrop-blur]{backdrop-filter:none!important}',
+  nocards:
+    '#main-scroll-area [data-testid=card-image-link]{visibility:hidden!important}',
+  // One Liquid Glass lens off at a time.
+  nopanellens:
+    'aside[aria-hidden].lg-glass{backdrop-filter:none!important}aside[aria-hidden] .lg-sample>div{filter:none!important}',
+  noheaderlens: 'header .lg-glass{backdrop-filter:none!important}',
+  noplayerlens: '.cp-player-bar.lg-glass{backdrop-filter:none!important}',
 }
-if (process.env.PROBE)
-  await win.evaluate((css) => {
-    const st = document.createElement('style')
-    st.textContent = css
-    document.head.appendChild(st)
-  }, PROBES[process.env.PROBE])
-if (process.env.PLAY === '1')
-  await win.evaluate(() => window.__cp.player.getState().actions.setPlayingState(true))
-
-async function traced(fn) {
-  const events = []
-  const onData = (e) => events.push(...e.value)
-  cdp.on('Tracing.dataCollected', onData)
-  await cdp.send('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' })
-  const before = await win.evaluate(() => ({ commits: window.__rc.commits, byName: { ...window.__rc.byName }, roots: { ...(window.__rc.roots || {}) } }))
-  await sleep(100)
-  await fn()
-  await sleep(700)
-  const after = await win.evaluate(() => ({ commits: window.__rc.commits, byName: { ...window.__rc.byName }, roots: { ...(window.__rc.roots || {}) } }))
-  const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r))
-  await cdp.send('Tracing.end')
-  await done
-  cdp.off('Tracing.dataCollected', onData)
-  const main = framesFromTrace(events)
-  // Raster and GPU work, all processes.
-  const sum = (pred) =>
-    events.filter((e) => e.ph === 'X' && pred(e)).reduce((a, e) => a + (e.dur || 0), 0) / 1000
-  const threadNames = new Map()
-  for (const e of events)
-    if (e.ph === 'M' && e.name === 'thread_name') threadNames.set(`${e.pid}:${e.tid}`, e.args?.name)
-  const onThread = (e, re) => re.test(threadNames.get(`${e.pid}:${e.tid}`) || '')
-  const raster = sum((e) => e.name === 'RasterTask')
-  const gpuMain = sum((e) => onThread(e, /^CrGpuMain$/) && /^(GpuChannel::ExecuteDeferredRequest|CommandBufferStub::OnAsyncFlush|SkiaOutputSurfaceImplOnGpu::.*|DisplayScheduler::DrawAndSwap|Graphics\.Pipeline\.DrawAndSwap)/.test(e.name))
-  const vizDraw = sum((e) => onThread(e, /VizCompositor/) && /^(Display::DrawAndSwap|DirectRenderer::DrawFrame)$/.test(e.name))
-  // Chromium's own frame reporter (cc PipelineReporter): one async slice
-  // per frame from BeginImplFrame to presentation, with its fate. On a
-  // real display the end is the presentation time the platform reported.
-  // Only frames that carried animation count (has_*_animation), so idle
-  // time after the slide doesn't read as a long frame.
-  const states = {}
-  const begins = new Map()
-  const byHost = new Map()
-  for (const e of events) {
-    if (e.name !== 'PipelineReporter') continue
-    if (e.ph === 'b') begins.set(`${e.pid}:${e.id ?? e.id2?.local}`, e)
-    else if (e.ph === 'e') {
-      const b = begins.get(`${e.pid}:${e.id ?? e.id2?.local}`)
-      const fr = b?.args?.frame_reporter ?? b?.args?.chrome_frame_reporter
-      if (!fr) continue
-      const st = fr.state ?? 'unknown'
-      states[st] = (states[st] || 0) + 1
-      const animating = fr.has_compositor_animation || fr.has_main_animation || fr.has_smooth_input_main
-      const host = `${b.pid}:${fr.layer_tree_host_id}`
-      if (!byHost.has(host)) byHost.set(host, [])
-      byHost.get(host).push({ end: e.ts, state: st, animating })
-    }
-  }
-  // The renderer's layer tree: the host with the most frames.
-  const frames = [...byHost.values()].sort((a, b) => b.length - a.length)[0] ?? []
-  frames.sort((a, b) => a.end - b.end)
-  const shown = frames.filter((f) => f.state.startsWith('STATE_PRESENTED') && f.animating)
-  // Intervals within one run of animation only: a frame the compositor
-  // reports as not wanting an update (or a frame without animation) ends
-  // the run, so the quiet time between the slide and a later, separate
-  // animation (e.g. the Liquid Glass hand-over) is not read as one frame.
-  const frameIntervals = []
-  let prev = null
-  for (const f of frames) {
-    if (!f.animating || f.state === 'STATE_NO_UPDATE_DESIRED') {
-      prev = null
-      continue
-    }
-    if (!f.state.startsWith('STATE_PRESENTED')) continue
-    if (prev) frameIntervals.push(+((f.end - prev.end) / 1000).toFixed(2))
-    prev = f
-  }
-  const dropped = frames.filter((f) => f.animating && f.state === 'STATE_DROPPED').length
-  const rerendered = {}
-  for (const [k, v] of Object.entries(after.byName)) {
-    const d = v - (before.byName[k] || 0)
-    if (d > 0) rerendered[k] = d
-  }
-  const top = Object.entries(rerendered)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, Number(process.env.TOP || 8))
-  // Heaviest frames, as ms after the click (marked in the trace).
-  const clickTs = events.find((e) => e.name === 'EventDispatch' && e.args?.data?.type === 'click')?.ts ?? main.perFrame[0]?.ts ?? 0
-  const heavy = [...main.perFrame]
-    .sort((a, b) => b.work - a.work)
-    .slice(0, 3)
-    .map((f) => ({ at: Math.round((f.ts - clickTs) / 1000), work: f.work, top: f.top }))
-  const roots = Object.entries(after.roots)
-    .map(([k, v]) => [k, v - (before.roots[k] || 0)])
-    .filter(([, v]) => v > 0)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 12)
-  return {
-    roots,
-    heavy,
-    script: main.script.total,
-    style: main.style.total,
-    layout: main.layout.total,
-    paint: main.paint.total,
-    worstFrameWork: main.work.worst,
-    layouts: main.counters.layouts,
-    layoutObjects: main.counters.layoutObjects,
-    styleRecalcs: main.counters.styleRecalcs,
-    styleElements: main.counters.styleElements,
-    raster: +raster.toFixed(1),
-    gpuMain: +gpuMain.toFixed(1),
-    vizDraw: +vizDraw.toFixed(1),
-    frameStates: states,
-    frameIntervals,
-    dropped,
-    presented: shown.length,
-    commits: after.commits - before.commits,
-    rerendered: top,
-  }
-}
+if (env.PROBE && !PROBES[env.PROBE]) throw new Error(`no probe ${env.PROBE}`)
 
 const rows = []
-// TAB=lyrics opens the Lyrics panel instead of the Queue.
-const button = process.env.TAB === 'lyrics' ? 'player-lyrics-button' : 'player-queue-button'
-const click = () => win.evaluate((id) => document.querySelector(`[data-testid=${id}]`).click(), button)
-for (let i = 0; i < N; i++) {
-  rows.push({ direction: 'open', use: i ? 'repeat' : 'first', ...(await traced(click)) })
-  await sleep(300)
-  rows.push({ direction: 'close', use: i ? 'repeat' : 'first', ...(await traced(click)) })
-  await sleep(300)
+const problems = []
+const doc = {
+  schema: SCHEMA,
+  version: VERSION,
+  config: { theme: THEME, page: PAGE, tab: TAB, kind: KIND, input: INPUT, n: N, play: PLAY, trace: TRACE, requestedSize: SIZE, probe: env.PROBE ?? null },
+  meta: null,
+  rows,
+  problems,
 }
-const med = (xs) => {
-  const s = xs.filter(Number.isFinite).sort((a, b) => a - b)
-  return s.length ? s[Math.floor(s.length / 2)] : null
+const save = () => {
+  if (!env.OUT) return
+  fs.mkdirSync(path.dirname(path.resolve(env.OUT)), { recursive: true })
+  fs.writeFileSync(env.OUT, JSON.stringify(doc))
 }
-if (process.env.JSON === '1') for (const r of rows) console.log(JSON.stringify(r))
-for (const d of ['open', 'close']) {
-  const L = rows.filter((r) => r.direction === d && r.use === 'repeat')
-  const keys = ['script', 'style', 'layout', 'paint', 'worstFrameWork', 'layouts', 'layoutObjects', 'styleElements', 'raster', 'gpuMain', 'vizDraw', 'commits', 'dropped', 'presented']
-  const m = Object.fromEntries(keys.map((k) => [k, med(L.map((r) => r[k]))]))
-  const iv = L.flatMap((r) => r.frameIntervals).sort((a, b) => a - b)
-  const pq = (p) => (iv.length ? iv[Math.min(iv.length - 1, Math.ceil(p * iv.length) - 1)] : null)
-  Object.assign(m, { frameP50: pq(0.5), frameP95: pq(0.95), frameP99: pq(0.99), frameWorst: iv.at(-1) ?? null })
-  const states = {}
-  for (const r of L) for (const [k, v] of Object.entries(r.frameStates)) states[k] = (states[k] || 0) + v
-  console.log(`SUMMARY ${JSON.stringify({ theme: THEME, page: PAGE, direction: d, n: L.length, ...m, frameStates: states, rerendered: L[0]?.rerendered })}`)
+const git = (dir, ...args) => {
+  try {
+    return execFileSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return null
+  }
 }
-await s.close()
-process.exit(0)
+
+let s
+try {
+  s = await launch({
+    userData: `${RIG}/userdata-panel-trace-${THEME}-${PAGE}-${TAB}-${KIND}`,
+    size: SIZE,
+    fresh: true,
+  })
+  const { app, win, cdp } = s
+  await win.context().addInitScript(REACT_HOOK)
+  await win.context().addInitScript(RECORDER)
+  await win.reload()
+  await win.waitForFunction(() => window.__cp && window.__panel, null, { timeout: 20000 })
+  await sleep(2500)
+  const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter((x) => x.artist === 'Perf Rig')
+  if (!songs.length) throw new Error('fixture: no Perf Rig songs')
+  const big = await findAlbum('Big Album')
+  const hash = {
+    albums: '/library/albums',
+    home: '/',
+    album: `/library/albums/${big?.id}`,
+    artist: `/library/artists/${big?.artistId}`,
+    playlist: `/library/playlists/${(await findPlaylist('Big Playlist 10000'))?.id}`,
+  }[PAGE]
+  if (!hash || hash.includes('undefined')) throw new Error(`fixture: no page ${PAGE}`)
+  await win.evaluate(
+    ([list, theme, h]) => {
+      window.__cp.app.getState().update.setOpenDialog(false)
+      const a = window.__cp.player.getState().actions
+      a.setSongList(list, 0)
+      a.setPlayingState(false)
+      window.__cp.theme.getState().setTheme(theme)
+      window.location.hash = h
+    },
+    [songs, THEME, hash],
+  )
+  await sleep(4500)
+  if (env.PROBE) {
+    await win.evaluate((css) => {
+      const st = document.createElement('style')
+      st.id = 'probe'
+      st.textContent = css
+      document.head.appendChild(st)
+    }, PROBES[env.PROBE])
+  }
+  if (env.SCROLL === '1')
+    await win.evaluate(async () => {
+      const el = document.querySelector('#main-scroll-area #scroll-viewport')
+      for (let i = 0; i < 40; i++) {
+        el.scrollTop += 400
+        await new Promise((r) => setTimeout(r, 60))
+      }
+      await new Promise((r) => setTimeout(r, 1200))
+    })
+  if (PLAY) await win.evaluate(() => window.__cp.player.getState().actions.setPlayingState(true))
+  await sleep(500)
+
+  // ---- what this machine and window really are
+  const main = await app.evaluate(async ({ app: a, BrowserWindow, screen, webContents }) => {
+    const bw = webContents.getAllWebContents().map((c) => BrowserWindow.fromWebContents(c)).find(Boolean)
+    const d = screen.getDisplayMatching(bw.getBounds())
+    const info = await a.getGPUInfo('basic').catch(() => null)
+    return {
+      electron: process.versions.electron,
+      chromium: process.versions.chrome,
+      node: process.versions.node,
+      window: bw.getBounds(),
+      content: bw.getContentBounds(),
+      display: { size: d.size, workArea: d.workArea, hz: d.displayFrequency || null, scaleFactor: d.scaleFactor, count: screen.getAllDisplays().length },
+      gpu: a.getGPUFeatureStatus(),
+      gpuDevice: info?.gpuDevice?.find((g) => g.active) ?? info?.gpuDevice?.[0] ?? null,
+      ozone: a.commandLine.getSwitchValue('ozone-platform') || a.commandLine.getSwitchValue('ozone-platform-hint') || null,
+    }
+  })
+  const view = await win.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio }))
+  const appDir = env.RIMELIGHT_APP || repo
+  const software = !/^enabled/.test(main.gpu.gpu_compositing ?? '')
+  const scan = (await api('getScanStatus')).scanStatus
+  doc.meta = {
+    date: new Date().toISOString(),
+    build: {
+      dir: path.basename(appDir),
+      version: JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8')).version,
+      commit: git(appDir, 'rev-parse', 'HEAD'),
+      dirty: Boolean(git(appDir, 'status', '--porcelain', '--untracked-files=no')),
+    },
+    harness: git(repo, 'rev-parse', 'HEAD'),
+    fixture: { songs: scan?.count ?? null, folders: scan?.folderCount ?? null, lastScan: scan?.lastScan ?? null },
+    session: { type: env.XDG_SESSION_TYPE ?? null, desktop: env.XDG_CURRENT_DESKTOP ?? null, wayland: Boolean(env.WAYLAND_DISPLAY) },
+    ...main,
+    viewport: view,
+    softwareCompositing: software,
+    presentation: software ? 'simulated' : 'reported by the platform',
+  }
+
+  // ---- one action
+  let serial = 0
+  const anchor = () =>
+    win.evaluate(() => {
+      const box = document.querySelector('#main-scroll-area #scroll-viewport')
+      if (!box) return null
+      const top = box.getBoundingClientRect().top
+      const links = [...box.querySelectorAll('a[href]')].filter((a) => a.querySelector('img'))
+      const first = links.map((a) => ({ href: a.getAttribute('href'), y: a.getBoundingClientRect().top - top })).filter((a) => a.y >= 0).sort((a, b) => a.y - b.y)[0]
+      return { scrollTop: box.scrollTop, first: first ?? null }
+    })
+  async function action({ use, name, id, opens, watch, tabChange = false, before }) {
+    const token = `a${++serial}`
+    await prepareInput(win, INPUT, id)
+    await before?.()
+    const at = env.SCROLL === '1' ? await anchor() : undefined
+    const count = await win.evaluate(() => ({ commits: window.__rc.commits, by: { ...window.__rc.byName } }))
+    const events = []
+    const onData = (e) => events.push(...e.value)
+    if (TRACE) {
+      cdp.on('Tracing.dataCollected', onData)
+      await cdp.send('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' })
+    }
+    await win.evaluate(([t, w]) => window.__panel.arm(t, w), [token, watch])
+    await sleep(QUIET)
+    if (env.BREAK !== 'input') await press(win, INPUT, id)
+    await sleep(TAIL)
+    const page = await win.evaluate(() => window.__panel.done())
+    if (TRACE) {
+      const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r))
+      await cdp.send('Tracing.end')
+      await done
+      cdp.off('Tracing.dataCollected', onData)
+      if (env.BREAK === 'trace') events.length = 0
+      if (env.RAW) {
+        fs.mkdirSync(env.RAW, { recursive: true })
+        fs.writeFileSync(path.join(env.RAW, `${THEME}-${PAGE}-${TAB}-${token}-${name}.json`), JSON.stringify({ traceEvents: events }), { mode: 0o600 })
+      }
+    }
+    const after = await win.evaluate(() => ({ commits: window.__rc.commits, by: { ...window.__rc.byName } }))
+    const state = await panelState(win)
+    const row = {
+      use,
+      action: name,
+      opens,
+      tabChange,
+      input: INPUT,
+      pageMarks: page.marks,
+      callbacks: intervalStats(page.callbackIntervals),
+      commits: after.commits - count.commits,
+      rendered: Object.entries(after.by).map(([k, v]) => [k, v - (count.by[k] || 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 8),
+      settledAs: opens ? state.open && state.tab === watch : !state.open,
+    }
+    if (at) {
+      const now = await anchor()
+      row.anchor = {
+        same: Boolean(at.first && now?.first && at.first.href === now.first.href),
+        scrollMoved: now ? now.scrollTop - at.scrollTop : null,
+        dy: at.first && now?.first ? +(now.first.y - at.first.y).toFixed(1) : null,
+      }
+    }
+    try {
+      if (TRACE) Object.assign(row, analyseAction(events, { token, quietMs: QUIET }))
+      else row.marks = page.marks
+      row.problems = problemsOf(row)
+      if (opens) assertPanel(state, watch, { playing: PLAY })
+    } catch (e) {
+      row.problems = [...(row.problems ?? []), String(e.message ?? e)]
+    }
+    for (const p of row.problems) problems.push(`${use} ${name}: ${p}`)
+    rows.push(row)
+    save()
+    await sleep(250)
+  }
+  const btn = TABS[TAB]
+  const open = (use) => action({ use, name: 'open', id: btn, opens: true, watch: TAB })
+  const close = (use) => action({ use, name: 'close', id: btn, opens: false, watch: TAB })
+  // The first use in this process: nothing of the panel mounted yet.
+  await open('first')
+  await close('first')
+  if (KIND !== 'cold') {
+    for (let i = 0; i < N; i++) {
+      await open('repeat')
+      await close('repeat')
+    }
+    // Reversals: the opposite press half-way through a real slide. Tests
+    // use e2e-panel-close-reversals.mjs for exact positions; here the point
+    // is what a late press costs.
+    const half = async (dir) => {
+      if (env.BREAK !== 'reversal')
+        await win.evaluate((b) => document.querySelector(`[data-testid=${b}]`).click(), btn)
+      await win.waitForFunction(
+        () => {
+          // Panel and page inset together, held at the same half.
+          const p = document.querySelector('aside[aria-hidden]')
+          const page = document.querySelector('.lg-page') ?? document.querySelector('main')
+          const moving = [...p.getAnimations(), ...page.getAnimations()].filter((a) => a instanceof CSSTransition)
+          if (!moving.some((a) => a.transitionProperty === 'transform')) return false
+          for (const a of moving) {
+            a.pause()
+            a.currentTime = Number(a.effect.getTiming().duration) / 2
+          }
+          return true
+        },
+        null,
+        { timeout: 3000, polling: 'raf' },
+      ).catch(() => {
+        throw new Error(`reversal ${dir}: the slide to reverse never started`)
+      })
+    }
+    for (let i = 0; i < Math.max(2, Math.ceil(N / 2)); i++) {
+      await open('setup')
+      rows.pop()
+      try {
+        await action({ use: 'repeat', name: 'reverse-close', id: btn, opens: true, watch: TAB, before: () => half('while closing') })
+        await close('setup')
+        rows.pop()
+        await action({ use: 'repeat', name: 'reverse-open', id: btn, opens: false, watch: TAB, before: () => half('while opening') })
+      } catch (e) {
+        problems.push(String(e.message ?? e))
+        break
+      }
+    }
+    // Queue ↔ Lyrics while open: no slide, the content changes in place.
+    if (!(await panelState(win)).open) {
+      await open('setup')
+      rows.pop()
+    }
+    for (let i = 0; i < Math.max(2, Math.ceil(N / 2)); i++) {
+      await action({ use: 'repeat', name: `tab-${other}`, id: TABS[other], opens: true, watch: other, tabChange: true })
+      await action({ use: 'repeat', name: `tab-${TAB}`, id: btn, opens: true, watch: TAB, tabChange: true })
+    }
+    await close('setup')
+    rows.pop()
+    // First after leaving and returning: images cached, page mounted anew.
+    await win.evaluate(() => (window.location.hash = '/library/genres'))
+    await sleep(1500)
+    await win.evaluate((h) => (window.location.hash = h), hash)
+    await sleep(3000)
+    await open('navigated')
+    await close('navigated')
+  }
+  if (s.errors.length) problems.push(...s.errors.map((e) => `page error: ${e}`))
+} catch (e) {
+  problems.push(`run: ${String(e.stack ?? e).slice(0, 600)}`)
+} finally {
+  save()
+  await s?.close()
+}
+
+const groups = {}
+for (const r of rows) (groups[`${r.use}/${r.action}`] ??= []).push(r)
+for (const [k, list] of Object.entries(groups)) {
+  const iv = intervalStats(list.flatMap((r) => r.phases?.slide?.frames?.intervals ?? []))
+  const sum = (f) => list.every((r) => r.phases?.slide?.frames) ? list.reduce((a, r) => a + r.phases.slide.frames[f], 0) : null
+  const mid = (xs) => intervalStats(xs.filter(Number.isFinite)).p50
+  console.log(`${THEME} ${PAGE} ${TAB} ${k} n=${list.length} firstMotion ${mid(list.map((r) => r.firstMotion))} slide P50/P95/max ${iv.p50}/${iv.p95}/${iv.max} partial/dropped/total ${sum('partial')}/${sum('dropped')}/${sum('total')} raster ${mid(list.map((r) => r.phases?.slide?.processes?.raster))} commits ${mid(list.map((r) => r.commits))}`)
+}
+if (env.JSON === '1') for (const r of rows) console.log(JSON.stringify(r))
+for (const p of problems) console.log(`PROBLEM ${p}`)
+process.exit(problems.length ? 1 : 0)
