@@ -83,6 +83,16 @@ class PageMotionTest {
         m.up()
     }
 
+    /** On an album grid a long press selects: no menu to get ready for, so the page never shares. */
+    @Test fun aPressThatSelectsNeverShares() = runTest {
+        val m = motion()
+        m.down(); m.selects()
+        wait(PageHoldMs + 500); assertFalse(m.shared)
+        m.up(); assertFalse(m.shared)
+        m.down(); wait(PageHoldMs + 10); assertTrue("the next press is a new one", m.shared)
+        m.up()
+    }
+
     @Test fun downStopsSharingBeforeTheScroll() = runTest {
         val m = motion()
         m.down()

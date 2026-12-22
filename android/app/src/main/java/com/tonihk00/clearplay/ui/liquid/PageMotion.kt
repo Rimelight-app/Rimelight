@@ -98,6 +98,7 @@ internal class PageMotion(
     private var last = 0L
     private var downAt = 0L
     private var pressed = false
+    private var selects = false
     private var scrolled = false
     private var running = false
 
@@ -105,6 +106,7 @@ internal class PageMotion(
         downAt = now()
         last = downAt
         pressed = true
+        selects = false
         scrolled = false
         waking = false
         start()
@@ -114,11 +116,20 @@ internal class PageMotion(
             waking = true
             delay(holdMs - PageWakeMs)
             waking = false
-            if (pressed && !scrolled) {
+            if (pressed && !scrolled && !selects) {
                 pageHeld = true
                 reshare()
             }
         }
+    }
+
+    /**
+     * The finger that just came down is on an album grid, where a long press selects and opens no
+     * menu: nothing to get ready for. Sharing there only made the drag after it heavier (Moto: 11 ms
+     * of GPU a frame instead of 9).
+     */
+    fun selects() {
+        selects = pressed
     }
 
     fun up() {

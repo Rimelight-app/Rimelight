@@ -509,7 +509,10 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
                 modifier = Modifier.fillMaxSize().then(skipDraw), after = hidden,
             ) {
                 com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, Modifier.underPages(nav))
-                CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop) {
+                CompositionLocalProvider(
+                    com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop,
+                    com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion,
+                ) {
                     AppNavHost(nav, pages)
                 }
             }

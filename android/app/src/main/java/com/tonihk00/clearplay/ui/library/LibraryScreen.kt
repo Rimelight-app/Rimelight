@@ -265,7 +265,8 @@ fun Modifier.dragSelect(grid: androidx.compose.foundation.lazy.grid.LazyGridStat
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val latestAlbums = androidx.compose.runtime.rememberUpdatedState(albums)
-    return this.pointerInput(sel, grid) {
+    val motion = com.tonihk00.clearplay.ui.liquid.LocalPageMotion.current
+    return this.pointerInput(sel, grid, motion) {
         fun indexAt(pos: androidx.compose.ui.geometry.Offset): Int {
             val item = grid.layoutInfo.visibleItemsInfo.firstOrNull { info ->
                 pos.x >= info.offset.x && pos.x < info.offset.x + info.size.width &&
@@ -275,6 +276,7 @@ fun Modifier.dragSelect(grid: androidx.compose.foundation.lazy.grid.LazyGridStat
         }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            motion?.selects()
             val long = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
             val list = latestAlbums.value
             val anchor = indexAt(long.position)
