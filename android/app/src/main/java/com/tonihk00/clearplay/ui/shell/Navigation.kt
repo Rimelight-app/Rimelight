@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.shell
 
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -99,6 +100,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
     val fingerDown = remember(dispatcher) {
         { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress }
     }
+    val travel = LocalCoverTravel.current
     NavHost(
         nav, startDestination = Tab.Library.route,
         // Pages are opaque sheets (each paints the blurred cover). Opening one slides it in
@@ -107,18 +109,22 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         // switches simply cross-fade. Nothing scales.
         enterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
+            else if (travel?.between(initialState, targetState) == true) CoverTravel.open(t)
             else slideInHorizontally(tween(t, easing = Cp.EaseOutSoft)) { it }
         },
         exitTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(t / 2))
+            else if (travel?.between(initialState, targetState) == true) CoverTravel.under(t)
             else slideOutHorizontally(tween(t, easing = Cp.EaseOutSoft)) { -it / 4 }
         },
         popEnterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
+            else if (travel?.between(initialState, targetState) == true) EnterTransition.None
             else slideInHorizontally(tween(back, easing = BackMotion.Easing)) { -it / 4 }
         },
         popExitTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(t / 2))
+            else if (travel?.between(initialState, targetState) == true) fadeOut(BackMotion.spec())
             else slideOutHorizontally(tween(back, easing = BackMotion.Easing)) { it }
         },
         // The Android back swipe has its own animations, which by default shrink the page.
@@ -126,19 +132,21 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         // lifts, finishes (or returns) like the arrow: gestureSpec, BackMotion's timing.
         predictivePopEnterTransition = {
             if (reduce) slideInHorizontally(tween(0, easing = LinearEasing)) { -it / 4 }
+            else if (travel?.between(initialState, targetState) == true) EnterTransition.None
             else slideInHorizontally(gestureSpec(fingerDown)) { -it / 4 }
         },
         predictivePopExitTransition = {
             if (reduce) slideOutHorizontally(tween(0, easing = LinearEasing)) { it }
+            else if (travel?.between(initialState, targetState) == true) fadeOut(gestureSpec(fingerDown))
             else slideOutHorizontally(gestureSpec(fingerDown)) { it }
         },
     ) {
         composable(Tab.Library.route) {
             val libraryHaze = com.tonihk00.clearplay.ui.liquid.surfaceHaze()
-            TabPage(libraryHaze) {
+            OnTravelPage(it) { TabPage(libraryHaze) {
                 LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab,
                     onTab = { p.onLibraryTab(it) }, libraryHaze = libraryHaze)
-            }
+            } }
         }
         composable(Tab.Search.route) { TabPage { SearchScreen(p.bottom, p.playingId) } }
         composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
@@ -221,14 +229,14 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             }
         }
         composable("album/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
-            com.tonihk00.clearplay.ui.components.Page {
+            OnTravelPage(it) { com.tonihk00.clearplay.ui.components.Page {
                 AlbumScreen(dec(it.arguments?.getString("id")), p.bottom, p.playingId) { safe.back() }
-            }
+            } }
         }
         composable("artist/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
-            com.tonihk00.clearplay.ui.components.Page {
+            OnTravelPage(it) { com.tonihk00.clearplay.ui.components.Page {
                 ArtistScreen(dec(it.arguments?.getString("id")), p.bottom) { safe.back() }
-            }
+            } }
         }
         composable("playlist/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
             com.tonihk00.clearplay.ui.components.Page {
@@ -236,9 +244,9 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             }
         }
         composable("decade/{start}", listOf(navArgument("start") { type = NavType.IntType })) {
-            com.tonihk00.clearplay.ui.components.Page {
+            OnTravelPage(it) { com.tonihk00.clearplay.ui.components.Page {
                 com.tonihk00.clearplay.ui.library.DecadeScreen(it.arguments?.getInt("start") ?: 2000, p.bottom) { safe.back() }
-            }
+            } }
         }
         composable("genre/{name}", listOf(navArgument("name") { type = NavType.StringType })) {
             com.tonihk00.clearplay.ui.components.Page {

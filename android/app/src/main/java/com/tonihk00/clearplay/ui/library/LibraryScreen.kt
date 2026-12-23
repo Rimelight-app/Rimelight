@@ -241,16 +241,28 @@ class AlbumSelection(val map: MutableMap<String, Album>, val setVisible: (List<A
     fun isSelected(a: Album) = map.containsKey(a.id)
 }
 
+/** Opens [album] from its tile in a grid: in the album trial its cover may travel. */
+@Composable
+internal fun openFromTile(album: Album): () -> Unit {
+    val actions = LocalActions.current
+    val travel = com.tonihk00.clearplay.ui.shell.LocalCoverTravel.current
+    val page = com.tonihk00.clearplay.ui.shell.LocalTravelPage.current
+    return {
+        if (page != null) travel?.tap(page.entry, album)
+        actions.openAlbum(album.id)
+    }
+}
+
 /**
  * Album grid item honouring selection: tap opens (or toggles while selecting). In grids with
  * [dragSelect] the long-press is handled by the grid, so it can continue into a drag.
  */
 @Composable
 fun SelectableAlbum(album: Album, sel: AlbumSelection?, modifier: Modifier = Modifier, gridHandlesLongPress: Boolean = false) {
-    val actions = LocalActions.current
+    val open = openFromTile(album)
     AlbumCard(
         album,
-        onClick = { if (sel?.active == true) sel.toggle(album) else actions.openAlbum(album.id) },
+        onClick = { if (sel?.active == true) sel.toggle(album) else open() },
         modifier = modifier,
         selected = if (sel?.active == true) sel.isSelected(album) else null,
         onLongClick = if (gridHandlesLongPress) null else sel?.let { { it.toggle(album) } },

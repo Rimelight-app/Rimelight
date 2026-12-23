@@ -139,15 +139,16 @@ fun DetailHeader(
         val liveOn = live?.takeIf { com.tonihk00.clearplay.ui.components.LocalLiveSettings.current.albumPage }
         var onScreen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
         val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
+        val travels = if (albumId != null) com.tonihk00.clearplay.ui.shell.travellingCover() else null
         Cover(
             coverArt,
-            Modifier.size(232.dp).then(
+            (travels?.modifier ?: Modifier).size(232.dp).then(
                 if (liveOn != null) Modifier.onGloballyPositioned { c ->
                     val b = c.boundsInWindow()
                     onScreen = b.height >= c.size.height * 0.3f && b.width > 0f
                 } else Modifier,
             ),
-            if (roundCover) CircleShape else Cp.BigCoverShape,
+            travels?.shape ?: if (roundCover) CircleShape else Cp.BigCoverShape,
             sizePx = 600,
             overlay = {
                 // Plays while on screen and nothing covers the page.
@@ -302,7 +303,9 @@ private fun pageSongs(ids: List<String>, songs: List<Song>?, max: Int = Int.MAX_
 @Composable
 fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
     val state by rememberLoad("album:$id", *Shows.album) { album(id) }
-    PullDownToGoBack(onBack) {
+    val travel = com.tonihk00.clearplay.ui.shell.LocalCoverTravel.current
+    val here = com.tonihk00.clearplay.ui.shell.LocalTravelPage.current
+    PullDownToGoBack({ here?.let { travel?.forget(it.entry) }; onBack() }) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp), cover = null) } }) { a -> AlbumContent(a, bottomPadding, playingId) }
         }) {
@@ -391,7 +394,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 8.dp)) }
-                    items(a.album.sortedByDescending { it.year ?: 0 }, key = { it.id }) { AlbumCard(it, { actions.openAlbum(it.id) }) }
+                    items(a.album.sortedByDescending { it.year ?: 0 }, key = { it.id }) { AlbumCard(it, openFromTile(it)) }
                 }
             }
         }) {

@@ -47,6 +47,7 @@ internal class AppActions(
     private val closePlayer: () -> Unit,
     private val openMenu: (Song) -> Unit,
     private val backs: NavigationEventDispatcher? = null,
+    private val travel: CoverTravel? = null,
 ) : UiActions {
     /** The page about to open, read already. */
     val opened = Opened()
@@ -65,9 +66,9 @@ internal class AppActions(
      * in its first frame. Before the library is stored, and if it takes longer than that, it opens at once
      * and loads by itself. If something else opened in that moment (a tab), it doesn't open any more.
      */
-    private fun open(route: String, name: String, tables: Array<String>, read: suspend AppLibrary.() -> Any) {
+    private fun open(route: String, name: String, tables: Array<String>, there: () -> Unit = {}, read: suspend AppLibrary.() -> Any) {
         opening?.cancel()
-        val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored } ?: return nav.navigate(route)
+        val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored } ?: return nav.navigate(route).also { there() }
         val stamp = lib.stamp(*tables)
         val content = app.appScope.async(Dispatchers.Default) { runCatching { lib.read() }.getOrNull() }
         val from = nav.currentBackStackEntry?.id
@@ -75,7 +76,7 @@ internal class AppActions(
         opening = scope.launch {
             try {
                 withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp, it)) }
-                if (nav.currentBackStackEntry?.id == from) nav.navigate(route)
+                if (nav.currentBackStackEntry?.id == from) { nav.navigate(route); there() }
             } finally {
                 if (gestureRuns()) withContext(NonCancellable) { backs?.transitionState?.first { it !is NavigationEventTransitionState.InProgress } }
                 if (opening === coroutineContext[Job]) backWhileOpening.isBackEnabled = false
@@ -93,7 +94,7 @@ internal class AppActions(
         }
     }
 
-    override fun openAlbum(id: String) { closePlayer(); open("album/${URLEncoder.encode(id, "UTF-8")}", "album:$id", Shows.album) { album(id) } }
+    override fun openAlbum(id: String) { closePlayer(); open("album/${URLEncoder.encode(id, "UTF-8")}", "album:$id", Shows.album, { nav.currentBackStackEntry?.let { travel?.opened(id, it.id) } }) { album(id) } }
     override fun openArtist(id: String) { closePlayer(); open("artist/${URLEncoder.encode(id, "UTF-8")}", "artist:$id", Shows.artist) { artistPage(id) } }
     override fun openPlaylist(id: String) = open("playlist/${URLEncoder.encode(id, "UTF-8")}", "playlist:$id", Shows.playlist) { playlistPage(id) }
     override fun openGenre(name: String) = open("genre/${URLEncoder.encode(name, "UTF-8")}", "genre:$name", Shows.genre) { genrePage(name) }

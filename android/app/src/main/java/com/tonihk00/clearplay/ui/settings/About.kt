@@ -235,7 +235,8 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                 Spacer(Modifier.height(14.dp))
                 Text("Rimelight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Version ${about.versionName} · build ${about.versionCode}",
+                    "Version ${about.versionName} · build ${about.versionCode}" + if (com.tonihk00.clearplay.ui.shell.AlbumTrial.motion(context) == 2) " · motion 2" else "",
+                    trialSwitch(),
                     style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -276,6 +277,24 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                 }
             }
             IconButtonCp(R.drawable.ic_x, "Close", { close() }, Modifier.align(Alignment.TopEnd).padding(6.dp), size = 40.dp, iconSize = 18.dp)
+        }
+    }
+}
+
+/** Test builds: five taps change how albums open (AlbumTrial). The app's screen is made anew with the other motion. */
+@Composable
+private fun trialSwitch(): Modifier {
+    val context = LocalContext.current
+    if (!com.tonihk00.clearplay.ui.shell.AlbumTrial.offered(context)) return Modifier
+    val activity = androidx.activity.compose.LocalActivity.current
+    var taps by remember { mutableStateOf(0) }
+    return Modifier.pointerInput(activity) {
+        detectTapGestures {
+            if (++taps < com.tonihk00.clearplay.ui.shell.AlbumTrial.TAPS) return@detectTapGestures
+            taps = 0
+            val motion = com.tonihk00.clearplay.ui.shell.AlbumTrial.switch(context)
+            android.widget.Toast.makeText(context, "Album motion $motion", android.widget.Toast.LENGTH_SHORT).show()
+            activity?.recreate()
         }
     }
 }

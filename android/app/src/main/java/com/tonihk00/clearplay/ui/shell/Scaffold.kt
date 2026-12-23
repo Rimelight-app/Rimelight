@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,9 +105,26 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     val density = LocalDensity.current
     player.library = { app.library.value }
 
+    // The album trial's motion 2 (null: motion 1). A tile is still in its place while the Library shows the same
+    // tab and the same albums. Not with Remove animations, for a grey album or for one with a live cover.
+    val motionOff by rememberUpdatedState(reduce)
+    val travel = remember {
+        if (AlbumTrial.motion(context) != 2) null else CoverTravel(
+            place = {
+                listOf(libraryTab, (app.library.value as? com.tonihk00.clearplay.data.library.AppLibrary)?.stamp("album"),
+                    if (libraryTab == com.tonihk00.clearplay.ui.library.DownloadsTabIndex) app.downloadedSongs.value else null)
+            },
+            may = { album ->
+                val live = app.settings.state.value.liveCovers
+                fun plays() = (live.albumPage || live.albumsGrid) &&
+                    com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(album)?.let { app.liveCoversOrNull()?.known(it) } != null
+                !motionOff && app.playable.value.album(album.id) && !plays()
+            },
+        )
+    }
     val backs = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     val actions = remember(nav, player, client, backs) {
-        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it }, backs = backs)
+        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it }, backs = backs, travel = travel)
     }
     androidx.compose.runtime.DisposableEffect(actions) {
         backs?.addHandler(actions.backWhileOpening, androidx.navigationevent.NavigationEventDispatcher.PRIORITY_OVERLAY)
@@ -230,7 +248,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                     com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop,
                     com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion,
                 ) {
-                    AppNavHost(nav, pages)
+                    WithCoverTravel(travel) { AppNavHost(nav, pages) }
                 }
             }
             // The mini player and tab bar set the pages' bottom padding; the Continue pill adds its
