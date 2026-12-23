@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { importApp } from './lib/bundle.mjs'
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 let failed = 0
 const t = (name, fn) => {
   try {
