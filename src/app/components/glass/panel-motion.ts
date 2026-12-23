@@ -31,10 +31,11 @@ export const panelReady = (panel: HTMLElement | null) =>
       (!panel.classList.contains('lg-side-panel') || panel.dataset.lens),
   )
 
-/** The element whose padding narrows the page: .lg-page in Liquid Glass. */
+/** The element whose padding narrows the page: .lg-page in Liquid Glass, the
+    window's frame around it in Glass (app/layout/shell.tsx). */
 const pageInset = () =>
   document.querySelector<HTMLElement>('.lg-page') ??
-  document.querySelector('main')
+  document.querySelector<HTMLElement>('[data-slot=page-inset]')
 
 /** The slide's running CSS transitions: the panel's own and the page's. */
 export function slideTransitions(panel: HTMLElement) {

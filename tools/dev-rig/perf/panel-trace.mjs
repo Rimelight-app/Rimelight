@@ -80,7 +80,7 @@ const CATS = [
 const PROBES = {
   // The page keeps its closed inset while the panel slides over it.
   fixedinset:
-    'main.pr-\\[calc\\(var\\(--side-panel-width\\)\\+24px\\)\\]{padding-right:.75rem!important}:root.liquid-glass .lg-page{padding-right:12px!important}',
+    ':is(main,[data-slot=page-inset]).pr-\\[calc\\(var\\(--side-panel-width\\)\\+24px\\)\\]{padding-right:.75rem!important}:root.liquid-glass .lg-page{padding-right:12px!important}',
   // The inset changes, the panel isn't drawn.
   nopanel: 'aside[aria-hidden]{visibility:hidden!important}',
   noimg: '#main-scroll-area img{visibility:hidden!important}',
