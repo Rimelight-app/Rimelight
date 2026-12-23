@@ -35,7 +35,7 @@ val LocalCoverLoaded = compositionLocalOf<(() -> Unit)?> { null }
 /** Screenshot tests paint covers with gradients instead of loading them. */
 val LocalFakeCovers = compositionLocalOf<((String) -> Brush)?> { null }
 
-/** Covers are fetched in three sizes only, so offline copies are always found in the cache. */
+/** Covers are fetched in three sizes only, so a size that was shown before is found in the cache. */
 fun coverBucket(size: Int) = when {
     size <= 150 -> 150
     size <= 300 -> 300
@@ -46,6 +46,9 @@ fun coverBucket(size: Int) = when {
  * The single place that builds cover requests. [coverArt] can be a server cover id, a
  * downloaded song's "srv:<base>|<id>", or a phone song's "local:<id>". A smaller copy
  * already in memory shows at once while the bigger one loads (no blank flash).
+ *
+ * The cover of a downloaded song is read from the file kept with the downloads ([DownloadCovers]),
+ * before the image cache and the server.
  */
 fun coverRequest(context: android.content.Context, client: SubsonicClient?, coverArt: String, sizePx: Int): ImageRequest? {
     val bucket = coverBucket(sizePx)
@@ -64,8 +67,14 @@ fun coverRequest(context: android.content.Context, client: SubsonicClient?, cove
                 (client?.server?.baseUrl ?: return null) to coverArt
             }
             fun key(n: Int) = "cover:$base:$art:$n"
-            val url = client?.takeIf { it.server.baseUrl == base }?.coverUrl(art, bucket) ?: "$base/rest/getCoverArt?id=$art&size=$bucket"
-            b.data(url).memoryCacheKey(key(bucket)).diskCacheKey(key(bucket))
+            val kept = (context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)?.covers?.ofDownloads?.file(base, art)
+            if (kept != null) {
+                // Its one size, made as small as the asked one.
+                b.data(kept).size(bucket).precision(coil3.size.Precision.INEXACT)
+            } else {
+                b.data(client?.takeIf { it.server.baseUrl == base }?.coverUrl(art, bucket) ?: "$base/rest/getCoverArt?id=$art&size=$bucket")
+            }
+            b.memoryCacheKey(key(bucket)).diskCacheKey(key(bucket))
             smaller.lastOrNull()?.let { b.placeholderMemoryCacheKey(key(it)) }
         }
     }

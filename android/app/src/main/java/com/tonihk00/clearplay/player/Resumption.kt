@@ -91,7 +91,9 @@ object Resumption {
             }
         }
         for (size in listOf(600, 300, 150)) {
-            val key = coverRequest(context, client, art, size)?.diskCacheKey ?: continue
+            val request = coverRequest(context, client, art, size) ?: continue
+            (request.data as? java.io.File)?.let { kept -> return runCatching { kept.readBytes() }.getOrNull() } // a download's own
+            val key = request.diskCacheKey ?: continue
             cache.openSnapshot(key)?.use { snap -> return runCatching { snap.data.toFile().readBytes() }.getOrNull() }
         }
         return null

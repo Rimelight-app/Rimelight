@@ -199,6 +199,13 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
     private fun say(states: Map<String, DownloadState>, songs: List<Song>) {
         flow<Map<String, DownloadState>>(app.downloads, "_states").value = states
         flow<List<Song>>(app.downloads, "_songs").value = songs
+        flow<List<Song>?>(app.downloads, "_all").value = songs
+    }
+
+    /** Whether the network is one that costs nothing. (What the system said when the app started comes first.) */
+    protected fun unmetered(free: Boolean) {
+        ShadowLooper.idleMainLooper()
+        flow<Boolean>(app.connection, "_unmetered").value = free
     }
 
     /** The phone's own music, without its media store. */

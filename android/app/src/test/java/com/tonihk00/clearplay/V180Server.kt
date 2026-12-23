@@ -43,6 +43,8 @@ class V180Server(songs: List<Song> = library()) {
     @Volatile var genresById = true
     /** Sent as the list of all albums instead of the right one (JSON). */
     @Volatile var albumList: String? = null
+    /** On a real port only: the picture of a cover in the asked size. Null (also as an answer): an error, as "200 OK". */
+    @Volatile var pictures: ((id: String, size: Int?) -> ByteArray?)? = null
     val starredArtists = ArrayList<Artist>()
     val starredAlbums = HashMap<String, String>()
     /** Every request: "getAlbum id=…". */
@@ -174,8 +176,9 @@ class V180Server(songs: List<Song> = library()) {
                 val sent = listOfNotNull(x.requestURI.rawQuery, x.requestBody.readBytes().decodeToString().ifEmpty { null }).joinToString("&")
                 val r = runBlocking { reply(x.requestURI.path.substringAfterLast('/'), parseQueryString(sent)) }
                 r.total?.let { x.responseHeaders.add("x-total-count", "$it") }
-                x.responseHeaders.add("Content-Type", "application/json")
-                val body = r.body.encodeToByteArray()
+                val picture = if (x.requestURI.path.endsWith("/getCoverArt")) parseQueryString(sent).let { p -> pictures?.invoke(p["id"]!!, p["size"]?.toInt()) } else null
+                x.responseHeaders.add("Content-Type", if (picture != null) "image/png" else "application/json")
+                val body = picture ?: r.body.encodeToByteArray()
                 x.sendResponseHeaders(200, body.size.toLong())
                 x.responseBody.write(body)
             } catch (_: IOException) {

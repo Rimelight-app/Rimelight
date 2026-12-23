@@ -9,6 +9,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
+import com.tonihk00.clearplay.data.AppCovers
 import com.tonihk00.clearplay.data.AppSettings
 import com.tonihk00.clearplay.data.ConnectionMonitor
 import com.tonihk00.clearplay.data.PhoneMusic
@@ -296,8 +297,12 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     val downloads: Downloads by lazy {
         Downloads(this, appScope).also { d ->
             appScope.launch { settings.state.collect { d.setWifiOnly(it.downloadWifiOnly) } }
+            appScope.launch { covers.keepThoseOf(d) }
         }
     }
+
+    /** The covers that stay on the phone: those of downloads. */
+    internal val covers by lazy { AppCovers(this) }
 
     /** Last server address (kept after sign-out), for covers of downloads made before 1.2. */
     val lastServerUrl: StateFlow<String?> by lazy { servers.lastUrl.stateIn(appScope, SharingStarted.Eagerly, null) }

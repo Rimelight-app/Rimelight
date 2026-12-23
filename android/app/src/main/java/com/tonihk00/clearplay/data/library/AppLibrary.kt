@@ -283,6 +283,12 @@ class AppLibrary(
     /** The songs with [ids] in that order, without those the library doesn't have. */
     suspend fun songsWithIds(ids: List<String>): List<Song> = here { songsByIds(ids).map { it.toSong() } }.orEmpty()
 
+    /** The covers of the songs with [ids] and of their albums; null while nothing is stored. */
+    suspend fun coversOf(ids: List<String>): Set<String>? = here {
+        val songs = songsByIds(ids)
+        songs.mapNotNullTo(HashSet()) { it.coverArt }.apply { albumsByIds(songs.mapNotNull { it.albumId }).mapNotNullTo(this) { it.coverArt } }
+    }
+
     /** The songs of [albums], one album after the other, in the server's order; null while nothing is stored. */
     suspend fun songIdsOfAlbums(albums: List<Album>): List<String>? = here {
         val by = inParts(albums.map { it.id }) { songIdsOfAlbums(it) }.groupBy { it.albumId }

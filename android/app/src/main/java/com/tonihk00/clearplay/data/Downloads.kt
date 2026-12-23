@@ -14,7 +14,6 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
-import coil3.SingletonImageLoader
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.player.CpDownloadService
@@ -118,6 +117,10 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
     /** Completed downloads (newest album first, songs in track order), with the metadata saved at download time. */
     val songs: StateFlow<List<Song>> = _songs
 
+    private val _all = MutableStateFlow<List<Song>?>(null)
+    /** Every song that was asked for, finished or not: their covers are kept ([DownloadCovers]). Null until the index is read. */
+    val all: StateFlow<List<Song>?> = _all
+
     private val _pending = MutableStateFlow(PendingDownloads())
     val pending: StateFlow<PendingDownloads> = _pending
     /** Why each failed one failed, since the app started (the index keeps no reason). */
@@ -180,7 +183,6 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
                 .build()
             DownloadService.sendAddDownload(context, CpDownloadService::class.java, request, false)
         }
-        prefetchCovers(client, todo)
         // Lyrics too, so the lyrics view works offline. After the downloads were asked for: a server
         // that doesn't answer writes nothing and never holds a download up.
         scope.launch(Dispatchers.IO) { LyricsSync.fill(client, todo, lyrics) }
@@ -231,19 +233,9 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
         lyrics.deleteAll()
     }
 
-    /** Covers in the sizes the app shows, so downloaded albums still have art offline. */
-    private fun prefetchCovers(client: SubsonicClient, songs: List<Song>) {
-        val loader = SingletonImageLoader.get(context)
-        for (art in songs.mapNotNull { it.coverArt }.distinct()) {
-            for (size in listOf(150, 300, 600)) {
-                com.tonihk00.clearplay.ui.components.coverRequest(context, client, art, size)?.let { loader.enqueue(it) }
-            }
-        }
-    }
-
     private fun refresh() { refreshes.trySend(Unit) }
 
-    private class Scan(val states: Map<String, DownloadState>, val songs: List<Song>, val bytes: Long, val running: Boolean, val pending: PendingDownloads)
+    private class Scan(val states: Map<String, DownloadState>, val songs: List<Song>, val all: List<Song>, val bytes: Long, val running: Boolean, val pending: PendingDownloads)
 
     /** One scan at a time, in order; results are published on the main thread, as the progress is. */
     private suspend fun keepIndexed() {
@@ -256,6 +248,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
             }
             _states.value = scan.states
             _songs.value = scan.songs
+            _all.value = scan.all
             _bytes.value = scan.bytes
             _pending.value = scan.pending.copy(waitingForWifi = scan.pending.running.isNotEmpty() && manager.notMetRequirements and Requirements.NETWORK_UNMETERED != 0)
             // DownloadManager does not report progress on its own; poll while something runs.
@@ -290,6 +283,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope)
                 .groupBy { it.albumId ?: it.id }
                 .values
                 .flatMap { album -> album.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.track ?: 0 })) },
+            all = all.mapNotNull { known.getValue(it.request.id).song },
             bytes = runCatching { cache.cacheSpace }.getOrDefault(0L),
             running = all.any { it.state == Download.STATE_DOWNLOADING },
             pending = PendingDownloads(
