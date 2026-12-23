@@ -62,7 +62,6 @@ fun AppRoot() {
                         scope.launch {
                             app.player.reset()
                             app.queueStore.clear()
-                            app.libraryCache.clear(s.client.server)
                             app.forgetLibrary(s.client.server)
                             app.servers.remove(s.client.server)
                         }

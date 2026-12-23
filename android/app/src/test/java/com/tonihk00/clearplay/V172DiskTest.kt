@@ -3,8 +3,6 @@ package com.tonihk00.clearplay
 import android.graphics.Bitmap
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
-import com.tonihk00.clearplay.data.LibraryCache
-import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.live.LiveCoverRules
@@ -22,7 +20,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,9 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.nio.file.Files
 
-/** 1.7.2 (C1, C6, C10, K2): what is on disk, read off the main thread and never stored after a clear. */
+/** 1.7.2 (C6, C10, K2): what is on disk, read off the main thread and never stored after a clear. */
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h880dp-xxhdpi")
@@ -45,17 +41,6 @@ class V172DiskTest {
     private val app get() = ClearPlayApp.instance
     private val server = ServerConfig("http://disk.local", "demo", "t", "s")
     private val client = SubsonicClient(server, HttpClient(MockEngine { respond("{}") }))
-
-    @Test fun anAnswerToAQuestionFromBeforeTheClearIsNotSaved() {
-        val cache = LibraryCache(Files.createTempDirectory("lib").toFile())
-        val ser = ListSerializer(Album.serializer())
-        val asked = cache.generation
-        cache.clear(server) // signed out while the list was on its way
-        cache.write(server, "albums", ser, listOf(Album(id = "x", name = "x")), "v", asked)
-        assertNull(cache.read(server, "albums", ser, null))
-        cache.write(server, "albums", ser, listOf(Album(id = "x", name = "x")), "v")
-        assertEquals(1, cache.read(server, "albums", ser, null)?.size)
-    }
 
     @Test fun aLiveCoverFoundAfterClearIsNotRemembered() = runBlocking {
         LiveCovers.clearDisk(app)

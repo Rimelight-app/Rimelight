@@ -277,7 +277,6 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                     LoginScreen(
                         onLoggedIn = { srv ->
                             player.reset()
-                            client?.let { app.libraryCache.clear(it.server) }
                             app.servers.saveAndActivate(srv)
                             addingServer = false
                             loginPrefill = null

@@ -92,9 +92,6 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     lateinit var handoff: com.tonihk00.clearplay.player.Handoff
         private set
 
-    /** First pages of the library lists on disk, per account (shown at once on a cold start). */
-    val libraryCache by lazy { com.tonihk00.clearplay.data.LibraryCache(cacheDir.resolve("library")) }
-
     /** Launcher shortcuts (Shuffle library, Resume, Downloads). */
     val shortcuts by lazy { Shortcuts(this, appScope) { com.tonihk00.clearplay.icon.AppIcon(this).component(appIcon.value) } }
 
@@ -279,6 +276,9 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         )
     }
 
+    /** Up to 1.7.3 the first pages of the library's lists were saved in the cache folder; the whole library is in filesDir now. */
+    internal fun dropOldPages() { appScope.launch(Dispatchers.IO) { cacheDir.resolve("library").deleteRecursively() } }
+
     /** Reads every song's play count from the server again, for Statistics and for the library on the phone. */
     fun refreshStats(client: SubsonicClient): kotlinx.coroutines.Deferred<com.tonihk00.clearplay.data.stats.StatsSnapshot> =
         stats.refresh(client.server, library = { listed ->
@@ -349,6 +349,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             }
         }.stateIn(appScope, SharingStarted.Eagerly, Session.Loading)
         phone = PhoneMusic(this, appScope).also { it.refresh() }
+        dropOldPages()
         appScope.launch {
             session.collect {
                 if (it is Session.Active) {

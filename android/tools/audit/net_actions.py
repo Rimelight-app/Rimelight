@@ -1,5 +1,5 @@
 """Requests per user action at the fault proxy (Normal): open an album, start a song, Statistics
-cold, back to Albums after scrolling 5 pages, a LibraryCache refresh (cold start). Duplicates show
+cold, back to Albums after scrolling 5 pages, a cold start. Duplicates show
 as counts > 1 for the same endpoint + id.
 Usage: ANDROID_SERIAL=... python3 net_actions.py
 """
@@ -65,7 +65,7 @@ def albums_back_after_scrolling():
     ui.key("KEYCODE_BACK")
 
 
-def cold_start_cache_refresh():
+def cold_start():
     ui.shell(f"am force-stop {APP}")
     ui.shell(f"am start -n {f.ACTIVITY}")
     time.sleep(3)
@@ -81,7 +81,7 @@ def main():
     if not names or "stats" in names:
         res["Statistics cold"] = counted("Statistics cold", stats_cold, settle=3)
     res["Albums, 5 pages down, open an album, Back"] = counted("Albums, 5 pages down, open an album, Back", albums_back_after_scrolling)
-    res["cold start (LibraryCache refresh)"] = counted("cold start (LibraryCache refresh)", cold_start_cache_refresh, settle=6)
+    res["cold start"] = counted("cold start", cold_start, settle=6)
     out = os.environ.get("RESULTS")
     if out:
         json.dump(res, open(out, "w"), indent=1)

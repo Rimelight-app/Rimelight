@@ -1,6 +1,5 @@
 package com.tonihk00.clearplay
 
-import com.tonihk00.clearplay.data.LibraryCache
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.data.api.Song
@@ -12,72 +11,15 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.builtins.ListSerializer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.lang.management.ManagementFactory
-import java.nio.file.Files
 
-/** Section E: the library cache on disk and one-pass JSON decoding. */
+/** Section E: one-pass JSON decoding. */
 class PerformanceTest {
-    private val dir = Files.createTempDirectory("library").toFile()
     private val a = ServerConfig("http://home:4533", "toni", "t", "s")
-    private val b = ServerConfig("http://home:4533", "guest", "t", "s")
-    private val albums = FakeServer.songs.groupBy { it.albumId }.keys.map { FakeServer.album(it!!).copy(song = emptyList()) }
-    private val ser = ListSerializer(Album.serializer())
-
-    // ---------------------------------------------------------------- LibraryCache
-
-    @Test fun libraryCacheRoundTrip() {
-        val cache = LibraryCache(dir)
-        cache.write(a, "albums-alphabeticalByName", ser, albums, "0.64.2 (10114574)")
-        assertEquals(albums, cache.read(a, "albums-alphabeticalByName", ser, "0.64.2 (10114574)"))
-        assertEquals("version not known yet (before the first answer): still shown", albums, cache.read(a, "albums-alphabeticalByName", ser, null))
-        assertNull(cache.read(a, "artists", ser, null))
-    }
-
-    @Test fun libraryCacheIsPerServerAccount() {
-        val cache = LibraryCache(dir)
-        cache.write(a, "albums", ser, albums, "0.64.2")
-        assertNull(cache.read(b, "albums", ser, "0.64.2"))
-        assertNull(cache.read(a.copy(url = "http://elsewhere:4533"), "albums", ser, "0.64.2"))
-        cache.write(b, "albums", ser, albums.take(1), "0.64.2")
-        assertEquals(albums, cache.read(a, "albums", ser, "0.64.2"))
-        assertEquals(albums.take(1), cache.read(b, "albums", ser, "0.64.2"))
-    }
-
-    @Test fun libraryCacheClearedOnSignOutAndClearCache() {
-        val cache = LibraryCache(dir)
-        cache.write(a, "albums", ser, albums, "0.64.2")
-        cache.write(b, "albums", ser, albums, "0.64.2")
-        cache.clear(a) // sign-out / server switch: that account's lists go
-        assertNull(cache.read(a, "albums", ser, "0.64.2"))
-        assertEquals(albums, cache.read(b, "albums", ser, "0.64.2"))
-        cache.clearAll() // Settings → Clear cache
-        assertNull(cache.read(b, "albums", ser, "0.64.2"))
-        assertEquals(0L, cache.size())
-    }
-
-    @Test fun libraryCacheIgnoredAfterServerVersionChange() {
-        val cache = LibraryCache(dir)
-        cache.write(a, "albums", ser, albums, "0.63.1 (abc)")
-        // Navidrome 0.64 gave everything new 128-bit ids: the old lists must not show.
-        assertNull(cache.read(a, "albums", ser, "0.64.2 (10114574)"))
-        assertNull("and they are gone for good", cache.read(a, "albums", ser, null))
-        cache.write(a, "albums", ser, albums.take(2), "0.64.2 (10114574)")
-        assertEquals(albums.take(2), cache.read(a, "albums", ser, "0.64.2 (10114574)"))
-    }
-
-    @Test fun libraryCacheStaysSmall() {
-        val cache = LibraryCache(dir, maxBytes = 20_000)
-        val big = (0 until 60).map { Album(id = "al$it", name = "A long album name number $it".repeat(3), artist = "Artist $it") }
-        repeat(10) { cache.write(a, "list$it", ser, big, "v") }
-        assertTrue(cache.size() <= 20_000 + 200)
-        assertEquals("the newest list is kept", big, cache.read(a, "list9", ser, "v"))
-    }
 
     // ---------------------------------------------------------------- typed decoding
 

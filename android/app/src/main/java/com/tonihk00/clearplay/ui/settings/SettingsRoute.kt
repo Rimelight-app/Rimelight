@@ -65,7 +65,7 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
     }
     fun coverBytes() = (loader.diskCache?.size ?: 0L) + (app.fullCovers.diskCache?.size ?: 0L)
     LaunchedEffect(Unit) {
-        imageBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverBytes() + app.libraryCache.size() }
+        imageBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverBytes() }
     }
 
     val actions = remember(client) {
@@ -73,7 +73,6 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
             override fun switchServer(s: com.tonihk00.clearplay.data.api.ServerConfig) {
                 scope.launch {
                     app.player.reset()
-                    client?.let { app.libraryCache.clear(it.server) }
                     app.servers.saveAndActivate(s)
                 }
             }
@@ -98,9 +97,8 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
                     val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         loader.diskCache?.clear()
                         app.fullCovers.diskCache?.clear()
-                        app.libraryCache.clearAll()
                         if (live == null) com.tonihk00.clearplay.live.LiveCovers.clearDisk(app)
-                        coverBytes() + app.libraryCache.size()
+                        coverBytes()
                     }
                     imageBytes = left
                 }

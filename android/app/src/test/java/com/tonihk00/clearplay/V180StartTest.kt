@@ -62,6 +62,13 @@ class V180StartTest : V180App(V180Server(V180Server.big(1_500))) {
         assertTrue(rule.onAllNodes(hasText("Offline")).fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun theOldPagesOnDiskAreDeleted() {
+        // As 1.7.3 left them; this app started with an empty cache folder, so its first start is played again.
+        val old = app.cacheDir.resolve("library/0123456789abcdef").apply { mkdirs(); resolve("albums.json").writeText("[]") }
+        app.dropOldPages()
+        await("gone") { !old.exists() && !app.cacheDir.resolve("library").exists() }
+    }
+
     @Test fun clearCacheLeavesTheLibraryAlone() {
         signIn(); show()
         run { app.appLibrary!!.sync.join() }

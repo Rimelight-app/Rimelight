@@ -72,7 +72,10 @@ app/src/main/java/com/tonihk00/clearplay/
   ClearPlayApp.kt          app graph (no DI framework), session, Coil setup
   data/api/                OpenSubsonic client (token auth), models, LRC parser
   data/ServerStore.kt      saved servers (DataStore; token + salt only, never the password)
-  data/SongEdits.kt        likes and ratings, applied without rebuilding the queue
+  data/library/AppLibrary  the library of the signed-in account: read from the phone, online and offline
+  data/library/LibrarySync when it is read from the server, and whether a read is accepted (SyncRules)
+  data/library/LibraryDb   the stored copy, one file per account; never migrated, only read again
+  data/library/EditQueue   likes and ratings: shown at once, kept until the server has them
   player/PlaybackService   Media3 MediaLibraryService: notification, lock screen, Bluetooth
   player/PlayerConnection  MediaController wrapper: queue ops, shuffle library
   player/Scrobbler         now playing + submission after half the song or 4 min
@@ -86,7 +89,6 @@ app/src/main/java/com/tonihk00/clearplay/
   player/QueueFiller       shuffle library's refill, on the service's player
   player/QueueHandoff      Continue on other devices: the rules, ported line by line from desktop 0.6.2
   player/Handoff           Continue on other devices at run time (saves, look, offer, left behind)
-  data/LibraryCache        first page of each library list on disk, per account
   ui/theme/Theme.kt        design tokens (Cp.*), Inter, motion
   ui/components/           glass panels, covers, play/pause morph, stars, backdrop
   ui/library|search|player|login|settings/
