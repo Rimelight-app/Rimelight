@@ -2,10 +2,10 @@ package com.tonihk00.clearplay
 
 import androidx.test.core.app.ApplicationProvider
 import com.tonihk00.clearplay.data.library.LibraryDb
+import com.tonihk00.clearplay.data.library.LibraryStore
 import com.tonihk00.clearplay.data.library.StateRow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,14 +17,14 @@ import org.robolectric.annotation.Config
 class V180RoomTest {
     @Test fun aRowIsWrittenAndReadAgainAfterReopening() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        LibraryDb.open(context, "room-test.db").run {
-            assertNull(dao().state("k"))
-            dao().put(StateRow("k", "1"))
-            dao().put(StateRow("k", "2"))
-            assertEquals("2", dao().state("k"))
+        val file = context.filesDir.resolve("library/room-test.db")
+        LibraryStore(context, file).run {
+            assertEquals(emptyList<StateRow>(), use { states() })
+            use { put(listOf(StateRow("k", "1"))) }
+            use { put(listOf(StateRow("k", "2"))) }
             close()
         }
-        LibraryDb.open(context, "room-test.db").run { assertEquals("2", dao().state("k")); close() }
+        LibraryStore(context, file).run { assertEquals(listOf(StateRow("k", "2")), use { states() }); close() }
     }
 
     /** WorkManager (Glance's) keeps the Room it was built with. */

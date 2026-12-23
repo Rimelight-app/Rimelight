@@ -1,7 +1,6 @@
 package com.tonihk00.clearplay.data.api
 
-import java.text.Normalizer
-import java.util.Locale
+import com.tonihk00.clearplay.data.library.SearchText
 
 /**
  * Artists in search results, best first: the server returned them by name, so "don" gave
@@ -11,9 +10,7 @@ import java.util.Locale
  * server's order is kept.
  */
 object SearchRanking {
-    private val MARKS = Regex("\\p{Mn}+")
-
-    private fun key(s: String) = MARKS.replace(Normalizer.normalize(s.trim(), Normalizer.Form.NFD), "").lowercase(Locale.ROOT)
+    private fun key(s: String) = SearchText.fold(s.trim())
 
     /** 0 exact, 1 prefix (of the name or one of its words), 2 contains, 3 no match. */
     fun matchClass(query: String, name: String): Int {

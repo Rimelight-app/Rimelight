@@ -22,6 +22,7 @@ android {
         manifestPlaceholders["appLabel"] = (project.findProperty("cpAppLabel") as String?) ?: "@string/app_name"
         // Local testing only: -PcpLiveCoverUrl=http://127.0.0.1:PORT points live covers at the test
         // rig's fake service. Unset in CI (the desktop's service).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["liveCoverUrl"] = (project.findProperty("cpLiveCoverUrl") as String?) ?: ""
     }
 
@@ -70,6 +71,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // Checks that run both on the JVM and on an emulator (V180StoreTest, V180StoreDeviceTest).
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     }
 
     testOptions {
@@ -148,4 +155,10 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+
+    // The library store's checks on an emulator with Android 8's SQLite (src/sharedTest, src/androidTest).
+    // Test libraries the build already has; nothing of them is in the app.
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }

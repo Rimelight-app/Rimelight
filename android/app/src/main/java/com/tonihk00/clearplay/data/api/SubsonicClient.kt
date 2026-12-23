@@ -62,7 +62,7 @@ data class ServerConfig(
 }
 
 /** OpenSubsonic client. All calls are suspend and throw [SubsonicException] on API errors. */
-class SubsonicClient(val server: ServerConfig, private val http: HttpClient = defaultHttp) : MusicLibrary, com.tonihk00.clearplay.player.SimilarSource {
+class SubsonicClient(val server: ServerConfig, private val http: HttpClient = defaultHttp) : MusicLibrary, com.tonihk00.clearplay.data.library.LibrarySource, com.tonihk00.clearplay.player.SimilarSource {
     override val isRemote = true
 
     private fun authQuery(): String =
@@ -111,7 +111,7 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
      * JSON) fails to decode; that call is then made again on the generic path.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    private suspend fun <T> typed(endpoint: String, vararg params: Pair<String, Any?>, generic: suspend () -> T, pick: (TypedResponse) -> T): T {
+    private suspend fun <T> typed(endpoint: String, vararg params: Pair<String, Any?>, generic: suspend () -> T, total: (Int?) -> Unit = {}, pick: (TypedResponse) -> T): T {
         if (!typedDecoding) return generic()
         val root = try {
             http.prepareGet("${server.baseUrl}/rest/$endpoint") {
@@ -126,6 +126,7 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
                 // The body as bytes (cancellable, unlike a blocking stream over the channel), then
                 // decoded in one pass off the main thread.
                 val bytes = response.bodyAsBytes()
+                total(response.headers[TOTAL_COUNT]?.toIntOrNull())
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     java.io.ByteArrayInputStream(bytes).use { json.decodeFromStream(TypedRoot.serializer(), it) }
                 }
@@ -173,11 +174,11 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
         json.decodeFromJsonElement(this[key] ?: throw SubsonicException(70, "Not found"))
 
     /** Navidrome's version from the last answer (`serverVersion`, e.g. "0.64.2 (10114574)"), or null before any. */
-    @Volatile var serverVersion: String? = null
+    @Volatile override var serverVersion: String? = null
         private set
 
     /** OpenSubsonic `type` from the last answer, e.g. "navidrome". */
-    @Volatile var serverType: String? = null
+    @Volatile override var serverType: String? = null
         private set
 
     suspend fun ping() { call("ping") }
@@ -211,6 +212,20 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
                     .list<Album>("albumList2", "album")
             },
         ) { it.albumList2?.album.orEmpty() }
+
+    /**
+     * One page of all albums by name (at most 500) with the server's exact number of them. A server that
+     * doesn't send that number can't prove a list complete ([com.tonihk00.clearplay.data.library.SyncRules]).
+     */
+    override suspend fun albumPage(size: Int, offset: Int): AlbumPage {
+        var total: Int? = null
+        val albums = typed(
+            "getAlbumList2", "type" to "alphabeticalByName", "size" to size, "offset" to offset,
+            generic = { albumList("alphabeticalByName", size, offset, null) },
+            total = { total = it },
+        ) { it.albumList2?.album.orEmpty() }
+        return AlbumPage(albums, total)
+    }
 
     override suspend fun album(id: String): Album =
         typed("getAlbum", "id" to id, generic = { call("getAlbum", "id" to id).obj<Album>("album") }) {
@@ -297,7 +312,7 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     /** Starts a library scan (Navidrome: admin accounts only). */
     suspend fun startScan(full: Boolean = false): ScanStatus = scanStatusOf(call("startScan", "fullScan" to full.takeIf { it }))
 
-    suspend fun scanStatus(): ScanStatus = scanStatusOf(call("getScanStatus"))
+    override suspend fun scanStatus(): ScanStatus = scanStatusOf(call("getScanStatus"))
 
     private fun scanStatusOf(r: JsonObject): ScanStatus {
         val o = r["scanStatus"]?.jsonObject
@@ -469,6 +484,7 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
         const val API_VERSION = "1.16.1"
         const val CLIENT = "Rimelight-Android"
         private const val INDEX_QUEUE = "indexBasedQueue"
+        private const val TOTAL_COUNT = "x-total-count"
 
         val json = Json {
             ignoreUnknownKeys = true

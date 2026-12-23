@@ -30,6 +30,12 @@ data class Song(
     /** OpenSubsonic: the album artists of the song's album, and their display string. Live covers. */
     val albumArtists: List<ArtistRef> = emptyList(),
     val displayAlbumArtist: String? = null,
+    /** OpenSubsonic: every genre of the song ([genre] is only the first). */
+    val genres: List<GenreRef> = emptyList(),
+    /** When it was last played, as the server says it. */
+    val played: String? = null,
+    /** OpenSubsonic: everybody who performs on it. The library store keeps this per album, not per song. */
+    val artists: List<ArtistRef> = emptyList(),
 ) : com.tonihk00.clearplay.player.QueueHandoff.HasId {
     val isStarred get() = starred != null
 
@@ -56,7 +62,33 @@ data class Album(
     val song: List<Song> = emptyList(),
     /** OpenSubsonic: each album artist (Navidrome joins them as "A • B" in [artist]). Live covers. */
     val artists: List<ArtistRef> = emptyList(),
+    val genres: List<GenreRef> = emptyList(),
+    /** When it was added; the server's "newest" goes by it. */
+    val created: String? = null,
+    val played: String? = null,
+    val playCount: Int = 0,
+    val originalReleaseDate: ItemDate? = null,
+    val releaseDate: ItemDate? = null,
 )
+
+/** OpenSubsonic: a genre on an album or song. */
+@Serializable
+data class GenreRef(val name: String = "")
+
+/** OpenSubsonic: a date of which the month and day may be missing. */
+@Serializable
+data class ItemDate(val year: Int = 0, val month: Int = 0, val day: Int = 0) {
+    /** "1999-03-07", "1999-03", "1999", or "" without a year: sorts as the server's own dates do. */
+    override fun toString(): String = when {
+        year <= 0 -> ""
+        month <= 0 -> "%04d".format(java.util.Locale.ROOT, year)
+        day <= 0 -> "%04d-%02d".format(java.util.Locale.ROOT, year, month)
+        else -> "%04d-%02d-%02d".format(java.util.Locale.ROOT, year, month, day)
+    }
+}
+
+/** One page of getAlbumList2; [total] is the server's x-total-count, null when it sends none. */
+data class AlbumPage(val albums: List<Album>, val total: Int?)
 
 /** OpenSubsonic's artist reference on albums and songs (id and name). */
 @Serializable
@@ -81,6 +113,14 @@ data class Playlist(
     val coverArt: String? = null,
     val owner: String? = null,
     val entry: List<Song> = emptyList(),
+    /** When it was last changed, as the server says it. */
+    val changed: String? = null,
+    /** OpenSubsonic: a smart playlist, or somebody else's: it can't be edited. */
+    val readonly: Boolean = false,
+    val comment: String? = null,
+    val public: Boolean = false,
+    /** OpenSubsonic: a smart playlist's songs are chosen again after this time. */
+    val validUntil: String? = null,
 )
 
 @Serializable
