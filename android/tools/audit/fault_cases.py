@@ -328,58 +328,72 @@ def stats_texts(seconds):
     return seen
 
 
+def numbers():
+    """"31 of 50 628 songs played" on the Statistics page, or None."""
+    return next((t for t in ui.texts() if "songs played" in t), None)
+
+
+def rig_songs():
+    return nd("getScanStatus")["scanStatus"]["count"]
+
+
 def b1_failed_page_cold():
-    """No snapshot; search3 is dropped after 40 pages → an error, no numbers, nothing saved."""
+    """No snapshot, and every page of songs fails: the library on the phone gives all numbers, no error (until
+    1.7.3 the songs came from the server, so this showed an error)."""
     clear()
     ui.shell(f"am force-stop {APP}")
     root_sh(f"rm -f {STATS_DIR}/*")
-    rules(["search3:drop:after=40"])
+    rules(["search3:drop"])
     open_stats()
-    seen = stats_texts(40)
-    saved = snapshot_sum()
-    ok = any(t.startswith("Couldn't") for t in seen) and not any("songs played" in t for t in seen) and not saved
-    return result("b1_failed_page_cold", bool(ok), f"seen {seen}; snapshot on disk: {saved or 'none'}; search3 requests {search3_count()}")
+    seen = stats_texts(30)
+    want = f"of{rig_songs()}songsplayed"
+    ok = any(want in "".join(t.split()) for t in seen) and not any(t.startswith("Couldn't") for t in seen)
+    return result("b1_failed_page_cold", bool(ok), f"seen {seen}; wanted '{want}'; search3 requests {search3_count()}")
+
+
+def refresh_button():
+    return next(n for n in ui.dump() if n["desc"] in ("Refresh", "Refresh statistics"))
 
 
 def b2_full_load_then_failed_refresh():
-    """A full cold load (timed); then a refresh with a dropped page → old numbers kept, snapshot unchanged."""
+    """The numbers from the phone (timed); then a refresh with a dropped page → the same numbers, no snapshot changed."""
     clear()
     ui.shell(f"am force-stop {APP}")
     root_sh(f"rm -f {STATS_DIR}/*")
     open_stats()
     t0 = time.time()
-    end = t0 + 240
-    while time.time() < end and not any("songs played" in t for t in ui.texts()):
+    while time.time() < t0 + 240 and not numbers():
         time.sleep(0.5)
     took = time.time() - t0
-    pages = search3_count()
-    time.sleep(2)
-    before = snapshot_sum()
+    time.sleep(3)
+    shown, before = numbers(), snapshot_sum()
     clear()
     rules(["search3:drop:after=20"])
-    ref = [n for n in ui.dump() if n["desc"] in ("Refresh", "Refresh statistics")]
-    ui.tap_xy(*ref[0]["center"])
+    ui.tap_xy(*refresh_button()["center"])
     seen = stats_texts(30)
-    after = snapshot_sum()
-    ok = bool(before) and before == after and any("songs played" in t for t in seen)
-    return result("b2_full_load_then_failed_refresh", ok,
-                  f"cold load {took:.1f} s, {pages} search3 pages; after failed refresh: seen {seen}; snapshot unchanged {before == after}")
+    after, asked = snapshot_sum(), search3_count()
+    ok = shown and numbers() == shown and before == after and asked >= 20 and all(t == shown for t in seen if "songs played" in t)
+    return result("b2_full_load_then_failed_refresh", bool(ok),
+                  f"numbers after {took:.1f} s: {shown}; refresh asked {asked} pages; seen {seen}; snapshot unchanged {before == after}")
 
 
 def b3_left_for_good():
-    """A cold load starts; the user leaves the app (Back out of it) → no more search3 requests after ~2 s."""
+    """A refresh reads the songs again; the user leaves the app (Back out of it) → no more search3 requests after ~2 s."""
     clear()
     ui.shell(f"am force-stop {APP}")
-    root_sh(f"rm -f {STATS_DIR}/*")
-    rules(["search3:delay=1000"])  # about 26 s for the whole library: still loading when the user leaves
     open_stats()
+    end = time.time() + 60
+    while time.time() < end and not numbers():
+        time.sleep(0.5)
+    rules(["search3:delay=1000"])  # about 26 s for the whole library: still loading when the user leaves
+    ui.tap_xy(*refresh_button()["center"])
     time.sleep(4)
     ui.key("KEYCODE_BACK")  # Stats is a tab root: Back leaves the app (the activity finishes)
     time.sleep(2)
     n1 = search3_count()
     time.sleep(15)
     n2 = search3_count()
-    ok = n2 - n1 <= 4
+    ok = n1 > 0 and n2 - n1 <= 4
     return result("b3_left_for_good", ok, f"search3 requests 2 s after leaving: {n1}; 15 s later: {n2} (+{n2 - n1})")
 
 
@@ -390,19 +404,31 @@ def page_texts(seconds=6):
     return ui.texts()
 
 
+NOT_STORED = "getArtists:500"  # one part of the library's first full read fails: pages ask the server, as until 1.7.3
+
+
 def f1_page_errors():
-    """getAlbum fails four ways. Expected: 500 / bad JSON / timeout → an error with Retry (not
-    "not found"); 70 → not found; 40 → an offer to log in again. Retry works once the server answers."""
+    """Before the first full read. getAlbum fails four ways. Expected: 500 / bad JSON / timeout → an error with Retry
+    (not "not found"); 70 → not found; 40 → an offer to log in again. Retry works once the server answers.
+    Signs in again: afterwards the library is read as usual ([f3_pages_from_the_phone] waits for it)."""
+    import login
+    clear()
+    rules([NOT_STORED])
+    ui.shell(f"pm clear {APP}")
+    ui.shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS", check=False)
+    ui.shell(f"am start -W -n {ACTIVITY}")
+    time.sleep(3)
+    login.login("10.0.2.2:" + PROXY.rsplit(":", 1)[1])
+    time.sleep(10)
     out = {}
     for action in ("500", "badjson", "error70", "error40", "hang"):
-        clear()
-        rules([f"getAlbum:{action}"])
+        rules([NOT_STORED, f"getAlbum:{action}"])
         ui.shell(f"am force-stop {APP}")
         time.sleep(1)
         open_album("Big Album", wait_for=None)
         texts = page_texts(25 if action == "hang" else 6)
         out[action] = [t for t in texts if t not in ("Library", "Search", "Stats", "Settings", "Back")][:6]
-        clear()
+        rules([NOT_STORED])
         retry = ui.find("Retry", exact=True)
         if retry:
             ui.tap_xy(*retry["center"])
@@ -418,71 +444,27 @@ def f1_page_errors():
     return result("f1_page_errors", bool(ok), json.dumps(out, ensure_ascii=False))
 
 
-def hide_keyboard():
-    """A soft keyboard covers the tab bar (Gboard comes back by itself on these images)."""
-    if "mInputShown=true" in ui.shell("dumpsys input_method | grep mInputShown", check=False):
-        ui.key("KEYCODE_BACK")
-        time.sleep(0.8)
-
-
-def dismiss_anr():
-    """A system "isn't responding" dialog (the launcher or System UI on the slow Weak profile): Wait."""
-    for _ in range(3):
-        nodes = ui.dump()
-        if not any(n["text"].endswith("responding") for n in nodes):
-            return
-        w = [n for n in nodes if n["text"] == "Wait"]
-        if w:
-            ui.tap_xy(*w[0]["center"])
-        time.sleep(2)
-
-
-def library_albums():
-    """Library at its first page (tapping the current tab pops to it), Albums tab selected."""
-    dismiss_anr()
+def f3_pages_from_the_phone():
+    """With the library on the phone the same failures show nothing: the album is there, and getAlbum isn't asked."""
+    clear()
+    ui.shell(f"am force-stop {APP}")
     ui.shell(f"am start -n {ACTIVITY}")
-    time.sleep(1.5)
-    dismiss_anr()
-    hide_keyboard()
-    if "Close sheet" in ui.texts():  # a song menu / sleep timer is open
+    end = time.time() + 240
+    while time.time() < end and proxy("/__fault/log").get("requests", {}).get("search3", 0) < rig_songs() // 500:
+        time.sleep(5)
+    time.sleep(40)  # the last pages, and writing them
+    out = {}
+    for action in ("500", "badjson", "error70", "error40", "hang"):
+        clear()
+        rules([f"getAlbum:{action}"])
+        ui.shell(f"am force-stop {APP}")
+        time.sleep(1)
+        open_album("Big Album", wait_for=None)
+        texts = page_texts(3)
+        out[action] = ["Track 001" in texts, proxy("/__fault/log").get("requests", {}).get("getAlbum", 0)]
         ui.key("KEYCODE_BACK")
         time.sleep(1)
-    texts = ui.texts()
-    if "Lyrics" in texts and "Queue" in texts:  # the full player
-        ui.key("KEYCODE_BACK")
-        time.sleep(1.5)
-    for _ in range(2):
-        lib = [n for n in ui.dump() if n["text"] == "Library" and n["center"][1] > ui.sy(1900)]
-        ui.tap_xy(*lib[-1]["center"])
-        time.sleep(1.2)
-    show_tab("Albums")
-
-
-def show_tab(tab):
-    """The Library's tab row remembers its scroll: swipe it back until [tab] shows, then tap it."""
-    for _ in range(5):
-        if ui.find(tab, exact=True):
-            break
-        t = ui.find("Songs", exact=True) or ui.find("Favorites", exact=True) or ui.find("Artists", exact=True) or ui.find("Playlists", exact=True)
-        if t is None:
-            raise TimeoutError(f"no Library tab row: {ui.texts()[:20]}")
-        ui.swipe(t["center"][0], t["center"][1], ui.sx(1000), t["center"][1], 300)
-        time.sleep(1)
-    ui.tap(tab, exact=True)
-    time.sleep(1.5)
-
-
-def library_root():
-    ui.shell(f"am start -n {ACTIVITY}")
-    time.sleep(1.5)
-    for _ in range(3):
-        if "ALBUM" not in ui.texts() and "PLAYLIST" not in ui.texts() and "Couldn't load" not in ui.texts():
-            break
-        ui.key("KEYCODE_BACK")
-        time.sleep(1)
-    lib = [n for n in ui.dump() if n["text"] == "Library" and n["center"][1] > ui.sy(1900)]
-    ui.tap_xy(*lib[-1]["center"])
-    time.sleep(1.5)
+    return result("f3_pages_from_the_phone", all(v == [True, 0] for v in out.values()), f"shown, getAlbum requests: {json.dumps(out)}")
 
 
 def f2_server_down_at_start():
@@ -510,7 +492,7 @@ def f2_server_down_at_start():
 CASES = {f.__name__: f for f in (a1_404_next, a2_three_in_a_row, a3_last_song_fails, a4_server_down,
                                   a5_offline_not_downloaded, c1_end_of_queue,
                                   b1_failed_page_cold, b2_full_load_then_failed_refresh, b3_left_for_good,
-                                  f1_page_errors, f2_server_down_at_start)}
+                                  f1_page_errors, f3_pages_from_the_phone, f2_server_down_at_start)}
 
 
 def main():

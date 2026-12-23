@@ -133,6 +133,10 @@ def set_sync(on):
     open_tab("Settings")
     ui.scroll_to("Continue on other devices", exact=True)
     checked, row = ui.switch_state("Continue on other devices")
+    if row["center"][1] > 1850:  # behind the tab bar or the mini player: a tap there lands on the bar
+        ui.swipe(540, 1500, 540, 900, 600)
+        time.sleep(1)
+        checked, row = ui.switch_state("Continue on other devices")
     if checked != on:
         ui.tap_xy(*row["center"])
         time.sleep(1)
@@ -593,28 +597,29 @@ def case10():
     ui.tap("Playlists", exact=True)
     ui.tap(name, exact=True)
     time.sleep(3)
-    # Find the one "Ember" row (row 1 511) and play from it.
+    # Find the one "Ember" row (row 1 511) and play from it. Slow drags, less than a screen each: a fling jumps
+    # over rows between two looks, and whether it stopped at this one was luck.
     found = None
-    for _ in range(400):
-        rows = [n for n in ui.dump() if n["text"] == "Ember"]
+    for _ in range(250):
+        rows = [n for n in ui.dump() if n["text"] == "Ember" and 250 < n["center"][1] < 2000]  # clear of the bars
         if rows:
             found = rows[0]
             break
-        ui.swipe(540, 1800, 540, 400, 120)
+        ui.swipe(540, 1900, 540, 600, 1200)
         time.sleep(0.3)
     assert found, "row 1 511 not found"
     ui.tap_xy(*found["center"])
     wait_state("PLAYING", 20)
     st = ui.media_state(APP)
     assert st["item"] == 1510, f"current item {st['item']}"
-    # Phone songs mixed in: offline, the phone's own music shows; play two of them next.
+    # Phone songs mixed in: they are in Downloads, under "On this phone" (1.8.0); offline, play two of them next.
     ui.shell("svc wifi disable; svc data disable")
     time.sleep(8)
-    ui.key("KEYCODE_BACK"); time.sleep(1)
-    open_tab("Library")
-    ui.tap("Songs", exact=True)
-    time.sleep(2)
-    phone_rows = [n for n in ui.dump() if n["desc"] == "More"][:2]
+    ui.shell(f"am start -a com.tonihk00.clearplay.action.DOWNLOADS -n {ACTIVITY}")
+    time.sleep(3)
+    nodes = ui.dump()
+    group = next((n["center"][1] for n in nodes if n["text"].upper() == "ON THIS PHONE"), None)
+    phone_rows = [n for n in nodes if n["desc"] == "More" and group and n["center"][1] > group][:2]
     for r in phone_rows:
         ui.tap_xy(*r["center"])
         ui.tap("Play next", exact=True)
