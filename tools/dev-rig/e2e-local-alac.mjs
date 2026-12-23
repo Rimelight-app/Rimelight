@@ -39,6 +39,10 @@ const make = (file, title, track, rate, codec, fmt, seconds = 30) => {
 }
 make('01 alac16.m4a', 'ALAC 16-bit', 1, 44100, 'alac', ['-sample_fmt', 's16p'])
 make('02 alac24.m4a', 'ALAC 24-bit 96k', 2, 96000, 'alac', ['-sample_fmt', 's32p', '-bits_per_raw_sample', '24'])
+// Not played before the gapless step: a song that was, the browser may still
+// hold, and then it doesn't ask the server (and nothing is converted).
+make('04 alac16 b.m4a', 'ALAC 16-bit B', 4, 44100, 'alac', ['-sample_fmt', 's16p'])
+make('05 alac24 b.m4a', 'ALAC 24-bit 96k B', 5, 96000, 'alac', ['-sample_fmt', 's32p', '-bits_per_raw_sample', '24'])
 make('03 aac.m4a', 'AAC', 3, 44100, 'aac', ['-b:a', '256k'])
 
 let passed = 0
@@ -120,14 +124,14 @@ await start({ fresh: true })
 await win.evaluate((p) => window.api.localLibrary.addPath(p), path.dirname(music))
 await until(async () => {
   const x = await win.evaluate(() => window.api.localLibrary.state())
-  return !x.scanning && x.tracks === 3 ? x : null
+  return !x.scanning && x.tracks === 5 ? x : null
 }, 30000)
 await win.locator('[data-testid=login-local]').click()
 await until(async () => (await win.locator('input[name="url"]').count()) === 0, 10000)
 await win.evaluate(() => window.__cp.settings.getState().set({ showQuality: true, gapless: true }))
 
 const album = (await json('search3', { query: '', songCount: 10 })).searchResult3.song.sort((a, b) => a.track - b.track)
-const [a16, a24, aac] = album
+const [a16, a24, aac, b16, b24] = album
 console.log(`songs: ${album.map((x) => `${x.title} ${x.bitRate} kbps`).join(', ')}`)
 
 await t('stream of ALAC (format asked): FLAC from the cache', async () => {
@@ -198,16 +202,16 @@ await t('second play: from the cache (same files, nothing converted again)', asy
 })
 await t('two ALAC songs in a row with gapless on: the second plays', async () => {
   fs.rmSync(cache, { recursive: true, force: true })
-  await playList([a16, a24])
-  ok(await playing(a16.title), 'first did not start')
+  await playList([b16, b24])
+  ok(await playing(b16.title), 'first did not start')
   await win.evaluate(() => {
     const el = document.querySelector('audio[data-testid="player-song-audio"]')
     el.currentTime = el.duration - 6
   })
   // The next song is converted while this one plays.
   ok(await until(() => cacheFiles().length === 2, 15000), `cache: ${cacheFiles()}`)
-  ok(await until(async () => (await audio()).current === a24.title, 20000), 'no step to the second song')
-  ok(await playing(a24.title, 1), JSON.stringify(await audio()))
+  ok(await until(async () => (await audio()).current === b24.title, 20000), 'no step to the second song')
+  ok(await playing(b24.title, 1), JSON.stringify(await audio()))
 })
 await t('AAC .m4a still plays as it is', async () => {
   const n = cacheFiles().length
@@ -222,8 +226,8 @@ await s.close()
 // ---------------------------------------------------------------- restart
 await start()
 await t('after a restart: plays from the same cache files', async () => {
-  await playList([a16])
-  ok(await playing(a16.title), JSON.stringify(await audio()))
+  await playList([b16])
+  ok(await playing(b16.title), JSON.stringify(await audio()))
   const now = Object.fromEntries(cacheFiles().map((n) => [n, inode(n)]))
   ok(JSON.stringify(now) === JSON.stringify(before), `${JSON.stringify(before)} -> ${JSON.stringify(now)}`)
 })
