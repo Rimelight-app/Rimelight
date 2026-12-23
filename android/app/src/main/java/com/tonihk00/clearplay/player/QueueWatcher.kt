@@ -13,8 +13,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * Listens to the player service's own player (so it works without the UI):
- * - writes the queue to [QueueStore] on song change, pause, queue edits (2 s after the last),
- *   every 30 s while playing, and when the service stops ([saveBlocking]);
+ * - keeps the queue in [QueueStore] on song change, pause, queue edits (2 s after the last), every
+ *   30 s while playing, and when the service stops ([saveBlocking]): the songs only when they
+ *   changed, else just the position;
+ * - knows the queue's song [ids] (read once per edit), and tells the [SongBook] which songs are in it;
  * - tells [Handoff] about song changes, pauses, plays and queue edits ("Continue on other
  *   devices");
  * - tells [onSongChange] (the Resume shortcut's label) and [onEnded] (the queue played out).
@@ -35,7 +37,16 @@ class QueueWatcher(
     private val now: () -> Long = System::currentTimeMillis,
     private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : Player.Listener {
-    private var ids: List<String> = emptyList()
+    /** The song ids of the queue, in order. */
+    var ids: List<String> = emptyList()
+        private set
+    /** The player's list was edited: [ids] are to be read again. */
+    private var edited = false
+    /** queue.json doesn't hold this queue's songs (yet). */
+    private var songsChanged = true
+    /** The part of the queue that queue.json holds, and the stamp it was written under. */
+    private var saved = IntRange.EMPTY
+    private var stamp = ""
     private var index = C.INDEX_UNSET
     private var currentId: String? = null
     private var playWhenReady = false
@@ -45,17 +56,21 @@ class QueueWatcher(
     private var write: Job? = null
 
     init {
-        ids = currentIds()
+        readQueue()
         index = player.currentMediaItemIndex
         currentId = player.currentMediaItem?.mediaId
         playWhenReady = player.playWhenReady
     }
 
-    /** The queue's song ids; tells the [SongBook] which songs are in it. */
-    private fun currentIds(): List<String> {
+    private fun readQueue() {
         val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        ids = items.map { it.mediaId }
         SongBook.queueIs(items.map { it.mediaId to it.songServer })
-        return items.map { it.mediaId }
+    }
+
+    /** The other reason a timeline changes, a song's length became known, leaves the queue as it is. */
+    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) edited = true
     }
 
     override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
@@ -63,22 +78,26 @@ class QueueWatcher(
     }
 
     override fun onEvents(p: Player, events: Player.Events) {
-        val timeline = events.contains(Player.EVENT_TIMELINE_CHANGED)
-        val newIds = if (timeline) currentIds() else ids
+        val oldIds = ids
+        if (edited) {
+            edited = false
+            songsChanged = true // also the same songs under another queue name
+            readQueue()
+        }
+        val newIds = ids
         val newIndex = p.currentMediaItemIndex
         val newCurrent = p.currentMediaItem?.mediaId
-        val listChanged = timeline && newIds != ids
+        val listChanged = newIds !== oldIds && newIds != oldIds
         // Also a skip to the same song further on (it's in the queue twice).
         val songChanged = newCurrent != null && (newCurrent != currentId || (!listChanged && newIndex != index))
         val paused = playWhenReady && !p.playWhenReady
         val played = !playWhenReady && p.playWhenReady
         // "Clear queue" keeps only the playing song.
-        val cleared = listChanged && QueueHandoff.isQueueCleared(ids, newIds, currentId)
+        val cleared = listChanged && QueueHandoff.isQueueCleared(oldIds, newIds, currentId)
         // The previous song played to its end (not a skip): Media3 says so with the reason.
         val natural = lastReason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || lastReason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
         val auto = autoEdit()
 
-        ids = newIds
         index = newIndex
         currentId = newCurrent
         playWhenReady = p.playWhenReady
@@ -133,35 +152,66 @@ class QueueWatcher(
         editSave = scope.launch { delay(delayMs); save() }
     }
 
-    /** What is saved: read from the player on the main thread, written on [io]. */
+    /** The whole queue as it is saved: read from the player on the main thread. */
     fun snapshot(): SavedPlayback? {
         val count = player.mediaItemCount
         if (count == 0) return null
-        val items = (0 until count).map(player::getMediaItemAt)
-        // Only the songs that are kept are read (JSON each): a queue can be ten times as long.
         val current = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        // Only the songs that are kept are read: a queue can be ten times as long.
         val keep = QueueStore.windowOf(count, current)
+        val at = position(current - keep.first)
         return SavedPlayback(
             server = serverKey(),
-            songs = keep.map { items[it].toSong() },
-            index = current - keep.first,
-            positionMs = player.currentPosition.coerceAtLeast(0),
-            shuffle = player.shuffleModeEnabled,
-            repeat = player.repeatMode,
-            endless = endless(),
-            similarFor = similarFor(),
-            queueName = QueueTitle.sharedName(items),
-            savedAt = now(),
+            songs = keep.map { player.getMediaItemAt(it).toSong() },
+            index = at.index,
+            positionMs = at.positionMs,
+            shuffle = at.shuffle,
+            repeat = at.repeat,
+            endless = at.endless,
+            similarFor = at.similarFor,
+            queueName = QueueTitle.sharedName((0 until count).map(player::getMediaItemAt)),
+            savedAt = at.savedAt,
         )
+    }
+
+    private fun position(index: Int) = SavedPosition(
+        index = index,
+        positionMs = player.currentPosition.coerceAtLeast(0),
+        shuffle = player.shuffleModeEnabled,
+        repeat = player.repeatMode,
+        endless = endless(),
+        similarFor = similarFor(),
+        savedAt = now(),
+    )
+
+    /**
+     * What there is to write now, read from the player here: only the position while queue.json has
+     * the queue's songs and the current one is among them (a long queue is saved in part), else all
+     * of it. The write itself answers false when it has to be done again with the songs.
+     */
+    private fun nextWrite(): (() -> Boolean)? {
+        val count = player.mediaItemCount
+        if (count == 0) return null
+        val current = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        val name = stamp
+        if (!songsChanged && !edited && current in saved) {
+            val at = position(current - saved.first)
+            return { store.savePosition(at, name) }
+        }
+        val all = snapshot() ?: return null
+        songsChanged = false
+        saved = QueueStore.windowOf(count, current)
+        val fresh = QueueStore.newStamp().also { stamp = it }
+        return { store.save(all, fresh) }
     }
 
     /** Saves now, off the main thread. An empty queue keeps the last saved one (Resume still works). */
     fun save(): Job? {
-        val snap = snapshot() ?: return null
+        val next = nextWrite() ?: return null
         val previous = write
         return scope.launch {
             previous?.join()
-            withContext(io) { store.save(snap) }
+            if (!withContext(io) { next() }) songsChanged = true
         }.also { write = it }
     }
 
@@ -169,6 +219,8 @@ class QueueWatcher(
     fun saveBlocking() {
         editSave?.cancel()
         ticker?.cancel()
-        snapshot()?.let(store::save)
+        val next = nextWrite() ?: return
+        // The songs may still wait for their turn in the scope that ends now.
+        if (!next()) snapshot()?.let { store.save(it) }
     }
 }

@@ -42,6 +42,10 @@ class Handoff(
     /** What Handoff needs from the player. */
     interface Player {
         fun songs(): List<Song>
+        /** The queue's song ids, in order: what saving and the left-behind check need (no songs are read for them). */
+        fun ids(): List<String> = songs().map { it.id }
+        /** The song of the queue with this id. */
+        fun song(id: String): Song? = songs().firstOrNull { it.id == id }
         fun currentIndex(): Int
         fun positionMs(): Long
         fun isPlaying(): Boolean
@@ -103,15 +107,15 @@ class Handoff(
     // ---------------------------------------------------------------- publish
 
     private fun localQueue(): Pair<List<QueueHandoff.QueueSong>, Int> {
-        val songs = player.songs().map { QueueHandoff.QueueSong(it.id, it.isLocal) }
+        val songs = player.ids().map { QueueHandoff.QueueSong(it, it.startsWith(Song.LOCAL_PREFIX)) }
         return songs to player.currentIndex()
     }
 
-    private fun saveCheck(): QueueHandoff.SaveCheck {
-        val (songs, index) = localQueue()
+    private fun saveCheck(queue: Pair<List<QueueHandoff.QueueSong>, Int>): QueueHandoff.SaveCheck {
+        val (songs, index) = queue
         val current = songs.getOrNull(index)
         return QueueHandoff.SaveCheck(
-            enabled = enabled() && client() != null,
+            enabled = true,
             online = online(),
             queueLength = songs.size,
             currentIsLocal = current == null || current.local,
@@ -121,9 +125,12 @@ class Handoff(
 
     /** Saves the queue window and position now, if the rules allow it. True when the server took it. */
     suspend fun save(event: SaveEvent): Boolean {
-        if (!QueueHandoff.shouldSave(saveCheck())) return false
+        // The setting and the server first: without them the queue isn't even read.
+        if (!enabled()) return false
         val c = client() ?: return false
-        val (songs, index) = localQueue()
+        val queue = localQueue()
+        if (!QueueHandoff.shouldSave(saveCheck(queue))) return false
+        val (songs, index) = queue
         val window = QueueHandoff.saveWindow(songs, index) ?: return false
         val position = player.positionMs()
         return try {
@@ -417,7 +424,7 @@ class Handoff(
             thisApp = SubsonicClient.CLIENT,
             username = c.server.user,
             nowPlaying = nowPlaying,
-            queueIds = player.songs().map { it.id },
+            queueIds = player.ids(),
             alreadyShown = leftBehindShown,
         )
         if (QueueHandoff.leftBehindCandidate(input()) == null) return
@@ -425,7 +432,7 @@ class Handoff(
         latestChanged = QueueHandoff.latestChanged(latestChanged, queue.changed)
         val found = QueueHandoff.leftBehind(QueueHandoff.LeftBehindInput(input(), queue.changedBy)) ?: return
         debouncer.cancel()
-        _leftBehind.value = LeftBehindState(found.device, player.songs().firstOrNull { it.id == found.song })
+        _leftBehind.value = LeftBehindState(found.device, player.song(found.song))
         leftBehindShown = true
         Log.i(TAG, "left behind: continued on ${found.device}")
     }

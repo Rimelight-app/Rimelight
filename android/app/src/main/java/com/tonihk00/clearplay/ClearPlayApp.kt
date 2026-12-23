@@ -76,6 +76,9 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** The player service's own player while the service runs (main thread only). */
     @Volatile var servicePlayer: androidx.media3.common.Player? = null
 
+    /** What follows that player and knows its queue's song ids. */
+    @Volatile var serviceQueue: com.tonihk00.clearplay.player.QueueWatcher? = null
+
     /** Continue on other devices. */
     lateinit var handoff: com.tonihk00.clearplay.player.Handoff
         private set
@@ -396,6 +399,14 @@ private class HandoffPlayer : com.tonihk00.clearplay.player.Handoff.Player {
     override fun songs(): List<com.tonihk00.clearplay.data.api.Song> {
         service?.let { p -> return (0 until p.mediaItemCount).map { p.getMediaItemAt(it).toSong() } }
         return app.player.state.value.queue
+    }
+
+    override fun ids(): List<String> = app.serviceQueue?.ids ?: super.ids()
+
+    override fun song(id: String): com.tonihk00.clearplay.data.api.Song? {
+        val p = service ?: return super.song(id)
+        val at = ids().indexOf(id)
+        return if (at in 0 until p.mediaItemCount) p.getMediaItemAt(at).toSong() else null
     }
 
     override fun currentIndex(): Int = service?.currentMediaItemIndex ?: app.player.state.value.index

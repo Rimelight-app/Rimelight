@@ -29,7 +29,7 @@ object QueueTitle {
     interface Entry {
         val queueName: String?
         val albumName: String?
-        /** Read only when every album name matched (it costs a decode). */
+        /** Read only when every album name matched. */
         fun albumKey(): String?
     }
 
@@ -81,7 +81,10 @@ class QueueTitleKeeper(
         scope.launch { endless.collect { update() } }
     }
 
-    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = update()
+    /** Only when the queue itself changed: the player also reports a change when it learns a song's length. */
+    override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) update()
+    }
 
     fun update() {
         val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)

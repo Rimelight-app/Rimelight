@@ -163,6 +163,7 @@ class PlaybackService : MediaLibraryService() {
             handoff = { app.handoff },
             onSongChange = { app.shortcuts.songChanged(it); auto.songChanged(it) },
         ).also(player::addListener)
+        app.serviceQueue = watcher
         // The home-screen widget: a song change or a play/pause, nothing else (widget/WidgetState.kt).
         player.addListener(com.tonihk00.clearplay.widget.WidgetUpdater(player) { widgetChanged(it) })
         screenOn = object : android.content.BroadcastReceiver() {
@@ -327,6 +328,7 @@ class PlaybackService : MediaLibraryService() {
             app.similarFiller.detach(p)
         }
         app.servicePlayer = null
+        app.serviceQueue = null
         screenOn?.let { runCatching { unregisterReceiver(it) } }
         widgetTick?.cancel()
         com.tonihk00.clearplay.widget.WidgetRepo.request(app, why = "service-gone")
