@@ -21,7 +21,7 @@ import com.tonihk00.clearplay.benchmark.Smooth.toLibrary
  * and a download cost. Texts and descriptions only, so the same APK measures 1.7.3 and 1.8.0.
  *  - openAlbum / openArtist / openPlaylist: five pages opened from their list. "tap" is sent just before
  *    the tap, "content" when the page's songs (an artist: the page) can be read on screen.
- *  - searchType: "cold harbour" typed one letter at a time; "letter" before each, "shown" when the results changed
+ *  - searchType: "cold harbour" (or the argument query) typed one letter at a time; "letter" before each, "shown" when the results changed
  *  - songChange12 / 600 / 10000: ten times Next in the mini player ("change"), on a paused queue of that length
  *  - connectionDrop: the host takes the server away at "drop" and gives it back at "restore", 10 s later.
  *    An album is opened in between; then 30 s are watched. Reports whether Albums kept its place.
@@ -35,7 +35,7 @@ internal object Open {
         "connectionDrop", "downloadWhileScrolling",
     )
 
-    private const val QUERY = "cold harbour"
+    private val query get() = arg("query", "cold harbour").also { check(Regex("[a-z ]{1,20}").matches(it)) }
     private const val APP = JourneyGuard.APP
     private val ANY_TEXT = java.util.regex.Pattern.compile(".+")
 
@@ -172,11 +172,12 @@ internal object Open {
     private fun UiAutomatorTestScope.type(mark: (String) -> Unit, report: (String) -> Unit) {
         SystemClock.sleep(1_000)
         val field = field()
-        for (n in 1..QUERY.length) {
-            if (QUERY[n - 1] == ' ') continue
+        val query = query
+        for (n in 1..query.length) {
+            if (query[n - 1] == ' ') continue
             val before = nodes()
             mark("letter")
-            field.checkedText(QUERY.take(n))
+            field.checkedText(query.take(n))
             // The same results for a longer word are no news: that letter counts as "same".
             val ms = until(3_000) { nodes().let { it.isNotEmpty() && it != before } }
             mark("shown")

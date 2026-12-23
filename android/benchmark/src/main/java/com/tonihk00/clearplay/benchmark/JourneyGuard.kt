@@ -27,7 +27,7 @@ internal object JourneyGuard {
     fun arm() {
         check(!emulator && !armed)
         val serial = arg("serial", "")
-        JourneyPolicy.session(serial, shell("getprop ro.serialno"), arg("target", ""), arg("fixture", ""))
+        JourneyPolicy.session(serial, shell("getprop ro.serialno"), arg("target", ""), arg("fixture", ""), arg("journey", ""))
         check(arg("class", "") == PhoneBenchmarks::class.java.name + "#journey")
         check(arg("queueAlbums", "") == "" && arg("queuePlaylist", "") == "")
         check(arg("pauseQueue", "") == "true")
@@ -125,9 +125,13 @@ internal object JourneyPolicy {
     private const val BASE = "com.tonihk00.clearplay"
     private val permitted = setOf("$BASE.MainActivity", "$BASE.icon.Original", "$BASE.icon.Inverted")
 
-    fun session(expected: String, actual: String, target: String, fixture: String) {
+    /** What may run on the owner's own server: pages are opened and searched, nothing is played, liked or saved. */
+    private val readOnly = setOf("openAlbum", "openArtist", "searchType")
+
+    fun session(expected: String, actual: String, target: String, fixture: String, journey: String = "") {
         check(expected.isNotBlank() && expected == actual && !actual.startsWith("emulator-"))
-        check(target == JourneyGuard.APP && fixture == "loopback-4534")
+        check(target == JourneyGuard.APP)
+        check(fixture == "loopback-4534" || (fixture == "own-readonly" && journey in readOnly))
     }
 
     fun screen(on: Boolean, locked: Boolean, rotation: Int, width: Int, height: Int, pkg: String?, visible: Boolean) {
