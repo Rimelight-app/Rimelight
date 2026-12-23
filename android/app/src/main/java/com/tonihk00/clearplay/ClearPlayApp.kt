@@ -436,11 +436,12 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         appScope.launch {
             var before: Session = Session.Loading
             session.collectLatest { s ->
-                kotlinx.coroutines.withContext(Dispatchers.IO) { edits } // its file is read here
-                edits.use((s as? Session.Active)?.client?.server)
-                // A login just made, or another account: not the one the app was started with.
+                // A login just made, or another account: not the one the app was started with. (Noted at once: the
+                // next account may come while this one's file is read.)
                 val login = before !is Session.Loading
                 before = s
+                kotlinx.coroutines.withContext(Dispatchers.IO) { edits } // its file is read here
+                edits.use((s as? Session.Active)?.client?.server)
                 if (login && s is Session.Active) libraryEvent(SyncRules.Event.signIn)
             }
         }

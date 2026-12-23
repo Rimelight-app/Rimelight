@@ -104,6 +104,7 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
     protected fun show() { rule.setContent { ClearPlayTheme { AppRoot() } }; settle() }
 
     protected fun signIn(stored: Boolean = true): AppLibrary {
+        await("the app looked for a login") { app.session.value != Session.Loading }
         run { app.servers.saveAndActivate(ServerConfig(url, "toni", "t", "s")) }
         await("signed in") { app.appLibrary != null && app.library.value === app.appLibrary }
         if (stored) await("the library is read") { app.appLibrary!!.isStored }

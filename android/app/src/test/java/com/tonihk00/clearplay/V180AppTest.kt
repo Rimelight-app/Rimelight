@@ -79,6 +79,7 @@ class V180AppTest {
     private fun account(user: String = "toni", at: String = url) = ServerConfig(at, user, "t", "s")
 
     private fun signIn(server: ServerConfig = account()): AppLibrary {
+        await("the app looked for a login") { app.session.value != Session.Loading }
         run { app.servers.saveAndActivate(server) }
         await("the library of ${server.user}") { app.appLibrary?.let { it.account == "${server.baseUrl}|${server.user}" && it.isStored } == true && app.library.value === app.appLibrary }
         return app.appLibrary!!
