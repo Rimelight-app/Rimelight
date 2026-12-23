@@ -37,12 +37,7 @@ export const NEWER =
 // ----------------------------------------------------------------- values
 
 export type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | Json[]
-  | { [key: string]: Json }
+  null | boolean | number | string | Json[] | { [key: string]: Json }
 type JsonObject = { [key: string]: Json }
 
 /** Values the desktop's settings can take (checked when reading a file). */

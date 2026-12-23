@@ -93,7 +93,7 @@ export function NavRail() {
   const group = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLSpanElement>(null)
   const still = useReducedMotion()
-  const motion = useRef<Animation>()
+  const motion = useRef<Animation>(undefined)
   // A new route can interrupt the last glide. Read its displayed transform
   // before cancelling, and leave the underlying style at the destination.
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname selects the active link

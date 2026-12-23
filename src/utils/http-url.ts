@@ -6,7 +6,7 @@ import { z } from 'zod'
  * accepts, with http: or https: only (zod alone also takes javascript:,
  * file:, ftp: …). Pure: also imported by the unit checks under Node.
  */
-const anyUrl = z.string().url()
+const anyUrl = z.url()
 
 export function isHttpUrl(value: unknown): value is string {
   if (!anyUrl.safeParse(value).success) return false

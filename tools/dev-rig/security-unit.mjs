@@ -4,6 +4,7 @@
 // The sanitizer runs on jsdom here; tools/dev-rig/perf/inject.mjs repeats the
 // comment check in the real app.
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { JSDOM } from 'jsdom'
@@ -21,6 +22,7 @@ const { isSafeExternalUrl, isAppUrl, isAllowedMpvUrl, httpOrigin } = await load(
 )
 const { sanitizeHtml } = await load('src/utils/sanitize.ts')
 const { linkifyText } = await load('src/utils/parseTexts.ts')
+const { md5 } = await load('src/utils/md5.ts')
 
 let passed = 0
 let failed = 0
@@ -35,6 +37,19 @@ const t = (name, fn) => {
     process.exitCode = 1
   }
 }
+
+// ---------- md5 (the sign-in token) ----------
+
+t('md5 gives what Node gives, for texts of 0 to 300 letters of any kind', () => {
+  const letters = [...'aZ9 щъЯñø&=%+é日🎧']
+  for (let n = 0; n <= 300; n++) {
+    const text = Array.from({ length: n }, (_, i) => letters[(i * 7 + n) % letters.length]).join('')
+    assert.equal(md5(text), crypto.createHash('md5').update(text, 'utf8').digest('hex'), `length ${n}`)
+  }
+})
+t('the token of 0.7.5 for a known password', () =>
+  assert.equal(md5('test123440n50kuPl4y3r'), '8127e3ad99432d9ff8b0cdae3cbfb450'),
+)
 
 // ---------- isSafeExternalUrl ----------
 

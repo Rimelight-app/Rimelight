@@ -210,7 +210,7 @@ export function ArtistLine({ song }: { song: ISong }) {
   // the line when the info is hidden.
   const [open, setOpen] = useState(false)
   const overInfo = useRef(false)
-  const timer = useRef<number>()
+  const timer = useRef<number>(undefined)
   useLayoutEffect(() => () => window.clearTimeout(timer.current), [])
   const canOpen = () => !!status && (hidden || overInfo.current)
 

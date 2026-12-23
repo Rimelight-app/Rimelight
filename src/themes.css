@@ -96,15 +96,16 @@
     letter-spacing: -0.006em;
   }
 
-  /* Dialogs and sheets still need a solid-ish surface to stay readable. */
-  .glass [role="dialog"],
+  /* Dialogs and sheets still need a solid-ish surface to stay readable. The
+     cover viewer (yarl) is a dialog too, with its own dark background. */
+  .glass [role="dialog"]:where(:not(.yarl__root)),
   .glass [role="alertdialog"],
   .glass [role="menu"],
   .glass [role="listbox"],
   .glass [data-radix-popper-content-wrapper] > * {
     backdrop-filter: blur(var(--glass-blur)) saturate(150%);
   }
-  .glass [role="dialog"],
+  .glass [role="dialog"]:where(:not(.yarl__root)),
   .glass [role="alertdialog"] {
     background-color: hsl(240 12% 9% / 0.88);
   }
@@ -132,7 +133,7 @@
      the blur, which still cost a full-window filter on every frame. Kept
      while the sheet moves (its edge shows the page). See fullscreen/page.tsx. */
   .glass
-  [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
+    [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
     backdrop-filter: none;
   }
 

@@ -33,7 +33,7 @@ export function StarRating({
   const { t } = useTranslation()
   const [hover, setHover] = useState(0)
   const [pop, setPop] = useState<[number, number]>([0, 0])
-  const popTimer = useRef<number>()
+  const popTimer = useRef<number>(undefined)
 
   const request = useRef(0)
   useEffect(

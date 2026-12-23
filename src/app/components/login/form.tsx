@@ -42,13 +42,12 @@ import { removeSlashFromUrl } from '@/utils/removeSlashFromUrl'
 
 const loginSchema = z.object({
   url: z
-    .string()
-    .url({ message: 'login.form.validations.url' })
+    .url({ error: 'login.form.validations.url' })
     .refine((value) => /^https?:\/\//.test(value), {
       message: 'login.form.validations.protocol',
     }),
-  username: z.string({ required_error: 'login.form.validations.username' }),
-  password: z.string({ required_error: 'login.form.validations.password' }),
+  username: z.string({ error: 'login.form.validations.username' }),
+  password: z.string({ error: 'login.form.validations.password' }),
 })
 
 type FormData = z.infer<typeof loginSchema>

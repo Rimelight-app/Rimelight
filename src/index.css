@@ -857,7 +857,7 @@ nav .cp-selection {
 }
 /* The progress bar's handle shows, with a ring, while the keyboard is on it. */
 .cp-progress:has([role="slider"]:focus-visible)
-[data-testid="live-progress-thumb"] {
+  [data-testid="live-progress-thumb"] {
   opacity: 1;
   box-shadow: 0 0 0 3px rgb(255 255 255 / 0.45);
 }

@@ -4,6 +4,7 @@ import {
   Fragment,
   memo,
   ReactNode,
+  RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -485,7 +486,8 @@ export function GridViewWrapper<T>({
   }, [calculateSize, gridColumnsSize, liquid])
 
   const grid = useGrid({
-    scrollRef: scrollDivRef,
+    // The hook reads it only after the first draw.
+    scrollRef: scrollDivRef as RefObject<HTMLElement>,
     count: list.length,
     totalCount: list.length,
     columns: gridColumnsSize,

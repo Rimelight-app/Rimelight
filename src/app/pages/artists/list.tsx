@@ -10,7 +10,7 @@ import { LoadProblem } from '@/app/components/load-problem'
 import { MainViewTypeSelector } from '@/app/components/main-grid'
 import { DataTable } from '@/app/components/ui/data-table'
 import { useSongList } from '@/app/hooks/use-song-list'
-import { artistsColumns } from '@/app/tables/artists-columns'
+import { useArtistsColumns } from '@/app/tables/artists-columns'
 import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { useAppArtistsViewType } from '@/store/app.store'
@@ -36,7 +36,7 @@ export default function ArtistsList() {
     isGridView,
   } = useAppArtistsViewType()
 
-  const columns = artistsColumns()
+  const columns = useArtistsColumns()
 
   const {
     data: artists,

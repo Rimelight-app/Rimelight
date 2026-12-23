@@ -1,11 +1,11 @@
-import { MD5 } from 'crypto-js'
+import { md5 } from './md5'
 
 /** Part of every sign-in; the saved tokens were made with it. */
 export const saltWord = '40n50kuPl4y3r'
 
 /** What the server gets instead of the password: md5(password + salt). */
 export function genPasswordToken(password: string) {
-  return MD5(`${password}${saltWord}`).toString()
+  return md5(`${password}${saltWord}`)
 }
 
 /**

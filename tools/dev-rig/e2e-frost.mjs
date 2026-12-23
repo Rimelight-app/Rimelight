@@ -131,6 +131,8 @@ async function closeSettings() {
 }
 const setUpdate = (open) =>
   win.evaluate((o) => window.__cp.app.getState().update.setOpenDialog(o), open)
+/** The pill itself (react-toastify 11 has one box less inside than 10). */
+const toast = () => win.locator('.Toastify .cp-toast').first()
 async function dismissToasts() {
   for (const b of await win.locator('.Toastify button[aria-label="close"]').all())
     await b.click({ force: true }).catch(() => {})
@@ -289,7 +291,7 @@ for (const theme of themes) {
       await shot(`${L}-03-error-toast`)
       if (check)
         await t(`error pop-up: red frosted pill (${L})`, async () => {
-          const st = await style(win.locator('.Toastify [role="alert"]').first().locator('xpath=..'))
+          const st = await style(toast())
           frostCheck(st, 'error toast', { error: true, reduce })
           assert(Number.parseFloat(st.radius) >= st.h / 2 - 1, `not a pill: radius ${st.radius}, height ${st.h}`)
           assert(st.w <= 520, `too long: ${st.w}px`)
@@ -306,7 +308,7 @@ for (const theme of themes) {
       await shot(`${L}-04-rescan-toast`)
       if (check)
         await t(`normal pop-up: plain frosted pill (${L})`, async () => {
-          const st = await style(win.locator('.Toastify [role="alert"]').first().locator('xpath=..'))
+          const st = await style(toast())
           frostCheck(st, 'toast', { reduce })
           assert(!/cp-frost-error/.test(st.cls), 'normal toast has the red tint')
           assert(Number.parseFloat(st.radius) >= st.h / 2 - 1, `not a pill: radius ${st.radius}, height ${st.h}`)

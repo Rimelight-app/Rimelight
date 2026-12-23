@@ -14,7 +14,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Home: featured albums, rows, place kept | `e2e-home-carousels`, pictures |
 | Albums: grid, filters, sorting, place kept | `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-loading`, pictures |
 | Artists: table and grid, pages | `e2e-loading`, pictures |
-| Songs: table, sorting, search | `e2e-loading`, `perf/tables`, pictures |
+| Songs: table, sorting, search | `e2e-loading`, `e2e-sticky-title` (pinned titles, Liquid Glass), `perf/tables`, pictures |
 | Playlists, playlist page | `e2e-features`, `perf/tables`, pictures |
 | Favorites | pictures |
 | Genres, genre page | pictures |

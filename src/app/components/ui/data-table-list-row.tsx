@@ -1,5 +1,6 @@
 import { Cell, flexRender, Row } from '@tanstack/react-table'
 import clsx from 'clsx'
+import type { JSX } from 'react'
 import { MouseEvent, memo, TouchEvent } from 'react'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
 import { useIsCurrentSongId } from '@/store/player.store'

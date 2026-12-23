@@ -33,7 +33,7 @@ import { builtinSongUrl } from '@/utils/song-stream-url'
 type Handler = () => void
 
 type HtmlSongAudioProps = {
-  audioRef: RefObject<HTMLAudioElement>
+  audioRef: RefObject<HTMLAudioElement | null>
   song: ISong
   src: string
   loop?: boolean

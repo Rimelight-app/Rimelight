@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.0.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -7,7 +7,11 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!cypress/**/*", "!**/*.cy.{ts,tsx}"]
+    "includes": [
+      "**",
+      "!cypress/**/*",
+      "!**/*.cy.{ts,tsx}"
+    ]
   },
   "javascript": {
     "formatter": {
@@ -17,7 +21,11 @@
       "semicolons": "asNeeded",
       "arrowParentheses": "always"
     },
-    "globals": ["navigator", "window", "document"]
+    "globals": [
+      "navigator",
+      "window",
+      "document"
+    ]
   },
   "json": {
     "formatter": {
@@ -35,7 +43,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": false,
+      "preset": "none",
       "a11y": {
         "noAriaUnsupportedElements": "warn",
         "useAltText": "warn",
@@ -90,6 +98,17 @@
         "noGlobalEval": "error"
       },
       "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "react": {
+                "importNames": ["lazy", "Suspense"],
+                "message": "React 19 holds such a part back for 300 ms: use page() in src/routes/page.tsx."
+              }
+            }
+          }
+        },
         "noNamespace": "error",
         "noYodaExpression": "error",
         "useArrayLiterals": "error",
@@ -137,14 +156,25 @@
         "useDefaultSwitchClauseLast": "error"
       }
     },
-    "includes": ["**", "src/**/*.css", "src/**/*.json"]
+    "includes": [
+      "**",
+      "src/**/*.css",
+      "src/**/*.json"
+    ]
   },
   "overrides": [
     {
-      "includes": ["*.ts", "*.tsx", "*.mts", "*.cts"],
+      "includes": [
+        "*.ts",
+        "*.tsx",
+        "*.mts",
+        "*.cts"
+      ],
       "linter": {
         "rules": {
-          "complexity": { "noArguments": "error" },
+          "complexity": {
+            "noArguments": "error"
+          },
           "correctness": {
             "noConstAssign": "off",
             "noGlobalObjectCalls": "off",
@@ -154,7 +184,9 @@
             "noUnreachable": "off",
             "noUnreachableSuper": "off"
           },
-          "style": { "useConst": "error" },
+          "style": {
+            "useConst": "error"
+          },
           "suspicious": {
             "noDuplicateClassMembers": "off",
             "noDuplicateObjectKeys": "off",
@@ -176,6 +208,11 @@
       "source": {
         "organizeImports": "on"
       }
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
     }
   }
 }

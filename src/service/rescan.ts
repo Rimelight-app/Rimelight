@@ -14,8 +14,7 @@ const toCount = (value: unknown) => {
 }
 
 export type RescanResult =
-  | { ok: true; before: number | null; after: number | null }
-  | { ok: false }
+  { ok: true; before: number | null; after: number | null } | { ok: false }
 
 /**
  * Asks the server (Navidrome, or "This computer") to scan for new and changed

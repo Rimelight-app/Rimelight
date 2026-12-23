@@ -17,11 +17,7 @@ export interface ISongList {
 }
 
 export type PlaybackSourceType =
-  | 'playlist'
-  | 'album'
-  | 'artist'
-  | 'favourite'
-  | 'songs'
+  'playlist' | 'album' | 'artist' | 'favourite' | 'songs'
 
 export type PlaybackSource = {
   type: PlaybackSourceType

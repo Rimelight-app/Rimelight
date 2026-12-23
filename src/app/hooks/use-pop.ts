@@ -5,7 +5,7 @@ import { motionReduced } from './use-reduced-motion'
 export function usePop(id?: string) {
   const [popping, setPopping] = useState(false)
   const generation = useRef(0)
-  const timer = useRef<number>()
+  const timer = useRef<number>(undefined)
   useLayoutEffect(() => {
     if (!id) return
     setPopping(false)

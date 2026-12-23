@@ -370,7 +370,7 @@
   bottom: 0;
   border-bottom: 1px solid rgb(255 255 255 / 0.07);
 }
-@container scroll-state (stuck: top) {
+@container scroll-state(stuck: top) {
   :root.liquid-glass :is(.lg-table-band, .lg-table-bg) {
     opacity: 1;
   }
@@ -382,7 +382,8 @@
 :root.liquid-glass {
   --lg-win-base:
     linear-gradient(color-mix(in srgb, var(--lg-cover) 11%, transparent) 0 0)
-    fixed, var(--lg-canvas);
+    fixed,
+    var(--lg-canvas);
   --lg-window-bg:
     radial-gradient(
       70% 48% at 50% -6%,
@@ -395,7 +396,8 @@
       color-mix(in srgb, var(--lg-cover) 16%, transparent),
       transparent 70%
     )
-    fixed, var(--lg-win-base);
+    fixed,
+    var(--lg-win-base);
 }
 :root.liquid-glass[data-lg-bg="off"] {
   --lg-window-bg: var(--lg-canvas);
@@ -411,7 +413,8 @@
   :is(.lg-table-band, .lg-table-bg) {
   --lg-win-base:
     linear-gradient(color-mix(in srgb, var(--lg-cover) 11%, transparent) 0 0)
-    fixed, var(--lg-canvas);
+    fixed,
+    var(--lg-canvas);
   --lg-window-bg:
     radial-gradient(
       70% 48% at 50% -6%,
@@ -424,7 +427,8 @@
       color-mix(in srgb, var(--lg-cover) 16%, transparent),
       transparent 70%
     )
-    fixed, var(--lg-win-base);
+    fixed,
+    var(--lg-win-base);
 }
 
 /* Normal and Vivid: the blurred cover (stretched past the window edges,

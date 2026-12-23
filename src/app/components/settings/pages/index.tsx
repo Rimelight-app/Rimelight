@@ -1,3 +1,4 @@
+import type { JSX } from 'react'
 import { SettingsOptions } from '@/app/components/settings/options'
 import { useAppSettings } from '@/store/app.store'
 import { About } from './about'

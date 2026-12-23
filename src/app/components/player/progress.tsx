@@ -11,7 +11,7 @@ import {
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 
 interface PlayerProgressProps {
-  audioRef: RefObject<HTMLAudioElement>
+  audioRef: RefObject<HTMLAudioElement | null>
 }
 
 export function PlayerProgress({ audioRef }: PlayerProgressProps) {

@@ -28,7 +28,7 @@ type Variant = 'default' | 'secondary'
  * whole bent glass under it — every frame for no visible change.
  */
 function useClockMotion(
-  ref: React.RefObject<HTMLElement>,
+  ref: React.RefObject<HTMLElement | null>,
   duration: number,
   frame: (fraction: number) => string,
 ) {

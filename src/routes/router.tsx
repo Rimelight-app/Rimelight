@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react'
 import { createHashRouter } from 'react-router-dom'
 
 import {
@@ -18,26 +17,54 @@ import {
 } from '@/app/components/fallbacks/song-fallbacks'
 import { albumsLoader } from '@/routes/loaders/albumsLoader'
 import { loginLoader } from '@/routes/loginLoader'
+import { page } from '@/routes/page'
 import { protectedLoader } from '@/routes/protectedLoader'
 import { ROUTES } from '@/routes/routesList'
 
-const StatsPage = lazy(() => import('@/app/pages/insights/stats'))
-const NowPlayingPage = lazy(() => import('@/app/pages/insights/now-playing'))
-const SearchPage = lazy(() => import('@/app/pages/insights/search'))
-const BaseLayout = lazy(() => import('@/app/layout/base'))
-const Album = lazy(() => import('@/app/pages/albums/album'))
-const AlbumsList = lazy(() => import('@/app/pages/albums/list'))
-const Artist = lazy(() => import('@/app/pages/artists/artist'))
-const ArtistsList = lazy(() => import('@/app/pages/artists/list'))
-const ErrorPage = lazy(() => import('@/app/pages/error-page'))
-const Favorites = lazy(() => import('@/app/pages/favorites/songlist'))
-const Login = lazy(() => import('@/app/pages/login'))
-const PlaylistsPage = lazy(() => import('@/app/pages/playlists/list'))
-const Playlist = lazy(() => import('@/app/pages/playlists/playlist'))
-const SongList = lazy(() => import('@/app/pages/songs/songlist'))
-const Home = lazy(() => import('@/app/pages/home'))
-const GenresList = lazy(() => import('@/app/pages/genres/list'))
-const GenrePage = lazy(() => import('@/app/pages/genres/genre'))
+const StatsPage = page(() => import('@/app/pages/insights/stats'))
+const NowPlayingPage = page(() => import('@/app/pages/insights/now-playing'))
+const SearchPage = page(() => import('@/app/pages/insights/search'))
+const BaseLayout = page(() => import('@/app/layout/base'))
+const Album = page(() => import('@/app/pages/albums/album'), <AlbumFallback />)
+const AlbumsList = page(
+  () => import('@/app/pages/albums/list'),
+  <AlbumsFallback />,
+)
+const Artist = page(
+  () => import('@/app/pages/artists/artist'),
+  <AlbumFallback />,
+)
+const ArtistsList = page(
+  () => import('@/app/pages/artists/list'),
+  <ArtistsFallback />,
+)
+const ErrorPage = page(() => import('@/app/pages/error-page'))
+const Favorites = page(
+  () => import('@/app/pages/favorites/songlist'),
+  <InfinitySongListFallback />,
+)
+const Login = page(() => import('@/app/pages/login'))
+const PlaylistsPage = page(
+  () => import('@/app/pages/playlists/list'),
+  <SongListFallback />,
+)
+const Playlist = page(
+  () => import('@/app/pages/playlists/playlist'),
+  <PlaylistFallback />,
+)
+const SongList = page(
+  () => import('@/app/pages/songs/songlist'),
+  <InfinitySongListFallback />,
+)
+const Home = page(() => import('@/app/pages/home'), <HomeFallback />)
+const GenresList = page(
+  () => import('@/app/pages/genres/list'),
+  <GenresFallback />,
+)
+const GenrePage = page(
+  () => import('@/app/pages/genres/genre'),
+  <GenreFallback />,
+)
 
 export const router = createHashRouter([
   {
@@ -49,151 +76,91 @@ export const router = createHashRouter([
         id: 'stats',
         path: ROUTES.STATS,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={null}>
-            <StatsPage />
-          </Suspense>
-        ),
+        element: <StatsPage />,
       },
       {
         id: 'search',
         path: ROUTES.SEARCH,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={null}>
-            <SearchPage />
-          </Suspense>
-        ),
+        element: <SearchPage />,
       },
       {
         id: 'now-playing',
         path: ROUTES.NOW_PLAYING,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={null}>
-            <NowPlayingPage />
-          </Suspense>
-        ),
+        element: <NowPlayingPage />,
       },
       {
         id: 'home',
         path: ROUTES.LIBRARY.HOME,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<HomeFallback />}>
-            <Home />
-          </Suspense>
-        ),
+        element: <Home />,
       },
       {
         id: 'artists',
         path: ROUTES.LIBRARY.ARTISTS,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<ArtistsFallback />}>
-            <ArtistsList />
-          </Suspense>
-        ),
+        element: <ArtistsList />,
       },
       {
         id: 'songs',
         path: ROUTES.LIBRARY.SONGS,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<InfinitySongListFallback />}>
-            <SongList />
-          </Suspense>
-        ),
+        element: <SongList />,
       },
       {
         id: 'albums',
         path: ROUTES.LIBRARY.ALBUMS,
         loader: albumsLoader,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<AlbumsFallback />}>
-            <AlbumsList />
-          </Suspense>
-        ),
+        element: <AlbumsList />,
       },
       {
         id: 'favorites',
         path: ROUTES.LIBRARY.FAVORITES,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<InfinitySongListFallback />}>
-            <Favorites />
-          </Suspense>
-        ),
+        element: <Favorites />,
       },
       {
         id: 'playlists',
         path: ROUTES.LIBRARY.PLAYLISTS,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<SongListFallback />}>
-            <PlaylistsPage />
-          </Suspense>
-        ),
+        element: <PlaylistsPage />,
       },
       {
         id: 'genres',
         path: ROUTES.LIBRARY.GENRES,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<GenresFallback />}>
-            <GenresList />
-          </Suspense>
-        ),
+        element: <GenresList />,
       },
       {
         id: 'genre',
         path: ROUTES.GENRE.PATH,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<GenreFallback />}>
-            <GenrePage />
-          </Suspense>
-        ),
+        element: <GenrePage />,
       },
       {
         id: 'artist',
         path: ROUTES.ARTIST.PATH,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<AlbumFallback />}>
-            <Artist />
-          </Suspense>
-        ),
+        element: <Artist />,
       },
       {
         id: 'album',
         path: ROUTES.ALBUM.PATH,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<AlbumFallback />}>
-            <Album />
-          </Suspense>
-        ),
+        element: <Album />,
       },
       {
         id: 'playlist',
         path: ROUTES.PLAYLIST.PATH,
         errorElement: <ErrorPage />,
-        element: (
-          <Suspense fallback={<PlaylistFallback />}>
-            <Playlist />
-          </Suspense>
-        ),
+        element: <Playlist />,
       },
       {
         id: 'error',
         path: '*',
-        element: (
-          <Suspense>
-            <ErrorPage />
-          </Suspense>
-        ),
+        element: <ErrorPage />,
       },
     ],
   },
@@ -201,10 +168,6 @@ export const router = createHashRouter([
     id: 'login',
     path: ROUTES.SERVER_CONFIG,
     loader: loginLoader,
-    element: (
-      <Suspense>
-        <Login />
-      </Suspense>
-    ),
+    element: <Login />,
   },
 ])

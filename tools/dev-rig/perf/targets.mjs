@@ -2,14 +2,16 @@
 //
 // Usage (from tools/dev-rig; build with RIMELIGHT_PERF_NAMES=1):
 //   SIZE=1440x900 perf/xrun.sh node perf/targets.mjs --app <new> [--base <0.7.5>]
-//     [--only skip-10000,albums-scroll] [--n 5] [--out targets.json] [--check]
+//     [--before <build>] [--only skip-10000,albums-scroll] [--n 5]
+//     [--out targets.json] [--check]
 // Needs the big library (make_big_library.py).
 //
 // With --base both builds are measured in turn (A B, B A, …) in the same run,
 // so a busy computer slows both. Every number is the median of n runs, with
 // the lowest and highest next to it. --check compares with LIMITS below:
 // things that can be counted have fixed limits; times are compared with the
-// base build of the same run (docs/performance.md, "Limits").
+// base build of the same run (docs/performance.md, "Limits"). --before adds a
+// third build to the same run: what one step alone changed.
 //
 // "block" is the longest single task of the window's main thread, "work" all
 // its tasks together, both from Chromium's trace, from the action on.
@@ -24,6 +26,9 @@ const arg = (k, d) => {
 }
 const NEW = path.resolve(arg('app', process.env.RIMELIGHT_APP || repo))
 const BASE = arg('base') ? path.resolve(arg('base')) : null
+const BEFORE = arg('before') ? path.resolve(arg('before')) : null
+/** Measured in turn, forwards and backwards. */
+const BUILDS = [['base', BASE], ['before', BEFORE], ['new', NEW]].filter(([, app]) => app)
 const ONLY = arg('only')?.split(',')
 const N = Number(arg('n', 5))
 const OUT = arg('out')
@@ -408,9 +413,9 @@ const ids = Object.keys(ROWS).filter((id) => !ONLY || ONLY.includes(id))
 for (const id of ids) {
   // Rows that start the app for each number are repeated here; the others
   // take their n numbers in one start, twice, in turned order.
-  const rounds = ROWS[id].once ? Math.max(1, Math.min(N, ROWS[id].runs ?? 3)) : BASE ? 2 : 1
+  const rounds = ROWS[id].once ? Math.max(1, Math.min(N, ROWS[id].runs ?? 3)) : BUILDS.length > 1 ? 2 : 1
   for (let r = 0; r < rounds; r++) {
-    const order = BASE ? (r % 2 ? [['new', NEW], ['base', BASE]] : [['base', BASE], ['new', NEW]]) : [['new', NEW]]
+    const order = r % 2 ? [...BUILDS].reverse() : BUILDS
     for (const [which, app] of order) await session(which, app, [id])
   }
   const show = (w) => {
@@ -419,10 +424,10 @@ for (const id of ids) {
     const r = (x) => Math.round(x * 10) / 10
     return `${r(median(v))} (${r(Math.min(...v))}–${r(Math.max(...v))}, n=${v.length})`
   }
-  console.log(`${id.padEnd(20)} ${BASE ? `0.7.5: ${show('base').padEnd(30)}` : ''} new: ${show('new')} ${ROWS[id].unit}`)
+  console.log(`${id.padEnd(20)} ${BASE ? `0.7.5: ${show('base').padEnd(30)}` : ''}${BEFORE ? ` before: ${show('before').padEnd(30)}` : ''} new: ${show('new')} ${ROWS[id].unit}`)
 }
 
-const report = ids.map((id) => ({ id, what: ROWS[id].what, unit: ROWS[id].unit, base: values[id]?.base ?? null, now: values[id]?.new ?? null, limit: LIMITS[id] ?? null }))
+const report = ids.map((id) => ({ id, what: ROWS[id].what, unit: ROWS[id].unit, base: values[id]?.base ?? null, before: values[id]?.before ?? null, now: values[id]?.new ?? null, limit: LIMITS[id] ?? null }))
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(report, null, 1))
 if (process.env.GITHUB_STEP_SUMMARY)
   fs.appendFileSync(

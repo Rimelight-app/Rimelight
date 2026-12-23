@@ -55,7 +55,7 @@ export function SmoothLyrics({
   const [away, setAway] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
   const lineRefs = useRef<(HTMLParagraphElement | null)[]>([])
-  const pause = useRef<number>()
+  const pause = useRef<number>(undefined)
   const column = useRef<HTMLDivElement>(null)
   const heldRef = useRef(held)
   heldRef.current = held

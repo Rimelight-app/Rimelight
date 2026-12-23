@@ -127,7 +127,7 @@ await t('readLyrics on the FLAC fixture returns all 6 lines', async () => {
 })
 
 await t(
-  "0.5.2's way (music-metadata common.lyrics) loses 3 of them",
+  'the tag reader alone (music-metadata) misses the offset and leaves word marks',
   async () => {
     const meta = await parseFile(path.join(fixtures, 'local-lyrics.flac'), {
       skipCovers: true,
@@ -137,9 +137,13 @@ await t(
     assert.deepEqual(
       sync.map((l) => [l.timestamp, l.text]),
       [
+        // Up to version 11 it lost three of the six lines, too.
         [5000, 'First line'],
-        [10500, '[01:20.00]Chorus line (repeats)'],
+        [8000, 'No fraction line'],
+        [10500, 'Chorus line (repeats)'],
+        [15000, 'One-digit minute'],
         [20000, '<00:20.00>Word <00:20.60>by <00:21.10>word'],
+        [80000, 'Chorus line (repeats)'],
       ],
     )
   },

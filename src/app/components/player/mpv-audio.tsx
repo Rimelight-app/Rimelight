@@ -8,7 +8,7 @@ import { ISong } from '@/types/responses/song'
 type Handler = () => void
 
 type MpvAudioProps = {
-  audioRef: RefObject<HTMLAudioElement>
+  audioRef: RefObject<HTMLAudioElement | null>
   src: string
   song: ISong
   loop?: boolean

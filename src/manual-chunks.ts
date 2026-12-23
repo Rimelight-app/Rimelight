@@ -12,14 +12,11 @@ export function createManualChunks(id: string) {
     const scopedPackageName = modulePath.split('/')[1]
     const includes = (id: string) => scopedPackageName.includes(id)
 
-    if (includes('i18n')) return 'i18n'
     if (includes('tailwind')) return 'tailwind'
-    if (includes('html-to-text') || includes('linkify-it')) return 'formatters'
+    if (includes('linkify-it')) return 'formatters'
     if (includes('lucide')) return 'lucide'
     if (includes('embla')) return 'embla'
     if (includes('dayjs')) return 'date-time'
-    if (includes('audio-context')) return 'audio-context'
-    if (includes('crypto')) return 'crypto'
     if (includes('lodash')) return 'lodash'
     if (includes('tanstack')) return 'tanstack'
     if (includes('radix')) return 'radix'

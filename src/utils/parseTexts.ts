@@ -1,15 +1,4 @@
-import { convert } from 'html-to-text'
-import LinkifyIt from 'linkify-it'
-
-export function parseHtmlToText(text: string) {
-  return convert(text, {
-    wordwrap: false,
-    selectors: [
-      { selector: 'a', format: 'inline' },
-      { selector: 'img', format: 'skip' },
-    ],
-  })
-}
+import { LinkifyIt } from 'linkify-it'
 
 interface createParams {
   schema: string
@@ -26,7 +15,8 @@ function createLinkTag({ schema, url, text }: createParams) {
 }
 
 export function linkifyText(textToParse: string) {
-  const linkify = new LinkifyIt()
+  // Also addresses without http:// in front, as before version 6.
+  const linkify = new LinkifyIt({ fuzzyLink: true })
 
   let result = textToParse.replace(/>([^<]+)</g, (match, content) => {
     const matches = linkify.match(content)

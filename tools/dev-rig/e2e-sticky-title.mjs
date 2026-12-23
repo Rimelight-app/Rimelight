@@ -5,6 +5,8 @@
 //   heights (0.7.3 read three per scroll event).
 // - A shorter album: hidden, or at the fade for how far it scrolls.
 // - Liquid Glass installs no scroll work for it (the bar isn't there).
+// - Songs in Liquid Glass: while the column titles are pinned, the rows don't
+//   show through them (0.7.1–0.7.5: they did, a space in the CSS).
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-sticky-title.mjs
 // REPORT_ONLY=1 prints the results without failing (baseline builds).
 import path from 'node:path'
@@ -106,6 +108,18 @@ try {
   await go(win, `/library/albums/${big.id}`, 3000)
   const liquidBar = await win.evaluate(() => document.querySelectorAll('.glass-blur.h-\\[64px\\]').length)
   check('Liquid Glass renders no floating title bar', liquidBar === 0)
+  await go(win, '/library/songs', 2500)
+  for (const [y, want] of [[0, 0], [600, 1], [0, 0]]) {
+    await at(y)
+    const cover = await win.evaluate(() =>
+      [...document.querySelectorAll('.lg-table-band, .lg-table-bg')].map((e) => Number(getComputedStyle(e).opacity)),
+    )
+    check(
+      `Liquid Glass, Songs at ${y} px: the column titles ${want ? 'cover the rows' : 'lie on the table'}`,
+      cover.length === 2 && cover.every((o) => o === want),
+      cover.join('/'),
+    )
+  }
   check('no page errors', s.errors.length === 0, s.errors.join('; '))
 } finally {
   await s.close()

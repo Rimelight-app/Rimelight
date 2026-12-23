@@ -50,10 +50,7 @@ interface LRCLibResponse {
  * background check knows which server answer may replace it.
  */
 export type LyricsSource =
-  | 'server-synced'
-  | 'lrclib'
-  | 'server-plain'
-  | 'server-legacy'
+  'server-synced' | 'lrclib' | 'server-plain' | 'server-legacy'
 
 export type CachedLyric = ILyric & { source?: LyricsSource }
 

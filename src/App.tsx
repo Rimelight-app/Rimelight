@@ -41,7 +41,9 @@ function App() {
       <QueueObserver />
       <HandoffObserver />
       <SettingsDialog />
-      <RouterProvider router={router} />
+      {/* A click shows at once, as in 0.7.5: by itself React Router 7 keeps the
+          old page, with its menu, until the new one is ready. */}
+      <RouterProvider router={router} useTransitions={false} />
       <ToastContainer />
       {isLinux && <Linux />}
     </>

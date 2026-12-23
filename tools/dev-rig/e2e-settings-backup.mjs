@@ -38,7 +38,7 @@ const eq = (a, b, msg) => assert(JSON.stringify(a) === JSON.stringify(b), `${msg
 let s = await launch({ userData, fresh: true, env: { RIMELIGHT_BACKUP_PATH: path.join(dir, 'unset.json') } })
 await watchToasts()
 
-async function usePath(p) {
+async function fakePath(p) {
   await s.app.evaluate((_, x) => {
     process.env.RIMELIGHT_BACKUP_PATH = x
   }, p)
@@ -79,7 +79,7 @@ async function dismissToasts() {
   })
 }
 async function saveTo(p) {
-  await usePath(p)
+  await fakePath(p)
   await openContent()
   await dismissToasts()
   await s.win.locator('[data-testid="backup-save"]').click()
@@ -88,7 +88,7 @@ async function saveTo(p) {
   return JSON.parse(fs.readFileSync(p, 'utf8'))
 }
 async function openFile(p) {
-  await usePath(p)
+  await fakePath(p)
   await openContent()
   await dismissToasts()
   await s.win.locator('[data-testid="backup-restore"]').click()

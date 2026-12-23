@@ -1,7 +1,7 @@
 import { RefObject, useEffect, useRef, useState } from 'react'
 
 export function useDetectSticky(
-  ref?: RefObject<HTMLDivElement>,
+  ref?: RefObject<HTMLDivElement | null>,
   observerSettings: IntersectionObserverInit = {
     threshold: [1],
     rootMargin: '-1px 0px 0px 0px',

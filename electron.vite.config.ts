@@ -54,7 +54,6 @@ export default defineConfig({
           'electron-store',
           'electron-dl',
           'electron-updater',
-          'discord-rpc',
           'music-metadata',
         ],
       },
@@ -83,9 +82,12 @@ export default defineConfig({
     // rendered. Release builds don't set it.
     plugins: [react(), contentSecurityPolicy()],
     resolve: {
-      alias: {
-        '@': resolve(__dirname, './src'),
-      },
+      alias: [
+        { find: '@', replacement: resolve(__dirname, './src') },
+        // Its styles come from main.tsx, before ours; by itself it would add
+        // them to the page after ours.
+        { find: /^react-toastify$/, replacement: 'react-toastify/unstyled' },
+      ],
     },
     build: {
       minify: 'terser',

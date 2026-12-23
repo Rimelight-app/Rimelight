@@ -7,7 +7,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import Marquee from 'react-fast-marquee'
+import marqueePackage from 'react-fast-marquee'
+
+// This package is CommonJS. Vite 8 hands over the whole module, as Node does,
+// so the component is its "default"; older versions gave the component itself.
+const Marquee =
+  (marqueePackage as unknown as { default?: typeof marqueePackage }).default ??
+  marqueePackage
 
 interface MarqueeTitleProps {
   children: ReactNode

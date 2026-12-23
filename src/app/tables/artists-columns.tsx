@@ -15,7 +15,7 @@ const MemoDataTableColumnHeader = memo(
 ) as typeof DataTableColumnHeader
 const MemoTableLikeButton = memo(TableLikeButton)
 
-export function artistsColumns(): ColumnDefType<ISimilarArtist>[] {
+export function useArtistsColumns(): ColumnDefType<ISimilarArtist>[] {
   const hideFavoritesSection = useAppStore().pages.hideFavoritesSection
 
   return [

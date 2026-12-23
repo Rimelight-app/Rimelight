@@ -160,7 +160,10 @@ await t('offline: disabled, then enabled again once back online', async () => {
 })
 
 // ---------------------------------------------------------------- artist
+// The album page stays until the artist's is ready, and has this button too.
+await button().evaluate((b) => { b.dataset.oldPage = '1' })
 await go('/library/artists/ar-1')
+await until(async () => (await win.locator('[data-old-page]').count()) === 0)
 await t('artist page: the button is there, right after Shuffle', async () => {
   ok(await until(async () => (await button().count()) === 1), 'no button')
   const n = await neighbours()
