@@ -52,10 +52,23 @@ function saveAccounts(all: Accounts) {
   renameSync(`${indexFile()}.tmp`, indexFile())
 }
 
-function deleteFiles(lib: string) {
+/** Windows refuses while anybody (a virus scanner) has the file open. */
+async function deleteFile(file: string) {
+  for (let tries = 0; ; tries++) {
+    try {
+      rmSync(file, { force: true })
+      return
+    } catch (error) {
+      if (tries === 20) throw error
+      await new Promise((r) => setTimeout(r, 100))
+    }
+  }
+}
+
+async function deleteFiles(lib: string) {
   for (const end of ['', '-wal', '-shm', '-journal'])
     for (const kind of ['', '.read'])
-      rmSync(`${fileOf(lib)}${kind}${end}`, { force: true })
+      await deleteFile(`${fileOf(lib)}${kind}${end}`)
 }
 
 type Reply = { id: number; value?: unknown; error?: string; damaged?: boolean }
@@ -160,7 +173,7 @@ async function look(lib: string): Promise<LibraryOpened> {
 /** The file is no use: a new one takes its place. */
 async function throwAway(lib: string) {
   await closeCurrent()
-  deleteFiles(lib)
+  await deleteFiles(lib)
   current = { lib, reader: new Thread(lib, 'read'), writer: null }
 }
 
@@ -304,7 +317,7 @@ export function initLibraryIpc() {
       for (const name of readdirSync(folder())) {
         const lib = /^([0-9a-f]{16})\.db/.exec(name)?.[1]
         if (lib && !libs.has(lib) && lib !== current?.lib)
-          rmSync(join(folder(), name), { force: true })
+          await deleteFile(join(folder(), name))
       }
     }),
   )

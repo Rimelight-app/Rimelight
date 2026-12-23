@@ -49,6 +49,7 @@ const ALLOWED = {
     'playedAlbums',
     'putAlbum',
     'putArtist',
+    'putArtists',
     'checked',
     'edit',
     'listened',

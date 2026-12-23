@@ -181,11 +181,18 @@ const same = (name, mine, theirs) => {
   )
   return ok
 }
-// The server names an artist's roles in another order every time.
-const strip = ({ artistImageUrl: _, ...x }) => ({
+// The server names an artist's roles in another order every time, and it
+// looks for their pictures in the background, also while this runs.
+const strip = ({ artistImageUrl: _, coverArt: __, ...x }) => ({
   ...x,
   ...(x.roles ? { roles: [...x.roles].sort() } : {}),
 })
+const pictures = async () =>
+  new Map(
+    ((await ask('getArtists')).artists.index ?? [])
+      .flatMap((i) => i.artist)
+      .map((a) => [a.id, a.coverArt]),
+  )
 const equal = (a, b) => {
   const sort = (o) =>
     Array.isArray(o)
@@ -250,7 +257,7 @@ for (const g of genres.slice(0, 4)) {
     (i) => i.artist,
   )
   if (same('artists', j(db.artists()), theirs))
-    check('  and every field', equal(j(db.artists()), theirs.map(strip)))
+    check('  and every field', equal(j(db.artists()).map(strip), theirs.map(strip)))
 }
 for (const offset of [0, Math.max(0, first.songs - 300)]) {
   const theirs =
@@ -299,7 +306,7 @@ const some = people.filter(
 wrong = []
 for (const a of some) {
   const theirs = strip((await ask('getArtist', { id: a.id })).artist)
-  if (!equal(j(db.artist(a.id)), theirs)) wrong.push(a.name)
+  if (!equal(strip(j(db.artist(a.id))), theirs)) wrong.push(a.name)
 }
 check(
   'artist pages, albums in order',
@@ -362,11 +369,16 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
 
 // ---- reading again changes nothing ----
 {
+  // Artists whose picture was found or lost since the first read.
+  const before = new Map(j(db.artists()).map((a) => [a.id, a.coverArt]))
+  const found = async () =>
+    [...(await pictures())].filter(([id, c]) => before.get(id) !== c).length
   const r = await fullRead()
+  const changed = await found()
   check(
     'a second full read changes no row',
-    r.rows === 0,
-    `${r.rows} rows, ${r.ms} ms`,
+    r.rows <= changed,
+    `${r.rows} rows, ${changed} pictures, ${r.ms} ms`,
   )
   let rows = 0
   for (const a of pick.slice(0, 20))
@@ -374,10 +386,11 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
   for (const a of some.slice(0, 20))
     rows += w.putArtist((await bytes('getArtist', { id: a.id })).body, []).rows
   rows += w.putStarred((await bytes('getStarred2')).body, []).rows
+  const later = await found()
   check(
     'looking at 20 albums and 20 artists changes no row',
-    rows === 0,
-    `${rows} rows`,
+    rows <= later,
+    `${rows} rows, ${later} pictures`,
   )
   const p = w.playedAlbums(
     (await bytes('getAlbumList2', { type: 'recent', size: 50 })).body,

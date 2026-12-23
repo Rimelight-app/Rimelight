@@ -60,7 +60,9 @@ async function openTime(win, hash, re) {
     const { app, queryClient } = window.__cp
     if (queryClient) return queryClient.clear()
     // 0.7.5 forgets its lists when the account changes, and back.
-    const as = (n) => app.setState((st) => void (st.data.username = n))
+    const as = (n) => app.setState((st) => {
+      st.data.username = n
+    })
     as('somebody')
     await new Promise((r) => setTimeout(r, 50))
     as('admin')

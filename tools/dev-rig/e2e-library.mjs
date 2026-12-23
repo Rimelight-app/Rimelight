@@ -85,22 +85,21 @@ try {
     await proxy.setRules(['getArtists:delay=4000:times=1'])
     check('signed in', await signIn(proxy.url))
     await go('/library/songs')
-    check('during the first read Songs works', await shows(/Static Hearts/, 3500))
+    check('during the first read Songs works', await listed('Static Hearts', 3500))
     check('and it is not in use yet', !(await library()).checkedAt)
     const l = await stored(20_000)
     check('the first read ends by itself', Boolean(l), `${l?.songs} songs`)
     check('all songs are there', l.songs === all.song.length, `${l.songs} of ${all.song.length}`)
-    check('the open page stays', await shows(/Static Hearts/, 1000))
+    check('the open page stays', await listed('Static Hearts', 1000))
   })
   if (!(await library()).checkedAt) { await signIn(proxy.url); await stored(20_000) }
 
   await group('requests', async () => {
     await sleep(500)
     for (const [name, hash, re] of [
-      ['Songs', '/library/songs', /Static Hearts/],
+      ['Songs', '/library/songs', /^Songs\s+44/],
       ['Statistics', '/stats', /Library explored/],
       ['Albums', '/library/albums', /Neon Tides/],
-      ['Artists', '/library/artists', /Mira Vale/],
       ['Genres', '/library/genres', /Synthpop/],
     ]) {
       await asked()
@@ -121,6 +120,12 @@ try {
     await sleep(600)
     const m = await asked()
     check('and is looked at once, behind the page', m.filter((x) => /getAlbum$/.test(x)).length === 1 && !m.some((x) => /getArtist$/.test(x)), m.join(' '))
+    // The server finds artists' pictures without a scan.
+    await go('/library/artists')
+    check('Artists is there', await shows(/Mira Vale/, 1500))
+    await sleep(600)
+    const a = await asked()
+    check('and is looked at once', a.join(' ') === 'getArtists', a.join(' '))
   })
 
   await group('phone', async () => {

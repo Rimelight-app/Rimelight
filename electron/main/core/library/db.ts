@@ -264,6 +264,16 @@ export class LibraryDb {
     this.file = file
     this.mode = mode
     this.db = new DatabaseSync(file)
+    try {
+      this.prepare()
+    } catch (error) {
+      // Windows can't delete a file that is still open.
+      this.close()
+      throw error
+    }
+  }
+
+  private prepare() {
     this.db.exec(
       'PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 10000; PRAGMA cache_size = -4000',
     )
@@ -273,10 +283,8 @@ export class LibraryDb {
     const used = this.one(
       "SELECT 1 AS x FROM sqlite_schema WHERE name = 'state'",
     )
-    if (used || mode === 'read') {
-      this.close()
+    if (used || this.mode === 'read')
       throw new Error('another version of the library')
-    }
     this.inOneStep(() =>
       this.db.exec(`${TABLES} PRAGMA user_version = ${SCHEMA}`),
     )
@@ -382,11 +390,17 @@ export class LibraryDb {
       case 'newest':
         return some('', 'a.created DESC, a.id DESC')
       case 'recent':
-        return some('WHERE a.played IS NOT NULL', `${KEY('a.played')} DESC, a.row`)
+        return some(
+          'WHERE a.played IS NOT NULL',
+          `${KEY('a.played')} DESC, a.row`,
+        )
       case 'frequent':
         return some('WHERE a.plays > 0', 'a.plays DESC, a.row')
       case 'starred':
-        return some('WHERE a.starred IS NOT NULL', `${KEY('a.starred')} DESC, a.row`)
+        return some(
+          'WHERE a.starred IS NOT NULL',
+          `${KEY('a.starred')} DESC, a.row`,
+        )
       case 'random':
         return some('', 'random()')
       case 'alphabeticalByArtist':
@@ -1358,6 +1372,28 @@ export class LibraryDb {
     }
   }
 
+  /**
+   * getArtists: the server finds their pictures by itself, without a scan.
+   * Artists that are new or gone come with the next full read.
+   */
+  putArtists(body: Uint8Array): Changes & Answer {
+    const { data, ...answer } = this.open(body)
+    if (!answer.ok) return { ...answer, rows: 0, songs: [] }
+    let rows = 0
+    this.inOneStep(() => {
+      for (const index of list((data.artists as Json | undefined)?.index))
+        for (const a of list(index.artist)) {
+          const s = split(a)
+          rows += this.run(
+            'UPDATE artist SET data = ?1 WHERE id = ?2 AND data IS NOT ?1',
+            s.data,
+            String(a.id),
+          )
+        }
+    })
+    return { ...answer, rows, songs: [] }
+  }
+
   /** getArtist: the artist and which albums the server lists for them. */
   putArtist(body: Uint8Array, edits: Edit[]): Changes & Answer {
     const { data, ...answer } = this.open(body)
@@ -1381,25 +1417,27 @@ export class LibraryDb {
           `artist:${id}`,
           JSON.stringify(ids),
         )
-      const had = this.one<{ n: number; starred: string | null; data: string }>(
-        'SELECT n, starred, data FROM artist WHERE id = ?',
+      const had = this.one<{ starred: string | null; data: string }>(
+        'SELECT starred, data FROM artist WHERE id = ?',
         id,
       )
-      if (!had) {
-        this.run(
+      if (!had)
+        n += this.run(
           'INSERT INTO artist (id, pos, starred, data) VALUES (?, NULL, ?, ?)',
           id,
           s.starred,
           s.data,
         )
-        n++
-      } else if ((had.starred === null) !== (s.starred === null)) {
+      else if (
+        had.data !== s.data ||
+        (had.starred === null) !== (s.starred === null)
+      )
         n += this.run(
-          'UPDATE artist SET starred = ? WHERE id = ?',
+          'UPDATE artist SET starred = ?, data = ? WHERE id = ?',
           s.starred,
+          s.data,
           id,
         )
-      }
       return n
     })
     return { ...answer, rows, songs: [] }

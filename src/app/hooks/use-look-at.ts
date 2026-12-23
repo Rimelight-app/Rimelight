@@ -5,8 +5,7 @@ import { lookAt, type Shown } from '@/library'
 export function useLookAt(page: Shown['page'], id = '', everyMs = 0) {
   useEffect(() => {
     const look = () => {
-      if (document.visibilityState === 'visible')
-        lookAt({ page, id } as Shown)
+      if (document.visibilityState === 'visible') lookAt({ page, id } as Shown)
     }
     look()
     if (!everyMs) return

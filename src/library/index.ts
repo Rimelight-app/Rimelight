@@ -261,7 +261,7 @@ function keepLibraries() {
 // ---------------------------------------------------------------- looking
 
 export type Shown =
-  | { page: 'favorites' | 'playlists' | 'home' }
+  | { page: 'favorites' | 'playlists' | 'artists' | 'home' }
   | { page: 'album' | 'artist' | 'playlist'; id: string }
 
 const looked = new Map<string, number>()
@@ -298,6 +298,8 @@ async function look(
       return s.likes()
     case 'playlists':
       return s.playlists()
+    case 'artists':
+      return write('putArtists', (await s.ask('/getArtists')).body)
     case 'home':
       // New albums are at the top of this page: was there a scan?
       if (await s.scannedSince()) s.event('scanFinished')

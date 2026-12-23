@@ -38,8 +38,8 @@ albums by the time they were last played. So there are three ways to look:
 | The server answers again | check |
 | A scan started in the app has finished | check, after a running one |
 | "Read again" in Settings → Servers | full read |
-| Favorites, Playlists, a playlist, an album, an artist or Home is opened | the page shows the copy at once; a page look follows, at most every 10 seconds for the same thing |
-| Songs, Albums, Artists, Genres, Statistics, search are opened | nothing: 0 requests |
+| Favorites, Playlists, a playlist, an album, Artists, an artist or Home is opened | the page shows the copy at once; a page look follows, at most every 10 seconds for the same thing |
+| Songs, Albums, Genres, Statistics, search are opened | nothing: 0 requests |
 
 A check becomes a full read when nothing is stored yet, the last scan or the
 server's version is another one, or (without a last scan) once a day. A library
@@ -65,6 +65,7 @@ at most once a day.
 | A playlist added, changed or deleted elsewhere | with the next check; at once when Playlists or that playlist is opened. A smart playlist is read again when its time is up |
 | A like changed on the phone | with the next check; at once when Favorites, that album or that playlist is opened |
 | A rating changed on the phone | when the album or playlist is opened, or with the next full read (liked songs: with the next check). Navidrome has no list of ratings |
+| The server finds a picture of an artist (it does that without a scan) | when Artists or that artist is opened |
 | Listens on the phone (play counts, last played) | with the next check; Home looks when it is opened |
 | The connection is lost during a read | each request is tried twice more; then the read ends and the old copy stays. It starts again when the server answers, or after 30 s, 2 min and 10 min |
 | The app starts without the server | pages show the copy, and the pill says that the server doesn't answer. The check follows when it does |

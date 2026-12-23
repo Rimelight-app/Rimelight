@@ -9,6 +9,7 @@ import ListWrapper from '@/app/components/list-wrapper'
 import { LoadProblem } from '@/app/components/load-problem'
 import { MainViewTypeSelector } from '@/app/components/main-grid'
 import { DataTable } from '@/app/components/ui/data-table'
+import { useLookAt } from '@/app/hooks/use-look-at'
 import { useSongList } from '@/app/hooks/use-song-list'
 import { useArtistsColumns } from '@/app/tables/artists-columns'
 import { useTranslation } from '@/i18n'
@@ -37,6 +38,7 @@ export default function ArtistsList() {
 
   const columns = useArtistsColumns()
 
+  useLookAt('artists')
   const {
     data: artists,
     error,

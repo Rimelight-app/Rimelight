@@ -458,13 +458,21 @@ await t('a damaged file is noticed', async () => {
   fs.writeSync(f, Buffer.alloc(size - 8192, 0x5a), 0, size - 8192, 4096)
   fs.closeSync(f)
   let code
+  let r
   try {
-    const r = new LibraryDb(d.at, 'read')
+    r = new LibraryDb(d.at, 'read')
     r.state()
     r.songs(100, 0)
-    r.close()
   } catch (e) { code = e.errcode & 0xff }
+  r?.close()
   assert.ok([11, 26].includes(code), `errcode ${code}`)
+})
+await t('a file that is no database: noticed, and it can be deleted', () => {
+  const at = path.join(dir, 'none.db')
+  fs.writeFileSync(at, 'this is no database, and it is longer than a hundred bytes '.repeat(20))
+  assert.throws(() => new LibraryDb(at, 'read'), (e) => (e.errcode & 0xff) === 26)
+  // Windows refuses this while the file is open.
+  fs.rmSync(at)
 })
 await t('a file of another version is not used', () => {
   const at = path.join(dir, 'other.db')
