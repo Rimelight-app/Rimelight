@@ -63,6 +63,8 @@ class PlayerConnection(
     private val serverKey: () -> String = { QueueStore.keyOf(client()) },
     /** Builds the session token (tests swap in a controller that connects later). */
     private val buildController: suspend () -> MediaController? = { connectController(context) },
+    /** Where the items of a long queue are built. */
+    private val builder: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) {
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerState())
@@ -72,8 +74,8 @@ class PlayerConnection(
     private val _timing = MutableStateFlow(PlaybackTiming())
     val timing: StateFlow<PlaybackTiming> = _timing
     private var jumps = 0
-    /** The queue in [state] was read from the connected controller at least once. */
-    private var queueRead = false
+    /** The queue in [state] is still to be read: at the first connect, and after an edit of the player's list. */
+    private var queueChanged = true
     private var connecting = false
 
     /** Work waiting for the controller (a shortcut used at cold start comes before it connects). */
@@ -123,14 +125,17 @@ class PlayerConnection(
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
-                    publish(sameQueue = (0 until events.size()).all { events.get(it) in PLAYBACK_ONLY })
+                    publish()
                     if (events.containsAny(*MOVES_POSITION)) publishTiming()
                 }
                 override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                     if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) jumps++
                 }
                 override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && _removed.value?.fits(c, serverKey()) == false) dismissUndo()
+                    // The other reason: the player learned a song's length. The list is the same then.
+                    if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+                    queueChanged = true
+                    if (_removed.value?.fits(c, serverKey()) == false) dismissUndo()
                 }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = dismissUndo()
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -142,7 +147,7 @@ class PlayerConnection(
                     }
                 }
             })
-            filler?.let { f -> scope.launch { f.endless.collect { publish(sameQueue = true) } } }
+            filler?.let { f -> scope.launch { f.endless.collect { publish() } } }
             publish()
             publishTiming()
             val run = waiting.toList()
@@ -157,15 +162,15 @@ class PlayerConnection(
     }
 
     /**
-     * [sameQueue]: nothing that happened can have changed the queue, so its songs are kept instead of
-     * reading every item (and its JSON) again: a pause in a long queue cost a full pass over it.
+     * The queue is read again only after an edit of the list ([queueChanged]), or when a look at its
+     * ends and around the current song says that it isn't the one in [state] (two changes can reach
+     * the controller as one). A song change, a pause or a learned length never reads all of it.
      */
-    private fun publish(sameQueue: Boolean = false) {
+    private fun publish() {
         val c = controller ?: return
         val before = _state.value.queue
-        val queue = if (sameQueue && queueRead && before.size == c.mediaItemCount) before
-        else (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-        queueRead = true
+        val queue = if (!queueChanged && isStill(c, before)) before else (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+        queueChanged = false
         _state.value = PlayerState(
             current = c.currentMediaItem?.toSong(),
             isPlaying = c.isPlaying,
@@ -180,38 +185,80 @@ class PlayerConnection(
         )
     }
 
-    private fun items(songs: List<Song>): List<MediaItem>? =
+    private fun isStill(c: Player, queue: List<Song>): Boolean {
+        val last = queue.size - 1
+        if (queue.size != c.mediaItemCount) return false
+        val at = c.currentMediaItemIndex
+        return intArrayOf(0, at, at + 1, last).all { it !in 0..last || c.getMediaItemAt(it).mediaId == queue[it].id }
+    }
+
+    private fun items(songs: List<Song>): List<MediaItem> =
         queueItems(songs, client(), context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)
 
-    /** [queue]: the list's name for the car's queue title (a playlist, Favourite songs; see [QueueTitle]). */
-    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false, queue: String? = null) {
+    /** Queues and additions still being built, in the order they were asked for. */
+    private val building = ArrayList<kotlinx.coroutines.Job>()
+
+    /** Goes up with every new queue: one that took longer to get than the next is dropped. */
+    private var generation = 0
+
+    /** Whatever is still being built is no longer wanted. */
+    private fun dropBuilding() {
+        generation++
+        building.toList().forEach { it.cancel() }
+        building.clear()
+    }
+
+    /**
+     * Builds the items of [songs] off the main thread, then hands them to [use] on it. A few songs are
+     * built at once. [replace]: a whole new queue; it wins over everything still being built (the last
+     * of two quick taps). An addition waits for what was asked for before it.
+     */
+    private fun build(songs: List<Song>, queue: String? = null, replace: Boolean = false, use: (MediaController, List<MediaItem>) -> Unit) {
         val c = controller ?: return
-        val list = items(songs)?.named(queue) ?: return
+        if (replace) dropBuilding()
+        if (building.isEmpty() && songs.size <= BUILT_AT_ONCE) return use(c, items(songs).named(queue))
+        val before = building.lastOrNull()
+        lateinit var job: kotlinx.coroutines.Job
+        job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                before?.join()
+                val list = kotlinx.coroutines.withContext(builder) { items(songs).named(queue) }
+                if (controller === c) use(c, list)
+            } finally {
+                building -= job
+            }
+        }
+        building += job
+        job.start()
+    }
+
+    private fun start(c: MediaController, list: List<MediaItem>, startIndex: Int, shuffle: Boolean) {
         filler?.setEndless(false)
         c.shuffleModeEnabled = shuffle
-        val start = if (shuffle && startIndex == 0) songs.indices.random() else startIndex
-        c.setMediaItems(list, start.coerceIn(0, (list.size - 1).coerceAtLeast(0)), 0L)
+        c.setMediaItems(list, startIndex.coerceIn(0, (list.size - 1).coerceAtLeast(0)), 0L)
         c.prepare()
         c.play()
     }
 
-    fun playNext(songs: List<Song>) {
-        val c = controller ?: return
-        val list = items(songs) ?: return
-        if (c.mediaItemCount == 0) return play(songs)
-        c.addMediaItems(c.nextMediaItemIndex.takeIf { it >= 0 } ?: c.mediaItemCount, list)
+    /** [queue]: the list's name for the car's queue title (a playlist, Favourite songs; see [QueueTitle]). */
+    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false, queue: String? = null) {
+        val start = if (shuffle && startIndex == 0 && songs.isNotEmpty()) songs.indices.random() else startIndex
+        build(songs, queue, replace = true) { c, list -> start(c, list, start, shuffle) }
     }
 
-    fun addToQueue(songs: List<Song>) {
-        val c = controller ?: return
-        val list = items(songs) ?: return
-        if (c.mediaItemCount == 0) return play(songs)
-        c.addMediaItems(list)
+    fun playNext(songs: List<Song>) = build(songs) { c, list ->
+        if (c.mediaItemCount == 0) start(c, list, 0, false)
+        else c.addMediaItems(c.nextMediaItemIndex.takeIf { it >= 0 } ?: c.mediaItemCount, list)
+    }
+
+    fun addToQueue(songs: List<Song>) = build(songs) { c, list ->
+        if (c.mediaItemCount == 0) start(c, list, 0, false) else c.addMediaItems(list)
     }
 
     /** Removes everything except the playing song; with only that song left, stops. */
     fun clearQueue() {
         val c = controller ?: return
+        dropBuilding()
         filler?.setEndless(false)
         val idx = c.currentMediaItemIndex
         if (c.mediaItemCount <= 1 || idx < 0) {
@@ -221,6 +268,7 @@ class PlayerConnection(
             if (idx + 1 < c.mediaItemCount) c.removeMediaItems(idx + 1, c.mediaItemCount)
             if (idx > 0) c.removeMediaItems(0, idx)
         }
+        queueChanged = true
         publish()
     }
 
@@ -230,14 +278,19 @@ class PlayerConnection(
 
     fun shuffleLibrary() {
         val lib = library() ?: return
+        val asked = generation
         scope.launch {
             val songs = QueueFiller.startingSongs(lib)
             if (songs.isEmpty()) return@launch
             whenConnected {
-                play(songs)
-                it.shuffleModeEnabled = false
-                filler?.setEndless(true)
-                publish()
+                // Something else was started while the songs were on their way: that stays.
+                if (generation != asked) return@whenConnected
+                build(songs, replace = true) { c, list ->
+                    start(c, list, 0, shuffle = false)
+                    filler?.setEndless(true)
+                    queueChanged = true
+                    publish()
+                }
             }
         }
     }
@@ -254,15 +307,18 @@ class PlayerConnection(
             if (play && !c.isPlaying) togglePlay()
             return true
         }
+        // Asked again while the queue is being built (the widget's tap asks until a song is there).
+        if (building.isNotEmpty()) return true
         val saved = store?.load()?.takeIf { it.server == serverKey() } ?: return false
-        val list = items(saved.songs)?.named(saved.queueName) ?: return false
-        c.shuffleModeEnabled = saved.shuffle
-        c.repeatMode = saved.repeat
-        filler?.setEndless(saved.endless)
-        (context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)?.similarFiller?.restore(saved.similarFor)
-        c.setMediaItems(list, saved.index.coerceIn(0, list.size - 1), saved.positionMs)
-        c.prepare()
-        if (play) c.play()
+        build(saved.songs, saved.queueName, replace = true) { ctl, list ->
+            ctl.shuffleModeEnabled = saved.shuffle
+            ctl.repeatMode = saved.repeat
+            filler?.setEndless(saved.endless)
+            (context.applicationContext as? com.tonihk00.clearplay.ClearPlayApp)?.similarFiller?.restore(saved.similarFor)
+            ctl.setMediaItems(list, saved.index.coerceIn(0, list.size - 1), saved.positionMs)
+            ctl.prepare()
+            if (play) ctl.play()
+        }
         return true
     }
 
@@ -273,7 +329,10 @@ class PlayerConnection(
     suspend fun startQueueAt(songs: List<Song>, index: Int, positionMs: Long): Boolean {
         if (songs.isEmpty() || index !in songs.indices) return false
         val c = kotlinx.coroutines.suspendCancellableCoroutine<MediaController> { cont -> whenConnected { cont.resumeWith(Result.success(it)) } }
-        val list = items(songs) ?: return false
+        dropBuilding()
+        val mine = generation
+        val list = kotlinx.coroutines.withContext(builder) { items(songs) }
+        if (generation != mine) return false
         filler?.setEndless(false)
         c.shuffleModeEnabled = false
         c.setMediaItems(list, index, positionMs.coerceAtLeast(0))
@@ -401,18 +460,15 @@ class PlayerConnection(
 
     /** Called on logout: stop and forget the queue. */
     fun reset() {
+        dropBuilding()
         dismissUndo()
         controller?.run { stop(); clearMediaItems() }
         filler?.setEndless(false)
     }
 }
 
-/** Events that never change the queue's items or their order; anything else reads the queue again. */
-private val PLAYBACK_ONLY = setOf(
-    Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
-    Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED, Player.EVENT_IS_LOADING_CHANGED,
-    Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
-)
+/** Up to this many songs are turned into queue items on the spot; more go to a background thread first. */
+private const val BUILT_AT_ONCE = 20
 
 /** Events after which the position isn't where the last [PlaybackTiming] had it going. */
 private val MOVES_POSITION = intArrayOf(
