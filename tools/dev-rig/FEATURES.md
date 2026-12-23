@@ -1,0 +1,146 @@
+# What Rimelight desktop can do
+
+The checklist for 0.8.0: every line has to work after every part of the
+rebuild. Taken from the code of 0.7.5, without podcasts and internet radio
+(removed in 0.8.0). "Checked by" names the script that notices when it breaks;
+**hand** means nothing does and a person has to look.
+
+Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
+
+## Pages
+
+| Feature | Checked by |
+|---|---|
+| Home: featured albums, rows, place kept | `e2e-home-carousels`, pictures |
+| Albums: grid, filters, sorting, place kept | `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-loading`, pictures |
+| Artists: table and grid, pages | `e2e-loading`, pictures |
+| Songs: table, sorting, search | `e2e-loading`, `perf/tables`, pictures |
+| Playlists, playlist page | `e2e-features`, `perf/tables`, pictures |
+| Favorites | pictures |
+| Genres, genre page | pictures |
+| Album page: discs, title fade, comment, other albums | `e2e-sticky-title`, `perf/tables`, pictures |
+| Artist page: top songs, albums, biography, similar artists | `e2e-radio-button`, pictures |
+| Search: results while typing, none, failed | `e2e-loading`, `e2e` |
+| Now playing | `e2e`, pictures |
+| Statistics | `stats-unit`, `perf/requests`, pictures |
+| Sign-in, sign-out | `e2e-local`, `e2e-address-fields`, `e2e-account-scope` |
+| Error pages | `playback-errors-unit`, `perf/break`, pictures |
+
+## Playing
+
+| Feature | Checked by |
+|---|---|
+| Built-in engine: play, pause, next, previous, seek | `e2e`, `e2e-seek` |
+| mpv engine, bit-perfect, device choice, fixed volume, fallback | `e2e-mpv`, `e2e-engine`, `bitperfect-unit` |
+| Bit-perfect on a real device | **hand** (EW200) |
+| Gapless, both engines | `e2e-gapless`, `gapless-unit` |
+| Equaliser, presets, preamp, mono, speed | `e2e-features` (settings and speed); the sound: **hand** |
+| ReplayGain | `e2e-mpv`; built-in engine: **hand** |
+| Output device, found again by name | `e2e` |
+| Visualiser | `e2e` |
+| Sleep timer | `e2e-features`, `e2e-mpv` |
+| Shuffle, repeat | `e2e`, `queue-entries-unit` |
+| Auto DJ ("Keep playing similar music") | `e2e-gapless`, `gapless-unit` |
+| Start radio (similar songs) | `radio-unit`, `perf/radio`, `e2e-radio-button` |
+| Shuffle the library | `e2e` |
+| ALAC and M4A | `e2e-m4a`, `e2e-local-alac`, `m4a-unit` |
+| Streaming quality, bitrate cap | `e2e-features`, `m4a-unit` |
+| Songs that can't play: message, next song | `perf/break`, `playback-errors-unit` |
+
+## Queue
+
+| Feature | Checked by |
+|---|---|
+| Drag to reorder, scroll at the edges, cancel | `e2e-queue-drag`, `e2e-queue-cancel`, `e2e-queue-autoscroll` |
+| Remove and undo, the same song twice | `e2e-queue-undo`, `queue-entries-unit` |
+| Keyboard in the queue | `e2e-queue-undo`, `e2e-panel-focus` |
+| Clear | `e2e` |
+| Save as playlist, save to and load from the server | `e2e-features`, `e2e-handoff` |
+| "Next songs" pill | `e2e` |
+| Kept over a restart, with the position | `e2e-player-snapshot`, `profile-compat` |
+
+## Lyrics
+
+| Feature | Checked by |
+|---|---|
+| Synced and plain, from files, the server, LRCLIB | `e2e-lyrics-refresh`, `e2e-local-lyrics`, `lyrics-cache-unit`, `lyrics-sync-unit` |
+| Follow the song | `e2e-progress-lyrics` |
+| Read ahead, "Follow lyrics" | `e2e-lyrics-browse` |
+| Panel and fullscreen | `e2e-motion`, pictures |
+
+## Panels and fullscreen
+
+| Feature | Checked by |
+|---|---|
+| Queue and Lyrics panel: open, close, turn round, change | `e2e-panel-interrupt`, `e2e-panel-reversals`, `e2e-panel-close-reversals`, `panel-motion-unit` |
+| Nothing in a closed panel can be reached | `e2e-panel-focus` |
+| The travelling cover | `e2e-cover-flight`, `e2e-cover-late`, `cover-flight-unit` |
+| Moving background at 30 pictures a second | `perf/fullscreen` |
+| The background follows the song; bright covers are darkened | `e2e-backdrop-race`, `e2e-bright-cover` |
+| Queue and lyrics beside the cover | pictures |
+| Live covers | `e2e-live-covers`, `artwork-artists-unit` |
+
+## Library
+
+| Feature | Checked by |
+|---|---|
+| Likes, star ratings | `e2e` |
+| Playlists: create, edit, delete, add songs | `e2e-features` |
+| Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
+| Single file downloads | `e2e-features` (it starts); the saved file: **hand** |
+| Song info, cover in large | pictures |
+| Rescan | `e2e-handoff`, `e2e-local` |
+| Music on this computer | `e2e-local`, `e2e-local-lyrics`, `e2e-local-alac` |
+| Command menu (Ctrl+K) | `e2e`, `e2e-command-filter`, `e2e-escape-layers` |
+| Back to the same place | `e2e-grid-anchor`, `perf/tables` |
+
+## Servers
+
+| Feature | Checked by |
+|---|---|
+| Several servers and addresses, quick switching, fastest address | `e2e-features`, `e2e-address-fields` |
+| Another account sees nothing of the last one | `e2e-account-scope`, `e2e-loading` |
+| "Continue here" with Android, both ways | `e2e-handoff`, `handoff-unit`, `queue-handoff-unit` |
+| "Continue here" with a real phone | **hand** |
+| Playback reports (Now Playing on the server) | `e2e-playback-report`, `playback-report-unit` |
+| Scrobbling with a waiting list | `e2e-features` |
+
+## Look
+
+| Feature | Checked by |
+|---|---|
+| Glass and Liquid Glass, changing between them | `e2e-theme-switch`, `e2e-frost`, `frost-unit`, `menus-unit`, pictures |
+| Background Off, Dim, Normal, Vivid | pictures (`BACKDROP=`) |
+| Reduce effects, reduced motion | `e2e-panel-focus`, pictures (`REDUCE=1`) |
+| Liquid Glass bends what is behind it | `lens-cache-unit`, pictures |
+
+## Desktop
+
+| Feature | Checked by |
+|---|---|
+| Tray | `e2e-native-state`; look: **hand** |
+| Media keys, system media controls | `e2e-mpv` (MPRIS); Windows: **hand** |
+| Taskbar progress | `taskbar-unit`; Windows: **hand** |
+| Keep the computer awake | `keep-awake-unit`, `e2e-gapless` |
+| Window place and size | `e2e-window-restore` |
+| Own title bar | pictures |
+| Updates | `e2e-frost` (the window); a real update: **hand** |
+| Keyboard shortcuts | `e2e`, `e2e-features` |
+
+## Other
+
+| Feature | Checked by |
+|---|---|
+| Settings backup, shared with Android | `settings-backup-unit`, `e2e-settings-backup` |
+| Cache clean-up | `e2e-lyrics-refresh` (lyrics); the others: **hand** |
+| Privacy switches | `e2e-address-fields`, `e2e-live-covers` |
+| Performance info, overlay, trace | `e2e-perf-info`, `e2e-perf-display`, `frame-stats-unit`, `trace-scrub-unit` |
+| About with debug info | `e2e-about`, `about-unit` |
+| Names for screen readers | `e2e-names` |
+| A profile of the last release still works | `profile-compat`, `e2e-packaged` |
+
+## In the code of 0.7.5, but not in the app
+
+- **Mini player** (picture in picture): its button only shows in a web browser,
+  never in the desktop app.
+- **Fullscreen options**: nothing opens this pop-up any more.

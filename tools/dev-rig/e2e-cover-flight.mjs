@@ -103,7 +103,11 @@ try {
   const read = () => win.evaluate(() => window.__fly.read())
   const log = () => win.evaluate(() => window.__fly.log())
   const press = () => win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
-  const flying = () => win.waitForFunction(() => window.__fly.layer() && window.__fly.trip().length > 4, null, { ...T, polling: 'raf' })
+  const flying = () =>
+    win.waitForFunction(() => window.__fly.layer() && window.__fly.trip().length > 4, null, { ...T, polling: 'raf' }).catch((e) => {
+      check('the cover travels', false, 'no cover took off')
+      throw e
+    })
   const opened = () => win.waitForFunction(() => document.querySelector('.cp-fullscreen-drawer')?.getBoundingClientRect().top === 0 && !window.__fly.layer() && !window.__fly.trip().length && window.__cp.player.getState().fullscreen.isFullscreen, null, T)
   const closed = () => win.waitForFunction(() => !document.querySelector('.cp-fullscreen-drawer') && !window.__fly.layer(), null, T)
   const clean = async (name) => {

@@ -41,7 +41,7 @@ const shot = async (name) => {
 }
 
 if (await win.locator('input[name="url"]').count()) {
-  await win.fill('input[name="url"]', 'http://127.0.0.1:4533')
+  await win.fill('input[name="url"]', process.env.ND || 'http://127.0.0.1:4533')
   await win.fill('input[name="username"]', 'admin')
   await win.fill('input[name="password"]', 'test1234')
   await win.keyboard.press('Enter')

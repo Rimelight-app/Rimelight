@@ -61,6 +61,15 @@ try {
   console.log(JSON.stringify(out, null, 1))
   const nested = Object.entries(out).flatMap(([t, l]) => l.filter((x) => x.nestedIn).map((x) => `${t}: ${x.el} in ${x.nestedIn}`))
   console.log(nested.length ? `FOUND nested filters: ${nested.join('; ')}` : 'NONE nested')
+  // The list inside the window blurs once more in 0.7.5: known, not more.
+  const more = nested.filter((x) => !/\[cmdk-list\] in dialog$/.test(x))
+  for (const theme of Object.keys(out)) {
+    const ok = out[theme].length > 0
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${theme}: Ctrl+K opens the command menu, frosted`)
+    if (!ok) process.exitCode = 1
+  }
+  console.log(`${more.length ? 'FAIL' : 'PASS'}  no other blur inside a blur${more.length ? `  (${more.join('; ')})` : ''}`)
+  if (more.length) process.exitCode = 1
 } finally {
   await s.close()
 }

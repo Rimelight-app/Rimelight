@@ -1,0 +1,443 @@
+// Every row of the 0.8.0 targets table, for one or two builds in one run.
+//
+// Usage (from tools/dev-rig; build with RIMELIGHT_PERF_NAMES=1):
+//   SIZE=1440x900 perf/xrun.sh node perf/targets.mjs --app <new> [--base <0.7.5>]
+//     [--only skip-10000,albums-scroll] [--n 5] [--out targets.json] [--check]
+// Needs the big library (make_big_library.py).
+//
+// With --base both builds are measured in turn (A B, B A, …) in the same run,
+// so a busy computer slows both. Every number is the median of n runs, with
+// the lowest and highest next to it. --check compares with LIMITS below:
+// things that can be counted have fixed limits; times are compared with the
+// base build of the same run (docs/performance.md, "Limits").
+//
+// "block" is the longest single task of the window's main thread, "work" all
+// its tasks together, both from Chromium's trace, from the action on.
+import fs from 'node:fs'
+import path from 'node:path'
+import { api, cpuByType, findAlbum, findPlaylist, launch, median, processMetrics, RIG, repo, sleep } from './lib.mjs'
+import { rendererMain } from './trace-frames.mjs'
+
+const arg = (k, d) => {
+  const i = process.argv.indexOf(`--${k}`)
+  return i < 0 ? d : process.argv[i + 1]
+}
+const NEW = path.resolve(arg('app', process.env.RIMELIGHT_APP || repo))
+const BASE = arg('base') ? path.resolve(arg('base')) : null
+const ONLY = arg('only')?.split(',')
+const N = Number(arg('n', 5))
+const OUT = arg('out')
+const CHECK = process.argv.includes('--check')
+
+/**
+ * What a check on GitHub allows. `most`: a fixed limit (counts). `ofBase`: at
+ * most this part of 0.7.5's median in the same run (times, memory).
+ * A row without a limit is only reported. Tightened as each part lands.
+ */
+export const LIMITS = JSON.parse(fs.readFileSync(new URL('./limits.json', import.meta.url), 'utf8'))
+
+const CATS = 'devtools.timeline,disabled-by-default-devtools.timeline,toplevel'
+async function traced(s, act, ms) {
+  const events = []
+  const on = (e) => events.push(...e.value)
+  s.cdp.on('Tracing.dataCollected', on)
+  await s.cdp.send('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' })
+  await sleep(150)
+  await s.win.evaluate(() => performance.mark('targets-start'))
+  await s.win.evaluate(() => console.timeStamp('targets-start'))
+  await act()
+  await sleep(ms)
+  const done = new Promise((r) => s.cdp.once('Tracing.tracingComplete', r))
+  await s.cdp.send('Tracing.end')
+  await done
+  s.cdp.off('Tracing.dataCollected', on)
+  const main = rendererMain(events)
+  const mine = events.filter((e) => e.pid === main.pid && e.tid === main.tid)
+  const from = mine.find((e) => e.name === 'TimeStamp' && /targets-start/.test(JSON.stringify(e.args)))?.ts ?? 0
+  const x = mine.filter((e) => e.ph === 'X' && e.ts >= from)
+  const tasks = x.filter((e) => /RunTask$/.test(e.name))
+  // RunTask and ThreadControllerImpl::RunTask are the same time twice.
+  const name = tasks.some((e) => e.name === 'RunTask') ? 'RunTask' : tasks[0]?.name
+  const top = tasks.filter((e) => e.name === name).map((e) => e.dur / 1000)
+  const sum = (n) => x.filter((e) => e.name === n).reduce((a, e) => a + e.dur / 1000, 0)
+  return {
+    block: Math.max(0, ...top),
+    work: top.reduce((a, b) => a + b, 0),
+    style: sum('UpdateLayoutTree'),
+    styled: x.filter((e) => e.name === 'UpdateLayoutTree').reduce((a, e) => a + (e.args?.elementCount ?? 0), 0),
+    layouts: x.filter((e) => e.name === 'Layout').length,
+    frames: x.filter((e) => e.name === 'FireAnimationFrame').length,
+  }
+}
+const go = async (s, hash, ms = 2500) => {
+  await s.win.evaluate((h) => (window.location.hash = h), hash)
+  await sleep(ms)
+}
+const theme = async (s, t) => {
+  await s.win.evaluate((x) => window.__cp.theme.getState().setTheme(x), t)
+  await sleep(700)
+}
+const queue = async (s, songs, at = 0) => {
+  await s.win.evaluate(
+    ([list, i]) => {
+      const a = window.__cp.player.getState().actions
+      a.setSongList(list, i)
+      a.setPlayingState(false)
+    },
+    [songs, at],
+  )
+  await sleep(2500)
+}
+const act = (s, name) => s.win.evaluate((n) => window.__cp.player.getState().actions[n](), name)
+const wheel = async (s, x, y, px, step = 120, pause = 16) => {
+  await s.win.mouse.move(x, y)
+  for (let i = 0; i < px / step; i++) {
+    await s.win.mouse.wheel(0, step)
+    await sleep(pause)
+  }
+}
+const requests = async (s, fn) => {
+  const seen = []
+  const on = (e) => {
+    const m = e.request.url.match(/\/rest\/(\w+)/)
+    if (m && m[1] !== 'getCoverArt') seen.push(m[1])
+  }
+  await s.cdp.send('Network.enable')
+  s.cdp.on('Network.requestWillBeSent', on)
+  await fn()
+  s.cdp.off('Network.requestWillBeSent', on)
+  return seen
+}
+/** Memory of all processes, shared pages divided between them (PSS). */
+const memory = async (s) => {
+  let kb = 0
+  for (const p of await processMetrics(s.app)) {
+    try {
+      kb += Number(fs.readFileSync(`/proc/${p.pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m)[1])
+    } catch {}
+  }
+  return kb / 1024
+}
+/** A build with the library on the computer: wait until its first read is done. */
+const libraryReady = async (s) => {
+  for (let i = 0; i < 600; i++) {
+    const st = await s.win.evaluate(() => window.__cp.library?.getState?.().phase ?? 'none')
+    if (st === 'none' || st === 'ready') return st
+    await sleep(500)
+  }
+  throw new Error('the library was not read within 5 minutes')
+}
+
+let data
+/** What the rows need from the server, once. */
+async function prepare() {
+  const p10k = await findPlaylist('Big Playlist 10000')
+  const p300 = await findPlaylist('Playlist 300')
+  const list = async (id) => (await api('getPlaylist', { id })).playlist.entry
+  const fault = await findAlbum('Fault Test')
+  data = { p10k, p300, s10k: await list(p10k.id), s300: await list(p300.id), fault: (await api('getAlbum', { id: fault.id })).album.song }
+}
+
+/** id → { unit, goal, start(app) → session extras, run(s) → number }. */
+const ROWS = {
+  'skip-10000': {
+    what: 'Longest block at a song change, 10 000 songs in the queue',
+    unit: 'ms',
+    before: (s) => queue(s, data.s10k, 10),
+    run: async (s) => (await traced(s, () => act(s, 'playNextSong'), 1500)).block,
+  },
+  'songs-requests': {
+    what: 'Requests to open Songs the first time',
+    unit: '',
+    once: true,
+    fresh: true,
+    run: async (s) => {
+      await libraryReady(s)
+      return (await requests(s, () => go(s, '/library/songs', 6000))).filter((x) => !/getOpenSubsonic|ping|getPlayQueue|savePlayQueue|reportPlayback|scrobble/.test(x)).length
+    },
+  },
+  'stats-requests': {
+    what: 'Requests to open Statistics',
+    unit: '',
+    once: true,
+    fresh: true,
+    run: async (s) => {
+      await libraryReady(s)
+      return (await requests(s, () => go(s, '/stats', 15000))).filter((x) => !/getOpenSubsonic|ping|getPlayQueue|savePlayQueue|reportPlayback|scrobble/.test(x)).length
+    },
+  },
+  'albums-scroll': {
+    what: 'Browser work for a long wheel scroll in Albums (6 000 px), Liquid Glass',
+    unit: 'ms',
+    theme: 'liquid-glass',
+    before: (s) => queue(s, data.fault),
+    run: async (s) => {
+      await go(s, '/library/genres', 900)
+      await go(s, '/library/albums', 2500)
+      await s.win.evaluate(() => {
+        document.querySelector('#main-scroll-area #scroll-viewport').scrollTop = 0
+      })
+      await sleep(900)
+      return (await traced(s, () => wheel(s, 760, 520, 6000), 900)).work
+    },
+  },
+  'albums-scroll-glass': {
+    what: 'The same in Glass',
+    unit: 'ms',
+    before: (s) => queue(s, data.fault),
+    run: (s) => ROWS['albums-scroll'].run(s),
+  },
+  'queue-scroll': {
+    what: 'Browser work for scrolling a queue of 300 songs (3 000 px)',
+    unit: 'ms',
+    theme: 'liquid-glass',
+    before: async (s) => {
+      await queue(s, data.s300)
+      await go(s, '/library/albums')
+      await act(s, 'toggleQueueAction')
+      await sleep(1500)
+    },
+    run: async (s) => {
+      const box = await s.win.locator('aside').first().boundingBox()
+      await s.win.evaluate(() => {
+        for (const v of document.querySelectorAll('aside [data-radix-scroll-area-viewport], aside #scroll-viewport, aside [data-scroller]')) v.scrollTop = 0
+      })
+      await sleep(900)
+      return (await traced(s, () => wheel(s, box.x + box.width / 2, box.y + box.height / 2, 3000), 900)).work
+    },
+  },
+  'fullscreen-style': {
+    what: 'Style work when fullscreen opens from Albums',
+    unit: 'ms',
+    theme: 'liquid-glass',
+    before: async (s) => {
+      await queue(s, data.fault)
+      await go(s, '/library/albums')
+    },
+    run: async (s) => {
+      const r = await traced(s, () => s.win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click()), 1500)
+      await s.win.keyboard.press('Escape')
+      await sleep(1500)
+      return r.style
+    },
+  },
+  'playlist-10000': {
+    what: 'Longest block when a playlist of 10 000 songs opens',
+    unit: 'ms',
+    before: (s) => queue(s, data.fault),
+    run: async (s) => {
+      await go(s, '/library/genres', 1200)
+      return (await traced(s, () => go(s, `/library/playlists/${data.p10k.id}`, 0), 3500)).block
+    },
+  },
+  'skip-300': {
+    what: 'Longest block at a song change, 300 songs in the queue',
+    unit: 'ms',
+    before: async (s) => {
+      await queue(s, data.s300, 5)
+      await go(s, '/library/albums')
+    },
+    run: async (s) => (await traced(s, () => act(s, 'playNextSong'), 1500)).block,
+  },
+  'settings-first': {
+    what: 'Longest block when Settings opens the first time',
+    unit: 'ms',
+    once: true,
+    before: async (s) => {
+      await queue(s, data.fault)
+      await go(s, '/library/albums')
+      await sleep(3000)
+    },
+    run: async (s) => (await traced(s, () => s.win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(true)), 1500)).block,
+  },
+  'settings-again': {
+    what: 'Longest block when Settings opens again',
+    unit: 'ms',
+    before: async (s) => {
+      await queue(s, data.fault)
+      await go(s, '/library/albums')
+      await s.win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(true))
+      await sleep(1500)
+      await s.win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))
+      await sleep(1000)
+    },
+    run: async (s) => {
+      const r = await traced(s, () => s.win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(true)), 1200)
+      await s.win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))
+      await sleep(900)
+      return r.block
+    },
+  },
+  'panel-layouts': {
+    what: 'Times the page is laid out while the Queue panel slides in',
+    unit: '',
+    before: async (s) => {
+      await queue(s, data.fault)
+      await go(s, '/library/albums')
+      await act(s, 'toggleQueueAction')
+      await sleep(1200)
+      await act(s, 'closeDrawer')
+      await sleep(1000)
+    },
+    run: async (s) => {
+      // Only layouts of the page itself: its scroll height or a card's box
+      // changes between frames. Counted in the page, once per frame.
+      const n = await s.win.evaluate(
+        () =>
+          new Promise((res) => {
+            const card = () => document.querySelector('#main-scroll-area [data-testid=card-image]') ?? document.querySelector('#main-scroll-area img')
+            let last = card()?.offsetWidth ?? 0
+            let changes = 0
+            const t0 = performance.now()
+            window.__cp.player.getState().actions.toggleQueueAction()
+            const tick = () => {
+              const w = card()?.offsetWidth ?? last
+              if (w !== last) changes++
+              last = w
+              if (performance.now() - t0 < 900) requestAnimationFrame(tick)
+              else res(changes)
+            }
+            requestAnimationFrame(tick)
+          }),
+      )
+      await act(s, 'closeDrawer')
+      await sleep(900)
+      return n
+    },
+  },
+  memory: {
+    what: 'Memory after much browsing',
+    unit: 'MB',
+    once: true,
+    fresh: true,
+    runs: 2,
+    run: async (s) => {
+      await libraryReady(s)
+      await queue(s, data.s300)
+      for (let round = 0; round < 2; round++) {
+        await go(s, '/library/albums', 2000)
+        await wheel(s, 760, 520, 60_000, 600, 40)
+        await sleep(1500)
+        for (const id of data.albumIds) await go(s, `/library/albums/${id}`, 700)
+        for (const id of data.artistIds) await go(s, `/library/artists/${id}`, 700)
+        await go(s, '/library/songs', 1500)
+        await wheel(s, 760, 520, 20_000, 600, 40)
+        await go(s, '/', 2500)
+      }
+      await sleep(4000)
+      return memory(s)
+    },
+  },
+  'memory-start': {
+    what: 'Memory after the start',
+    unit: 'MB',
+    once: true,
+    run: async (s) => {
+      await go(s, '/', 8000)
+      return memory(s)
+    },
+  },
+  'cpu-glass': {
+    what: 'CPU while playing, Glass (all processes, % of one core)',
+    unit: '%',
+    once: true,
+    before: async (s) => {
+      await go(s, '/library/albums')
+      await s.win.evaluate((list) => {
+        const a = window.__cp.player.getState().actions
+        a.setSongList(list, 0)
+        a.setPlayingState(true)
+      }, data.long)
+      await s.win.mouse.move(2, 450)
+      await sleep(8000)
+    },
+    run: async (s) => Object.values((await cpuByType(s.app, 20_000)).procPercentOfCore).reduce((a, b) => a + b, 0),
+  },
+  'cpu-liquid': {
+    what: 'The same in Liquid Glass',
+    unit: '%',
+    once: true,
+    theme: 'liquid-glass',
+    before: (s) => ROWS['cpu-glass'].before(s),
+    run: (s) => ROWS['cpu-glass'].run(s),
+  },
+}
+
+const values = {}
+const put = (which, id, v) => {
+  values[id] ??= {}
+  values[id][which] ??= []
+  values[id][which].push(v)
+}
+/** One start of one build, with everything that can share it. */
+async function session(which, app, ids) {
+  const electron = path.join(app, 'node_modules/electron/dist/electron')
+  if (fs.existsSync(electron)) process.env.ELECTRON_BIN = electron
+  for (const id of ids) {
+    const row = ROWS[id]
+    const s = await launch({
+      appDir: app,
+      userData: path.join(RIG, `userdata-targets-${which}${row.fresh ? '-fresh' : ''}`),
+      fresh: Boolean(row.fresh),
+      size: [1440, 900],
+    })
+    try {
+      await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+      if (!row.fresh) await libraryReady(s)
+      await theme(s, row.theme ?? 'glass')
+      if (row.before) await row.before(s)
+      const times = row.once ? 1 : N
+      for (let i = 0; i < times; i++) put(which, id, await row.run(s))
+    } catch (e) {
+      console.log(`!! ${which} ${id}: ${String(e.message ?? e).split('\n')[0]}`)
+    } finally {
+      await s.close()
+    }
+  }
+}
+
+await prepare()
+{
+  const albums = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 60, offset: 300 })).albumList2.album
+  data.albumIds = albums.slice(0, 40).map((a) => a.id)
+  data.artistIds = [...new Set(albums.map((a) => a.artistId))].slice(0, 20)
+  const three = await findAlbum('Three Hours')
+  data.long = (await api('getAlbum', { id: three.id })).album.song
+}
+const ids = Object.keys(ROWS).filter((id) => !ONLY || ONLY.includes(id))
+for (const id of ids) {
+  // Rows that start the app for each number are repeated here; the others
+  // take their n numbers in one start, twice, in turned order.
+  const rounds = ROWS[id].once ? Math.max(1, Math.min(N, ROWS[id].runs ?? 3)) : BASE ? 2 : 1
+  for (let r = 0; r < rounds; r++) {
+    const order = BASE ? (r % 2 ? [['new', NEW], ['base', BASE]] : [['base', BASE], ['new', NEW]]) : [['new', NEW]]
+    for (const [which, app] of order) await session(which, app, [id])
+  }
+  const show = (w) => {
+    const v = values[id]?.[w]
+    if (!v?.length) return '–'
+    const r = (x) => Math.round(x * 10) / 10
+    return `${r(median(v))} (${r(Math.min(...v))}–${r(Math.max(...v))}, n=${v.length})`
+  }
+  console.log(`${id.padEnd(20)} ${BASE ? `0.7.5: ${show('base').padEnd(30)}` : ''} new: ${show('new')} ${ROWS[id].unit}`)
+}
+
+const report = ids.map((id) => ({ id, what: ROWS[id].what, unit: ROWS[id].unit, base: values[id]?.base ?? null, now: values[id]?.new ?? null, limit: LIMITS[id] ?? null }))
+if (OUT) fs.writeFileSync(OUT, JSON.stringify(report, null, 1))
+if (process.env.GITHUB_STEP_SUMMARY)
+  fs.appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    `### Targets\n\n| What | 0.7.5 | Now | Limit |\n|---|---|---|---|\n${report.map((r) => `| ${r.what} | ${r.base ? Math.round(median(r.base) * 10) / 10 : '–'} | ${r.now ? Math.round(median(r.now) * 10) / 10 : '–'} ${r.unit} | ${r.limit ? (r.limit.most ?? `${Math.round(r.limit.ofBase * 100)} % of 0.7.5`) : '–'} |`).join('\n')}\n`,
+  )
+let failed = 0
+if (CHECK)
+  for (const r of report) {
+    if (!r.limit) continue
+    const now = r.now?.length ? median(r.now) : Number.NaN
+    // Times: the lower half of the runs, so one busy moment doesn't fail it.
+    const calm = r.now?.length ? [...r.now].sort((a, b) => a - b)[Math.floor((r.now.length - 1) / 3)] : Number.NaN
+    const ok = r.limit.most !== undefined ? now <= r.limit.most : r.base?.length ? calm <= median(r.base) * r.limit.ofBase : false
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.what}: ${Math.round(now * 10) / 10} ${r.unit}, allowed ${r.limit.most ?? `${Math.round(r.limit.ofBase * 100)} % of 0.7.5 (${r.base ? Math.round(median(r.base) * r.limit.ofBase * 10) / 10 : '–'})`}`)
+    if (!ok) failed++
+  }
+process.exit(failed ? 1 : 0)

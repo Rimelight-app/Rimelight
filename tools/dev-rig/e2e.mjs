@@ -10,7 +10,7 @@ import path from 'node:path'
 const app = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')
 const rig = process.env.RIG || '/tmp/rimelight-rig'
 const filter = process.argv[2] ? new RegExp(process.argv[2], 'i') : null
-const ND = 'http://127.0.0.1:4533'
+const ND = process.env.ND || 'http://127.0.0.1:4533'
 
 // ---- Navidrome API (to check what the app saved on the server) ----
 async function api(endpoint, params = {}) {

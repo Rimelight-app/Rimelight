@@ -94,6 +94,17 @@ const s = await launch({
   size: (process.env.SHOT_SIZE || '1440x900').split('x').map(Number),
 })
 const { app, win, cdp } = s
+// Random and "last played" lists in a fixed order (0.8.0), so Home, genre
+// pages and "more like this" show the same albums in every run.
+await win.context().route(/\/rest\/getAlbumList2?\b.*type=(random|recent|frequent)/, (route) =>
+  route.continue({ url: route.request().url().replace(/type=(random|recent|frequent)/, 'type=alphabeticalByName') }),
+)
+await win.context().route(/\/rest\/getRandomSongs\b/, async (route) => {
+  const url = `${route.request().url().replace('getRandomSongs', 'getSongsByGenre')}&genre=Rock`
+  const response = await route.fetch({ url })
+  const body = (await response.text()).replace('"songsByGenre"', '"randomSongs"')
+  await route.fulfill({ response, body })
+})
 if (COVER === 'contrast') {
   const fault = await findAlbum('Fault Test')
   const full = (await api('getAlbum', { id: fault.id })).album

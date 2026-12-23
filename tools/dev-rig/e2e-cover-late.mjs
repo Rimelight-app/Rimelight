@@ -7,6 +7,10 @@ import path from 'node:path'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
 
 const albums = (await api('getAlbumList2', { type: 'newest', size: 60 })).albumList2.album
+// First the albums with a sharp cover (600 px in the big library; the others
+// have 240 px there, where "sharper" can't be seen).
+const sharp = (await api('search3', { query: 'Perf Colours', albumCount: 8, songCount: 0, artistCount: 0 })).searchResult3.album ?? []
+albums.unshift(...sharp)
 const songs = []
 for (const a of albums) {
   const song = (await api('getAlbum', { id: a.id })).album.song?.[0]
