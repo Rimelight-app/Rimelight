@@ -1,6 +1,5 @@
 import clsx from 'clsx'
 import { Check, Minus } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { useLiquidMode } from '@/app/components/liquid/use-glass'
 import {
   Content,
@@ -10,12 +9,11 @@ import {
   HeaderTitle,
   Root,
 } from '@/app/components/settings/section'
+import { useTranslation } from '@/i18n'
 import { useEffectsStore } from '@/store/effects.store'
 import { useTheme } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
 import { switchTheme } from '@/utils/switch-theme'
-
-const { APP_HIDE_THEMES } = window
 
 /** Rimelight's own themes, picked in Settings → Appearance (0.7.0). */
 const RIMELIGHT_THEMES = [Theme.Glass, Theme.LiquidGlass] as const
@@ -34,8 +32,6 @@ export function ThemeSettings() {
   const { theme: currentTheme } = useTheme()
   const mode = useLiquidMode()
   const reduceEffects = useEffectsStore((s) => s.reduceEffects)
-
-  if (APP_HIDE_THEMES) return null
 
   // Only Rimelight's own two themes here (Hristo, 15 Dec 2026).
   const themes: Theme[] = [...RIMELIGHT_THEMES]

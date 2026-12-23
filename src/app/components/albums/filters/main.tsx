@@ -1,5 +1,4 @@
 import { ListFilter } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -8,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu'
+import { useTranslation } from '@/i18n'
 import { useAppStore } from '@/store/app.store'
 import { AlbumListType } from '@/types/responses/album'
 import {
@@ -16,8 +16,8 @@ import {
   albumsFilterValues,
   PersistedAlbumListKeys,
 } from '@/utils/albumsFilter'
-import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
+import { FROM_TOP } from '@/utils/view-memory'
 
 export function AlbumsMainFilter() {
   const hideFavoritesSection = useAppStore().pages.hideFavoritesSection

@@ -1,8 +1,8 @@
 import { FilterX } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 
 export function ClearFilterButton() {
   const { t } = useTranslation()

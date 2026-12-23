@@ -11,7 +11,7 @@ import {
   StructuredLyricsResponse,
 } from '@/types/responses/song'
 import { lrclibClient } from '@/utils/appName'
-import { checkServerType, getServerExtensions } from '@/utils/servers'
+import { getServerExtensions } from '@/utils/servers'
 
 // normalizes the ISO 639 code returned by the server to the BCP 47 language tag recognized by the html lang selector
 function normalizeLangCode(lang: string | undefined): string | undefined {
@@ -312,18 +312,10 @@ async function revalidate(
 
 async function getLyricsFromLRCLib(getLyricsData: GetLyricsData) {
   const { lrclib } = usePlayerStore.getState().settings.privacy
-  const { isLms } = checkServerType()
 
-  const { title, album, duration } = getLyricsData
+  const { title, album, duration, artist } = getLyricsData
 
-  // LMS server tends to join all artists into a single string
-  // Ex: "Cartoon, Jeja, Daniel Levi, Time To Talk"
-  // To LRCLIB work correctly, we have to send only one
-  const artist = isLms
-    ? getLyricsData.artist.split(',')[0]
-    : getLyricsData.artist
-
-  if (!lrclib.enabled || window.DISABLE_LRCLIB) {
+  if (!lrclib.enabled) {
     return {
       artist,
       title,

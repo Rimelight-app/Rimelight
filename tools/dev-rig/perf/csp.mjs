@@ -93,7 +93,6 @@ for (const [name, hash] of [
   ['playlists', '/library/playlists'],
   ['playlist', `/library/playlists/${playlist.id}`],
   ['genres', '/library/genres'],
-  ['radios', '/library/radios'],
   ['now playing', '/now-playing'],
   ['stats', '/stats'],
   ['search', '/search?query=neon'],
@@ -152,7 +151,6 @@ await visit('ctrl+k', async () => {
 for (const page of [
   'servers',
   'appearance',
-  'language',
   'audio',
   'content',
   'desktop',

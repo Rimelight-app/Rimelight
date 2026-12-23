@@ -12,6 +12,7 @@ import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
 import { initProgressFileIpc } from './core/progress-file'
 import { initSettingsBackupIpc } from './core/settings-backup'
+import { TEST_APP_ID, testBuild } from './core/test-build'
 import { initAutoUpdater } from './core/updater'
 import { createWindow, mainWindow } from './window'
 
@@ -53,7 +54,9 @@ if (!instanceLock) {
   app.whenReady().then(() => {
     // Same ID as ClearPlay (electron-builder appId): keeps taskbar pins,
     // notifications and the Windows installer's update-in-place working.
-    electronApp.setAppUserModelId('com.tonihk00.clearplay')
+    electronApp.setAppUserModelId(
+      testBuild ? TEST_APP_ID : 'com.tonihk00.clearplay',
+    )
 
     initAutoUpdater()
     traceAtStartIfAsked()

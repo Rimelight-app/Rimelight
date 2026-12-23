@@ -1,5 +1,4 @@
 import { MouseEvent } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertDialog,
@@ -12,6 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
 import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { useAppActions, useAppStore } from '@/store/app.store'
 import { usePlayerActions } from '@/store/player.store'

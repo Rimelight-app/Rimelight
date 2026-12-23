@@ -1,14 +1,12 @@
-import i18n from '@/i18n'
 import { PauseIcon, PlayIcon } from 'lucide-react'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Button } from '@/app/components/ui/button'
+import i18n from '@/i18n'
 import {
   useIsArtistPlaying,
   useIsPlaylistPlaying,
   usePlayerActions,
   usePlayerIsPlaying,
-  usePlayerMediaType,
-  usePlayerSonglist,
 } from '@/store/player.store'
 
 interface PlaySongButtonProps {
@@ -23,25 +21,12 @@ export default function PlaySongButton({
   handlePlayButton,
 }: PlaySongButtonProps) {
   const { checkActiveSong, togglePlayPause } = usePlayerActions()
-  const { isSong, isRadio } = usePlayerMediaType()
   const isPlaying = usePlayerIsPlaying()
-  const { radioList, currentSongIndex } = usePlayerSonglist()
   const { isPlaylistActive } = useIsPlaylistPlaying(trackId)
   const { isArtistActive } = useIsArtistPlaying(trackId)
 
-  const isCurrentSongPlaying = () => {
-    if (isSong) {
-      if (isArtistActive) return true
-      if (isPlaylistActive) return true
-
-      return checkActiveSong(trackId)
-    }
-    if (isRadio) {
-      return radioList[currentSongIndex].id === trackId
-    }
-
-    return false
-  }
+  const isCurrentSongPlaying = () =>
+    isArtistActive || isPlaylistActive || checkActiveSong(trackId)
 
   return (
     <div className="w-full h-full text-center text-foreground flex items-center justify-center">

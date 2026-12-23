@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -11,6 +10,7 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { useEffectsStore } from '@/store/effects.store'
 
 export function EffectsSettings() {

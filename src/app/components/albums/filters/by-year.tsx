@@ -1,15 +1,15 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import {
   AlbumsSearchParams,
   YearFilter,
   YearSortOptions,
 } from '@/utils/albumsFilter'
-import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
+import { FROM_TOP } from '@/utils/view-memory'
 
 export function AlbumsFilterByYear() {
   const { t } = useTranslation()

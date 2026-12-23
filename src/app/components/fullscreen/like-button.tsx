@@ -1,12 +1,12 @@
 import { clsx } from 'clsx'
 import { Heart } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import { usePop } from '@/app/hooks/use-pop'
+import { useTranslation } from '@/i18n'
 import {
   usePlayerActions,
-  usePlayerSongStarred,
   usePlayerCurrentSong,
+  usePlayerSongStarred,
 } from '@/store/player.store'
 import { buttonsStyle } from './controls'
 

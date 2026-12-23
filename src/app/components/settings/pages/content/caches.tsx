@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import {
   Content,
@@ -15,6 +14,7 @@ import {
 import { Button } from '@/app/components/ui/button'
 import { Switch } from '@/app/components/ui/switch'
 import { clearAllCaches } from '@/cache/clearAll'
+import { useTranslation } from '@/i18n'
 import { useAppCaches } from '@/store/app.store'
 
 export function CachesContent() {

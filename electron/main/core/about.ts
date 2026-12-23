@@ -2,6 +2,7 @@ import os from 'node:os'
 import { ipcMain } from 'electron'
 import { type AppVersions, IpcChannels } from '../../preload/types'
 import { mainWindow } from '../window'
+import { testBuild } from './test-build'
 
 /**
  * Settings → About (0.6.7) replaced the native "About" message box. The
@@ -13,6 +14,7 @@ export function appVersions(): AppVersions {
     electron: process.versions.electron ?? '',
     chromium: process.versions.chrome ?? '',
     node: process.versions.node ?? '',
+    test: testBuild,
     os: { type: os.type(), arch: os.arch(), release: os.release() },
   }
 }

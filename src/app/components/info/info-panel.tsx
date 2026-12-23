@@ -1,8 +1,8 @@
-import { useTranslation } from 'react-i18next'
 import LastFmIcon from '@/app/components/icons/last-fm'
 import MusicbrainzIcon from '@/app/components/icons/musicbrainz'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { Skeleton } from '@/app/components/ui/skeleton'
+import { useTranslation } from '@/i18n'
 import { sanitizeHtml } from '@/utils/sanitize'
 
 interface InfoPanelProps {

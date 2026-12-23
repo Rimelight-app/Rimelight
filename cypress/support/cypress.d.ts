@@ -39,11 +39,6 @@ declare global {
        * @example cy.mockSongStream()
        */
       mockSongStream(): Chainable<void>
-      /**
-       * Custom command to change applications language.
-       * @example cy.changeLang()
-       */
-      changeLang(lang: 'en-US' | 'pt-BR'): Chainable<void>
     }
   }
 }

@@ -1,11 +1,11 @@
 import { clsx } from 'clsx'
 import { Repeat, Shuffle, SkipBack, SkipForward } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Fragment } from 'react/jsx-runtime'
 import { PlayPauseIcon } from '@/app/components/icons/play-pause-icon'
 import RepeatOne from '@/app/components/icons/repeat-one'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import {
   usePlayerActions,
   usePlayerIsPlaying,

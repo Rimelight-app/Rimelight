@@ -12,15 +12,14 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { usePanelMotion } from '@/app/components/glass/panel-motion'
 import { useLocation } from 'react-router-dom'
+import { usePanelMotion } from '@/app/components/glass/panel-motion'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import {
   GridViewWrapperType,
   getGridSpot,
   saveGridSpot,
 } from '@/utils/gridTools'
-import { useIsLiquid } from '@/app/components/liquid/use-glass'
-import { anchorRow, pushPerPixel, scrollForItem } from './grid-anchor'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
 import {
   claimScroll,
@@ -29,6 +28,7 @@ import {
   rememberEntry,
   type ViewSpot,
 } from '@/utils/view-memory'
+import { anchorRow, pushPerPixel, scrollForItem } from './grid-anchor'
 
 /**
  * One card. While the page is resized (the right-hand panel sliding in or

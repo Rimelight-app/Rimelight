@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { albumArtworkArtists } from '@/api/artworkArtists'
 import { AlbumComment } from '@/app/components/album/comment'
@@ -20,6 +19,7 @@ import {
 } from '@/app/hooks/use-album'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
 import { songsColumns } from '@/app/tables/songs-columns'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'

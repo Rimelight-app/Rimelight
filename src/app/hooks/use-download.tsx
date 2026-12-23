@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
+import { useTranslation } from '@/i18n'
 import { isDesktop } from '@/utils/desktop'
 import { logger } from '@/utils/logger'
 

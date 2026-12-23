@@ -67,10 +67,6 @@ describe('TrackInfo Component', () => {
   })
 
   describe('English', () => {
-    beforeEach(() => {
-      cy.changeLang('en-US')
-    })
-
     it('should display a message if no audio is playing', () => {
       cy.mount(
         <Wrapper>
@@ -101,45 +97,6 @@ describe('TrackInfo Component', () => {
 
         cy.getByTestId('track-fullscreen-button').wait(1500).realHover()
         cy.contains('Switch to fullscreen').should('be.visible')
-      })
-    })
-  })
-
-  describe('Portuguese', () => {
-    beforeEach(() => {
-      cy.changeLang('pt-BR')
-    })
-
-    it('should display a message if no audio is playing', () => {
-      cy.mount(
-        <Wrapper>
-          <TrackInfo song={undefined} />
-        </Wrapper>,
-      )
-
-      cy.getByTestId('song-no-playing-icon')
-        .should('be.visible')
-        .and('have.class', 'lucide-audio-lines')
-
-      cy.getByTestId('song-no-playing-label')
-        .should('be.visible')
-        .and('have.text', 'Nenhuma música tocando')
-    })
-
-    it('should create the fullscreen button and show tooltip', () => {
-      cy.fixture('songs/song').then((song: ISong) => {
-        cy.mount(
-          <Wrapper>
-            <TrackInfo song={song} />
-          </Wrapper>,
-        )
-
-        cy.getByTestId('track-fullscreen-button')
-          .should('exist')
-          .and('have.css', 'opacity', '0')
-
-        cy.getByTestId('track-fullscreen-button').wait(1500).realHover()
-        cy.contains('Mudar para tela cheia').should('be.visible')
       })
     })
   })

@@ -410,38 +410,6 @@ export function createLocalServer(
       })
     },
 
-    getInternetRadioStations: () =>
-      ok({
-        internetRadioStations: { internetRadioStation: library.user.radios },
-      }),
-    createInternetRadioStation: (q) => {
-      library.user.radios.push({
-        id: hashId('rd', `${Date.now()}${Math.random()}`),
-        name: q.get('name') ?? '',
-        streamUrl: q.get('streamUrl') ?? '',
-        homePageUrl: q.get('homepageUrl') ?? undefined,
-      })
-      library.saveUser()
-      return ok()
-    },
-    updateInternetRadioStation: (q) => {
-      const r = library.user.radios.find((x) => x.id === q.get('id'))
-      if (r) {
-        r.name = q.get('name') ?? r.name
-        r.streamUrl = q.get('streamUrl') ?? r.streamUrl
-        r.homePageUrl = q.get('homepageUrl') ?? r.homePageUrl
-        library.saveUser()
-      }
-      return ok()
-    },
-    deleteInternetRadioStation: (q) => {
-      library.user.radios = library.user.radios.filter(
-        (x) => x.id !== q.get('id'),
-      )
-      library.saveUser()
-      return ok()
-    },
-
     getScanStatus: () =>
       ok({
         scanStatus: {

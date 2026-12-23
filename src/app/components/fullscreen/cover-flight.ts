@@ -1,3 +1,6 @@
+import { usePlayerStore } from '@/store/player.store'
+import { useThemeStore } from '@/store/theme.store'
+import { logger } from '@/utils/logger'
 import {
   type Box,
   boxOf,
@@ -13,9 +16,6 @@ import {
   tripMs,
   whyStay,
 } from './cover-flight-rules'
-import { usePlayerStore } from '@/store/player.store'
-import { useThemeStore } from '@/store/theme.store'
-import { logger } from '@/utils/logger'
 
 /**
  * One picture that travels between the player bar's cover and the fullscreen

@@ -73,21 +73,6 @@ const songs = (await api('getRandomSongs', { size: 40 })).randomSongs.song ?? []
 const starred = (await api('getStarred2')).starred2?.song ?? []
 if (starred.length < 25)
   for (const s of songs.slice(0, 30)) await api('star', { id: s.id })
-const radios =
-  (await api('getInternetRadioStations')).internetRadioStations
-    ?.internetRadioStation ?? []
-if (!radios.length) {
-  await api('createInternetRadioStation', {
-    name: 'Rig Radio One',
-    streamUrl: 'http://127.0.0.1:9/one.mp3',
-    homepageUrl: 'http://127.0.0.1:9/',
-  })
-  await api('createInternetRadioStation', {
-    name: 'Rig Radio Two',
-    streamUrl: 'http://127.0.0.1:9/two.mp3',
-  })
-}
-
 fs.rmSync(userData, { recursive: true, force: true })
 const s = await launch({
   userData,
@@ -313,9 +298,6 @@ const pages = [
   ['p20-artist', `/library/artists/${artist.id}`],
   ['p21-playlist-300', `/library/playlists/${p300.id}`],
   ['p22-playlist-10000', `/library/playlists/${p10k.id}`],
-  ['p24-radios', '/library/radios'],
-  ['p25-podcasts', '/library/podcasts'],
-  ['p26-latest-episodes', '/library/episodes/latest'],
   ['p27-stats', '/stats'],
   ['p28-now-playing', '/now-playing'],
   ['p29-error-page', '/library/no-such-page'],
@@ -631,7 +613,6 @@ await step('w01-settings', async () => {
   for (const page of [
     'servers',
     'appearance',
-    'language',
     'audio',
     'content',
     'desktop',
@@ -652,11 +633,6 @@ await step('w01-settings', async () => {
   }
 })
 await step('w02-settings-select', async () => {
-  await openSettings('language')
-  await win.locator('[role="dialog"] button[role="combobox"]').first().click()
-  await sleep(700)
-  await shot('w02-settings-select-language', { mouse: false })
-  await pressEscape()
   await openSettings('audio')
   await win
     .locator('[role="dialog"] main svg.lucide-info')
@@ -721,16 +697,6 @@ await step('w08-logout-confirm', async () => {
     .last()
     .click()
   await sleep(600)
-})
-await step('w09-add-radio', async () => {
-  await go('/library/radios', 2500)
-  await win
-    .getByRole('button', { name: /^Add Radio$/ })
-    .first()
-    .click()
-  await sleep(900)
-  await shot('w09-add-radio')
-  await pressEscape()
 })
 await step('w10-command-menu', async () => {
   await go('/', 2500)

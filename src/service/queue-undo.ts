@@ -33,11 +33,9 @@ export function dismissUndo() {
 }
 
 const applies = ({ account, removed }: Offer) => {
-  const { songlist, playerState } = usePlayerStore.getState()
+  const { songlist } = usePlayerStore.getState()
   return (
-    account === viewAccount() &&
-    playerState.mediaType === 'song' &&
-    keysOf(songlist.currentList) === removed.left
+    account === viewAccount() && keysOf(songlist.currentList) === removed.left
   )
 }
 
@@ -50,11 +48,7 @@ export function removeFromQueue(queueKey: string) {
   // The next song starting, a like or a rating leave the order as it is;
   // anything else means the place it came from may no longer exist.
   unwatch = usePlayerStore.subscribe((s, prev) => {
-    if (
-      (s.songlist.currentList !== prev.songlist.currentList ||
-        s.playerState.mediaType !== prev.playerState.mediaType) &&
-      !applies(offer)
-    )
+    if (s.songlist.currentList !== prev.songlist.currentList && !applies(offer))
       dismissUndo()
   })
   return true

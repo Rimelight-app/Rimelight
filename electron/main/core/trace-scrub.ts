@@ -32,9 +32,11 @@ export function scrubTraceText(text: string, secrets: string[]): string {
     ),
     (m: string, key: string) => key + mask(m.slice(key.length)),
   )
-  // 2. The address part of every web URL (user, host, port).
+  // 2. The address part of every web URL (user, host, port). No word boundary
+  //    in front (0.8.0): in the binary format the byte before a string is its
+  //    length, and 117 characters look like the letter "u".
   out = out.replace(
-    new RegExp(`\\b((?:https?|wss?|ftp)://)((?:[^/?#${stop}]|${utf8})+)`, 'gi'),
+    new RegExp(`((?:https?|wss?|ftp)://)((?:[^/?#${stop}]|${utf8})+)`, 'gi'),
     (_, scheme: string, host: string) => scheme + mask(host),
   )
   // 3. The path of every file URL, except the app's own files (passed as
@@ -44,7 +46,7 @@ export function scrubTraceText(text: string, secrets: string[]): string {
     .map((s) => s.slice(5))
     .filter(Boolean)
   out = out.replace(
-    new RegExp(`\\bfile://((?:[^?#${stop}]|${utf8})*)`, 'gi'),
+    new RegExp(`file://((?:[^?#${stop}]|${utf8})*)`, 'gi'),
     (all: string, p: string) =>
       keep.some((k) => p.startsWith(k)) ? all : `file://${mask(p)}`,
   )

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ComponentType, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
+import { useTranslation } from '@/i18n'
 import { useAppUpdate } from '@/store/app.store'
 import { queryKeys } from '@/utils/queryKeys'
 

@@ -30,7 +30,10 @@ export function useSongGraph(elements: HTMLAudioElement[], enabled: boolean) {
   const volumeRef = useRef<GainNode | null>(null)
   const fxRef = useRef<FxChain | null>(null)
   /** Values asked for before the graph existed. */
-  const wanted = useRef({ volume: 1, gains: new Map<HTMLAudioElement, number>() })
+  const wanted = useRef({
+    volume: 1,
+    gains: new Map<HTMLAudioElement, number>(),
+  })
 
   const applyFx = useCallback(() => {
     const ctx = ctxRef.current
@@ -98,16 +101,13 @@ export function useSongGraph(elements: HTMLAudioElement[], enabled: boolean) {
   )
 
   /** ReplayGain of the song in this element (a factor). */
-  const setReplayGain = useCallback(
-    (el: HTMLAudioElement, gain: number) => {
-      if (!Number.isFinite(gain) || gain <= 0) return
-      wanted.current.gains.set(el, gain)
-      const s = sources.current.get(el)
-      if (s && ctxRef.current)
-        s.replayGain.gain.setValueAtTime(gain, ctxRef.current.currentTime)
-    },
-    [],
-  )
+  const setReplayGain = useCallback((el: HTMLAudioElement, gain: number) => {
+    if (!Number.isFinite(gain) || gain <= 0) return
+    wanted.current.gains.set(el, gain)
+    const s = sources.current.get(el)
+    if (s && ctxRef.current)
+      s.replayGain.gain.setValueAtTime(gain, ctxRef.current.currentTime)
+  }, [])
 
   const reset = useCallback(() => {
     for (const s of sources.current.values()) {

@@ -9,12 +9,12 @@ import {
 } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
-import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 import CommandMenu from '@/app/components/command/command-menu'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 import { useAppSettings } from '@/store/app.store'
@@ -235,7 +235,7 @@ export function NavRail() {
       />
 
       {/* Search dialog lives here; its own trigger is hidden. */}
-      <CommandMenu showTrigger={false} />
+      <CommandMenu />
     </nav>
   )
 }

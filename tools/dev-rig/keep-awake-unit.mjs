@@ -23,7 +23,7 @@ const t = (name, fn) => {
 }
 
 const want = (o) => r.shouldKeepAwake({ enabled: true, playing: true, hasMedia: true, ...o })
-t('playing a song, radio or podcast: awake', () => assert.equal(want({}), true))
+t('playing a song: awake', () => assert.equal(want({}), true))
 t('paused (also "Can\'t reach", which pauses): not', () => assert.equal(want({ playing: false }), false))
 t('stopped at the end of the queue (not playing): not', () => assert.equal(want({ playing: false, hasMedia: true }), false))
 t('nothing selected: not', () => assert.equal(want({ hasMedia: false }), false))

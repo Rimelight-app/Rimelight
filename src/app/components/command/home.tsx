@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next'
 import { continueWithMessage } from '@/app/components/player/queue-pill'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
+import { useTranslation } from '@/i18n'
 import { shuffleLibrary } from '@/service/library-shuffle'
 import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
 import { useAppStore } from '@/store/app.store'
@@ -23,10 +23,8 @@ export function CommandHome({ pages, setPages, runCommand }: HomeProps) {
   const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
   const handoff = useHandoffStore((s) => s.offer)
   // Start radio from the song that is playing.
-  const playing = usePlayerStore((s) =>
-    s.playerState.mediaType === 'song'
-      ? s.songlist.currentList[s.songlist.currentSongIndex]
-      : undefined,
+  const playing = usePlayerStore(
+    (s) => s.songlist.currentList[s.songlist.currentSongIndex],
   )
   const radioSeed = playing
     ? { kind: 'song' as const, id: playing.id, name: playing.title }

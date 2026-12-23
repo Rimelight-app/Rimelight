@@ -87,14 +87,3 @@ export enum SortOptions {
   Asc = 'asc',
   Desc = 'desc',
 }
-
-export enum EpisodesOrderByOptions {
-  PublishedAt = 'published_at',
-  Title = 'title',
-  Duration = 'duration',
-}
-
-export enum PodcastsOrderByOptions {
-  Title = 'title',
-  EpisodeCount = 'episode_count',
-}

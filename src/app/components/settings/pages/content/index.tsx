@@ -2,7 +2,6 @@ import { BackupContent } from './backup'
 import { CachesContent } from './caches'
 import { FeatureContent } from './features'
 import { HomeContent } from './home'
-import { PodcastContent } from './podcast'
 import { SidebarContent } from './sidebar'
 
 export function Content() {
@@ -11,7 +10,6 @@ export function Content() {
       <HomeContent />
       <SidebarContent />
       <FeatureContent />
-      <PodcastContent />
       <CachesContent />
       <BackupContent />
     </div>

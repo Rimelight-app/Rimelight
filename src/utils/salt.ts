@@ -1,53 +1,24 @@
 import { MD5 } from 'crypto-js'
-import { AuthType } from '@/types/serverConfig'
 
+/** Part of every sign-in; the saved tokens were made with it. */
 export const saltWord = '40n50kuPl4y3r'
 
-const { SERVER_URL, HIDE_SERVER, APP_USER, APP_PASSWORD, APP_AUTH_TYPE } =
-  window
-
-export const hasValidConfig = Boolean(
-  SERVER_URL && HIDE_SERVER && APP_USER && APP_PASSWORD && APP_AUTH_TYPE,
-)
-
-export function getAuthType() {
-  if (!hasValidConfig) return AuthType.TOKEN
-
-  if (APP_AUTH_TYPE === 'token') return AuthType.TOKEN
-  if (APP_AUTH_TYPE === 'password') return AuthType.PASSWORD
-
-  return AuthType.TOKEN
-}
-
-export function genUser() {
-  if (!hasValidConfig) return ''
-
-  return APP_USER as string
-}
-
-export function genPassword() {
-  if (!hasValidConfig) return ''
-
-  const authType = getAuthType()
-  const password = APP_PASSWORD as string
-
-  if (authType === AuthType.TOKEN) return genPasswordToken(password)
-  if (authType === AuthType.PASSWORD) return genEncodedPassword(password)
-
-  return ''
-}
-
+/** What the server gets instead of the password: md5(password + salt). */
 export function genPasswordToken(password: string) {
   return MD5(`${password}${saltWord}`).toString()
 }
 
-export function genEncodedPassword(password: string) {
-  return `enc:${toHex(password)}`
-}
-
-export function toHex(s: string) {
-  return s
-    .split('')
-    .map((c) => c.charCodeAt(0).toString(16))
+/**
+ * Up to 0.7.5 a sign-in could be saved as the password itself ("enc:" and its
+ * letters in hex), when the server refused the token once. Navidrome always
+ * takes the token (tools/dev-rig/auth-unit.mjs), so such a sign-in becomes one
+ * (0.8.0). null: not in that form.
+ */
+export function tokenFromEncodedPassword(saved: string | undefined) {
+  const hex = /^enc:((?:[0-9a-f]{2})+)$/i.exec(saved ?? '')?.[1]
+  if (!hex) return null
+  const password = (hex.match(/../g) ?? [])
+    .map((c) => String.fromCharCode(Number.parseInt(c, 16)))
     .join('')
+  return genPasswordToken(password)
 }

@@ -1,6 +1,5 @@
 import { Moon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import {
   DropdownMenu,
@@ -11,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useSleepTimer } from '@/store/audio-fx.store'
 

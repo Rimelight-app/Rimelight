@@ -1,3 +1,4 @@
+import { fly, landFlight, stopFlight } from './cover-flight'
 import {
   FADE_EASING,
   FADE_IN_MS,
@@ -5,7 +6,6 @@ import {
   TRAVEL_EASING,
   tripMs,
 } from './cover-flight-rules'
-import { fly, landFlight, stopFlight } from './cover-flight'
 
 /**
  * The fullscreen player's slide (0.7.5): the only thing that moves the sheet.

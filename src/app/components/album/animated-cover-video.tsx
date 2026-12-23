@@ -56,9 +56,7 @@ export function AnimatedCoverVideo({
   const coveredRef = useRef(covered)
   coveredRef.current = covered
   /** The shared player this screen holds and whether it counts as visible. */
-  const holdRef = useRef<{ player: CoverPlayer; visible: boolean } | null>(
-    null,
-  )
+  const holdRef = useRef<{ player: CoverPlayer; visible: boolean } | null>(null)
   const { data: streamUrl } = useAnimatedAlbumArtwork(
     artists,
     album,

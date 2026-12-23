@@ -1,9 +1,9 @@
 import clsx from 'clsx'
 import { Heart } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { usePop } from '@/app/hooks/use-pop'
+import { useTranslation } from '@/i18n'
 import {
   usePlayerActions,
   usePlayerSongStarred,

@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import clsx from 'clsx'
 import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
 import { useDebouncedCallback } from 'use-debounce'
 import { z } from 'zod'
 import {
@@ -12,6 +11,7 @@ import {
 } from '@/app/components/settings/section'
 import { Input } from '@/app/components/ui/input'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { useAppAnimatedCovers } from '@/store/app.store'
 import { httpUrlSchema, isHttpUrl } from '@/utils/http-url'
 

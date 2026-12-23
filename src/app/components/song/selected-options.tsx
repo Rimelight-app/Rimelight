@@ -1,5 +1,4 @@
 import { Table } from '@tanstack/react-table'
-import { useTranslation } from 'react-i18next'
 import { OptionsButtons } from '@/app/components/options/buttons'
 import { DownloadOptionHandler } from '@/app/components/options/download-handler'
 import { MenuRatingRow } from '@/app/components/rating/menu-rating-row'
@@ -8,6 +7,7 @@ import {
   ContextMenuSeparator,
 } from '@/app/components/ui/context-menu'
 import { useOptions } from '@/app/hooks/use-options'
+import { useTranslation } from '@/i18n'
 import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
 import { useAppStore } from '@/store/app.store'
 import { ISong } from '@/types/responses/song'

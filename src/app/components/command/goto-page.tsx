@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { libraryItems, mainNavItems, SidebarItems } from '@/app/layout/sidebar'
+import { useTranslation } from '@/i18n'
 import { useAppStore } from '@/store/app.store'
 import { GridViewWrapperType, resetGridClickedItem } from '@/utils/gridTools'
 import { CommandItemProps } from './command-menu'
@@ -15,8 +15,6 @@ export function CommandGotoPage({ runCommand }: CommandItemProps) {
   const hideGenresSection = useAppStore().pages.hideGenresSection
   const hideFavoritesSection = useAppStore().pages.hideFavoritesSection
   const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
-  const hideRadiosSection = useAppStore().pages.hideRadiosSection
-  const isPodcastsActive = useAppStore().podcasts.active
 
   const pages = [...mainNavItems, ...libraryItems]
 
@@ -29,8 +27,6 @@ export function CommandGotoPage({ runCommand }: CommandItemProps) {
         if (hideGenresSection && id === SidebarItems.Genres) return null
         if (hideFavoritesSection && id === SidebarItems.Favorites) return null
         if (hidePlaylistsSection && id === SidebarItems.Playlists) return null
-        if (hideRadiosSection && id === SidebarItems.Radios) return null
-        if (!isPodcastsActive && id === SidebarItems.Podcasts) return null
 
         return (
           <CommandItem

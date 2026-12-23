@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -13,6 +12,7 @@ import {
 } from '@/app/components/settings/section'
 import { Switch } from '@/app/components/ui/switch'
 import { audioEngine } from '@/app/hooks/use-audio-context'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { refreshDevices, selectDevice } from '@/service/mpv-player'
 import { EQ_BANDS, EQ_PRESETS, useAudioFx } from '@/store/audio-fx.store'

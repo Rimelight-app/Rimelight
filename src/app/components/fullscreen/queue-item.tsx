@@ -1,12 +1,12 @@
 import clsx from 'clsx'
+import { XIcon } from 'lucide-react'
 import { ComponentPropsWithRef } from 'react'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { ImageLoader } from '@/app/components/image-loader'
+import { useTranslation } from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
-import { XIcon } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 
 type QueueItemProps = ComponentPropsWithRef<'div'> & {
   song: ISong

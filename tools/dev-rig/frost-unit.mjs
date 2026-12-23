@@ -153,8 +153,8 @@ t('plain frost has a live blur; Reduce effects drops it', () => {
 
 // ---- components ----
 const comp = (p) => read(p)
-t('tooltip, pop-over, hover card use the frost (not the solid popover colour)', () => {
-  for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx', 'src/app/components/ui/hover-card.tsx']) {
+t('tooltip and pop-over use the frost (not the solid popover colour)', () => {
+  for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx']) {
     const s = comp(p)
     assert.match(s, /'cp-frost /, p)
     assert.doesNotMatch(s, /bg-popover/, p)
@@ -212,8 +212,8 @@ const clearLightM = index.match(/:root:is\(([^)]*)\)\s*\{\n\s*--frost-clear-fill
 const clearLight = clearLightM ? clearLightM[1].split(',').map((x) => x.trim().replace(/^\./, '')) : []
 const cval = (blk, n) => blk.match(new RegExp(`--${n}:\\s*([^;]+);`))[1].trim()
 t('clear frost: same light themes as the plain frost', () => assert.deepEqual([...clearLight].sort(), [...lightThemes].sort()))
-t('clear frost: tooltip, pop-over and hover card use it; the top pop-ups do not', () => {
-  for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx', 'src/app/components/ui/hover-card.tsx'])
+t('clear frost: tooltip and pop-over use it; the top pop-ups do not', () => {
+  for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx'])
     assert.match(comp(p), /'cp-frost cp-frost-clear /, p)
   assert.doesNotMatch(comp('src/utils/toastColors.ts'), /cp-frost-clear/)
   assert.match(block('html body .cp-frost.cp-frost-clear {'), /brightness\(var\(--frost-clear-dim\)\)/)

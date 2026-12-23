@@ -1,6 +1,5 @@
 import { Check, Copy, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import {
   Content,
@@ -14,6 +13,7 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { useOutputLine } from '@/app/hooks/use-output-line'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
   recheckDevice,
@@ -198,9 +198,7 @@ function OutputInfo() {
   const checking = useMpvRuntime((s) => s.checking)
   const deviceKey = useBitPerfect((s) => s.device)
   const prefs = useBitPerfect((s) => s.devices)
-  const song = usePlayerStore((s) =>
-    s.playerState.mediaType === 'song' ? s.songlist.currentSong : null,
-  )
+  const song = usePlayerStore((s) => s.songlist.currentSong)
   const line = useOutputLine()
   const [copied, setCopied] = useState(false)
 

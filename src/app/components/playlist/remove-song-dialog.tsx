@@ -1,6 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
-
 import { toast } from 'react-toastify'
 import {
   AlertDialog,
@@ -13,6 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
 import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
+import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { usePlaylistRemoveSong } from '@/store/playlists.store'
 import { queryKeys } from '@/utils/queryKeys'

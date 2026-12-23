@@ -13,7 +13,6 @@ import { withoutCacheToken } from '@/utils/song-stream-url'
  *
  * An <audio> element can't be started on an exact sample, so this is near-
  * gapless, not sample-exact (that would mean decoding the songs ourselves).
- * Radio and podcasts keep the single element (AudioPlayer).
  */
 
 /** Start preparing the next song this long before the end (seconds). */
@@ -297,8 +296,7 @@ export class HtmlSongElement extends EventTarget {
       if (standby.songId) this.abortPreload()
       return
     }
-    if (standby.songId === next.id && this.preloadFor === playing.songId)
-      return
+    if (standby.songId === next.id && this.preloadFor === playing.songId) return
     // A different next song: drop the old download, start the new one.
     this.clearSlot(standby)
     standby.songId = next.id

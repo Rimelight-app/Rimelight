@@ -1,9 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { MouseEvent } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useMatches, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/app/components/ui/alert-dialog'
 import { useCloseOnNavigate } from '@/app/hooks/use-close-on-navigate'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { subsonic } from '@/service/subsonic'
 import { useRemovePlaylist } from '@/store/playlists.store'

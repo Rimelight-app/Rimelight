@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * The address check of the Settings pages' address fields (LRCLIB, the live
- * cover service, the podcast service) and of a settings restore: a URL zod
+ * cover service) and of a settings restore: a URL zod
  * accepts, with http: or https: only (zod alone also takes javascript:,
  * file:, ftp: …). Pure: also imported by the unit checks under Node.
  */

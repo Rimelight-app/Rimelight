@@ -70,7 +70,10 @@ const traceFile = process.env.RIMELIGHT_MPV_TRACE ?? ''
 function trace(entry: Record<string, unknown>) {
   if (!traceFile) return
   try {
-    appendFileSync(traceFile, `${JSON.stringify({ t: Date.now(), ...entry })}\n`)
+    appendFileSync(
+      traceFile,
+      `${JSON.stringify({ t: Date.now(), ...entry })}\n`,
+    )
   } catch {
     // ignore
   }

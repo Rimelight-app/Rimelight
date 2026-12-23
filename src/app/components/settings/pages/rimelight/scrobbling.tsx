@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -12,6 +11,7 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { scrobble } from '@/service/scrobble'
 import { useScrobbleStore } from '@/store/scrobble.store'

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { useTranslation } from 'react-i18next'
 import { ProgressSlider } from '@/app/components/ui/slider'
 import { useSeek, useSpokenTime } from '@/app/hooks/use-seek'
+import { useTranslation } from '@/i18n'
 import {
   usePlayerDuration,
   usePlayerProgress,

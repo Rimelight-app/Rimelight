@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { ExpandableSearchInput } from '@/app/components/search/expandable-input'
+import { useTranslation } from '@/i18n'
 import { AlbumListType } from '@/types/responses/album'
 import { AlbumsFilters, AlbumsSearchParams } from '@/utils/albumsFilter'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'

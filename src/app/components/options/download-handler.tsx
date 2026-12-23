@@ -16,12 +16,6 @@ export function DownloadOptionHandler({
   context = false,
   group = true,
 }: DownloadHandlerProps) {
-  const { DISABLE_DOWNLOADS } = window
-
-  if (DISABLE_DOWNLOADS) {
-    return null
-  }
-
   if (context) {
     return (
       <>

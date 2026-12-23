@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/i18n'
 import { useAppSettings } from '@/store/app.store'
 
 /** "SETTINGS" above the page's name, like the app's other page headers. */

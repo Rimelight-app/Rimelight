@@ -350,7 +350,6 @@ export function storeNextSong(): ISong | null {
   const p = usePlayerStore.getState()
   return nextGaplessSong({
     enabled: useRimelightSettings.getState().gapless,
-    mediaType: p.playerState.mediaType,
     list: p.songlist.currentList,
     index: p.songlist.currentSongIndex,
     repeat: repeatOf(p.playerState.loopState),
@@ -367,8 +366,7 @@ function computeNext(): GaplessNext | null | undefined {
   if (!el || !el.song || !el.src) return null
   const p = usePlayerStore.getState()
   const playing = p.songlist.currentList[p.songlist.currentSongIndex]
-  if (p.playerState.mediaType !== 'song' || playing?.id !== el.song.id)
-    return undefined
+  if (playing?.id !== el.song.id) return undefined
   const next = storeNextSong()
   if (!next) return null
   return {
@@ -461,8 +459,6 @@ export class MpvMediaElement extends EventTarget {
   /** setupDuration rewinds to the saved progress: not after a gapless step. */
   private ignoreSeek = false
   song: ISong | null = null
-  /** Radio: every play starts the live stream again. */
-  live = false
   /** Where a new source starts (resumed progress). */
   getStart: () => number = () => 0
 
@@ -584,9 +580,7 @@ export class MpvMediaElement extends EventTarget {
     window.clearTimeout(this.releaseTimer)
     const wasPaused = this._paused
     this._paused = false
-    if (this.live && wasPaused && this.loaded) {
-      this.load(0)
-    } else if (this.released) {
+    if (this.released) {
       this.load(this._time)
     } else {
       api().setPause(false)

@@ -51,10 +51,6 @@ const navigationShortcuts: IShortcut[] = [
     label: 'settings.label',
     shortcuts: [META_KEY, ','],
   },
-  {
-    label: 'shortcuts.sidebar.toggle',
-    shortcuts: [META_KEY, 'B'],
-  },
 ]
 
 export const allShortcuts = [

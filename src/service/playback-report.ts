@@ -22,7 +22,7 @@ export interface PlaybackReport {
 
 /** What the player is doing right now. */
 export interface PlayerSnapshot {
-  /** The song in the player, or null (nothing loaded, radio or podcast). */
+  /** The song in the player, or null (nothing loaded). */
   songId: string | null
   /** The player wants to play (it may still be buffering). */
   isPlaying: boolean

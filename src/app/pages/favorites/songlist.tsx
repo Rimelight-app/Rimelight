@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
@@ -6,6 +5,7 @@ import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { DataTableList } from '@/app/components/ui/data-table-list'
 import { useFavoriteSongs } from '@/app/hooks/use-favorite-songs'
 import { songsColumns } from '@/app/tables/songs-columns'
+import { useTranslation } from '@/i18n'
 import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'
 

@@ -9,8 +9,8 @@ import { logger } from '@/utils/logger'
 import { convertM4aOnRetry } from '@/utils/m4a'
 import { markUnreachable, serverAnswers } from './connection'
 import { isUsingLocalLibrary } from './local-library'
-import { isLocalSongId } from './queue-sync'
 import { decideOnError } from './playback-errors-rules'
+import { isLocalSongId } from './queue-sync'
 
 /**
  * The one error path for songs that can't be played, used by both audio

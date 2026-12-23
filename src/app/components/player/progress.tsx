@@ -1,18 +1,14 @@
 import clsx from 'clsx'
-import { RefObject, useEffect, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { RefObject, useMemo } from 'react'
 import { ProgressSlider } from '@/app/components/ui/slider'
 import { useSeek, useSpokenTime } from '@/app/hooks/use-seek'
-import { podcasts } from '@/service/podcasts'
+import { useTranslation } from '@/i18n'
 import {
-  usePlayerActions,
   usePlayerDuration,
-  usePlayerMediaType,
   usePlayerProgress,
   usePlayerSonglist,
 } from '@/store/player.store'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
-import { logger } from '@/utils/logger'
 
 interface PlayerProgressProps {
   audioRef: RefObject<HTMLAudioElement>
@@ -23,51 +19,15 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
   const spoken = useSpokenTime()
   const progress = usePlayerProgress()
   const currentDuration = usePlayerDuration()
-  const { currentList, podcastList, currentSongIndex } = usePlayerSonglist()
-  const { isSong, isPodcast } = usePlayerMediaType()
-  const { setUpdatePodcastProgress, getCurrentPodcastProgress } =
-    usePlayerActions()
+  const { currentList } = usePlayerSonglist()
   const { preview, seekable, bind } = useSeek(() => audioRef.current)
 
-  const isEmpty = isSong && currentList.length === 0
+  const isEmpty = currentList.length === 0
 
   const songDuration = useMemo(
     () => convertSecondsToTime(currentDuration ?? 0),
     [currentDuration],
   )
-
-  // Used to save listening progress to backend every 30 seconds
-  useEffect(() => {
-    if (!isPodcast || !podcastList) return
-    if (progress === 0) return
-
-    const send = (progress / 30) % 1 === 0
-    if (!send) return
-
-    const podcast = podcastList[currentSongIndex] ?? null
-    if (!podcast) return
-
-    const podcastProgress = getCurrentPodcastProgress()
-    if (progress === podcastProgress) return
-
-    setUpdatePodcastProgress(progress)
-
-    podcasts
-      .saveEpisodeProgress(podcast.id, progress)
-      .then(() => {
-        logger.info('Progress sent:', progress)
-      })
-      .catch((error) => {
-        logger.error('Error sending progress', error)
-      })
-  }, [
-    currentSongIndex,
-    getCurrentPodcastProgress,
-    isPodcast,
-    podcastList,
-    progress,
-    setUpdatePodcastProgress,
-  ])
 
   const now = preview ?? progress
   // Both times get the room an hour-long song needs from its start, so the
@@ -90,7 +50,7 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
       >
         {convertSecondsToTime(now)}
       </small>
-      {!isEmpty || isPodcast ? (
+      {!isEmpty ? (
         <ProgressSlider
           defaultValue={[0]}
           value={[now]}

@@ -35,6 +35,7 @@ export const SCRIPTS = [
   // ---- the small library: playing, queue, sources of music
   { f: 'e2e.mjs', rig: 'small', min: 10, size: '1600x1000' },
   { f: 'e2e-features.mjs', rig: 'small', min: 8, size: '1440x900' },
+  { f: 'e2e-sign-in.mjs', rig: 'small', min: 5, size: '1440x900' },
   { f: 'e2e-mpv.mjs', rig: 'small', min: 12, size: '1600x1000' },
   { f: 'e2e-engine.mjs', rig: 'small', min: 4 },
   { f: 'e2e-gapless.mjs', rig: 'small', min: 15 },

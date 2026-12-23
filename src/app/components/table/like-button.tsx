@@ -1,15 +1,13 @@
-import i18n from '@/i18n'
 import { clsx } from 'clsx'
 import { Heart } from 'lucide-react'
 import { useEffect, useState } from 'react'
-
 import { Button } from '@/app/components/ui/button'
 import { usePop } from '@/app/hooks/use-pop'
 import { useRefreshFavorites } from '@/app/hooks/use-refresh-favorites'
+import i18n from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import {
   usePlayerActions,
-  usePlayerMediaType,
   usePlayerSonglist,
   usePlayerSongStarred,
 } from '@/store/player.store'
@@ -28,15 +26,14 @@ export function TableLikeButton({
   const [isStarred, setIsStarred] = useState(starred)
   const { currentSong } = usePlayerSonglist()
   const isSongStarred = usePlayerSongStarred()
-  const { isRadio, isSong } = usePlayerMediaType()
   const { starSongInQueue } = usePlayerActions()
   const { refreshFavorites } = useRefreshFavorites()
   const { popping, trigger } = usePop(entityId)
 
   useEffect(() => {
-    const active = type === 'song' && !isRadio && currentSong.id === entityId
+    const active = type === 'song' && currentSong.id === entityId
     setIsStarred(active ? isSongStarred : starred)
-  }, [currentSong.id, entityId, isSongStarred, isRadio, type, starred])
+  }, [currentSong.id, entityId, isSongStarred, type, starred])
 
   async function handleStarred() {
     const state = !isStarred
@@ -48,7 +45,7 @@ export function TableLikeButton({
         })
         .then((saved) => {
           if (saved) {
-            if (type === 'song' && isSong) starSongInQueue(entityId, state)
+            if (type === 'song') starSongInQueue(entityId, state)
             refreshFavorites()
           }
           return saved

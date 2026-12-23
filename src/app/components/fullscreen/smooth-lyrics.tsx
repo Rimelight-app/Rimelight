@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/i18n'
 import { playbackClock } from '@/service/playback-clock'
 import { positionAt, timeToReach } from '@/service/playback-clock-rules'
 import { lyricTravelMs, parseLrc } from './lrc'

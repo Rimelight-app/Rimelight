@@ -1,8 +1,8 @@
 import { CloudDownload, CloudUpload, ListPlus, ListX } from 'lucide-react'
 import { FormEvent, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import { queueSync } from '@/service/queue-sync'
 import { usePlayerActions } from '@/store/player.store'
 

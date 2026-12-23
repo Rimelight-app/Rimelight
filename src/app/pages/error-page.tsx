@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useRouteError } from 'react-router-dom'
 import { ServerError } from '@/api/httpClient'
 import { Button } from '@/app/components/ui/button'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { useAppStore } from '@/store/app.store'
 

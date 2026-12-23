@@ -79,7 +79,7 @@ export const RECORDER = () => {
       }
       const root = document.body
       const page =
-        document.querySelector('.lg-page') ?? document.querySelector('main')
+        document.querySelector('.lg-page') ?? document.querySelector('[data-slot=page-inset]') ?? document.querySelector('main')
       const before = state()
       const offStore = window.__cp.player.subscribe(() => {
         if (times.input !== undefined && state() !== before) mark('intent')

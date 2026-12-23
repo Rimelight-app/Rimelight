@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { Keyboard } from '@/app/components/command/keyboard-key'
 import {
   Dialog,
@@ -6,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/components/ui/dialog'
+import { useTranslation } from '@/i18n'
 import { allShortcuts, shortcutDialogKeys } from '@/shortcuts'
 import { ShortcutsGroup } from './group'
 

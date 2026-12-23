@@ -50,6 +50,17 @@ t('p= and apiKey= are masked too', () => {
   )
   assert.ok(!/736563|abcdef|10\.0\.0\.5/.test(out), out)
 })
+t(
+  'an address right after a letter or a digit is masked: that byte is its length',
+  () => {
+    for (const before of ['u', 'Z', '7', '_', '\x12']) {
+      const out = scrub(`2${before}http://10.0.0.5:4533/rest/ping.view?u=dummy`)
+      assert.ok(!/10\.0\.0\.5|dummy/.test(out), out)
+      const file = scrub(`2${before}file:///mnt/Music/01.flac`)
+      assert.ok(!/Music/.test(file), file)
+    }
+  },
+)
 t('file URLs outside the app are masked, the app’s own scripts kept', () => {
   const s =
     'file:///mnt/Music%20Library/Art%C3%ABst/01%20Song.flac file:///opt/Rimelight/resources/app.asar/out/renderer/assets/index-AB12.js'

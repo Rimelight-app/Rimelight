@@ -1,9 +1,11 @@
 import { SettingsOptions } from '@/app/components/settings/options'
+import type { SignIn } from '@/service/sign-in'
 
-export enum AuthType {
-  PASSWORD,
-  TOKEN,
-}
+/**
+ * The only way to sign in since 0.8.0: a token (utils/salt.ts). Still saved,
+ * as 0.7.5 did, so going back to an older version keeps the sign-in.
+ */
+export const TOKEN_SIGN_IN = 1
 
 export interface IServerConfig {
   url: string
@@ -31,8 +33,6 @@ interface IAppPages {
   setHideFavoritesSection: (value: boolean) => void
   hidePlaylistsSection: boolean
   setHidePlaylistsSection: (value: boolean) => void
-  hideRadiosSection: boolean
-  setHideRadiosSection: (value: boolean) => void
   artistsPageViewType: PageViewType
   setArtistsPageViewType: (type: PageViewType) => void
   lyricsCacheEnabled: boolean
@@ -47,12 +47,10 @@ interface IAppPages {
 }
 
 export interface IAppData extends IServerConfig {
-  authType: AuthType | null
+  authType: number | null
   isServerConfigured: boolean
   osType: string
   logoutDialogState: boolean
-  hideServer: boolean
-  lockUser: boolean
   songCount: number | null
 }
 
@@ -61,7 +59,7 @@ export interface IAppActions {
   setUrl: (value: string) => void
   setUsername: (value: string) => void
   setPassword: (value: string) => void
-  saveConfig: (data: IServerConfig) => Promise<boolean>
+  saveConfig: (data: IServerConfig) => Promise<SignIn>
   removeConfig: () => void
   setLogoutDialogState: (value: boolean) => void
 }
@@ -110,28 +108,6 @@ interface IAppArtwork {
   screens: IAppArtworkScreens
 }
 
-interface IPodcasts {
-  active: boolean
-  setActive: (value: boolean) => void
-  serviceUrl: string
-  setServiceUrl: (value: string) => void
-  useDefaultUser: boolean
-  setUseDefaultUser: (value: boolean) => void
-  customUser: string
-  setCustomUser: (value: string) => void
-  customUrl: string
-  setCustomUrl: (value: string) => void
-  collapsibleState: boolean
-  setCollapsibleState: (value: boolean) => void
-}
-
-interface IAccounts {
-  discord: {
-    rpcEnabled: boolean
-    setRpcEnabled: (value: boolean) => void
-  }
-}
-
 // When changing the desktop data types
 // You have to update the electron one.
 // Located at -> electron > main > core > settings.ts
@@ -146,8 +122,6 @@ interface IDesktop {
 
 export interface IAppContext {
   data: IAppData
-  accounts: IAccounts
-  podcasts: IPodcasts
   artwork: IAppArtwork
   pages: IAppPages
   desktop: IDesktop

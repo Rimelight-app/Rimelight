@@ -22,7 +22,7 @@ const state = () =>
   win.evaluate(() => {
     const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
     const r = p.getBoundingClientRect()
-    const page = document.querySelector('.lg-page') ?? document.querySelector('main')
+    const page = document.querySelector('.lg-page') ?? document.querySelector('[data-slot=page-inset]') ?? document.querySelector('main')
     const st = window.__cp.player.getState().playerState
     return {
       open: p.hasAttribute('data-shown'),
@@ -114,7 +114,7 @@ try {
       const y = await win.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
           const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
-          const page = document.querySelector('.lg-page') ?? document.querySelector('main')
+          const page = document.querySelector('.lg-page') ?? document.querySelector('[data-slot=page-inset]') ?? document.querySelector('main')
           r({ moving: p.getAnimations().length + page.getAnimations().length, pad: getComputedStyle(page).paddingRight })
         }))),
       )

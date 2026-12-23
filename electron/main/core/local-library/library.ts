@@ -14,12 +14,6 @@ interface UserData {
     position: number
     changed: string
   } | null
-  radios: {
-    id: string
-    name: string
-    streamUrl: string
-    homePageUrl?: string
-  }[]
 }
 
 interface LocalPlaylist {
@@ -55,7 +49,6 @@ const emptyUserData = (): UserData => ({
   plays: {},
   playlists: [],
   playQueue: null,
-  radios: [],
 })
 
 const albumKey = (t: LocalTrack) =>

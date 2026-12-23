@@ -10,8 +10,6 @@
 // ***********************************************
 //
 //
-import i18n from '@/i18n'
-
 Cypress.Commands.add('getByTestId', (query, options) => {
   return cy.get(`[data-testid="${query}"]`, options || undefined)
 })
@@ -25,10 +23,6 @@ Cypress.Commands.add('mockSongStream', () => {
     fixture: 'song.mp3,null',
     headers: { 'Content-Type': 'audio/mpeg' },
   })
-})
-
-Cypress.Commands.add('changeLang', (lang) => {
-  i18n.changeLanguage(lang)
 })
 
 Cypress.Commands.add(

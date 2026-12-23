@@ -6,15 +6,9 @@ import { describeOutput } from '@/utils/bitperfect'
 /** How the playing song reaches the device (mpv engine), in plain words. */
 export function useOutputLine() {
   const output = useMpvRuntime((s) => s.output)
-  const bitDepth = usePlayerStore((s) =>
-    s.playerState.mediaType === 'song'
-      ? s.songlist.currentSong?.bitDepth
-      : undefined,
-  )
-  const samplingRate = usePlayerStore((s) =>
-    s.playerState.mediaType === 'song'
-      ? s.songlist.currentSong?.samplingRate
-      : undefined,
+  const bitDepth = usePlayerStore((s) => s.songlist.currentSong?.bitDepth)
+  const samplingRate = usePlayerStore(
+    (s) => s.songlist.currentSong?.samplingRate,
   )
   return useMemo(
     () => describeOutput(output, { bitDepth, samplingRate }),

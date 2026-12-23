@@ -44,10 +44,7 @@ const reportingOn = () =>
 function snapshot(): PlayerSnapshot {
   const { songlist, playerState, playerProgress, listenTime } =
     usePlayerStore.getState()
-  const song =
-    playerState.mediaType === 'song'
-      ? songlist.currentList[songlist.currentSongIndex]
-      : undefined
+  const song = songlist.currentList[songlist.currentSongIndex]
   return {
     songId: song?.id || null,
     isPlaying: playerState.isPlaying,

@@ -61,7 +61,7 @@ export function isLocalSongId(id: string) {
   return /^tr-[0-9a-f]{16}$/.test(id)
 }
 
-/** The song element of the engine in use (not radio or podcast). */
+/** The song element of the engine in use. */
 function songElement(): {
   src: string
   currentTime: number
@@ -102,15 +102,12 @@ function currentPositionMs() {
  * itself, its songs are on it, and the queue panel's Save stores them there.
  */
 export function localQueue() {
-  const { songlist, playerState } = usePlayerStore.getState()
-  const isSong = playerState.mediaType === 'song'
+  const { songlist } = usePlayerStore.getState()
   const onLocalServer = isUsingLocalLibrary()
-  const songs: QueueSong[] = isSong
-    ? songlist.currentList.map((s) => ({
-        id: s.id,
-        local: !onLocalServer && isLocalSongId(s.id),
-      }))
-    : []
+  const songs: QueueSong[] = songlist.currentList.map((s) => ({
+    id: s.id,
+    local: !onLocalServer && isLocalSongId(s.id),
+  }))
   return { songs, currentIndex: songlist.currentSongIndex }
 }
 

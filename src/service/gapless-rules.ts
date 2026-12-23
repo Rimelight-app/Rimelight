@@ -13,7 +13,6 @@ export type GaplessRepeat = 'off' | 'all' | 'one'
 export type GaplessState<S extends { id: string }> = {
   /** Settings → Gapless playback. */
   enabled: boolean
-  mediaType: 'song' | 'radio' | 'podcast'
   list: readonly S[]
   index: number
   repeat: GaplessRepeat
@@ -25,15 +24,12 @@ export function nextGaplessSong<S extends { id: string }>(
   s: GaplessState<S>,
 ): S | null {
   if (!s.enabled) return null
-  // Radio and podcasts never queue a next item.
-  if (s.mediaType !== 'song') return null
   // Repeat one: mpv loops the file itself (loop-file); the element loops.
   if (s.repeat === 'one') return null
   // The sleep timer pauses after this song: the next one must not start.
   if (s.sleepAfterSong) return null
   const { list, index } = s
-  if (!Number.isInteger(index) || index < 0 || index >= list.length)
-    return null
+  if (!Number.isInteger(index) || index < 0 || index >= list.length) return null
   if (index + 1 < list.length) return list[index + 1] ?? null
   // The last song: back to the first with repeat all, otherwise the end.
   if (s.repeat === 'all') return list[0] ?? null

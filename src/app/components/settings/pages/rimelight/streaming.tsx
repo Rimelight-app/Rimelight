@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -10,6 +9,7 @@ import {
   HeaderTitle,
   Root,
 } from '@/app/components/settings/section'
+import { useTranslation } from '@/i18n'
 import {
   StreamFormat,
   useRimelightSettings,

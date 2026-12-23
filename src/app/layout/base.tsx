@@ -12,10 +12,6 @@ import { QueuePill } from '@/app/components/player/queue-pill'
 import { CreatePlaylistDialog } from '@/app/components/playlist/form-dialog'
 import { RemovePlaylistDialog } from '@/app/components/playlist/remove-dialog'
 import { SongInfoDialog } from '@/app/components/song/info-dialog'
-import {
-  MainSidebarInset,
-  MainSidebarProvider,
-} from '@/app/components/ui/main-sidebar'
 import { Header } from '@/app/layout/header'
 import { LiquidHeader } from '@/app/layout/liquid-header'
 import { cn } from '@/lib/utils'
@@ -27,6 +23,7 @@ import {
 } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { MainRoutes } from './main'
+import { PageInset, Shell } from './shell'
 
 const MemoHeader = memo(Header)
 const MemoLiquidHeader = memo(LiquidHeader)
@@ -83,7 +80,7 @@ export default function BaseLayout() {
       <div className={cn(hideBehind && 'cp-behind-fullscreen')}>
         <MemoAppBackdrop />
       </div>
-      <MainSidebarProvider
+      <Shell
         className={cn(
           'bg-transparent',
           liquid && 'lg-shell',
@@ -92,7 +89,7 @@ export default function BaseLayout() {
       >
         {liquid ? <MemoLiquidHeader /> : <MemoHeader />}
         <MemoNavRail />
-        <MainSidebarInset
+        <PageInset
           className={
             liquid
               ? 'lg-main w-full bg-transparent'
@@ -116,13 +113,13 @@ export default function BaseLayout() {
           }
         >
           <MemoMainRoutes />
-        </MainSidebarInset>
+        </PageInset>
         {liquid && <div aria-hidden className="lg-edge lg-edge-top" />}
         {liquid && <div aria-hidden className="lg-edge lg-edge-bottom" />}
         <SidePanel />
         <MemoPlayer />
         <MemoQueuePill />
-      </MainSidebarProvider>
+      </Shell>
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />
       <CreatePlaylistDialog />

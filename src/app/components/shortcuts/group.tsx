@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next'
 import { Keyboard } from '@/app/components/command/keyboard-key'
+import { useTranslation } from '@/i18n'
 import { IShortcut } from '@/types/shortcuts'
 
 interface ShortcutsGroupProps {

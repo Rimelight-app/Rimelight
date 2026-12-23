@@ -7,13 +7,14 @@
  * One JSON object: "format": "rimelight-settings", "version": 1, "exportedAt",
  * "from" {app, version, platform}, "shared" (both apps) and "desktop" (this
  * app only). This app never writes an "android" section and doesn't read one.
- * Never in the file: passwords, tokens, salts, podcast credentials, the queue,
+ * Never in the file: passwords, tokens, salts, the queue,
  * play history, caches, downloads, library data, output devices, window
  * state, "Continue" bookkeeping (handledChanged).
  *
  * Reading (as Android): not a Rimelight file / a newer version → an error and
  * nothing changes; a missing key keeps its setting; an unknown key is
- * ignored; a wrong type or a value outside the allowed list or range is
+ * ignored (since 0.8.0 also the language, the podcasts and the Radios page of
+ * older files); a wrong type or a value outside the allowed list or range is
  * skipped (never clamped) and counted; a section that isn't an object counts
  * once. Pure: no React, no Electron, no stores; data only (nothing fetched,
  * followed or run). All mapping between the file and the app lives here;
@@ -46,32 +47,6 @@ type JsonObject = { [key: string]: Json }
 
 /** Values the desktop's settings can take (checked when reading a file). */
 export const THEMES = ['glass', 'liquid-glass'] as const
-
-export const LANGUAGES = [
-  'cs',
-  'de',
-  'en-US',
-  'es-ES',
-  'eu',
-  'fr-CA',
-  'fi',
-  'fr',
-  'gsw',
-  'hu',
-  'it',
-  'ko',
-  'ml',
-  'pl',
-  'pt',
-  'pt-BR',
-  'ru',
-  'sv',
-  'ta',
-  'tr',
-  'uk',
-  'yue-Hant',
-  'zh-Hans',
-] as const
 
 /** EQ_PRESETS' names (src/store/audio-fx.store.ts) and "custom". */
 export const EQ_PRESETS = [
@@ -135,8 +110,6 @@ export const DESKTOP_KEYS: readonly { key: string; rule: Rule }[] = [
     key: 'desktop.colors.fullPlayerBlur',
     rule: { t: 'range', min: 20, max: 100, step: 10 },
   },
-  // Language
-  { key: 'desktop.language', rule: { t: 'choice', values: LANGUAGES } },
   // Player & Audio
   {
     key: 'desktop.output.infoPlacement',
@@ -182,12 +155,8 @@ export const DESKTOP_KEYS: readonly { key: string; rule: Rule }[] = [
   { key: 'desktop.sidebar.songs', rule: { t: 'bool' } },
   { key: 'desktop.sidebar.albums', rule: { t: 'bool' } },
   { key: 'desktop.sidebar.genres', rule: { t: 'bool' } },
-  { key: 'desktop.sidebar.radios', rule: { t: 'bool' } },
   { key: 'desktop.sidebar.favorites', rule: { t: 'bool' } },
   { key: 'desktop.sidebar.playlists', rule: { t: 'bool' } },
-  { key: 'desktop.podcasts.active', rule: { t: 'bool' } },
-  { key: 'desktop.podcasts.serviceUrl', rule: { t: 'url' } },
-  { key: 'desktop.podcasts.useDefaultUser', rule: { t: 'bool' } },
   { key: 'desktop.storage.keepLyrics', rule: { t: 'bool' } },
   { key: 'desktop.storage.keepSongs', rule: { t: 'bool' } },
   // Desktop Application
@@ -254,7 +223,7 @@ export type AppInfo = {
 
 /** What this computer can do: a key it can't use is skipped. */
 export type Capabilities = {
-  /** LRCLIB can be turned on (a build can switch it off: DISABLE_LRCLIB). */
+  /** LRCLIB can be turned on. */
   lrclibAvailable: boolean
 }
 

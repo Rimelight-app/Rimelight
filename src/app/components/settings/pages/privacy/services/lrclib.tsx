@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import clsx from 'clsx'
 import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
 import { useDebouncedCallback } from 'use-debounce'
 import { z } from 'zod'
 import {
@@ -12,10 +11,9 @@ import {
 } from '@/app/components/settings/section'
 import { Input } from '@/app/components/ui/input'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { useLrcLibSettings } from '@/store/player.store'
 import { httpUrlSchema, isHttpUrl } from '@/utils/http-url'
-
-const { DISABLE_LRCLIB } = window
 
 const formSchema = z.object({
   customUrl: httpUrlSchema.optional(),
@@ -57,7 +55,7 @@ export function LrcLib() {
     debounce(data)
   })
 
-  const isLrclibEnabled = DISABLE_LRCLIB ? false : enabled
+  const isLrclibEnabled = enabled
 
   return (
     <>
@@ -66,11 +64,7 @@ export function LrcLib() {
           {t('settings.privacy.services.lrclib.label')}
         </ContentItemTitle>
         <ContentItemForm>
-          <Switch
-            checked={isLrclibEnabled}
-            onCheckedChange={setEnabled}
-            disabled={DISABLE_LRCLIB}
-          />
+          <Switch checked={isLrclibEnabled} onCheckedChange={setEnabled} />
         </ContentItemForm>
       </ContentItem>
 

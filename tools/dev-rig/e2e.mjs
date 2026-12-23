@@ -600,11 +600,10 @@ await test('settings: visualizer toggle shows it on Now Playing', async () => {
   expect(lit > 500, `visualizer drew only ${lit} pixels`)
 })
 
-await test('settings: Language tab is called "Language"', async () => {
+await test('settings: no Language page any more', async () => {
   await win.locator('nav button:has(svg.lucide-settings)').click()
   await sleep(600)
-  expect(await win.getByText('Language', { exact: true }).count(), 'no Language tab')
-  expect(!(await win.getByText(/Language & Region/).count()), 'old label still shown')
+  expect(!(await win.getByText('Language', { exact: true }).count()), 'a Language page')
   await win.keyboard.press('Escape')
 })
 

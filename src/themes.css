@@ -131,7 +131,8 @@
   /* The fullscreen player, once it has slid in: its opaque backdrop hides
      the blur, which still cost a full-window filter on every frame. Kept
      while the sheet moves (its edge shows the page). See fullscreen/page.tsx. */
-  .glass [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
+  .glass
+  [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
     backdrop-filter: none;
   }
 

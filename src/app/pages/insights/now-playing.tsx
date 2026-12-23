@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import type { TFunction } from 'i18next'
 import {
   ExternalLink,
   Headphones,
@@ -9,7 +8,6 @@ import {
   Radio,
 } from 'lucide-react'
 import { ReactNode, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
@@ -18,6 +16,8 @@ import { LiquidHeroTint } from '@/app/components/liquid/extension'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { useGetAlbum, useGetArtistAlbums } from '@/app/hooks/use-album'
 import { useGetArtistInfo } from '@/app/hooks/use-artist'
+import type { TFunction } from '@/i18n'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 import { deviceName } from '@/service/queue-handoff'

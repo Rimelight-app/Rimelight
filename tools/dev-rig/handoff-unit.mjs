@@ -72,7 +72,6 @@ async function reset({ playing = false } = {}) {
     s.songlist.originalList = songs
     s.songlist.currentSongIndex = 3
     s.songlist.currentSong = songs[3]
-    s.playerState.mediaType = 'song'
     s.playerState.isPlaying = playing
   })
   server.queue = null

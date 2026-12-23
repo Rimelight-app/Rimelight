@@ -168,7 +168,7 @@ t('Website: same classes as View on GitHub, globe icon, text from en.json', () =
   assert.ok(cls('about-github'))
   assert.equal(cls('about-website'), cls('about-github'))
   assert.match(aboutTsx, /<Globe\b/)
-  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales/en.json'), 'utf8'))
+  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/en.json'), 'utf8'))
   assert.equal(en.about.website, 'Website')
   assert.equal(en.about.github, 'View on GitHub')
 })

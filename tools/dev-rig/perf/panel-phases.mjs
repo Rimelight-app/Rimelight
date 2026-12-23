@@ -59,7 +59,7 @@ await win.evaluate((tail) => {
       const page =
         document.querySelector('.lg-page') ||
         p?.parentElement?.querySelector('main') ||
-        document.querySelector('[data-sidebar=inset], main')
+        document.querySelector('[data-slot=page-inset], main')
       const mark = (k, t = performance.now()) => {
         if (r.t0 && r.marks[k] === undefined) r.marks[k] = +(t - r.t0).toFixed(1)
       }

@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { AlbumGridCard } from '@/app/components/albums/album-grid-card'
 import { EmptyAlbums } from '@/app/components/albums/empty-page'
@@ -12,6 +11,7 @@ import {
   NothingHere,
 } from '@/app/components/load-problem'
 import { Button } from '@/app/components/ui/button'
+import { useTranslation } from '@/i18n'
 import {
   AlbumsFilters,
   AlbumsSearchParams,

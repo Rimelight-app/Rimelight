@@ -123,7 +123,6 @@ t('every desktop key passes the neverInFile scan', () => {
 })
 const everyKey = {
   ...doc.defaults,
-  'desktop.podcasts.serviceUrl': 'https://podcasts.example.org',
 }
 const secretServer = { url: 'https://admin:test1234@nd.example.org/rest?u=admin&t=abc123&s=def456&p=enc:1234', username: 'admin' }
 const exported = b.exportBackup(snapshotOf(everyKey), secretServer, { version: '0.6.7', platform: 'linux' }, '2026-12-07T10:00:00Z')
@@ -260,7 +259,7 @@ t('user name over 200 characters: skipped, no pre-fill without an address', () =
 
 // ---- the Settings pages' address check (also used by restore) ----
 const http = await import(pathToFileURL(path.join(root, 'src/utils/http-url.ts')).href)
-t('address fields: http and https only (LRCLIB, live cover service, podcast service)', () => {
+t('address fields: http and https only (LRCLIB, live cover service)', () => {
   for (const ok of ['https://lrclib.net', 'http://192.168.1.20:8080/x', 'https://[::1]:3000', 'HTTPS://Example.org/a?b=c'])
     assert.equal(http.isHttpUrl(ok), true, ok)
   for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'ftp://x.org', 'data:text/html,x', 'not a url', '', 'http//x', 'mailto:a@b.c', 42, null])
@@ -271,8 +270,8 @@ t('address fields: http and https only (LRCLIB, live cover service, podcast serv
   assert.equal(s.safeParse('https://lrclib.net').success, true)
   assert.equal(b.isSettingsUrl, http.isHttpUrl, 'restore uses the pages\' own check')
 })
-t('the three pages use the check and save only an address it accepts', () => {
-  for (const f of ['privacy/services/lrclib.tsx', 'privacy/services/animated-covers.tsx', 'content/podcast.tsx']) {
+t('the two pages use the check and save only an address it accepts', () => {
+  for (const f of ['privacy/services/lrclib.tsx', 'privacy/services/animated-covers.tsx']) {
     const src = fs.readFileSync(path.join(root, 'src/app/components/settings/pages', f), 'utf8')
     assert.ok(src.includes('httpUrlSchema'), `${f}: schema`)
     assert.ok(/!== undefined && isHttpUrl\(/.test(src), `${f}: saves only accepted addresses`)
@@ -280,10 +279,6 @@ t('the three pages use the check and save only an address it accepts', () => {
 })
 
 // ---- the module's lists match the app ----
-t('LANGUAGES = the langCodes of src/i18n/languages.ts', () => {
-  const src = fs.readFileSync(path.join(root, 'src/i18n/languages.ts'), 'utf8')
-  assert.deepEqual([...b.LANGUAGES], [...src.matchAll(/langCode: '([^']+)'/g)].map((m) => m[1]))
-})
 t('EQ_PRESETS = the presets of src/store/audio-fx.store.ts and "custom"', () => {
   const src = fs.readFileSync(path.join(root, 'src/store/audio-fx.store.ts'), 'utf8')
   const block = src.slice(src.indexOf('EQ_PRESETS'), src.indexOf('}', src.indexOf('EQ_PRESETS')))
@@ -298,7 +293,7 @@ t('the cases file lists every desktop key, and nothing more', () => {
   assert.deepEqual(doc.keys.filter((k) => k.key.startsWith('desktop.')).map((k) => k.key), b.DESKTOP_KEYS.map((k) => k.key))
 })
 t('every key has a label for the preview (en.json)', () => {
-  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales/en.json'), 'utf8'))
+  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/en.json'), 'utf8'))
   const labels = fs.readFileSync(path.join(root, 'src/app/components/settings/pages/content/backup-labels.ts'), 'utf8')
   const keys = [...labels.matchAll(/^\s+'((?:shared|desktop)\.[\w.]+)': \{\s*label: '([\w.]+)'/gm)]
   const map = Object.fromEntries(keys.map((m) => [m[1], m[2]]))

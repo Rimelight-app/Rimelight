@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useTranslation } from 'react-i18next'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { useTranslation } from '@/i18n'
 import { QUEUE_RESTORED, removeFromQueue } from '@/service/queue-undo'
 import {
   usePlayerActions,

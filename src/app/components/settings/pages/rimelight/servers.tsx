@@ -1,6 +1,5 @@
 import { Check, Loader2, Plus, Trash2, Wifi } from 'lucide-react'
 import { FormEvent, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -13,7 +12,9 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { signInMessage } from '@/service/sign-in'
 import { useAppStore } from '@/store/app.store'
 import { useServerPrefill } from '@/store/server-prefill.store'
 import {
@@ -155,22 +156,25 @@ function AddServer({
     username: initial?.username ?? '',
     password: '',
   })
-  const [state, setState] = useState<'idle' | 'checking' | 'failed'>('idle')
+  const [checking, setChecking] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setState('checking')
-    const server = await verifyServer(
+    setChecking(true)
+    setProblem(null)
+    const result = await verifyServer(
       form.url,
       form.username,
       form.password,
       form.name,
     )
-    if (!server) {
-      setState('failed')
+    setChecking(false)
+    if ('problem' in result) {
+      setProblem(signInMessage(result.problem))
       return
     }
-    upsert(server)
+    upsert(result.server)
     onDone()
   }
 
@@ -215,20 +219,18 @@ function AddServer({
       <div className="flex items-center gap-2 sm:col-span-2">
         <button
           type="submit"
-          disabled={state === 'checking'}
+          disabled={checking}
           className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-[#121216] hover:bg-white disabled:opacity-60"
         >
-          {state === 'checking' && (
-            <Loader2 className="size-3.5 animate-spin" />
-          )}
+          {checking && <Loader2 className="size-3.5 animate-spin" />}
           {t('rimelight.servers.save')}
         </button>
         <button type="button" onClick={onDone} className={pill}>
           {t('rimelight.servers.cancel')}
         </button>
-        {state === 'failed' && (
-          <span className="text-[12px] text-rose-300">
-            {t('rimelight.servers.failed')}
+        {problem && (
+          <span role="alert" className="text-[12px] text-rose-300">
+            {problem}
           </span>
         )}
       </div>

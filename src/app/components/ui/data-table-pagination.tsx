@@ -5,8 +5,6 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
 } from 'lucide-react'
-
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import {
   Select,
@@ -15,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/app/components/ui/select'
+import { useTranslation } from '@/i18n'
 
 interface DataTablePaginationProps<TData> {
   table: Table<TData>

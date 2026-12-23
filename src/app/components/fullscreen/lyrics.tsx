@@ -1,29 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useCallback, useEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   ScrollArea,
   scrollAreaViewportSelector,
 } from '@/app/components/ui/scroll-area'
+import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
-import { useLang } from '@/store/lang.store'
 import { usePlayerRef, usePlayerSonglist } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { ILyric } from '@/types/responses/song'
-import { isSyncedLrc } from './lrc'
 import { queryKeys } from '@/utils/queryKeys'
+import { isSyncedLrc } from './lrc'
 import { SmoothLyrics } from './smooth-lyrics'
 
-// disambiguates chinese language code to the user's locale if set
-function resolveLyricsLang(
-  lyricsLang: string | undefined,
-  appLocale: string,
-): string | undefined {
-  if (!lyricsLang || lyricsLang !== 'zh') return lyricsLang
-  if (appLocale === 'yue-Hant') return 'zh-Hant'
-  return 'zh-Hans'
-}
+// "zh" alone doesn't say which characters: simplified, as before.
+const resolveLyricsLang = (lang: string | undefined) =>
+  lang === 'zh' ? 'zh-Hans' : lang
 
 interface LyricProps {
   lyrics: ILyric
@@ -84,8 +77,7 @@ const LYRICS_SIZES = {
 function SyncedLyrics({ lyrics, compact }: LyricProps) {
   const lyricsSize = useRimelightSettings((s) => s.lyricsSize)
   const playerRef = usePlayerRef()
-  const { langCode } = useLang()
-  const resolvedLang = resolveLyricsLang(lyrics.lang, langCode)
+  const resolvedLang = resolveLyricsLang(lyrics.lang)
 
   const onSeek = useCallback(
     (ms: number) => {
@@ -109,9 +101,8 @@ function SyncedLyrics({ lyrics, compact }: LyricProps) {
 
 function UnsyncedLyrics({ lyrics, compact }: LyricProps) {
   const { currentSong } = usePlayerSonglist()
-  const { langCode } = useLang()
   const lyricsBoxRef = useRef<HTMLDivElement>(null)
-  const resolvedLang = resolveLyricsLang(lyrics.lang, langCode)
+  const resolvedLang = resolveLyricsLang(lyrics.lang)
 
   const lines = lyrics.value!.split('\n')
 

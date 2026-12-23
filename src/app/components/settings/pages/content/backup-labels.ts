@@ -1,5 +1,4 @@
-import type { TFunction } from 'i18next'
-import { languages } from '@/i18n/languages'
+import type { TFunction } from '@/i18n'
 import type { Change, Json } from '@/service/settings-backup'
 
 /** How a value shows in the preview. */
@@ -9,7 +8,6 @@ type Fmt =
   | 'format'
   | 'backdrop'
   | 'theme'
-  | 'language'
   | 'gains'
   | 'db'
   | 'percent'
@@ -80,7 +78,6 @@ export const BACKUP_LABELS: Record<
     label: 'settings.appearance.colors.bigPlayer.blurSize',
     value: 'px',
   },
-  'desktop.language': { label: 'menu.language', value: 'language' },
   'desktop.output.infoPlacement': {
     label: 'rimelight.bitperfect.placement.label',
     value: { prefix: 'rimelight.bitperfect.placement' },
@@ -176,11 +173,6 @@ export const BACKUP_LABELS: Record<
     group: 'settings.content.sidebar.group',
     value: 'onOff',
   },
-  'desktop.sidebar.radios': {
-    label: 'sidebar.radios',
-    group: 'settings.content.sidebar.group',
-    value: 'onOff',
-  },
   'desktop.sidebar.favorites': {
     label: 'sidebar.favorites',
     group: 'settings.content.features.group',
@@ -189,20 +181,6 @@ export const BACKUP_LABELS: Record<
   'desktop.sidebar.playlists': {
     label: 'sidebar.playlists',
     group: 'settings.content.features.group',
-    value: 'onOff',
-  },
-  'desktop.podcasts.active': {
-    label: 'settings.content.podcast.enabled.label',
-    group: 'settings.content.podcast.group',
-    value: 'onOff',
-  },
-  'desktop.podcasts.serviceUrl': {
-    label: 'settings.content.podcast.service.url',
-    value: { options: {} },
-  },
-  'desktop.podcasts.useDefaultUser': {
-    label: 'settings.content.podcast.credentials.label',
-    group: 'settings.content.podcast.group',
     value: 'onOff',
   },
   'desktop.storage.keepLyrics': {
@@ -295,8 +273,6 @@ function show(t: TFunction, fmt: Fmt, v: Json): string {
         : String(v) === 'liquid-glass'
           ? 'Liquid Glass'
           : String(v)
-    case 'language':
-      return languages.find((l) => l.langCode === v)?.nativeName ?? String(v)
     case 'gains':
       return Array.isArray(v)
         ? v.map((x) => `${Number(x) > 0 ? '+' : ''}${String(x)}`).join(' ')

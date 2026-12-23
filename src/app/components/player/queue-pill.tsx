@@ -8,11 +8,10 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { create } from 'zustand'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
-import i18n from '@/i18n'
+import i18n, { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { serverName, useConnectionStore } from '@/service/connection'
 import {

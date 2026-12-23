@@ -5,8 +5,8 @@ import omit from 'lodash/omit'
 import {
   createJSONStorage,
   devtools,
-  persist,
   type PersistStorage,
+  persist,
   StateStorage,
   type StorageValue,
   subscribeWithSelector,
@@ -26,7 +26,6 @@ import { ISong } from '@/types/responses/song'
 import { isAudioGraphFallbackActive } from '@/utils/audio-graph-fallback'
 import { areSongListsEqual } from '@/utils/compareSongLists'
 import { isDesktop } from '@/utils/desktop'
-import { discordRpc } from '@/utils/discordRpc'
 import {
   freshEntries,
   matchKeys,
@@ -35,9 +34,8 @@ import {
   withKeys,
 } from '@/utils/queue-entries'
 import {
-  addNextSongList,
-  moveItem,
   movedIndex,
+  moveItem,
   placeAfterCurrent,
   placeAtEnd,
   shuffleSongList,
@@ -205,15 +203,28 @@ function entryIndex(list: ISong[], entry: ISong | undefined) {
   return byKey >= 0 ? byKey : list.findIndex((s) => s.id === entry.id)
 }
 
-/** A saved queue with keys on its entries (0.7.4 and older had none). */
-function keyedSongList(saved: ISongList): ISongList {
-  if (saved.currentList?.every((s) => s.queueKey)) return saved
-  const currentList = withKeys(saved.currentList ?? [])
+/**
+ * A saved queue as this version uses it: only the songs (up to 0.7.5 the same
+ * entry also held the podcast episodes and radio stations), keys on every
+ * entry (0.7.4 and older had none), and places that exist.
+ */
+export function restoredSongList(saved: Partial<ISongList>): ISongList {
+  const inside = (index: number | undefined, list: ISong[]) =>
+    index !== undefined && index >= 0 && index < list.length ? index : 0
+  const hasKeys = saved.currentList?.every((s) => s.queueKey)
+  const currentList = hasKeys
+    ? (saved.currentList ?? [])
+    : withKeys(saved.currentList ?? [])
+  const keyed = (list: ISong[] = []) =>
+    hasKeys ? list : matchKeys(currentList, list)
+  const originalList = keyed(saved.originalList)
   return {
-    ...saved,
     currentList,
-    originalList: matchKeys(currentList, saved.originalList ?? []),
-    shuffledList: matchKeys(currentList, saved.shuffledList ?? []),
+    originalList,
+    shuffledList: keyed(saved.shuffledList),
+    currentSong: saved.currentSong ?? ({} as ISong),
+    currentSongIndex: inside(saved.currentSongIndex, currentList),
+    originalSongIndex: inside(saved.originalSongIndex, originalList),
   }
 }
 
@@ -229,9 +240,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             currentSong: {} as ISong,
             currentList: [],
             currentSongIndex: 0,
-            radioList: [],
-            podcastList: [],
-            podcastListProgresses: [],
           },
           playerState: {
             isPlaying: false,
@@ -240,14 +248,12 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             isSongStarred: false,
             volume: 100,
             currentDuration: 0,
-            mediaType: 'song',
             audioPlayerRef: null,
             mainDrawerState: false,
             queueState: false,
             lyricsState: false,
             hasSyncedTheCurrentTrack: false,
             hasScrobbledTheCurrentTrack: false,
-            currentPlaybackRate: 1,
             hasPrev: false,
             hasNext: false,
             playbackContext: {
@@ -408,9 +414,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               set((state) => {
                 state.songlist.originalList = songlist
                 state.songlist.originalSongIndex = index
-                state.playerState.mediaType = 'song'
-                state.songlist.radioList = []
-                state.songlist.podcastList = []
               })
 
               if (shuffle) {
@@ -457,7 +460,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 get().actions.setHasSyncedTheCurrentTrack(false)
                 get().actions.setHasScrobbledTheCurrentTrack(false)
                 set((state) => {
-                  state.playerState.mediaType = 'song'
                   state.songlist.currentList = [song]
                   state.songlist.currentSongIndex = 0
                   // Keep the other lists in step, or toggling shuffle later
@@ -467,19 +469,16 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                   state.songlist.shuffledList = []
                   state.playerState.isShuffleActive = false
                   state.playerState.isPlaying = true
-                  state.songlist.radioList = []
-                  state.songlist.podcastList = []
                   state.playerState.playbackContext.source = null
                 })
               }
             },
             setNextOnQueue: (list) => {
               const { currentList, currentSongIndex } = get().songlist
-              const { mediaType } = get().playerState
               const current = currentList[currentSongIndex]
 
               // Nothing queued: just play the songs.
-              if (mediaType !== 'song' || !current) {
+              if (!current) {
                 if (list.length) get().actions.setSongList(list, 0)
                 return
               }
@@ -495,10 +494,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             setLastOnQueue: (list, keepSource = false) => {
               const { currentList, currentSongIndex } = get().songlist
-              const { mediaType } = get().playerState
               const current = currentList[currentSongIndex]
 
-              if (mediaType !== 'song' || !current) {
+              if (!current) {
                 if (list.length) get().actions.setSongList(list, 0)
                 return
               }
@@ -557,128 +555,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 }
                 state.playerState.playbackContext.source = null
               })
-            },
-            setPlayRadio: (list, index) => {
-              const { mediaType } = get().playerState
-              const { radioList, currentSongIndex } = get().songlist
-
-              if (
-                mediaType === 'radio' &&
-                radioList.length > 0 &&
-                list[index].id === radioList[currentSongIndex].id
-              ) {
-                set((state) => {
-                  state.playerState.isPlaying = true
-                })
-                return
-              }
-
-              get().actions.clearPlayerState()
-              set((state) => {
-                state.playerState.mediaType = 'radio'
-                state.songlist.radioList = list
-                state.songlist.currentSongIndex = index
-                state.playerState.isPlaying = true
-              })
-            },
-            setPlayPodcast: (list, index, progress) => {
-              const { mediaType } = get().playerState
-              const { podcastList, currentSongIndex } = get().songlist
-
-              if (
-                mediaType === 'podcast' &&
-                podcastList.length > 0 &&
-                list[index].id === podcastList[currentSongIndex].id
-              ) {
-                set((state) => {
-                  state.playerState.isPlaying = true
-                })
-                return
-              }
-
-              get().actions.clearPlayerState()
-              set((state) => {
-                state.playerState.mediaType = 'podcast'
-                state.songlist.podcastList = list
-                state.songlist.currentSongIndex = index
-                state.playerState.isPlaying = true
-                state.songlist.podcastListProgresses[index] = progress
-              })
-            },
-            setUpdatePodcastProgress: (progress) => {
-              const { mediaType } = get().playerState
-              if (mediaType !== 'podcast') return
-
-              const { currentSongIndex } = get().songlist
-
-              set((state) => {
-                state.songlist.podcastListProgresses[currentSongIndex] =
-                  progress
-              })
-            },
-            getCurrentPodcastProgress: () => {
-              const { mediaType } = get().playerState
-              if (mediaType !== 'podcast') return 0
-
-              const { podcastListProgresses, currentSongIndex } = get().songlist
-
-              return podcastListProgresses[currentSongIndex] ?? 0
-            },
-            setNextPodcast: (episode, progress) => {
-              const { podcastList, currentSongIndex } = get().songlist
-
-              const currentListIds = new Set(
-                podcastList.map((episode) => episode.id),
-              )
-              if (currentListIds.has(episode.id)) {
-                return
-              }
-
-              const newPodcastList = addNextSongList(
-                currentSongIndex,
-                podcastList,
-                [episode],
-              )
-
-              const nextIndex = currentSongIndex + 1
-
-              set((state) => {
-                state.songlist.podcastList = newPodcastList
-                state.playerState.mediaType = 'podcast'
-                state.songlist.podcastListProgresses[nextIndex] = progress
-              })
-
-              const { isPlaying } = get().playerState
-
-              if (!isPlaying) {
-                get().actions.setPlayingState(true)
-              }
-            },
-            setLastPodcast: (episode, progress) => {
-              const { podcastList } = get().songlist
-
-              const currentListIds = new Set(
-                podcastList.map((episode) => episode.id),
-              )
-              if (currentListIds.has(episode.id)) {
-                return
-              }
-
-              const newPodcastList = [...podcastList, episode]
-
-              const lastIndex = newPodcastList.length - 1
-
-              set((state) => {
-                state.songlist.podcastList = newPodcastList
-                state.playerState.mediaType = 'podcast'
-                state.songlist.podcastListProgresses[lastIndex] = progress
-              })
-
-              const { isPlaying } = get().playerState
-
-              if (!isPlaying) {
-                get().actions.setPlayingState(true)
-              }
             },
             setPlaybackError: (error) => {
               set((state) => {
@@ -817,12 +693,8 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
                 state.songlist.shuffledList = []
                 state.songlist.currentList = []
                 state.songlist.currentSong = {} as ISong
-                state.songlist.radioList = []
-                state.songlist.podcastList = []
-                state.songlist.podcastListProgresses = []
                 state.songlist.originalSongIndex = 0
                 state.songlist.currentSongIndex = 0
-                state.playerState.mediaType = 'song'
                 state.playerState.isPlaying = false
                 state.playerState.loopState = LoopState.Off
                 state.playerState.isShuffleActive = false
@@ -839,13 +711,12 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
             },
             clearQueue: () => {
-              const { mediaType } = get().playerState
               const { currentList, currentSongIndex } = get().songlist
               const song = currentList[currentSongIndex]
 
-              // Radio, podcasts, nothing playing, or only the playing song
-              // left: clear everything (this is how you stop the queue).
-              if (mediaType !== 'song' || !song || currentList.length <= 1) {
+              // Nothing playing, or only the playing song left: clear
+              // everything (this is how you stop the queue).
+              if (!song || currentList.length <= 1) {
                 get().actions.clearPlayerState()
                 return
               }
@@ -914,23 +785,8 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
             },
             hasNextSong: () => {
-              const { mediaType } = get().playerState
-              const { currentList, currentSongIndex, radioList, podcastList } =
-                get().songlist
-
-              const nextIndex = currentSongIndex + 1
-
-              if (mediaType === 'song') {
-                return nextIndex < currentList.length
-              }
-              if (mediaType === 'radio') {
-                return nextIndex < radioList.length
-              }
-              if (mediaType === 'podcast') {
-                return nextIndex < podcastList.length
-              }
-
-              return false
+              const { currentList, currentSongIndex } = get().songlist
+              return currentSongIndex + 1 < currentList.length
             },
             hasPrevSong: () => {
               const { currentSongIndex } = get().songlist
@@ -950,10 +806,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             checkIsSongStarred: () => {
               const { currentList, currentSongIndex } = get().songlist
-              const { mediaType } = get().playerState
               const song = currentList[currentSongIndex]
 
-              if (mediaType === 'song' && song) {
+              if (song) {
                 const isStarred = typeof song.starred === 'string'
 
                 set((state) => {
@@ -981,8 +836,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             starCurrentSong: async () => {
               const { currentSong } = get().songlist
-              if (!currentSong?.id || get().playerState.mediaType !== 'song')
-                return false
+              if (!currentSong?.id) return false
               const starred = typeof currentSong.starred === 'string'
               const ok = await subsonic.star.handleStarItem({
                 id: currentSong.id,
@@ -990,11 +844,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               })
               if (ok) get().actions.starSongInQueue(currentSong.id, !starred)
               return ok
-            },
-            setPlaybackRate: (value) => {
-              set((state) => {
-                state.playerState.currentPlaybackRate = value
-              })
             },
             setAudioPlayerRef: (audioPlayer) => {
               set(
@@ -1092,8 +941,6 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               return removed
             },
             restoreQueueEntry: (removed) => {
-              const { mediaType } = get().playerState
-              if (mediaType !== 'song') return false
               const lists = restoreEntry(get().songlist, removed)
               if (!lists) return false
               // Only the lists and the index of the entry that plays: its
@@ -1176,17 +1023,10 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             },
             handleSongEnded: () => {
               const { loopState } = get().playerState
-              const {
-                hasNextSong,
-                playNextSong,
-                setPlayingState,
-                clearPlayerState,
-              } = get().actions
+              const { hasNextSong, playNextSong, setPlayingState } =
+                get().actions
 
-              if (
-                get().playerState.mediaType === 'song' &&
-                useSleepTimer.getState().until === 'track'
-              ) {
+              if (useSleepTimer.getState().until === 'track') {
                 // Sleep timer "end of song": this song is over. The next one
                 // is selected but doesn't start (not even for a moment).
                 useSleepTimer.getState().set(null)
@@ -1199,12 +1039,9 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
               } else if (hasNextSong() || loopState === LoopState.All) {
                 playNextSong()
                 setPlayingState(true)
-              } else if (get().playerState.mediaType === 'song') {
+              } else {
                 // The queue stays: stopped on its last song, at the start.
                 get().actions.stopAtEnd()
-              } else {
-                clearPlayerState()
-                setPlayingState(false)
               }
             },
             getCurrentProgress: () => {
@@ -1285,7 +1122,19 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
           return state as never
         },
         merge: (persistedState, currentState) => {
-          let merged = merge(currentState, persistedState)
+          // Closed while a podcast or a station was playing (up to 0.7.5): there
+          // are no songs in the queue, and its position means nothing here.
+          const old = persistedState as
+            | { playerState?: { mediaType?: string } }
+            | undefined
+          const wasSong = (old?.playerState?.mediaType ?? 'song') === 'song'
+          let merged = merge(
+            currentState,
+            omit(old, [
+              'playerState.mediaType',
+              'playerState.currentPlaybackRate',
+            ]),
+          )
           // Always start in the normal window, even with older saved state.
           merged.fullscreen.isFullscreen = false
           // Resumed track: announce it to the server again ("now playing").
@@ -1294,11 +1143,14 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
           merged.settings.replayGain.values.error = isAudioGraphFallbackActive()
           // Progress is kept under its own key since 0.7.1 (0.7.0 kept it in
           // this store, which then comes in through the merge above).
-          const saved = readSavedProgress()
+          const saved = wasSong
+            ? readSavedProgress()
+            : { progress: 0, accumulated: 0 }
           if (saved) {
             merged.playerProgress.progress = saved.progress
             merged.listenTime.accumulated = saved.accumulated
           }
+          if (!wasSong) merged.playerState.currentDuration = 0
           resumeForOlder = {
             progress: merged.playerProgress.progress,
             accumulated: merged.listenTime.accumulated,
@@ -1308,7 +1160,7 @@ export const usePlayerStore = createWithEqualityFn<IPlayerContext>()(
             if (!value) return
 
             const newState = {
-              songlist: keyedSongList(value),
+              songlist: restoredSongList(value),
             }
 
             merged = merge(merged, newState)
@@ -1413,8 +1265,6 @@ usePlayerStore.subscribe(
   (state) => [state.songlist.currentList, state.songlist.currentSongIndex],
   () => {
     const playerStore = usePlayerStore.getState()
-    const { mediaType } = playerStore.playerState
-    if (mediaType === 'radio' || mediaType === 'podcast') return
 
     playerStore.actions.checkIsSongStarred()
     playerStore.actions.setCurrentSong()
@@ -1438,40 +1288,12 @@ usePlayerStore.subscribe(
 )
 
 usePlayerStore.subscribe(
-  ({ songlist }) => [
-    songlist.currentList,
-    songlist.radioList,
-    songlist.podcastList,
-    songlist.currentSongIndex,
-  ],
+  ({ songlist }) => [songlist.currentList, songlist.currentSongIndex],
   () => {
     usePlayerStore.getState().actions.updateQueueChecks()
   },
   {
     equalityFn: shallow,
-  },
-)
-
-usePlayerStore.subscribe(
-  (state) => [
-    state.songlist.currentSong,
-    state.playerState.isPlaying,
-    state.playerState.currentDuration,
-  ],
-  () => {
-    discordRpc.sendCurrentSong()
-  },
-  {
-    equalityFn: shallow,
-  },
-)
-
-usePlayerStore.subscribe(
-  (state) => state.playerProgress.progress,
-  (progress, prevProgress) => {
-    if (Math.abs(progress - prevProgress) > 0.02) {
-      discordRpc.sendCurrentSong()
-    }
   },
 )
 
@@ -1549,18 +1371,13 @@ function updateDesktopState() {
   if (!isDesktop()) return
 
   const { isPlaying, hasPrev, hasNext } = usePlayerStore.getState().playerState
-  const { currentList, podcastList, radioList } =
-    usePlayerStore.getState().songlist
-
-  const hasSongs = currentList.length >= 1
-  const hasPodcasts = podcastList.length >= 1
-  const hasRadios = radioList.length >= 1
+  const { currentList } = usePlayerStore.getState().songlist
 
   window.api.updatePlayerState({
     isPlaying,
     hasPrevious: hasPrev,
     hasNext,
-    hasSonglist: hasSongs || hasPodcasts || hasRadios,
+    hasSonglist: currentList.length >= 1,
   })
 }
 
@@ -1568,16 +1385,13 @@ updateDesktopState()
 
 // 0.7.4: the four flags the tray and taskbar buttons show, not the list
 // itself. A reorder or shuffle (a new list with the same songs) no longer
-// sends the same flags again, and a podcast or radio list alone now
-// updates them too (they were not watched).
+// sends the same flags again.
 usePlayerStore.subscribe(
   (state) => [
     state.playerState.isPlaying,
     state.playerState.hasPrev,
     state.playerState.hasNext,
-    state.songlist.currentList.length >= 1 ||
-      state.songlist.podcastList.length >= 1 ||
-      state.songlist.radioList.length >= 1,
+    state.songlist.currentList.length >= 1,
   ],
   () => {
     updateDesktopState()
@@ -1591,21 +1405,9 @@ export const usePlayerActions = () => usePlayerStore((state) => state.actions)
 
 export const usePlayerSonglist = () =>
   usePlayerStore((state) => {
-    const {
-      currentList,
-      currentSong,
-      currentSongIndex,
-      podcastList,
-      radioList,
-    } = state.songlist
+    const { currentList, currentSong, currentSongIndex } = state.songlist
 
-    return {
-      currentList,
-      currentSong,
-      currentSongIndex,
-      podcastList,
-      radioList,
-    }
+    return { currentList, currentSong, currentSongIndex }
   })
 
 export const usePlayerCurrentSong = () =>
@@ -1659,19 +1461,6 @@ export const useLyricsSettings = () =>
   usePlayerStore((state) => state.settings.lyrics)
 
 export const usePlayerSettings = () => usePlayerStore((state) => state.settings)
-
-export const usePlayerMediaType = () => {
-  const mediaType = usePlayerStore((state) => state.playerState.mediaType)
-  const isSong = mediaType === 'song'
-  const isRadio = mediaType === 'radio'
-  const isPodcast = mediaType === 'podcast'
-
-  return {
-    isSong,
-    isRadio,
-    isPodcast,
-  }
-}
 
 export const usePlayerIsPlaying = () =>
   usePlayerStore((state) => state.playerState.isPlaying)

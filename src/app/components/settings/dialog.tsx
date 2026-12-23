@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/dialog'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
@@ -8,6 +7,7 @@ import {
   SidebarContent,
   SidebarProvider,
 } from '@/app/components/ui/sidebar'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useAppSettings } from '@/store/app.store'
 import { SettingsBreadcrumb } from './breadcrumb'

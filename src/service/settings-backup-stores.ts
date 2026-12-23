@@ -4,19 +4,19 @@
  * migrations and observers run as for a change made by hand. The rules (what
  * the file holds, what is valid) are in settings-backup.ts.
  */
-import { getAppInfo } from '@/utils/appName'
-import { isLinux, isMacOS } from '@/utils/desktop'
+
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx } from '@/store/audio-fx.store'
 import { useBitPerfect } from '@/store/bitperfect.store'
 import { useEffectsStore } from '@/store/effects.store'
-import { useLangStore } from '@/store/lang.store'
 import { usePlayerStore } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { useScrobbleStore } from '@/store/scrobble.store'
 import { useServersStore } from '@/store/servers.store'
 import { useThemeStore } from '@/store/theme.store'
 import type { Theme } from '@/types/themeContext'
+import { getAppInfo } from '@/utils/appName'
+import { isLinux, isMacOS } from '@/utils/desktop'
 import {
   type AppInfo,
   type Capabilities,
@@ -85,10 +85,6 @@ const DESKTOP: Record<string, Access> = {
   'desktop.colors.fullPlayerBlur': {
     get: () => player().settings.colors.bigPlayer.blur.value,
     set: (v: number) => player().actions.setBigPlayerBlurValue(v),
-  },
-  'desktop.language': {
-    get: () => useLangStore.getState().langCode || undefined,
-    set: (v: string) => useLangStore.getState().setLang(v),
   },
   'desktop.output.infoPlacement': {
     get: () => useBitPerfect.getState().placement,
@@ -178,10 +174,6 @@ const DESKTOP: Record<string, Access> = {
     get: () => !app().pages.hideGenresSection,
     set: (v: boolean) => app().pages.setHideGenresSection(!v),
   },
-  'desktop.sidebar.radios': {
-    get: () => !app().pages.hideRadiosSection,
-    set: (v: boolean) => app().pages.setHideRadiosSection(!v),
-  },
   'desktop.sidebar.favorites': {
     get: () => !app().pages.hideFavoritesSection,
     set: (v: boolean) => app().pages.setHideFavoritesSection(!v),
@@ -189,18 +181,6 @@ const DESKTOP: Record<string, Access> = {
   'desktop.sidebar.playlists': {
     get: () => !app().pages.hidePlaylistsSection,
     set: (v: boolean) => app().pages.setHidePlaylistsSection(!v),
-  },
-  'desktop.podcasts.active': {
-    get: () => app().podcasts.active,
-    set: (v: boolean) => app().podcasts.setActive(v),
-  },
-  'desktop.podcasts.serviceUrl': {
-    get: () => app().podcasts.serviceUrl || undefined,
-    set: (v: string) => app().podcasts.setServiceUrl(v),
-  },
-  'desktop.podcasts.useDefaultUser': {
-    get: () => app().podcasts.useDefaultUser,
-    set: (v: boolean) => app().podcasts.setUseDefaultUser(v),
   },
   'desktop.storage.keepLyrics': {
     get: () => app().pages.lyricsCacheEnabled,
@@ -361,5 +341,5 @@ export function appInfo(): AppInfo {
 }
 
 export function capabilities(): Capabilities {
-  return { lrclibAvailable: !window.DISABLE_LRCLIB }
+  return { lrclibAvailable: true }
 }

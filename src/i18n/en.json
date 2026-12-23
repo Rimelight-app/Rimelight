@@ -1,0 +1,1127 @@
+{
+  "home": {
+    "recentlyPlayed": "Recently played",
+    "mostPlayed": "Most played",
+    "recentlyAdded": "Recently added",
+    "explore": "Explore"
+  },
+  "sidebar": {
+    "home": "Home",
+    "search": "Search…",
+    "miniSearch": "Search",
+    "library": "Library",
+    "artists": "Artists",
+    "songs": "Songs",
+    "albums": "Albums",
+    "favorites": "Favorites",
+    "playlists": "Playlists",
+    "genres": "Genres",
+    "emptyPlaylist": "No playlists created yet"
+  },
+  "menu": {
+    "server": "Server",
+    "about": "About",
+    "serverLogout": "Logout"
+  },
+  "generic": {
+    "seeMore": "See more",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "viewAll": "View all",
+    "loading": "Loading…",
+    "viewMode": {
+      "label": "View Mode",
+      "modes": {
+        "list": "List",
+        "poster": "Poster"
+      }
+    },
+    "beta": "Beta"
+  },
+  "theme": {
+    "label": "Theme"
+  },
+  "playlist": {
+    "headline": "Playlist",
+    "songCount_one": "{{count}} song",
+    "songCount_other": "{{count}} songs",
+    "duration": "{{duration}}",
+    "buttons": {
+      "play": "Play {{name}}",
+      "pause": "Pause {{name}}",
+      "shuffle": "Play {{name}} in shuffle mode",
+      "options": "More options for {{name}}"
+    },
+    "noSongList": "This playlist does not have any songs!",
+    "form": {
+      "labels": {
+        "name": "Name",
+        "comment": "Comment",
+        "commentDescription": "Write a short description of this playlist",
+        "isPublic": "Public",
+        "isPublicDescription": "Select this option to make the playlist public. This will allow other users to view and access your playlist."
+      },
+      "create": {
+        "title": "Create Playlist",
+        "button": "Create",
+        "toast": {
+          "success": "Playlist created successfully!",
+          "error": "Failed to create playlist!"
+        }
+      },
+      "edit": {
+        "title": "Edit Playlist",
+        "button": "Update",
+        "toast": {
+          "success": "Playlist updated successfully!",
+          "error": "Failed to update playlist!"
+        }
+      },
+      "delete": {
+        "title": "Are you sure you want to delete this playlist?",
+        "description": "This action cannot be undone.",
+        "toast": {
+          "success": "Playlist removed successfully!",
+          "error": "Failed to remove playlist!"
+        }
+      },
+      "validations": {
+        "nameLength": "Playlist name must be at least 2 characters."
+      },
+      "removeSong": {
+        "title_one": "Are you sure you want to remove the selected song?",
+        "title_other": "Are you sure you want to remove the selected songs?",
+        "description": "This action cannot be undone.",
+        "toast": {
+          "success_one": "Song removed successfully!",
+          "success_other": "Songs removed successfully!",
+          "error_one": "Failed to remove the song!",
+          "error_other": "Failed to remove the songs!"
+        }
+      }
+    }
+  },
+  "songs": {
+    "list": {
+      "search": {
+        "placeholder": "Search songs…"
+      },
+      "byArtist": "Songs by {{artist}}",
+      "filter": {
+        "clear": "Clear filter"
+      }
+    }
+  },
+  "album": {
+    "headline": "Album",
+    "buttons": {
+      "play": "Play {{name}}",
+      "pause": "Pause {{name}}",
+      "shuffle": "Play {{name}} in shuffle mode",
+      "like": "Like {{name}}",
+      "dislike": "Remove like from {{name}}"
+    },
+    "info": {
+      "about": "About {{name}}",
+      "lastfm": "Open in Last.fm",
+      "musicbrainz": "Open in MusicBrainz"
+    },
+    "more": {
+      "listTitle": "More from this artist",
+      "discography": "Artist Discography",
+      "genreTitle": "More from {{genre}}"
+    },
+    "list": {
+      "header": {
+        "albumsByArtist": "Albums by {{artist}}"
+      },
+      "empty": {
+        "title": "Oops, no albums here!",
+        "info": "Looks like there are no albums with the current filter.",
+        "action": "Maybe try tweaking the filters?"
+      },
+      "genre": {
+        "label": "Select a genre…",
+        "search": "Find a genre…",
+        "loading": "Loading genres…",
+        "notFound": "No genre found."
+      },
+      "filter": {
+        "artist": "Artist",
+        "genre": "Genre",
+        "favorites": "Favorites",
+        "mostPlayed": "Most played",
+        "name": "Name",
+        "random": "Random",
+        "recentlyAdded": "Recently added",
+        "recentlyPlayed": "Recently played",
+        "releaseYear": "Release Year",
+        "discography": "Discography",
+        "search": "Search"
+      },
+      "search": {
+        "placeholder": "Search albums…"
+      }
+    },
+    "table": {
+      "discNumber": "Disc {{number}}"
+    }
+  },
+  "genre": {
+    "headline": "Genre"
+  },
+  "genres": {
+    "albumCount_one": "{{count}} album",
+    "albumCount_other": "{{count}} albums",
+    "buttons": {
+      "shuffleTracks": "Shuffle Tracks",
+      "shuffleAlbums": "Shuffle Albums"
+    }
+  },
+  "favorites": {
+    "noSongList": "You haven't added any songs to favorites yet!"
+  },
+  "artist": {
+    "headline": "Artist",
+    "info": {
+      "albumsCount_one": "{{count}} album",
+      "albumsCount_other": "{{count}} albums"
+    },
+    "topSongs": "Popular",
+    "recentAlbums": "Recent albums",
+    "relatedArtists": "Related artists"
+  },
+  "table": {
+    "columns": {
+      "title": "Title",
+      "albumArtist": "Album artist",
+      "artist": "Artist",
+      "contributors": "Contributors",
+      "album": "Album",
+      "year": "Year",
+      "duration": "Duration",
+      "plays": "Plays",
+      "lastPlayed": "Last played",
+      "bpm": "BPM",
+      "bitrate": "Bitrate",
+      "quality": "Quality",
+      "name": "Name",
+      "albumCount": "Album count",
+      "songCount": "Song count",
+      "comment": "Comment",
+      "public": "Public",
+      "track": "Track",
+      "genres": "Genres",
+      "size": "Size",
+      "codec": "Codec",
+      "path": "Path",
+      "favorite": "Favorite",
+      "recordLabel": "Record label",
+      "discNumber": "Disc number",
+      "trackGain": "Track gain",
+      "trackPeak": "Track peak",
+      "albumGain": "Album gain",
+      "albumPeak": "Album peak",
+      "channelCount": "Channel count",
+      "samplingRate": "Sampling rate",
+      "bitDepth": "Bit depth"
+    },
+    "lastPlayed": "{{date}} ago",
+    "pagination": {
+      "rowsPerPage": "Rows per page",
+      "currentPage": "Page {{currentPage}} of {{totalPages}}",
+      "screenReader": {
+        "firstPage": "Go to first page",
+        "previousPage": "Go to previous page",
+        "nextPage": "Go to next page",
+        "lastPage": "Go to last page"
+      }
+    },
+    "sort": {
+      "asc": "Ascending",
+      "desc": "Descending"
+    },
+    "menu": {
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected"
+    }
+  },
+  "fullscreen": {
+    "noLyrics": "No lyrics found",
+    "loadingLyrics": "Searching for lyrics…",
+    "queue": "Queue",
+    "lyrics": "Lyrics",
+    "switchButton": "Switch to Big Player"
+  },
+  "logout": {
+    "dialog": {
+      "title": "Ready to say goodbye for now?",
+      "description": "Confirm to logout.",
+      "cancel": "Cancel",
+      "confirm": "Continue"
+    }
+  },
+  "login": {
+    "form": {
+      "server": "Server",
+      "description": "Connect to your Navidrome server.",
+      "url": "URL",
+      "urlDescription": "This is your server URL",
+      "username": "Username",
+      "usernamePlaceholder": "Your username",
+      "password": "Password",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "validations": {
+        "url": "Please enter a valid URL.",
+        "protocol": "URL must start with http:// or https://",
+        "username": "Please provide a username",
+        "password": "Please provide a password"
+      }
+    },
+    "problem": {
+      "no-answer": "The server doesn't answer. Check the address, and that the server is running.",
+      "refused": "The server refused this username or password.",
+      "not-navidrome": "This server is {{name}}. Rimelight works with Navidrome only.",
+      "not-navidrome-unnamed": "This server is not Navidrome. Rimelight works with Navidrome only."
+    }
+  },
+  "toast": {
+    "server": {
+      "success": "Server was saved successfully!"
+    }
+  },
+  "command": {
+    "inputPlaceholder": "Search for an album, artist or song",
+    "noResults": "No results found.",
+    "commands": {
+      "heading": "Commands",
+      "pages": "Go to page"
+    },
+    "pages": "Pages"
+  },
+  "player": {
+    "noSongPlaying": "No song playing",
+    "tooltips": {
+      "shuffle": {
+        "enable": "Enable shuffle",
+        "disable": "Disable shuffle"
+      },
+      "previous": "Previous",
+      "play": "Play",
+      "pause": "Pause",
+      "next": "Next",
+      "repeat": {
+        "enable": "Enable repeat",
+        "enableOne": "Enable repeat one",
+        "disable": "Disable repeat"
+      },
+      "like": "Like {{song}} by {{artist}}",
+      "dislike": "Remove like from {{song}} by {{artist}}",
+      "miniPlayer": {
+        "open": "Open Miniplayer",
+        "close": "Close Miniplayer"
+      },
+      "volume": {
+        "mute": "Mute",
+        "unmute": "Unmute"
+      }
+    }
+  },
+  "options": {
+    "play": "Play",
+    "playNext": "Play next",
+    "addLast": "Add last",
+    "download": "Download",
+    "playlist": {
+      "add": "Add to playlist",
+      "edit": "Edit playlist",
+      "delete": "Delete playlist",
+      "search": "Find a playlist",
+      "create": "New playlist",
+      "notFound": "No playlist found",
+      "removeSong": "Remove from playlist"
+    },
+    "info": "Get info"
+  },
+  "time": {
+    "days_one": "{{days}} day",
+    "days_other": "{{days}} days",
+    "hour": "{{hour}} hr",
+    "minutes": "{{minutes}} min",
+    "seconds": "{{seconds}} s"
+  },
+  "server": {
+    "songCount_one": "{{count}} song",
+    "songCount_other": "{{count}} songs",
+    "folderCount_one": "{{count}} folder",
+    "folderCount_other": "{{count}} folders",
+    "lastScan": "Last scan: {{date}}",
+    "management": "Server management",
+    "buttons": {
+      "refresh": "Refresh status",
+      "startScan": "Quick Scan"
+    },
+    "notNavidrome": {
+      "title": "This isn't a Navidrome server",
+      "kept": "Your sign-in is kept. Choose or add a Navidrome server in Settings.",
+      "servers": "Open servers",
+      "close": "Close"
+    }
+  },
+  "downloads": {
+    "started": "Download started.",
+    "failed": "There was an error downloading your file.",
+    "completed": "Your file has been downloaded."
+  },
+  "queue": {
+    "title": "Queue",
+    "clear": "Clear queue",
+    "close": "Close queue",
+    "open": "Open queue"
+  },
+  "shortcuts": {
+    "modal": {
+      "title": "Keyboard Shortcuts",
+      "description": {
+        "first": "Press",
+        "last": "to toggle this modal."
+      }
+    },
+    "playback": {
+      "label": "Playback",
+      "play": "Play / Pause",
+      "shuffle": "Shuffle",
+      "repeat": "Repeat",
+      "previous": "Skip to previous",
+      "next": "Skip to next",
+      "raiseVolume": "Raise volume",
+      "lowerVolume": "Lower volume"
+    },
+    "navigation": {
+      "label": "Navigation"
+    }
+  },
+  "songInfo": {
+    "title": "Song Details",
+    "error": "Unable to retrieve song information. Please try again later."
+  },
+  "warnings": {
+    "reload": "There is a song playing!\nAre you sure you want to reload the page?"
+  },
+  "update": {
+    "dialog": {
+      "title": "New Version Available!",
+      "remindLater": "Remind Me Later",
+      "install": "Install and Restart",
+      "macOS": "Download on GitHub"
+    },
+    "toasts": {
+      "started": "The update process has started.",
+      "success": "The update has been installed! The app will now restart.",
+      "error": "Failed to install the update. Please try downloading it directly from GitHub."
+    }
+  },
+  "about": {
+    "server": "Server",
+    "version": "Version",
+    "tagline": "A Navidrome client focused on sound quality.",
+    "details": "Details",
+    "licence": "Licence",
+    "offline": "Offline",
+    "engine": {
+      "label": "Playback engine",
+      "builtin": "Built-in",
+      "mpv": "Bit-perfect (mpv {{version}})",
+      "mpvNoVersion": "Bit-perfect (mpv)"
+    },
+    "github": "View on GitHub",
+    "website": "Website",
+    "copyDebug": "Copy debug info",
+    "copied": "Copied",
+    "test": "test build {{name}}"
+  },
+  "mobile": {
+    "unsupported_message": "{{app_name}} isn't compatible with mobile phones.",
+    "access_recommendation": "Please access it from a computer or tablet."
+  },
+  "settings": {
+    "label": "Settings",
+    "backup": {
+      "group": "Back up and restore",
+      "description": "Your settings in one small file, to keep or to set up another computer.",
+      "save": "Save settings to a file",
+      "saveButton": "Save",
+      "restore": "Restore from a file",
+      "restoreButton": "Restore",
+      "note": "Passwords aren't saved. A backup from Rimelight on your phone restores the settings both apps share.",
+      "on": "On",
+      "off": "Off",
+      "labels": {
+        "eqPreset": "Equalizer preset",
+        "eqBands": "Equalizer bands"
+      },
+      "preview": {
+        "title": "Restore settings",
+        "restore": "Restore",
+        "cancel": "Cancel"
+      },
+      "toasts": {
+        "saved": "Settings saved",
+        "saveFailed": "Couldn't save the file",
+        "readFailed": "Couldn't read the file",
+        "restored": "Settings restored",
+        "restoreFailed": "Couldn't restore the settings. Nothing was changed."
+      }
+    },
+    "options": {
+      "appearance": "Appearance",
+      "audio": "Player & Audio",
+      "content": "Content",
+      "desktop": "Desktop Application",
+      "privacy": "Privacy & Security",
+      "servers": "Servers",
+      "about": "About"
+    },
+    "appearance": {
+      "general": {
+        "group": "General",
+        "description": "Customize the app's look and display behaviors.",
+        "fullscreen": {
+          "label": "Enable automatic fullscreen",
+          "info": "If enabled, when accessing the big player, the app will automatically enter fullscreen mode."
+        }
+      },
+      "colors": {
+        "group": "Dynamic Colors",
+        "queue": {
+          "intensity": "Color Intensity Level"
+        },
+        "bigPlayer": {
+          "label": "Big Player",
+          "blurSize": "Image Blur Size"
+        }
+      }
+    },
+    "audio": {
+      "replayGain": {
+        "group": "ReplayGain",
+        "description": "Automatically normalize audio playback levels for a consistent listening experience.",
+        "enabled": "Enabled",
+        "error": {
+          "message": "There was an error playing the track using Replay Gain.",
+          "button": "Try again"
+        },
+        "mode": {
+          "label": "Mode",
+          "track": "Track gain",
+          "album": "Album gain"
+        },
+        "preAmp": "PreAmp (dB)",
+        "defaultGain": {
+          "label": "Default Gain (dB)",
+          "info": "This gain level is applied to songs that do not include ReplayGain metadata, ensuring consistent audio volume. The recommended range for gain is between -10 dB and -1 dB."
+        }
+      },
+      "lyrics": {
+        "group": "Lyrics",
+        "description": "Customize lyrics settings.",
+        "preferSynced": {
+          "label": "Prefer synced lyrics",
+          "info": "When enabled, synced lyrics will be prioritized over unsynced lyrics."
+        }
+      }
+    },
+    "privacy": {
+      "services": {
+        "group": "External Services",
+        "description": "Manage the external services that Rimelight can access.",
+        "lrclib": {
+          "info": "LRCLIB is used to find song lyrics.",
+          "label": "LRCLIB",
+          "customUrl": {
+            "toggle": "Use a custom URL",
+            "info": "Use a custom URL for LRCLIB instead of the default one.",
+            "label": "URL",
+            "example": "Example: https://my-lrclib.com"
+          }
+        },
+        "animatedCover": {
+          "enabled": {
+            "label": "Enable Animated Covers",
+            "info": "When enabled, animated covers will be loaded from an external service when available."
+          },
+          "customUrl": {
+            "toggle": "Use a custom URL",
+            "info": "Use a custom URL for animated artwork API instead of the default one.",
+            "label": "URL",
+            "example": "Default: https://artwork.m8tec.top"
+          },
+          "screens": {
+            "album": {
+              "label": "Album Page",
+              "info": "Enable animated covers in album header view."
+            },
+            "fullscreen": {
+              "label": "Big Player",
+              "info": "Enable animated covers for the current song cover in the Big Player."
+            },
+            "playerBar": {
+              "label": "Bottom Player Bar",
+              "info": "Enable animated covers for the current song cover in the player bar."
+            }
+          }
+        }
+      }
+    },
+    "content": {
+      "sidebar": {
+        "group": "Sidebar",
+        "description": "Show or hide sections in the sidebar."
+      },
+      "features": {
+        "group": "Features",
+        "description": "Enable or disable client features"
+      },
+      "caches": {
+        "group": "Caches",
+        "description": "Control what the app caches locally.",
+        "lyrics": {
+          "label": "Enable Lyrics Cache",
+          "info": "When enabled, fetched lyrics are stored locally so they load instantly on repeat views."
+        },
+        "media": {
+          "label": "Enable Media Cache",
+          "info": "When enabled, the browser may cache streamed audio. Disable to force the browser to fetch media each time."
+        },
+        "clearAll": {
+          "label": "Clear Caches",
+          "info": "Removes locally cached lyrics, album art, and animated artwork URLs.",
+          "button": "Clear All",
+          "success": "Caches cleared successfully.",
+          "error": "Failed to clear some caches."
+        }
+      },
+      "home": {
+        "group": "Home",
+        "description": "Customize the home page content.",
+        "autoScroll": {
+          "label": "Enable Carousel Auto Scroll",
+          "info": "When enabled, the home page carousel will automatically scroll after 10 seconds."
+        },
+        "loop": {
+          "label": "Enable Carousel Loop",
+          "info": "When enabled, the home page carousel will loop back to the first song after reaching the end."
+        }
+      }
+    },
+    "desktop": {
+      "general": {
+        "group": "General",
+        "description": "Customize preferences for the desktop application.",
+        "tray": {
+          "label": "Minimize to Tray",
+          "info": "When enabled, the app will minimize to the system tray instead of closing when you click the close button."
+        }
+      }
+    }
+  },
+  "dayjs": {
+    "relativeTime": {
+      "future": "in %s",
+      "past": "%s ago",
+      "s": "a few seconds",
+      "m": "1 minute",
+      "mm": "%d minutes",
+      "h": "1 hour",
+      "hh": "%d hours",
+      "d": "1 day",
+      "dd": "%d days",
+      "M": "1 month",
+      "MM": "%d months",
+      "y": "1 year",
+      "yy": "%d years"
+    }
+  },
+  "rimelight": {
+    "playAll": "Play all",
+    "pause": "Pause",
+    "addToQueue": "Add to queue",
+    "searchInAlbum": "Search in album",
+    "searchInPlaylist": "Search in playlist",
+    "reduceEffects": {
+      "label": "Reduce visual effects",
+      "info": "Turns off background blur and animations. Use it if scrolling feels slow."
+    },
+    "featured": "Featured",
+    "close": "Close",
+    "effects": {
+      "group": "Effects",
+      "description": "Blur and motion used across Rimelight."
+    },
+    "openNowPlaying": "Open now playing",
+    "stats": {
+      "kicker": "Your server",
+      "title": "Statistics",
+      "refresh": "Refresh",
+      "loading": "Reading your library… {{n}} songs",
+      "hours": "Hours listened",
+      "hoursNote": "{{days}} days of music",
+      "plays": "Total plays",
+      "playsNote": "{{avg}} plays per played song",
+      "discovered": "Library explored",
+      "discoveredNote": "{{played}} of {{total}} songs played at least once",
+      "library": "Library",
+      "libraryNote": "{{albums}} albums · {{artists}} artists · {{size}}",
+      "topArtists": "Top artists by listening time",
+      "topGenres": "Top genres by listening time",
+      "topSongs": "Most played songs",
+      "topAlbums": "Most played albums",
+      "decades": "Listening by decade",
+      "formats": "Formats",
+      "lossless": "{{pct}}% of the library is lossless",
+      "playsCount_one": "{{n}} play",
+      "playsCount_other": "{{n}} plays",
+      "empty": "Nothing played yet.",
+      "footnote": "Based on the play counts Navidrome records for your user (scrobbles)",
+      "error": "Couldn't load the statistics: the server didn't answer for part of the library. Press Refresh to try again."
+    },
+    "nowPlaying": {
+      "kicker": "Listening on your server",
+      "empty": "Nobody is listening right now.",
+      "justNow": "just now",
+      "minutesAgo_one": "{{count}} min ago",
+      "minutesAgo_other": "{{count}} min ago",
+      "nav": "Now playing"
+    },
+    "statsNav": "Statistics",
+    "search": {
+      "placeholder": "Search songs, albums and artists",
+      "hint": "Type to search your whole library.",
+      "none": "Nothing found for “{{query}}”.",
+      "failed": "Couldn't search for “{{query}}”",
+      "updating": "Updating results"
+    },
+    "settings": {
+      "streaming": {
+        "group": "Streaming quality",
+        "description": "Useful away from home or on slow connections (e.g. over Tailscale on mobile data).",
+        "quality": {
+          "label": "Maximum bitrate",
+          "info": "Above this bitrate your server converts the music on the fly. Needs transcoding (ffmpeg) enabled in Navidrome."
+        },
+        "format": {
+          "label": "Format when converting",
+          "info": "Opus sounds best at low bitrates. Your server must have a transcoding for the chosen format."
+        },
+        "original": "Original"
+      },
+      "scrobbling": {
+        "group": "Scrobbling",
+        "description": "Your plays are reported to Navidrome, which forwards them to Last.fm or ListenBrainz if you linked them in Navidrome.",
+        "enabled": {
+          "label": "Report plays to the server",
+          "info": "A play counts after half the song or 4 minutes, whichever comes first. Turning this off also stops “now playing”."
+        },
+        "pending_one": "{{count}} listen waiting to be sent",
+        "pending_other": "{{count}} listens waiting to be sent",
+        "retry": "Send now",
+        "recent": "Recent activity",
+        "none": "Nothing sent yet.",
+        "kind": {
+          "nowPlaying": "now playing",
+          "listen": "listen"
+        },
+        "status": {
+          "sent": "sent",
+          "queued": "queued",
+          "failed": "failed"
+        },
+        "hint": "If listens show “sent” here but not on ListenBrainz, check Navidrome → your user → Personal → ListenBrainz, and the Navidrome log."
+      },
+      "interface": {
+        "group": "Rimelight",
+        "description": "Layout and look.",
+        "startPage": {
+          "label": "Open on start"
+        },
+        "backdrop": {
+          "label": "Cover background",
+          "info": "How strongly the blurred album art tints the window.",
+          "vivid": "Vivid",
+          "normal": "Normal",
+          "dim": "Dim",
+          "off": "Off (plain dark)"
+        },
+        "lyricsSize": {
+          "label": "Lyrics size (fullscreen)",
+          "s": "Small",
+          "m": "Medium",
+          "l": "Large"
+        },
+        "showQuality": {
+          "label": "Show audio quality in the player bar",
+          "info": "Format, bit depth, sample rate and bitrate under the artist."
+        },
+        "visualizer": {
+          "label": "Visualizer on Now Playing",
+          "info": "A live spectrum of the song on the Now Playing page. It only draws while that page is open and music is playing."
+        }
+      }
+    },
+    "np": {
+      "kicker": "Now playing",
+      "nothing": "Nothing is playing. Pick something to see details here.",
+      "added": "added {{when}}",
+      "today": "today",
+      "daysAgo_one": "{{count}} day ago",
+      "daysAgo_other": "{{count}} days ago",
+      "monthsAgo_one": "{{count}} month ago",
+      "monthsAgo_other": "{{count}} months ago",
+      "yearsAgo_one": "{{count}} year ago",
+      "yearsAgo_other": "{{count}} years ago",
+      "like": "Like",
+      "fromAlbum": "From this album",
+      "viewAlbum": "View album",
+      "trackOf": "track {{n}} of {{total}}",
+      "aboutArtist": "About the artist",
+      "goToArtist": "Go to artist",
+      "noBio": "No biography on the server for this artist.",
+      "more": "Read more",
+      "less": "Show less",
+      "similar": "Similar artists",
+      "discography": "Discography",
+      "visualizer": "Visualizer"
+    },
+    "rescan": {
+      "group": "Library",
+      "description": "Look for songs added to your library and refresh their lyrics.",
+      "label": "Rescan library",
+      "info": "Asks the server to scan its music folders for new and changed songs. When the scan ends, all lists are refreshed, and lyrics are loaded again for the playing song and for new songs. On Navidrome this needs an admin account.",
+      "button": "Rescan library",
+      "scanning": "Scanning…",
+      "done": "Library rescanned",
+      "doneNew_one": "Library rescanned: {{count}} new song",
+      "doneNew_other": "Library rescanned: {{count}} new songs",
+      "failed": "The server didn't start a scan. On Navidrome, rescanning needs an admin account."
+    },
+    "servers": {
+      "group": "Servers",
+      "description": "Save several addresses for your music, for example your home network and Tailscale, and switch with one click.",
+      "test": "Test",
+      "use": "Use",
+      "active": "Active",
+      "remove": "Remove",
+      "add": "Add server",
+      "name": "Name (optional)",
+      "save": "Check and save",
+      "cancel": "Cancel",
+      "offline": "offline",
+      "fastest": {
+        "label": "Use the fastest server at start",
+        "info": "When Rimelight starts, it pings your saved servers for this user and connects to the quickest one, so at home it uses the local address and away it uses Tailscale."
+      }
+    },
+    "sound": {
+      "group": "Sound",
+      "description": "Output, equalizer and playback.",
+      "device": {
+        "label": "Output device",
+        "info": "Send Rimelight to a specific device (headphones, DAC, speakers) without changing the system default.",
+        "system": "System default",
+        "output": "Output"
+      },
+      "eq": "Equalizer",
+      "preamp": "Preamp",
+      "preampShort": "Pre",
+      "eqHint": "Drag a band to boost or cut it; double-click resets it. Lower the preamp if loud passages distort.",
+      "presets": {
+        "flat": "Flat",
+        "bass": "Bass boost",
+        "treble": "Treble boost",
+        "vocal": "Vocal",
+        "loudness": "Loudness",
+        "rock": "Rock",
+        "electronic": "Electronic",
+        "acoustic": "Acoustic",
+        "hiphop": "Hip-hop",
+        "night": "Late night",
+        "custom": "Custom"
+      },
+      "mono": {
+        "label": "Mono",
+        "info": "Mix both channels together, useful with one earbud."
+      },
+      "speed": {
+        "label": "Playback speed",
+        "info": "Changes speed without changing pitch."
+      },
+      "output": {
+        "label": "Output",
+        "rate": "mixing at {{khz}} kHz",
+        "idle": "starts when you play something",
+        "note": "The built-in engine plays through Chromium, which mixes at the system rate. For bit-perfect output (each song at its own rate, straight to your DAC), choose the mpv engine above."
+      },
+      "fxOff": "Equalizer, mono and playback speed are off with the mpv engine: bit-perfect playback sends each song to the device unchanged.",
+      "visualizerOff": "Off with the mpv engine: Rimelight doesn't see the sound on its way to the device.",
+      "replayGainOff": "Off with the mpv engine: changing the level would change the song's bits."
+    },
+    "sleep": {
+      "title": "Sleep timer",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "endOfTrack": "End of this song",
+      "off": "Turn off"
+    },
+    "queue": {
+      "group": "Queue",
+      "description": "Continue on other devices and keep the music going.",
+      "gapless": {
+        "label": "Gapless playback",
+        "info": "Songs follow each other without a pause. With the bit-perfect engine, a change of sample rate between songs still takes a moment, because the device has to switch."
+      },
+      "sync": {
+        "label": "Continue on other devices",
+        "info": "Saves your queue and position to Navidrome when the song changes or you pause, so Rimelight on your phone (or another app such as Symfonium) can continue it. Shuffle library and similar-music refills don't carry over."
+      },
+      "autoDj": {
+        "label": "Keep playing similar music",
+        "info": "When the last song in the queue starts, Rimelight adds similar songs (from Navidrome's Last.fm data, or random songs of the same genre when that isn't set up)."
+      },
+      "save": "Save queue to server",
+      "load": "Load queue from server",
+      "asPlaylist": "Save queue as playlist",
+      "playlistName": "Playlist name",
+      "saved": "Queue saved to the server",
+      "loaded": "Queue loaded from the server",
+      "nothing": "No saved queue on the server",
+      "failed": "Something went wrong",
+      "playlistSaved": "Playlist “{{name}}” created",
+      "clear": "Clear queue (keeps the playing song)",
+      "remove": "Remove “{{title}}” from the queue",
+      "removeShort": "Remove from queue",
+      "removed": "Removed from queue",
+      "undo": "Undo",
+      "empty": "No songs in the queue"
+    },
+    "shuffleLibrary": {
+      "label": "Shuffle library",
+      "failed": "Couldn't load songs from the server"
+    },
+    "rating": {
+      "label": "Rating",
+      "star_one": "{{count}} star",
+      "star_other": "{{count}} stars",
+      "failed": "Couldn't save the rating"
+    },
+    "local": {
+      "serverName": "This computer",
+      "group": "Music on this computer",
+      "description": "Play music folders on this computer, without a server. Likes, ratings, plays and playlists are kept here.",
+      "login": "Use music on this computer",
+      "loginHint": "No server? Play the music folders on this computer.",
+      "addFolder": "Add folder",
+      "rescan": "Rescan",
+      "remove": "Remove {{folder}}",
+      "noFolders": "No folders added yet.",
+      "status_one": "{{count}} song · {{albums}} albums",
+      "status_other": "{{count}} songs · {{albums}} albums",
+      "scanning": "Scanning… {{count}} files read",
+      "use": "Use this library",
+      "inUse": "In use",
+      "failed": "Couldn't start the local library",
+      "scanDone": "Local library updated"
+    },
+    "queuePill": {
+      "next_one": "Playing next",
+      "next_other": "{{count}} songs play next",
+      "last_one": "Added to queue",
+      "last_other": "{{count}} songs added to queue"
+    },
+    "handoff": {
+      "playingOn": "Playing on {{device}}",
+      "pausedOn": "Paused on {{device}}",
+      "savedBy": "Saved by {{device}}",
+      "continue": "Continue",
+      "continueHere": "Continue here",
+      "continueFrom": "Continue from {{device}}",
+      "continuedOn": "Continued on {{device}}",
+      "pauseHere": "Pause here",
+      "dismiss": "Dismiss",
+      "age": {
+        "justNow": "just now",
+        "minutes_one": "{{count}} min ago",
+        "minutes_other": "{{count}} min ago",
+        "hours_one": "{{count}} h ago",
+        "hours_other": "{{count}} h ago",
+        "yesterday": "yesterday"
+      },
+      "continueFailed": "Couldn't continue. Try again."
+    },
+    "bitperfect": {
+      "group": "Audio engine",
+      "description": "Built-in has the equalizer and visualizer. mpv sends each song to your DAC or speakers unchanged, at its own sample rate and bit depth.",
+      "engine": {
+        "label": "Audio engine",
+        "info": "mpv plays the original file and takes over the output device while it plays (other apps go silent on that device).",
+        "builtin": "Built-in",
+        "mpv": "mpv (bit-perfect)",
+        "restart": "Restart Rimelight to switch to {{engine}}.",
+        "restartNow": "Restart now",
+        "missing": "mpv can't be used: {{problem}}",
+        "running": "Using mpv {{version}}.",
+        "checking": "Checking…"
+      },
+      "info": {
+        "title": "Output",
+        "device": "Device",
+        "supports": "Supports",
+        "supportsUnknown": "Not checked yet",
+        "checking": "Checking…",
+        "fromKernel": "reported by the device",
+        "fromProbe": "found by playing silence",
+        "hwVolume": "Hardware volume",
+        "hwYes": "Yes",
+        "hwNo": "No",
+        "hwUnknown": "Not known until it plays",
+        "access": "Access",
+        "exclusive": "Exclusive: Rimelight has the device to itself",
+        "shared": "Shared with other apps",
+        "now": "Now",
+        "song": "Song",
+        "copy": "Copy",
+        "copied": "Output details copied",
+        "builtinNote": "Output details are shown with the mpv engine."
+      },
+      "placement": {
+        "label": "Show output info",
+        "settings": "Only in Settings",
+        "player": "In Settings and the player bar"
+      },
+      "device": {
+        "rates": "Sample rates",
+        "ratesInfo": "Switch off rates this device claims but doesn't really play (e.g. silence at 44.1 kHz). Songs at a switched-off rate are converted to the closest rate that's left.",
+        "check": "Check again",
+        "volume": "Volume",
+        "volumeInfo": "Hardware: the slider moves the device's own volume (bit-perfect). Fixed: set the loudness on the device or amp (bit-perfect). App: Rimelight lowers the level itself (not bit-perfect).",
+        "hardware": "Hardware ({{control}})",
+        "hardwarePlain": "Hardware",
+        "fixed": "Fixed (bit-perfect)",
+        "app": "App volume (not bit-perfect)",
+        "chooseVolume": "This device has no hardware volume. Choose fixed volume (set the loudness on the device or amp) or the app's volume.",
+        "quiet": "The first time a device plays bit-perfect it starts quiet; after that it keeps its own level.",
+        "bluetooth": "Bluetooth re-encodes the sound, so it is never bit-perfect.",
+        "system": "The system default goes through the system mixer. Choose your DAC or speakers by name for bit-perfect playback."
+      },
+      "fixedVolume": "Fixed volume: set the loudness on the device or amp"
+    },
+    "playbackErrors": {
+      "couldNotPlay": "Couldn't play {{title}}",
+      "alacNeedsMpv": "Playing ALAC needs mpv (sudo dnf install mpv)",
+      "alacConvertFailed": "Couldn't play {{title}}: mpv couldn't convert this ALAC file",
+      "stoppedInARow": "Couldn't play {{count}} songs in a row. Playback stopped.",
+      "serverUnreachable": "Can't reach {{server}}",
+      "retrying": "Can't reach {{server}}. Retrying…"
+    },
+    "pageErrors": {
+      "loadTitle": "Couldn't load this page",
+      "loadText": "The server didn't answer properly. Check that it's running, then try again.",
+      "retry": "Retry",
+      "authTitle": "The server rejected your login",
+      "authText": "Your username or password is no longer accepted.",
+      "logInAgain": "Log in again",
+      "home": "Back to home"
+    },
+    "radio": {
+      "start": "Start radio",
+      "startFrom": "Start radio from {{name}}",
+      "nothingFound": "No similar music found for {{name}}"
+    },
+    "taskbarProgress": {
+      "label": "Show song progress on the taskbar button",
+      "info": "The Rimelight button on the taskbar fills up as the song plays: green while playing, yellow when paused, red when a song couldn't be played."
+    },
+    "keepAwake": {
+      "label": "Keep the computer awake while music plays",
+      "info": "The screen can still turn off."
+    },
+    "liquidGlass": {
+      "pickerDescription": "How Rimelight looks. It changes at once.",
+      "reduced": "Reduce visual effects is on, so Liquid Glass shows plain frosted glass instead of bending what is behind it."
+    },
+    "lyrics": {
+      "follow": "Follow lyrics"
+    },
+    "seek": {
+      "label": "Playback position",
+      "value": "{{elapsed}} of {{total}}",
+      "live": "Live, no fixed length",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds"
+    },
+    "albums": {
+      "failed": "Couldn't load albums",
+      "moreFailed": "Couldn't load more albums",
+      "none": "No albums match",
+      "noneText": "Try another filter, or show all albums.",
+      "clear": "Show all albums",
+      "editSearch": "Edit search"
+    },
+    "artists": {
+      "failed": "Couldn't load artists"
+    },
+    "songs": {
+      "failed": "Couldn't load songs",
+      "moreFailed": "Couldn't load more songs"
+    },
+    "names": {
+      "back": "Back",
+      "forward": "Forward",
+      "account": "Account and app menu",
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close",
+      "play": "Play",
+      "pause": "Pause",
+      "more": "More options",
+      "favorite": "Favorite",
+      "volume": "Volume"
+    }
+  },
+  "perf": {
+    "link": "Performance info",
+    "title": "Performance info",
+    "refresh": "Screen refresh rate",
+    "refreshSystem": "system says {{hz}} Hz",
+    "estimated": "screen estimated",
+    "displayServer": "Display server",
+    "gpu": "GPU compositing",
+    "theme": "Theme",
+    "mode": {
+      "full": "bending",
+      "frosted": "frosted (Reduce effects)"
+    },
+    "scale": "Screen scale",
+    "version": "App version",
+    "overlaySwitch": "Show frame-rate overlay",
+    "trace": {
+      "button": "Record 10-second trace",
+      "recording": "Recording… {{s}} s",
+      "saved": "Trace saved:",
+      "show": "Show file",
+      "failed": "Recording failed: {{error}}"
+    },
+    "overlay": {
+      "onTime": "on time",
+      "longFrames": "long frames",
+      "last": "last",
+      "copy": "Copy report",
+      "reset": "Reset"
+    }
+  }
+}

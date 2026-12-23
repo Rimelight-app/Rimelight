@@ -1,54 +1,53 @@
-import { AuthType } from '@/types/serverConfig'
 import { subsonicClient } from '@/utils/appName'
 import { authQueryParams } from './httpClient'
 
-export async function queryServerInfo(url: string) {
-  try {
-    const query = {
-      ...authQueryParams('dummy', 'dummy', AuthType.PASSWORD), // Use dummy credentials, we don't want to actually be logged in
-      v: '1.16.0',
-      c: subsonicClient,
-      f: 'json',
-    }
+export type ServerInfo = {
+  /** What the server calls itself, in small letters ("navidrome"). */
+  type: string
+  protocolVersion: string
+  extensionsSupported: Record<string, number[]>
+}
 
-    const queries = new URLSearchParams(query).toString()
-
-    const response = await fetch(`${url}/rest/ping.view?${queries}`, {
+/**
+ * Asks an address what it is. A server says its name and version also to
+ * somebody it doesn't let in, so this needs no sign-in. null: no answer, or
+ * an answer that isn't a music server's; never a guess (up to 0.7.5 a failed
+ * request was taken for a "subsonic" server, and saved as one).
+ */
+export async function queryServerInfo(url: string): Promise<ServerInfo | null> {
+  const queries = new URLSearchParams({
+    ...authQueryParams('dummy', 'dummy'),
+    v: '1.16.0',
+    c: subsonicClient,
+    f: 'json',
+  }).toString()
+  const ask = async (path: string) => {
+    const response = await fetch(`${url}/rest/${path}.view?${queries}`, {
       method: 'GET',
+      signal: AbortSignal.timeout(10_000),
     })
-    const data = await response.json()
+    return (await response.json())?.['subsonic-response']
+  }
 
-    const extensionsMap: Record<string, number[]> = {}
-
-    if (data['subsonic-response'].openSubsonic) {
-      const response = await fetch(
-        `${url}/rest/getOpenSubsonicExtensions.view?${queries}`,
-        {
-          method: 'GET',
-        },
-      )
-
-      const eData = await response.json()
-      const extensions = eData['subsonic-response'].openSubsonicExtensions
-
-      for (const extension of extensions) {
-        extensionsMap[extension.name] = extension.versions
-      }
+  try {
+    const answer = await ask('ping')
+    if (!answer) return null
+    const extensionsSupported: Record<string, number[]> = {}
+    if (answer.openSubsonic) {
+      const list = await ask('getOpenSubsonicExtensions').catch(() => null)
+      for (const e of list?.openSubsonicExtensions ?? [])
+        if (e?.name) extensionsSupported[e.name] = e.versions ?? []
     }
-
     return {
-      protocolVersion: data['subsonic-response'].version,
-      protocolVersionNumber: parseInt(
-        data['subsonic-response'].version.replaceAll('.', ''),
-      ),
-      serverType: data['subsonic-response'].type.toLowerCase() || 'subsonic',
-      extensionsSupported: extensionsMap,
+      type: String(answer.type ?? 'subsonic').toLowerCase(),
+      protocolVersion: answer.version ?? '1.16.0',
+      extensionsSupported,
     }
-  } catch (_) {
-    return {
-      protocolVersion: '1.16.0',
-      protocolVersionNumber: 1160,
-      serverType: 'subsonic',
-    }
+  } catch {
+    return null
   }
 }
+
+/** The servers Rimelight works with: Navidrome and its own, for local music. */
+export const isSupportedServer = (type: string) =>
+  type === 'navidrome' || type === 'clearplay'

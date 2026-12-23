@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Play, Search as SearchIcon, X } from 'lucide-react'
 import { KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   Link,
   useLocation,
@@ -16,6 +15,7 @@ import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { LoadProblem } from '@/app/components/load-problem'
 import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 import { search } from '@/service/search'

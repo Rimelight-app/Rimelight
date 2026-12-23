@@ -1,7 +1,7 @@
 import { queryClient } from '@/lib/queryClient'
 import { useAppStore } from '@/store/app.store'
-import { dismissUndo } from './queue-undo'
 import { forgetConnection } from './connection'
+import { dismissUndo } from './queue-undo'
 
 /**
  * What belongs to the signed-in account ends with it (0.7.5). Signing in as

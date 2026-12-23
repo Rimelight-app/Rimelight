@@ -1,8 +1,8 @@
-import i18n from '@/i18n'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
 import useNavigationHistory from '@/app/hooks/use-navigation-history'
+import i18n from '@/i18n'
 
 /**
  * Back/forward through pages. They used to be disabled whenever the lyrics or

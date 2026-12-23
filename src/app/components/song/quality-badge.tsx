@@ -1,6 +1,5 @@
 import { TooltipPortal } from '@radix-ui/react-tooltip'
 import { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Badge } from '@/app/components/ui/badge'
 import {
   Tooltip,
@@ -8,6 +7,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/app/components/ui/tooltip'
+import { useTranslation } from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { formatBitrate, formatSamplingRate } from '@/utils/audioInfo'
 import { formatBytes } from '@/utils/formatBytes'

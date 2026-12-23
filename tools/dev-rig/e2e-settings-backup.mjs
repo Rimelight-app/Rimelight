@@ -139,8 +139,6 @@ const wanted = await readTen()
 const secrets = await s.win.evaluate(() => {
   const c = window.__cp
   const a = c.app.getState()
-  a.podcasts.setCustomUser('podcast-user-x')
-  a.podcasts.setCustomUrl('https://podcast-host.example.org')
   c.audioFx.getState().set({ outputDevice: 'deadbeef0123device', outputDeviceLabel: 'USB DAC Secretname' })
   c.bitPerfect.getState().set({ device: 'alsa/hw:CARD=SIMGOT,DEV=0', deviceName: 'SIMGOT EW200', devices: { 'alsa/hw:CARD=SIMGOT,DEV=0': { volumeMode: 'fixed' } } })
   const sc = JSON.parse(localStorage.getItem('clearplay_scrobble') ?? '{}')
@@ -159,7 +157,7 @@ await t('save: "Settings saved", a rimelight-settings v1 file from this desktop'
   eq([saved.format, saved.version, saved.from.app, saved.from.version, saved.from.platform], ['rimelight-settings', 1, 'Rimelight', version, 'linux'], 'head')
   assert(!('android' in saved), 'android section written')
 })
-await t('the file: no password, token, salt, podcast account, device, pending scrobble', async () => {
+await t('the file: no password, token, salt, device, pending scrobble', async () => {
   const text = fs.readFileSync(fileA, 'utf8')
   const flat = {}
   const walk = (o, p) => {
@@ -171,7 +169,7 @@ await t('the file: no password, token, salt, podcast account, device, pending sc
     for (const w of cases.neverInFile.keysContaining) assert(!k.toLowerCase().includes(w), `key ${k}`)
     if (typeof v === 'string') for (const w of cases.neverInFile.valuesContaining) assert(!v.includes(w), `value ${k}: ${v}`)
   }
-  for (const x of [secrets.password, 'test1234', 'podcast-user-x', 'podcast-host', 'deadbeef', 'Secretname', 'SIMGOT', 'pending-song-id-777', 'volumeMode'])
+  for (const x of [secrets.password, 'test1234', 'deadbeef', 'Secretname', 'SIMGOT', 'pending-song-id-777', 'volumeMode'])
     assert(!text.includes(x), `contains ${x}`)
   eq(saved.shared.server, { url: secrets.url, username: secrets.username }, 'server')
 })

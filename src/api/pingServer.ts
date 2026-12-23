@@ -1,17 +1,15 @@
-import { AuthType } from '@/types/serverConfig'
 import { subsonicClient } from '@/utils/appName'
 import { authQueryParams } from './httpClient'
 
 export async function pingServer(
   url: string,
   user: string,
-  password: string,
-  authType: AuthType,
+  token: string,
   protocolVersion?: string,
-): Promise<boolean> {
+): Promise<'ok' | 'refused' | 'no-answer'> {
   try {
     const query = {
-      ...authQueryParams(user, password, authType),
+      ...authQueryParams(user, token),
       v: protocolVersion || '1.16.0',
       c: subsonicClient,
       f: 'json',
@@ -34,14 +32,13 @@ export async function pingServer(
       return await pingServer(
         url,
         user,
-        password,
-        authType,
+        token,
         data['subsonic-response'].version,
       )
     }
 
-    return data['subsonic-response'].status === 'ok'
+    return data['subsonic-response'].status === 'ok' ? 'ok' : 'refused'
   } catch (_) {
-    return false
+    return 'no-answer'
   }
 }

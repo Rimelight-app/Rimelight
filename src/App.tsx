@@ -6,12 +6,12 @@ import { AboutObserver } from '@/app/observers/about-observer'
 import { EffectsObserver } from '@/app/observers/effects-observer'
 import { HandoffObserver } from '@/app/observers/handoff-observer'
 import { KeepAwakeObserver } from '@/app/observers/keep-awake-observer'
-import { LangObserver } from '@/app/observers/lang-observer'
 import { LocalLibraryObserver } from '@/app/observers/local-library-observer'
 import { MediaSessionObserver } from '@/app/observers/media-session-observer'
 import { QueueObserver } from '@/app/observers/queue-observer'
 import { ScrobbleObserver } from '@/app/observers/scrobble-observer'
 import { ServerObserver } from '@/app/observers/server-observer'
+import { ServerTypeNotice } from '@/app/observers/server-type-notice'
 import { SleepObserver } from '@/app/observers/sleep-observer'
 import { TaskbarProgressObserver } from '@/app/observers/taskbar-progress-observer'
 import { ThemeObserver } from '@/app/observers/theme-observer'
@@ -32,11 +32,11 @@ function App() {
       {isElectron() && <KeepAwakeObserver />}
       {isElectron() && <AboutObserver />}
       <MediaSessionObserver />
-      <LangObserver />
       <ThemeObserver />
       <EffectsObserver />
       <ScrobbleObserver />
       <ServerObserver />
+      <ServerTypeNotice />
       <SleepObserver />
       <QueueObserver />
       <HandoffObserver />

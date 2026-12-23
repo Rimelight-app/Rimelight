@@ -1,7 +1,7 @@
 import { Location, Outlet, useLocation } from 'react-router-dom'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
-import { useMainScroll } from '@/app/hooks/use-main-scroll'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { useMainScroll } from '@/app/hooks/use-main-scroll'
 import { cn } from '@/lib/utils'
 
 export function MainRoutes() {

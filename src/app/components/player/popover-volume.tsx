@@ -1,4 +1,3 @@
-import i18n from '@/i18n'
 import { ReactNode } from 'react'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -6,6 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/app/components/ui/popover'
+import i18n from '@/i18n'
 import { VolumeSlider } from './volume'
 
 export function PopoverVolume({ children }: { children: ReactNode }) {

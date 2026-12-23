@@ -1,36 +1,15 @@
 import merge from 'lodash/merge'
 import omit from 'lodash/omit'
+import pick from 'lodash/pick'
 import { devtools, persist, subscribeWithSelector } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { shallow } from 'zustand/shallow'
 import { createWithEqualityFn } from 'zustand/traditional'
-import { pingServer } from '@/api/pingServer'
-import { queryServerInfo } from '@/api/queryServerInfo'
-import { AuthType, IAppContext, IServerConfig } from '@/types/serverConfig'
+import { checkSignIn } from '@/service/sign-in'
+import { IAppContext, IServerConfig, TOKEN_SIGN_IN } from '@/types/serverConfig'
 import { isDesktop } from '@/utils/desktop'
-import { discordRpc } from '@/utils/discordRpc'
 import { logger } from '@/utils/logger'
-import {
-  genEncodedPassword,
-  genPassword,
-  genPasswordToken,
-  genUser,
-  getAuthType,
-  hasValidConfig,
-} from '@/utils/salt'
-
-const {
-  SERVER_URL,
-  HIDE_SERVER,
-  HIDE_ARTISTS_SECTION,
-  HIDE_SONGS_SECTION,
-  HIDE_ALBUMS_SECTION,
-  HIDE_GENRES_SECTION,
-  HIDE_FAVORITES_SECTION,
-  HIDE_PLAYLISTS_SECTION,
-  HIDE_RADIOS_SECTION,
-  SERVER_TYPE,
-} = window
+import { tokenFromEncodedPassword } from '@/utils/salt'
 
 const defaultArtworkServiceUrl = 'https://artwork.m8tec.top'
 
@@ -40,66 +19,16 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
       devtools(
         immer((set, get) => ({
           data: {
-            isServerConfigured: hasValidConfig,
+            isServerConfigured: false,
             osType: '',
-            url: SERVER_URL ?? '',
-            username: genUser(),
-            password: genPassword(),
-            authType: getAuthType(),
+            url: '',
+            username: '',
+            password: '',
+            authType: TOKEN_SIGN_IN,
             protocolVersion: '1.16.0',
-            serverType: SERVER_TYPE ?? 'subsonic',
+            serverType: 'navidrome',
             logoutDialogState: false,
-            hideServer: HIDE_SERVER ?? false,
-            lockUser: hasValidConfig,
             songCount: null,
-          },
-          accounts: {
-            discord: {
-              rpcEnabled: false,
-              setRpcEnabled: (value) => {
-                set((state) => {
-                  state.accounts.discord.rpcEnabled = value
-                })
-              },
-            },
-          },
-          podcasts: {
-            active: false,
-            setActive: (value) => {
-              set((state) => {
-                state.podcasts.active = value
-              })
-            },
-            serviceUrl: '',
-            setServiceUrl: (value) => {
-              set((state) => {
-                state.podcasts.serviceUrl = value
-              })
-            },
-            useDefaultUser: true,
-            setUseDefaultUser: (value) => {
-              set((state) => {
-                state.podcasts.useDefaultUser = value
-              })
-            },
-            customUser: '',
-            setCustomUser: (value) => {
-              set((state) => {
-                state.podcasts.customUser = value
-              })
-            },
-            customUrl: '',
-            setCustomUrl: (value) => {
-              set((state) => {
-                state.podcasts.customUrl = value
-              })
-            },
-            collapsibleState: false,
-            setCollapsibleState: (value) => {
-              set((state) => {
-                state.podcasts.collapsibleState = value
-              })
-            },
           },
           artwork: {
             enabled: false,
@@ -156,46 +85,40 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.showInfoPanel = !showInfoPanel
               })
             },
-            hideArtistsSection: HIDE_ARTISTS_SECTION ?? false,
+            hideArtistsSection: false,
             setHideArtistsSection: (value) => {
               set((state) => {
                 state.pages.hideArtistsSection = value
               })
             },
-            hideSongsSection: HIDE_SONGS_SECTION ?? false,
+            hideSongsSection: false,
             setHideSongsSection: (value) => {
               set((state) => {
                 state.pages.hideSongsSection = value
               })
             },
-            hideAlbumsSection: HIDE_ALBUMS_SECTION ?? false,
+            hideAlbumsSection: false,
             setHideAlbumsSection: (value) => {
               set((state) => {
                 state.pages.hideAlbumsSection = value
               })
             },
-            hideGenresSection: HIDE_GENRES_SECTION ?? false,
+            hideGenresSection: false,
             setHideGenresSection: (value) => {
               set((state) => {
                 state.pages.hideGenresSection = value
               })
             },
-            hideFavoritesSection: HIDE_FAVORITES_SECTION ?? false,
+            hideFavoritesSection: false,
             setHideFavoritesSection: (value) => {
               set((state) => {
                 state.pages.hideFavoritesSection = value
               })
             },
-            hidePlaylistsSection: HIDE_PLAYLISTS_SECTION ?? false,
+            hidePlaylistsSection: false,
             setHidePlaylistsSection: (value) => {
               set((state) => {
                 state.pages.hidePlaylistsSection = value
-              })
-            },
-            hideRadiosSection: HIDE_RADIOS_SECTION ?? false,
-            setHideRadiosSection: (value) => {
-              set((state) => {
-                state.pages.hideRadiosSection = value
               })
             },
             artistsPageViewType: 'table',
@@ -224,9 +147,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 hideGenresSection,
                 hideFavoritesSection,
                 hidePlaylistsSection,
-                hideRadiosSection,
               } = get().pages
-              const { active: isPodcastsActive } = get().podcasts
 
               return (
                 hideArtistsSection &&
@@ -234,9 +155,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 hideAlbumsSection &&
                 hideGenresSection &&
                 hideFavoritesSection &&
-                hidePlaylistsSection &&
-                hideRadiosSection &&
-                !isPodcastsActive
+                hidePlaylistsSection
               )
             },
             homeAutoScrollEnabled: true,
@@ -322,41 +241,19 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
               })
             },
             saveConfig: async ({ url, username, password }: IServerConfig) => {
-              // try both token and password methods
-              for (const authType of [AuthType.TOKEN, AuthType.PASSWORD]) {
-                const token =
-                  authType === AuthType.TOKEN
-                    ? genPasswordToken(password)
-                    : genEncodedPassword(password)
-
-                const canConnect = await pingServer(
-                  url,
-                  username,
-                  token,
-                  authType,
-                )
-
-                const serverInfo = await queryServerInfo(url)
-
-                if (canConnect) {
-                  set((state) => {
-                    state.data.url = url
-                    state.data.username = username
-                    state.data.password = token
-                    state.data.authType = authType
-                    state.data.protocolVersion = serverInfo.protocolVersion
-                    state.data.serverType = serverInfo.serverType
-                    state.data.isServerConfigured = true
-                    state.data.extensionsSupported =
-                      serverInfo.extensionsSupported
-                  })
-                  return true
-                }
-              }
+              const result = await checkSignIn(url, username, password)
               set((state) => {
-                state.data.isServerConfigured = false
+                state.data.isServerConfigured = result.ok
+                if (!result.ok) return
+                state.data.url = url
+                state.data.username = username
+                state.data.password = result.token
+                state.data.authType = TOKEN_SIGN_IN
+                state.data.protocolVersion = result.info.protocolVersion
+                state.data.serverType = result.info.type
+                state.data.extensionsSupported = result.info.extensionsSupported
               })
-              return false
+              return result
             },
             removeConfig: () => {
               set((state) => {
@@ -365,28 +262,20 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.data.url = ''
                 state.data.username = ''
                 state.data.password = ''
-                state.data.authType = AuthType.TOKEN
+                state.data.authType = TOKEN_SIGN_IN
                 state.data.protocolVersion = '1.16.0'
-                state.data.serverType = 'subsonic'
+                state.data.serverType = 'navidrome'
                 state.data.songCount = null
                 state.data.extensionsSupported = {}
                 state.pages.showInfoPanel = true
-                state.pages.hideArtistsSection = HIDE_ARTISTS_SECTION ?? false
-                state.pages.hideSongsSection = HIDE_SONGS_SECTION ?? false
-                state.pages.hideAlbumsSection = HIDE_ALBUMS_SECTION ?? false
-                state.pages.hideFavoritesSection =
-                  HIDE_FAVORITES_SECTION ?? false
-                state.pages.hidePlaylistsSection =
-                  HIDE_PLAYLISTS_SECTION ?? false
-                state.pages.hideRadiosSection = HIDE_RADIOS_SECTION ?? false
+                state.pages.hideArtistsSection = false
+                state.pages.hideSongsSection = false
+                state.pages.hideAlbumsSection = false
+                state.pages.hideFavoritesSection = false
+                state.pages.hidePlaylistsSection = false
                 state.pages.artistsPageViewType = 'table'
                 state.pages.homeAutoScrollEnabled = true
                 state.pages.homeLoopEnabled = true
-                state.podcasts.active = false
-                state.podcasts.serviceUrl = ''
-                state.podcasts.useDefaultUser = true
-                state.podcasts.customUser = ''
-                state.podcasts.customUrl = ''
               })
             },
             setLogoutDialogState: (value) => {
@@ -405,96 +294,20 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
         version: 1,
         merge: (persistedState, currentState) => {
           try {
-            const persisted = persistedState as Partial<IAppContext> | undefined
-
-            let hideArtistsSection = false
-            let hideSongsSection = false
-            let hideAlbumsSection = false
-            let hideFavoritesSection = false
-            let hidePlaylistsSection = false
-            let hideRadiosSection = false
-            let enableLyricsCache = true
-            let enableMediaCache = true
-
-            if (persisted && persisted.pages) {
-              hideArtistsSection = persisted.pages.hideArtistsSection ?? false
-              hideSongsSection = persisted.pages.hideSongsSection ?? false
-              hideAlbumsSection = persisted.pages.hideAlbumsSection ?? false
-              hideFavoritesSection =
-                persisted.pages.hideFavoritesSection ?? false
-              hidePlaylistsSection =
-                persisted.pages.hidePlaylistsSection ?? false
-              hideRadiosSection = persisted.pages.hideRadiosSection ?? false
-              enableLyricsCache = persisted.pages.lyricsCacheEnabled ?? true
-              enableMediaCache = persisted.pages.mediaCacheEnabled ?? true
-            }
-            if (HIDE_ARTISTS_SECTION !== undefined) {
-              hideArtistsSection = HIDE_ARTISTS_SECTION
-            }
-            if (HIDE_SONGS_SECTION !== undefined) {
-              hideSongsSection = HIDE_SONGS_SECTION
-            }
-            if (HIDE_ALBUMS_SECTION !== undefined) {
-              hideAlbumsSection = HIDE_ALBUMS_SECTION
-            }
-            if (HIDE_PLAYLISTS_SECTION !== undefined) {
-              hidePlaylistsSection = HIDE_PLAYLISTS_SECTION
-            }
-            if (HIDE_FAVORITES_SECTION !== undefined) {
-              hideFavoritesSection = HIDE_FAVORITES_SECTION
-            }
-            if (HIDE_RADIOS_SECTION !== undefined) {
-              hideRadiosSection = HIDE_RADIOS_SECTION
-            }
-
-            if (hasValidConfig) {
-              const newState = {
-                data: {
-                  isServerConfigured: true,
-                  url: SERVER_URL as string,
-                  username: genUser(),
-                  password: genPassword(),
-                  authType: getAuthType(),
-                  hideServer: HIDE_SERVER ?? false,
-                  serverType: SERVER_TYPE ?? 'subsonic',
-                  lockUser: true,
-                },
-                pages: {
-                  hidePlaylistsSection,
-                  hideRadiosSection,
-                  lyricsCacheEnabled: enableLyricsCache,
-                  mediaCacheEnabled: enableMediaCache,
-                },
-              }
-
-              if (persistedState) {
-                return merge(currentState, persistedState, newState)
-              }
-
-              return merge(currentState, newState)
-            }
-
-            const withoutLockUser = {
-              data: {
-                lockUser: false,
-              },
-              pages: {
-                hideArtistsSection,
-                hideSongsSection,
-                hideAlbumsSection,
-                hideFavoritesSection,
-                hidePlaylistsSection,
-                hideRadiosSection,
-                lyricsCacheEnabled: enableLyricsCache,
-                mediaCacheEnabled: enableMediaCache,
-              },
-            }
-
-            if (persistedState) {
-              return merge(currentState, persistedState, withoutLockUser)
-            }
-
-            return merge(currentState, withoutLockUser)
+            const saved = (persistedState ?? {}) as Partial<IAppContext>
+            // What 0.8.0 no longer has (podcasts, internet radio, accounts,
+            // settings of the web version) stays out of the store.
+            const merged = merge(
+              currentState,
+              omit(
+                pick(saved, ['data', 'artwork', 'pages', 'desktop']),
+                'pages.hideRadiosSection',
+              ),
+            )
+            const token = tokenFromEncodedPassword(merged.data.password)
+            if (token) merged.data.password = token
+            merged.data.authType = TOKEN_SIGN_IN
+            return merged
           } catch (error) {
             logger.error('[AppStore] [merge] - Unable to merge states', error)
 
@@ -505,7 +318,6 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
           const appStore = omit(
             state,
             'data.logoutDialogState',
-            'data.hideServer',
             'command.open',
             'update',
             'settings',
@@ -517,17 +329,6 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
     ),
   ),
   shallow,
-)
-
-useAppStore.subscribe(
-  (state) => state.accounts.discord.rpcEnabled,
-  (currentState) => {
-    if (currentState) {
-      discordRpc.sendCurrentSong()
-    } else {
-      discordRpc.clear()
-    }
-  },
 )
 
 useAppStore.subscribe(
@@ -543,14 +344,7 @@ useAppStore.subscribe(
 )
 
 export const useAppData = () => useAppStore((state) => state.data)
-export const useAppAccounts = () => useAppStore((state) => state.accounts)
-export const useAppPodcasts = () => useAppStore((state) => state.podcasts)
 export const useAppAnimatedCovers = () => useAppStore((state) => state.artwork)
-export const useAppPodcastCollapsibleState = () =>
-  useAppStore((state) => ({
-    collapsibleState: state.podcasts.collapsibleState,
-    setCollapsibleState: state.podcasts.setCollapsibleState,
-  }))
 export const useAppPages = () => useAppStore((state) => state.pages)
 export const useAppDesktopData = () =>
   useAppStore((state) => state.desktop.data)

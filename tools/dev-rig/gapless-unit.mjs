@@ -27,7 +27,6 @@ const t = (name, fn) => {
 const songs = ['a', 'b', 'c'].map((id) => ({ id }))
 const st = (o = {}) => ({
   enabled: true,
-  mediaType: 'song',
   list: songs,
   index: 0,
   repeat: 'off',
@@ -45,8 +44,6 @@ t('repeat all, not the last: the next one', () => assert.equal(next({ index: 0, 
 t('repeat one: none (the song loops itself)', () => assert.equal(next({ repeat: 'one' }), null))
 t('repeat one at the last song: none', () => assert.equal(next({ index: 2, repeat: 'one' }), null))
 t('setting off: none', () => assert.equal(next({ enabled: false }), null))
-t('radio: none', () => assert.equal(next({ mediaType: 'radio' }), null))
-t('podcast: none', () => assert.equal(next({ mediaType: 'podcast' }), null))
 t('sleep timer "end of song": none', () => assert.equal(next({ sleepAfterSong: true }), null))
 t('sleep timer with repeat all at the end: none', () =>
   assert.equal(next({ index: 2, repeat: 'all', sleepAfterSong: true }), null))

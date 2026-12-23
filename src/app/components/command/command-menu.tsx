@@ -1,11 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { SearchIcon } from 'lucide-react'
 import { KeyboardEvent, useCallback, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
-import { useTranslation } from 'react-i18next'
 import { useDebouncedCallback } from 'use-debounce'
 import { Keyboard } from '@/app/components/command/keyboard-key'
-import { Button } from '@/app/components/ui/button'
 import {
   Command,
   CommandDialog,
@@ -13,8 +10,8 @@ import {
   CommandInput,
   CommandList,
 } from '@/app/components/ui/command'
-import { useMainSidebar } from '@/app/components/ui/main-sidebar'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
 import { byteLength } from '@/utils/byteLength'
@@ -32,13 +29,8 @@ export type CommandItemProps = {
   runCommand: (command: () => unknown) => void
 }
 
-export default function CommandMenu({
-  showTrigger = true,
-}: {
-  showTrigger?: boolean
-}) {
+export default function CommandMenu() {
   const { t } = useTranslation()
-  const { state: sidebarState } = useMainSidebar()
   const { open, setOpen } = useAppStore((state) => state.command)
 
   const [query, setQuery] = useState('')
@@ -126,26 +118,8 @@ export default function CommandMenu({
     enableQuery && !showAlbumGroup && !showArtistGroup && !showSongGroup,
   )
 
-  const sidebarOpen = sidebarState === 'expanded'
-
   return (
     <>
-      {showTrigger && sidebarOpen && (
-        <Button
-          variant="outline"
-          className="flex justify-start w-full px-2 gap-2 relative min-w-max active:scale-[98%] transition hover:bg-background-foreground/80"
-          onClick={() => setOpen(true)}
-        >
-          <SearchIcon className="h-4 w-4 text-muted-foreground" />
-          <span className="inline-flex text-muted-foreground text-sm">
-            {t('sidebar.search')}
-          </span>
-
-          <div className="absolute right-2">
-            <Keyboard text="/" />
-          </div>
-        </Button>
-      )}
       <CommandDialog
         open={open}
         onOpenChange={(state) => {

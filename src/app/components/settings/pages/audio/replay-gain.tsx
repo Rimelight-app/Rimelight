@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -21,6 +20,7 @@ import {
   SelectValue,
 } from '@/app/components/ui/select'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import { useReplayGainActions, useReplayGainState } from '@/store/player.store'
 import { ReplayGainType } from '@/types/playerContext'

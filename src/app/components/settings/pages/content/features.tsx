@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentItem,
@@ -11,10 +10,8 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { useAppPages } from '@/store/app.store'
-
-const hideFavoritesSectionConfig = window.HIDE_FAVORITES_SECTION ?? false
-const hidePlaylistsSectionConfig = window.HIDE_PLAYLISTS_SECTION ?? false
 
 export function FeatureContent() {
   const { t } = useTranslation()
@@ -40,7 +37,6 @@ export function FeatureContent() {
             <Switch
               checked={!hideFavoritesSection}
               onCheckedChange={(val) => setHideFavoritesSection(!val)}
-              disabled={hideFavoritesSectionConfig}
             />
           </ContentItemForm>
         </ContentItem>
@@ -50,7 +46,6 @@ export function FeatureContent() {
             <Switch
               checked={!hidePlaylistsSection}
               onCheckedChange={(val) => setHidePlaylistsSection(!val)}
-              disabled={hidePlaylistsSectionConfig}
             />
           </ContentItemForm>
         </ContentItem>

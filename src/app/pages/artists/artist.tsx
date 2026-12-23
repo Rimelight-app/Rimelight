@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import ImageHeader from '@/app/components/album/image-header'
 import ArtistTopSongs from '@/app/components/artist/artist-top-songs'
@@ -17,6 +16,7 @@ import {
   useGetTopSongs,
 } from '@/app/hooks/use-artist'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { sortRecentAlbums } from '@/utils/album'
 

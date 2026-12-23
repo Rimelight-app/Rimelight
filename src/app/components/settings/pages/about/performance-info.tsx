@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { PerfSystemInfo } from '@/../electron/preload/types'
 import { useLiquidMode } from '@/app/components/liquid/use-glass'
 import {
@@ -8,6 +7,7 @@ import {
   PopoverTrigger,
 } from '@/app/components/ui/popover'
 import { Switch } from '@/app/components/ui/switch'
+import { useTranslation } from '@/i18n'
 import { usePerfStore } from '@/store/perf.store'
 import { getAppInfo } from '@/utils/appName'
 import { isDesktop } from '@/utils/desktop'

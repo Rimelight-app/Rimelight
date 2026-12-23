@@ -1,4 +1,3 @@
-import i18n from '@/i18n'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { LibraryTabs } from '@/app/components/glass/library-tabs'
@@ -7,6 +6,7 @@ import { UserDropdown } from '@/app/components/header/user-dropdown'
 import { GlassPiece } from '@/app/components/liquid/glass-piece'
 import { useAppWindow } from '@/app/hooks/use-app-window'
 import useNavigationHistory from '@/app/hooks/use-navigation-history'
+import i18n from '@/i18n'
 import { isLinux, isMacOS, isWindows } from '@/utils/desktop'
 
 /** Back and forward as one small glass capsule (Liquid Glass, 0.7.0). */

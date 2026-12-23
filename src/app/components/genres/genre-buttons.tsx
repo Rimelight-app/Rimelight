@@ -1,6 +1,6 @@
 import { Disc3, Shuffle } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
+import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
 

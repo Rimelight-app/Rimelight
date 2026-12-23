@@ -112,6 +112,8 @@ export type AppVersions = {
   chromium: string
   node: string
   os: { type: string; arch: string; release: string }
+  /** The name of a test build; null in a normal one. */
+  test?: string | null
 }
 
 export type DebugInput = {

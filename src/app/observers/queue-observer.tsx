@@ -37,7 +37,6 @@ export function QueueObserver() {
       const index = state.songlist.currentSongIndex
       const prevIndex = prev.songlist.currentSongIndex
       const prevSong = prevList[prevIndex]
-      const isSong = state.playerState.mediaType === 'song'
       const listChanged = list !== prevList
       // Also a skip to the same song further on (it's in the queue twice).
       const songChanged =
@@ -60,7 +59,7 @@ export function QueueObserver() {
       )
       const autoEdit = autoEdits > 0 && !songChanged
 
-      if (isSong && list.length) {
+      if (list.length) {
         if (songChanged) {
           if (!endedNaturally) closeLeftBehind()
           // Left behind first, then this change's save (if any).
@@ -87,7 +86,6 @@ export function QueueObserver() {
         song?.id &&
         isLast &&
         !looping &&
-        state.playerState.mediaType === 'song' &&
         autoDjFor !== song.id &&
         isLibraryShuffle()
       ) {
@@ -98,14 +96,7 @@ export function QueueObserver() {
           .finally(() => autoEdits--)
         return
       }
-      if (
-        autoDj &&
-        song?.id &&
-        isLast &&
-        !looping &&
-        state.playerState.mediaType === 'song' &&
-        autoDjFor !== song.id
-      ) {
+      if (autoDj && song?.id && isLast && !looping && autoDjFor !== song.id) {
         autoDjFor = song.id
         const exclude = new Set(currentList.map((s) => s.id))
         autoEdits++

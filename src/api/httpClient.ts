@@ -1,13 +1,12 @@
 import omit from 'lodash/omit'
 import defaultAlbumArt from '@/assets/default_album_art.png'
 import defaultArtistArt from '@/assets/default_artist_art.png'
-import { useAppStore } from '@/store/app.store'
-import { CoverArt } from '@/types/coverArtType'
 import {
   classifyPageError,
   PageErrorKind,
 } from '@/service/playback-errors-rules'
-import { AuthType } from '@/types/serverConfig'
+import { useAppStore } from '@/store/app.store'
+import { CoverArt } from '@/types/coverArtType'
 import { subsonicClient } from '@/utils/appName'
 import { saltWord } from '@/utils/salt'
 
@@ -17,34 +16,16 @@ export interface FetchOptions extends RequestInit {
   query?: QueryType
 }
 
-type AuthParams = { u: string; t: string; s: string } | { u: string; p: string }
-
-export function authQueryParams(
-  username: string,
-  password: string,
-  authType: AuthType | null,
-): AuthParams {
-  if (authType === AuthType.TOKEN) {
-    return {
-      u: username ?? '',
-      t: password ?? '',
-      s: saltWord,
-    }
-  } else if (authType === AuthType.PASSWORD) {
-    return {
-      u: username ?? '',
-      p: password ?? '',
-    }
-  }
-  throw new Error('Invalid/unspecified auth type')
+/** Who is asking: the name and the saved token (utils/salt.ts). */
+export function authQueryParams(username: string, token: string) {
+  return { u: username ?? '', t: token ?? '', s: saltWord }
 }
 
 function queryParams() {
-  const { username, password, authType, protocolVersion } =
-    useAppStore.getState().data
+  const { username, password, protocolVersion } = useAppStore.getState().data
 
   return {
-    ...authQueryParams(username, password, authType),
+    ...authQueryParams(username, password),
     v: protocolVersion || '1.16.0',
     c: subsonicClient,
     f: 'json',

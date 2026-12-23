@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next'
 import { PreviewListFallback } from '@/app/components/fallbacks/home-fallbacks'
 import { useGetRandomAlbums } from '@/app/hooks/use-home'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import PreviewList from './preview-list'
 

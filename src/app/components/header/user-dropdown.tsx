@@ -2,8 +2,6 @@ import { Info, Keyboard, LogOut, User } from 'lucide-react'
 import { useState } from 'react'
 import { Fragment } from 'react/jsx-runtime'
 import { useHotkeys } from 'react-hotkeys-hook'
-import { useTranslation } from 'react-i18next'
-
 import { ShortcutsDialog } from '@/app/components/shortcuts/dialog'
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar'
 import {
@@ -16,12 +14,13 @@ import {
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu'
 import { LogoutObserver } from '@/app/observers/logout-observer'
+import { useTranslation } from '@/i18n'
 import { logoutKeys, shortcutDialogKeys, stringifyShortcut } from '@/shortcuts'
 import { openSettingsAbout, useAppData, useAppStore } from '@/store/app.store'
 import { isMacOS } from '@/utils/desktop'
 
 export function UserDropdown() {
-  const { username, url, lockUser } = useAppData()
+  const { username, url } = useAppData()
   const setLogoutDialogState = useAppStore(
     (state) => state.actions.setLogoutDialogState,
   )
@@ -72,18 +71,14 @@ export function UserDropdown() {
             <Info className="mr-2 h-4 w-4" />
             <span>{t('menu.about')}</span>
           </DropdownMenuItem>
-          {!lockUser && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setLogoutDialogState(true)}>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>{t('menu.serverLogout')}</span>
-                <DropdownMenuShortcut>
-                  {stringifyShortcut(logoutKeys)}
-                </DropdownMenuShortcut>
-              </DropdownMenuItem>
-            </>
-          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => setLogoutDialogState(true)}>
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>{t('menu.serverLogout')}</span>
+            <DropdownMenuShortcut>
+              {stringifyShortcut(logoutKeys)}
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </Fragment>

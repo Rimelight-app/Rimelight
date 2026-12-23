@@ -1,5 +1,3 @@
-import { EpisodeWithPodcast } from './responses/podcasts'
-import { Radio } from './responses/radios'
 import type { RemovedEntry } from '@/utils/queue-entries'
 import { ISong } from './responses/song'
 
@@ -16,9 +14,6 @@ export interface ISongList {
   currentSong: ISong
   originalList: ISong[]
   originalSongIndex: number
-  radioList: Radio[]
-  podcastList: EpisodeWithPodcast[]
-  podcastListProgresses: number[]
 }
 
 export type PlaybackSourceType =
@@ -46,8 +41,6 @@ export interface IPlayerState {
   isSongStarred: boolean
   volume: number
   currentDuration: number
-  mediaType: 'song' | 'radio' | 'podcast'
-  currentPlaybackRate: number
   audioPlayerRef: HTMLAudioElement | null
   mainDrawerState: boolean
   queueState: boolean
@@ -205,7 +198,6 @@ export interface IPlayerActions {
   setVolume: (volume: number) => void
   handleVolumeWheel: (isScrollingDown: boolean) => void
   setCurrentDuration: (duration: number) => void
-  setPlayRadio: (list: Radio[], index: number) => void
   setAudioPlayerRef: (ref: HTMLAudioElement) => void
   setNextOnQueue: (songlist: ISong[]) => void
   setLastOnQueue: (songlist: ISong[], keepSource?: boolean) => void
@@ -234,16 +226,6 @@ export interface IPlayerActions {
   handleSongEnded: () => void
   getCurrentProgress: () => number
   resetConfig: () => void
-  setPlayPodcast: (
-    list: EpisodeWithPodcast[],
-    index: number,
-    progress: number,
-  ) => void
-  setUpdatePodcastProgress: (value: number) => void
-  getCurrentPodcastProgress: () => number
-  setPlaybackRate: (value: number) => void
-  setNextPodcast: (episode: EpisodeWithPodcast, progress: number) => void
-  setLastPodcast: (episode: EpisodeWithPodcast, progress: number) => void
   updateQueueChecks: () => void
   setCurrentSongColor: (value: string | null) => void
   setCurrentSongIntensity: (value: number) => void

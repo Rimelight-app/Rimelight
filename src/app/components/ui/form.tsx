@@ -9,9 +9,8 @@ import {
   FormProvider,
   useFormContext,
 } from 'react-hook-form'
-
-import { useTranslation } from 'react-i18next'
 import { Label } from '@/app/components/ui/label'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 const Form = FormProvider

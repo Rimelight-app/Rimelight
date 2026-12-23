@@ -1,6 +1,5 @@
 import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import {
   Content,
@@ -13,6 +12,7 @@ import {
   HeaderTitle,
   Root,
 } from '@/app/components/settings/section'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { rescanLibrary } from '@/service/rescan'
 

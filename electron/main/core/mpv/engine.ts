@@ -14,7 +14,6 @@ import { localLibraryOrigin } from '../local-library'
 import { httpOrigin, isAllowedMpvUrl } from '../safe-url'
 import { MpvClient, MpvEvent, stopLeftoverMpv } from './client'
 import { engineStatus, findMpvBinary, probeMpv, saveEngine } from './config'
-import { loadfileCommand, loadfileTakesIndex } from './loadfile'
 import {
   findVolumeControl,
   getMixerPercent,
@@ -30,6 +29,7 @@ import {
   usbSpeed,
 } from './linux-audio'
 import { MixerControl, PulseSink, STANDARD_RATES } from './linux-parse'
+import { loadfileCommand, loadfileTakesIndex } from './loadfile'
 import { bluetoothEndpointIds, looksLikeBluetooth } from './windows-audio'
 
 /** Origin of the server the renderer is signed in to (songs come from it). */
@@ -240,7 +240,9 @@ class MpvEngine {
       })
       await client.start()
       // Which form of loadfile this mpv takes.
-      let takes = loadfileTakesIndex((await probeMpv().catch(() => null))?.version)
+      let takes = loadfileTakesIndex(
+        (await probeMpv().catch(() => null))?.version,
+      )
       if (takes === null)
         takes = loadfileTakesIndex(await client.tryGet<string>('mpv-version'))
       this.loadfileIndex = takes ?? true

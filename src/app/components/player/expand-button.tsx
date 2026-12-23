@@ -1,7 +1,7 @@
 import { Maximize2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import { usePlayerFullscreen } from '@/store/player.store'
 
 interface PlayerExpandButtonProps {

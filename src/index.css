@@ -642,7 +642,9 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   0% {
     transform: scale(1);
   }
-  20% { transform: scale(.91); }
+  20% {
+    transform: scale(0.91);
+  }
   55% {
     transform: scale(1.12);
   }
@@ -770,40 +772,79 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 
 :root {
-  --cp-enter: cubic-bezier(.2,.8,.2,1);
-  --cp-settle: cubic-bezier(.22,1,.36,1);
-  --cp-exit: cubic-bezier(.4,0,1,1);
+  --cp-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cp-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --cp-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-.cp-selection { transition: transform 170ms var(--cp-settle); }
-nav .cp-selection { transition: none; }
-.cp-tab-left { --cp-x: -6px; }
-.cp-tab-right { --cp-x: 6px; }
-.cp-settings-in { --cp-y: 4px; }
-.cp-tab-left, .cp-tab-right, .cp-settings-in {
+.cp-selection {
+  transition: transform 170ms var(--cp-settle);
+}
+nav .cp-selection {
+  transition: none;
+}
+.cp-tab-left {
+  --cp-x: -6px;
+}
+.cp-tab-right {
+  --cp-x: 6px;
+}
+.cp-settings-in {
+  --cp-y: 4px;
+}
+.cp-tab-left,
+.cp-tab-right,
+.cp-settings-in {
   animation: cp-arrive 150ms var(--cp-enter) backwards;
 }
-.cp-settings-in { animation-duration: 140ms; }
+.cp-settings-in {
+  animation-duration: 140ms;
+}
 .cp-surface {
   --cp-shift: 4px;
-  --cp-scale: .98;
+  --cp-scale: 0.98;
   transform-origin: var(--radix-popper-transform-origin, center);
   animation: cp-arrive 160ms var(--cp-enter) backwards;
 }
-.cp-surface[data-side=top] { --cp-y: var(--cp-shift); }
-.cp-surface[data-side=bottom] { --cp-y: calc(-1 * var(--cp-shift)); }
-.cp-surface[data-side=right] { --cp-x: calc(-1 * var(--cp-shift)); }
-.cp-surface[data-side=left] { --cp-x: var(--cp-shift); }
-.cp-surface[data-state=closed] { animation: cp-leave 105ms var(--cp-exit) both; }
-.cp-surface.cp-tip { --cp-shift: 2px; --cp-scale: 1; animation-duration: 100ms; }
-.cp-surface.cp-tip[data-state=closed] { animation-duration: 75ms; }
+.cp-surface[data-side="top"] {
+  --cp-y: var(--cp-shift);
+}
+.cp-surface[data-side="bottom"] {
+  --cp-y: calc(-1 * var(--cp-shift));
+}
+.cp-surface[data-side="right"] {
+  --cp-x: calc(-1 * var(--cp-shift));
+}
+.cp-surface[data-side="left"] {
+  --cp-x: var(--cp-shift);
+}
+.cp-surface[data-state="closed"] {
+  animation: cp-leave 105ms var(--cp-exit) both;
+}
+.cp-surface.cp-tip {
+  --cp-shift: 2px;
+  --cp-scale: 1;
+  animation-duration: 100ms;
+}
+.cp-surface.cp-tip[data-state="closed"] {
+  animation-duration: 75ms;
+}
 @keyframes cp-arrive {
-  from { opacity: 0; transform: translate(var(--cp-x,0px), var(--cp-y,0px)) scale(var(--cp-scale,1)); }
+  from {
+    opacity: 0;
+    transform: translate(var(--cp-x, 0px), var(--cp-y, 0px))
+      scale(var(--cp-scale, 1));
+  }
 }
 @keyframes cp-leave {
-  to { opacity: 0; transform: scale(var(--cp-scale,1)); }
+  to {
+    opacity: 0;
+    transform: scale(var(--cp-scale, 1));
+  }
 }
-.cp-cover-in { animation: cp-page-in 220ms var(--cp-enter) backwards; }
+.cp-cover-in {
+  animation: cp-page-in 220ms var(--cp-enter) backwards;
+}
 /* The fullscreen sheet and its cover are moved by sheet-motion.ts and
    cover-flight.ts (0.7.5): one timeline, so vaul's own slide is off. */
 .cp-fullscreen-drawer[data-vaul-drawer][data-vaul-drawer] {

@@ -7,10 +7,10 @@ import {
   ListXIcon,
 } from 'lucide-react'
 import { ComponentPropsWithoutRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import { Popover, PopoverContent } from '@/app/components/ui/popover'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
   useMainDrawerState,

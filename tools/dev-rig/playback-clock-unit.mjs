@@ -201,7 +201,7 @@ t(
     near(positionAt(s1, 1000), 0.1)
   },
 )
-t('rate 1.5× (podcast): 1.5 s of playback per second, and rate changes', () => {
+t('rate 1.5×: 1.5 s of playback per second, and rate changes', () => {
   const s = run([
     [0, 0, true, 1.5, true],
     ...reportsOf({ until: 4000, rate: 1.5 }),

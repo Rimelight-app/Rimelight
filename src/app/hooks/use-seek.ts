@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/i18n'
 import { jumpClock } from '@/service/playback-clock'
 import { usePlayerStore } from '@/store/player.store'
 import {
@@ -19,12 +19,10 @@ import {
 
 /** What is playing, as one entry of one queue. */
 function playingToken() {
-  const { songlist, playerState } = usePlayerStore.getState()
+  const { songlist } = usePlayerStore.getState()
   const i = songlist.currentSongIndex
   const entry = songlist.currentList[i]
-  const id =
-    entry?.queueKey ?? entry?.id ?? songlist.podcastList[i]?.id ?? 'none'
-  return `${playerState.mediaType}|${i}|${id}`
+  return `${i}|${entry?.queueKey ?? entry?.id ?? 'none'}`
 }
 
 /** A key held down moves the preview; the engine follows this much later. */

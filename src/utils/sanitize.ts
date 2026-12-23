@@ -2,8 +2,7 @@ import DOMPurify from 'dompurify'
 
 /**
  * The one sanitizer for HTML that Rimelight didn't write itself: comments in
- * music files, artist and album bios from the server, podcast descriptions and
- * release notes. Only a few formatting tags survive; every other tag is
+ * music files, artist and album bios from the server and release notes. Only a few formatting tags survive; every other tag is
  * dropped and its text kept. Links keep only http, https and mailto targets
  * and always open outside the app (the main process checks them again).
  */
@@ -11,7 +10,7 @@ import DOMPurify from 'dompurify'
 /** Comments and bios. */
 const BASIC_TAGS = ['a', 'br', 'p', 'b', 'strong', 'i', 'em']
 
-/** Release notes and podcast descriptions: also headings and lists. */
+/** Release notes: also headings and lists. */
 const RICH_TAGS = [
   ...BASIC_TAGS,
   'h1',

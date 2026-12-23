@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 import { GlassPiece } from '@/app/components/liquid/glass-piece'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 

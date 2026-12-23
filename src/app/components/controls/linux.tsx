@@ -1,6 +1,6 @@
-import i18n from '@/i18n'
 import { ComponentPropsWithoutRef } from 'react'
 import { useAppWindow } from '@/app/hooks/use-app-window'
+import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
 import { isKDE } from '@/utils/desktop.ts'
 import { ControlButton } from './button'

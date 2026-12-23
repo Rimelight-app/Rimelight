@@ -3,8 +3,8 @@ import { queryClient } from '@/lib/queryClient'
 import { useAppStore } from '@/store/app.store'
 import { defaultServerName, useServersStore } from '@/store/servers.store'
 import { logger } from '@/utils/logger'
-import { retryDelayMs } from './playback-errors-rules'
 import { ping } from './ping'
+import { retryDelayMs } from './playback-errors-rules'
 
 /**
  * Whether the signed-in server answers. When it doesn't (at start, or when a

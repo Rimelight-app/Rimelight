@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { EmptyWrapper } from '@/app/components/albums/empty-wrapper'
 import ListWrapper from '@/app/components/list-wrapper'
 import { Button } from '@/app/components/ui/button'
+import { useTranslation } from '@/i18n'
 import { usePlaylists } from '@/store/playlists.store'
 
 export function EmptyPlaylistsPage() {

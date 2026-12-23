@@ -1,12 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Badge } from '@/app/components/ui/badge'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
+import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
 import dateTime from '@/utils/dateTime'
-import { checkServerType } from '@/utils/servers'
 
 async function delayedFn<T>(callback: () => T): Promise<T> {
   await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -23,7 +22,6 @@ const startScan = async () => {
 
 export function CommandServer() {
   const { t } = useTranslation()
-  const { isLms } = checkServerType()
 
   const {
     data: scanStatus,
@@ -54,7 +52,7 @@ export function CommandServer() {
   }
 
   const showLoader = isLoading || isFetching || isPending
-  const showBadges = !showLoader && scanStatus && !isLms
+  const showBadges = !showLoader && scanStatus
 
   return (
     <CommandGroup heading={t('server.management')}>

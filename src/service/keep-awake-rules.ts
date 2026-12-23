@@ -10,7 +10,7 @@ export type KeepAwakeInput = {
   enabled: boolean
   /** The player store says playing. */
   playing: boolean
-  /** A song, radio station or podcast episode is selected. */
+  /** A song is selected. */
   hasMedia: boolean
 }
 

@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { ChevronDown, ListMusic, MicVocal } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { songArtworkArtists } from '@/api/artworkArtists'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
@@ -12,6 +11,7 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/app/components/ui/drawer'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useAppWindow } from '@/app/hooks/use-app-window'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
+import { useTranslation } from '@/i18n'
 import { useAppStore } from '@/store/app.store'
 import {
   usePlayerCurrentSong,

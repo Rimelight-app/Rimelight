@@ -1,6 +1,5 @@
 import { Settings2 } from 'lucide-react'
 import { ComponentPropsWithoutRef } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -11,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { PageViewType } from '@/types/serverConfig'
 

@@ -59,18 +59,17 @@ export function httpOrigin(url: string): string {
 export type MpvSourceKind = 'song' | 'stream'
 
 /**
- * What mpv may open. Songs: only the current server and the local library
- * server. Internet radio and podcast episodes ("stream") live on other hosts
- * by design, so they only need http(s). Never local files or mpv's own
- * protocols (file:, av://, lavfi://, memory://, edl://, …).
+ * What mpv may open: only the current server and the local library server.
+ * Never other hosts (since 0.8.0, without internet radio and podcasts),
+ * local files or mpv's own protocols (file:, av://, lavfi://, memory://,
+ * edl://, …).
  */
 export function isAllowedMpvUrl(
   url: string,
-  kind: MpvSourceKind,
+  _kind: MpvSourceKind,
   allowedOrigins: string[],
 ): boolean {
   const origin = httpOrigin(url)
   if (!origin) return false
-  if (kind === 'stream') return true
   return allowedOrigins.some((o) => o !== '' && o === origin)
 }

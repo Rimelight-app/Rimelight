@@ -1,6 +1,5 @@
 import { FolderPlus, Loader2, RefreshCw, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import {
   Content,
@@ -11,6 +10,7 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import { LOCAL_SCAN_EVENT } from '@/app/observers/local-library-observer'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
   connectLocalLibrary,

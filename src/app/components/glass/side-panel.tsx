@@ -1,11 +1,11 @@
 import clsx from 'clsx'
 import { ListMusic, MicVocal, X } from 'lucide-react'
 import { memo, useLayoutEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
-import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { LyricsTab } from '@/app/components/fullscreen/lyrics'
 import { FullscreenSongQueue } from '@/app/components/fullscreen/queue'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
+import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
+import { useTranslation } from '@/i18n'
 import {
   useLyricsState,
   useMainDrawerState,

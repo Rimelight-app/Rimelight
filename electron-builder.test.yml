@@ -1,0 +1,28 @@
+# A test build that runs next to the installed Rimelight (0.8.0):
+#   TEST_NAME=B pnpm build:test:linux     (or build:test:win)
+# Another app ID, so the Windows installer doesn't replace the real app;
+# another name and data folder; never updates itself (core/test-build.ts).
+extends: ./electron-builder.yml
+appId: com.tonihk00.rimelight.test
+productName: Rimelight Test
+artifactName: 'Rimelight-Test-${env.TEST_NAME}-${os}-${arch}.${ext}'
+extraMetadata:
+  name: rimelight-test
+  productName: Rimelight Test
+  rimelightTest: '${env.TEST_NAME}'
+win:
+  executableName: Rimelight Test
+nsis:
+  shortcutName: Rimelight Test
+  uninstallDisplayName: Rimelight Test
+linux:
+  executableName: rimelight-test
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  desktop:
+    entry:
+      Name: Rimelight Test
+      StartupWMClass: Rimelight Test
+publish: null

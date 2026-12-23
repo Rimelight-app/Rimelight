@@ -10,9 +10,6 @@ type PlayerState = ReturnType<typeof usePlayerStore.getState>
 
 function hasMedia(s: PlayerState) {
   const i = s.songlist.currentSongIndex
-  const { mediaType } = s.playerState
-  if (mediaType === 'radio') return Boolean(s.songlist.radioList[i])
-  if (mediaType === 'podcast') return Boolean(s.songlist.podcastList[i])
   return Boolean(s.songlist.currentList[i])
 }
 

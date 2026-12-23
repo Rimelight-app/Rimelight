@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/i18n'
 import { rateSong, useRatingsStore } from '@/store/ratings.store'
 import { ISong } from '@/types/responses/song'
 import { StarRating } from './star-rating'

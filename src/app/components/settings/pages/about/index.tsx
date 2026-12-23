@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, Copy, Globe } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import licenceText from '@/../LICENSE.txt?raw'
 import { RimelightLogo } from '@/app/components/glass/logo'
 import {
@@ -13,6 +12,7 @@ import {
   Root,
 } from '@/app/components/settings/section'
 import githubIcon from '@/assets/icons/github-mark-white.svg'
+import { useTranslation } from '@/i18n'
 import {
   type AppVersions,
   debugInfo,
@@ -125,6 +125,8 @@ export function About() {
                 data-testid="about-version"
               >
                 {t('about.version')} {version}
+                {versions?.test &&
+                  ` – ${t('about.test', { name: versions.test })}`}
               </p>
               <p className="text-sm text-muted-foreground">
                 {t('about.tagline')}

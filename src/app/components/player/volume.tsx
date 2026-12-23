@@ -6,12 +6,12 @@ import {
   useRef,
   WheelEvent,
 } from 'react'
-import { useTranslation } from 'react-i18next'
 import { VolumeIcon } from '@/app/components/icons/volume-icon'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { Slider } from '@/app/components/ui/slider'
 import { usePlayerHotkeys } from '@/app/hooks/use-audio-hotkeys'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useVolumeFixed } from '@/store/bitperfect.store'
 import { usePlayerVolume, useVolumeSettings } from '@/store/player.store'
@@ -100,9 +100,7 @@ export function MuteButton({ className, disabled, ...props }: MuteButtonProps) {
 
   return (
     <Button
-      aria-label={t(
-        `player.tooltips.volume.${isMute ? 'unmute' : 'mute'}`,
-      )}
+      aria-label={t(`player.tooltips.volume.${isMute ? 'unmute' : 'mute'}`)}
       {...props}
       disabled={disabled || fixed}
       variant="ghost"

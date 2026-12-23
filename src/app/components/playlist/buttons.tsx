@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next'
 import { Actions } from '@/app/components/actions'
 import { showQueuePill } from '@/app/components/player/queue-pill'
+import { useTranslation } from '@/i18n'
 import {
   useIsPlaylistPlaying,
   usePlayerActions,

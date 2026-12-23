@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { Star } from 'lucide-react'
 import { KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react'
 import { motionReduced } from '@/app/hooks/use-reduced-motion'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@/i18n'
 
 const sizes = {
   xs: 'size-[11px]',

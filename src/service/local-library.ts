@@ -34,13 +34,14 @@ export function localLibraryState(): Promise<LocalLibraryState> {
  */
 export async function connectLocalLibrary(): Promise<SavedServer | null> {
   const c = await window.api.localLibrary.connect()
-  const server = await verifyServer(
+  const result = await verifyServer(
     c.url,
     c.username,
     c.password,
     i18n.t('rimelight.local.serverName'),
   )
-  if (!server) return null
+  if (!('server' in result)) return null
+  const { server } = result
   const { servers, upsert, remove } = useServersStore.getState()
   // An older entry from a different port is replaced, not duplicated.
   for (const s of servers) {

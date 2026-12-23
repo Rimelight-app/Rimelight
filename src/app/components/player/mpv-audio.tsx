@@ -1,14 +1,8 @@
 import { MutableRefObject, RefObject, useEffect, useMemo, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
-import { toast } from 'react-toastify'
 import { MpvMediaElement } from '@/service/mpv-player'
 import { followMedia } from '@/service/playback-clock'
 import { handleSongError } from '@/service/playback-errors'
-import {
-  usePlayerActions,
-  usePlayerIsPlaying,
-  usePlayerStore,
-} from '@/store/player.store'
+import { usePlayerIsPlaying, usePlayerStore } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 
 type Handler = () => void
@@ -16,10 +10,8 @@ type Handler = () => void
 type MpvAudioProps = {
   audioRef: RefObject<HTMLAudioElement>
   src: string
-  song?: ISong | null
-  live?: boolean
+  song: ISong
   loop?: boolean
-  playbackRate?: number
   getStart?: () => number
   onPlay?: Handler
   onPause?: Handler
@@ -37,10 +29,8 @@ type MpvAudioProps = {
 export function MpvAudio({
   audioRef,
   src,
-  song = null,
-  live = false,
+  song,
   loop = false,
-  playbackRate = 1,
   getStart,
   onPlay,
   onPause,
@@ -50,9 +40,7 @@ export function MpvAudio({
   onLoadStart,
   'data-testid': testId,
 }: MpvAudioProps) {
-  const { t } = useTranslation()
   const isPlaying = usePlayerIsPlaying()
-  const { setPlayingState } = usePlayerActions()
   const element = useMemo(() => new MpvMediaElement(), [])
 
   // Latest handlers without re-subscribing.
@@ -92,24 +80,18 @@ export function MpvAudio({
       on('ended', () => handlers.current.onEnded?.()),
       on('loadstart', () => handlers.current.onLoadStart?.()),
       on('error', () => {
-        // Songs: the shared error path (retry once, then skip). Radio and
-        // podcasts: as before.
+        // The shared error path: retry once, then skip.
         const failed = element.song
-        if (failed) {
-          handleSongError(failed.id, () => {
-            const wasPlaying = usePlayerStore.getState().playerState.isPlaying
-            element.load()
-            if (wasPlaying) element.play()
-          })
-          return
-        }
-        toast.error(t('warnings.songError'))
-        setPlayingState(false)
+        if (!failed) return
+        handleSongError(failed.id, () => {
+          const wasPlaying = usePlayerStore.getState().playerState.isPlaying
+          element.load()
+          if (wasPlaying) element.play()
+        })
       }),
     ]
-    // The progress bars and lyrics follow the playing element (0.7.1); a
-    // radio stream has no position to show.
-    const offClock = live ? () => undefined : followMedia(element)
+    // The progress bars and lyrics follow the playing element (0.7.1).
+    const offClock = followMedia(element)
     return () => {
       offClock()
       for (const off of offs) off()
@@ -119,19 +101,14 @@ export function MpvAudio({
         ;(audioRef as MutableRefObject<unknown>).current = null
       }
     }
-  }, [audioRef, element, live, setPlayingState, t])
+  }, [audioRef, element])
 
   element.song = song
-  element.live = live
   if (getStart) element.getStart = getStart
 
   useEffect(() => {
     element.loop = loop
   }, [element, loop])
-
-  useEffect(() => {
-    element.playbackRate = playbackRate
-  }, [element, playbackRate])
 
   // Before src: a new source starts playing or paused as the store says.
   useEffect(() => {
@@ -207,12 +184,7 @@ let silentUrl: string | null = null
 export function MediaSessionKeeper() {
   const ref = useRef<HTMLAudioElement>(null)
   const isPlaying = usePlayerIsPlaying()
-  const hasMedia = usePlayerStore(
-    (s) =>
-      s.songlist.currentList.length > 0 ||
-      s.songlist.radioList.length > 0 ||
-      s.songlist.podcastList.length > 0,
-  )
+  const hasMedia = usePlayerStore((s) => s.songlist.currentList.length > 0)
   if (!silentUrl) silentUrl = silentWavUrl()
 
   useEffect(() => {

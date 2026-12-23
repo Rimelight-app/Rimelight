@@ -1,6 +1,6 @@
-import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { useIsSingleSongPlaying, usePlayerActions } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'

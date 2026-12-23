@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: ['**']
+    # A checkpoint is a commit that was already checked on its own branch.
+    branches: ['**', '!checkpoint-*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -83,6 +84,9 @@ jobs:
 
       - name: Unit checks (external links, navigation, mpv sources, HTML sanitizer)
         run: node tools/dev-rig/security-unit.mjs
+
+      - name: Unit checks (every text the code asks for exists)
+        run: node tools/dev-rig/texts-unit.mjs
 
       - name: Unit checks (songs that can't play, page errors)
         run: node tools/dev-rig/playback-errors-unit.mjs

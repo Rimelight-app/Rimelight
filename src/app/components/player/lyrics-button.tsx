@@ -1,8 +1,8 @@
 import clsx from 'clsx'
 import { MicVocalIcon } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useTranslation } from '@/i18n'
 import { useLyricsState, useMainDrawerState } from '@/store/player.store'
 
 interface PlayerLyricsButtonProps {

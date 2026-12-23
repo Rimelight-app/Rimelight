@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import {
   Content,
   ContentSeparator,
@@ -7,6 +6,7 @@ import {
   HeaderTitle,
   Root,
 } from '@/app/components/settings/section'
+import { useTranslation } from '@/i18n'
 import { AnimatedCoversSettings } from './animated-covers'
 import { LrcLib } from './lrclib'
 

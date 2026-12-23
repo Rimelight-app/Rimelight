@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/app/components/ui/button'
 import {
@@ -18,12 +17,13 @@ import {
   PopoverTrigger,
 } from '@/app/components/ui/popover'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { subsonic } from '@/service/subsonic'
 import { AlbumsSearchParams } from '@/utils/albumsFilter'
 import { queryKeys } from '@/utils/queryKeys'
-import { FROM_TOP } from '@/utils/view-memory'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
+import { FROM_TOP } from '@/utils/view-memory'
 
 export function AlbumsFilterByGenre() {
   const { t } = useTranslation()

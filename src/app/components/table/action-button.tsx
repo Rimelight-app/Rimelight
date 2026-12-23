@@ -1,4 +1,3 @@
-import i18n from '@/i18n'
 import clsx from 'clsx'
 import { EllipsisVertical } from 'lucide-react'
 import { ReactNode, useState } from 'react'
@@ -8,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/app/components/ui/dropdown-menu'
+import i18n from '@/i18n'
 
 interface TableActionButtonProps {
   optionsMenuItems?: ReactNode

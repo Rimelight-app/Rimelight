@@ -11,10 +11,7 @@ import { isWindows } from '@/utils/desktop'
 type PlayerState = ReturnType<typeof usePlayerStore.getState>
 
 function inputOf(s: PlayerState): TaskbarInput & { songId: string | null } {
-  const isSong = s.playerState.mediaType === 'song'
-  const song = isSong
-    ? s.songlist.currentList[s.songlist.currentSongIndex]
-    : null
+  const song = s.songlist.currentList[s.songlist.currentSongIndex]
   const durationS = s.playerState.currentDuration || song?.duration || 0
   return {
     songId: song?.id ?? null,

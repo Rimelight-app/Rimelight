@@ -171,14 +171,10 @@ t('mpv song refused when no server is known', () =>
     false,
   ),
 )
-t('mpv radio/podcast: any http(s) host', () => {
+t('mpv "stream": no other host any more (0.8.0, without stations and podcasts)', () => {
   assert.equal(
     isAllowedMpvUrl('http://radio.example.net:8000/live', 'stream', allowed),
-    true,
-  )
-  assert.equal(
-    isAllowedMpvUrl('https://cdn.podcasts.example/ep1.mp3', 'stream', allowed),
-    true,
+    false,
   )
 })
 for (const url of [
@@ -187,7 +183,7 @@ for (const url of [
   'memory://x',
   'C:\\x.mp3',
 ]) {
-  t(`mpv radio/podcast refused: ${url}`, () =>
+  t(`mpv "stream" refused: ${url}`, () =>
     assert.equal(isAllowedMpvUrl(url, 'stream', allowed), false),
   )
 }

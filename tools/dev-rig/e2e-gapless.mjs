@@ -576,30 +576,6 @@ await test('queue edit in the last 200 ms: the wrong song plays at most one load
   return { editMsBeforeEnd: lead, g2ShownMs: g2For, g2Requests: await streamRequests(G2.id) }
 })
 
-await test('radio: nothing queued, plays as before', async () => {
-  const q = new URLSearchParams({ u: 'admin', p: 'test1234', v: '1.16.1', c: 'rig', id: G1.id })
-  const streamUrl = `${proxy.url}/rest/stream?${q}`
-  await api('createInternetRadioStation', { streamUrl, name: 'Rig Radio', homepageUrl: 'http://127.0.0.1/' })
-  const radios = (await api('getInternetRadioStations')).internetRadioStations.internetRadioStation ?? []
-  const radio = radios.find((r) => r.name === 'Rig Radio')
-  const t0 = Date.now()
-  await call('setPlayRadio', [radio], 0)
-  await call('setPlayingState', true)
-  const playing = await until(async () => {
-    const x = await st()
-    return x.playing ? x : null
-  }, 10000)
-  await sleep(1500)
-  const x = await st()
-  const held = probe.sleepHeld().length
-  await call('clearPlayerState')
-  for (const r of radios) await api('deleteInternetRadioStation', { id: r.id })
-  expect(playing, 'radio did not play')
-  if (mpv) expect(appendsOf(t0).length === 0, 'something was queued for radio')
-  else expect(x.html === null, 'the song player is used for radio')
-  return { keepAwakeHeld: held }
-})
-
 await test('"Keep playing similar music": the added songs are queued before the last song ends', async () => {
   await win.evaluate(() => window.__cp.settings.getState().set({ autoDj: true }))
   const t0 = await playList([G1])

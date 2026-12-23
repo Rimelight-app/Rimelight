@@ -158,8 +158,8 @@ export type MpvDeviceCaps = {
 export type MpvLoadRequest = {
   url: string
   /**
-   * 'song': must come from the current server or the local library server.
-   * 'stream': internet radio or a podcast episode (any http(s) host).
+   * Both must come from the current server or the local library server
+   * (safe-url.ts). 'stream' was internet radio and podcasts, until 0.7.5.
    */
   kind: 'song' | 'stream'
   /** Seconds to start at. */
@@ -268,6 +268,8 @@ export type AppVersions = {
   chromium: string
   node: string
   os: { type: string; arch: string; release: string }
+  /** The name of a test build ("B"); null in a normal one. */
+  test: string | null
 }
 
 export type OverlayColors = {

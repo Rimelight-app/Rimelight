@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { useSongList } from '@/app/hooks/use-song-list'
+import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { useIsAlbumPlaying, usePlayerActions } from '@/store/player.store'
 import { Albums } from '@/types/responses/album'

@@ -2,20 +2,20 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { httpClient } from '@/api/httpClient'
 import { pingServer } from '@/api/pingServer'
-import { queryServerInfo } from '@/api/queryServerInfo'
+import { checkSignIn, SignInProblem } from '@/service/sign-in'
 import { useAppStore } from '@/store/app.store'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
-import { AuthType } from '@/types/serverConfig'
-import { genEncodedPassword, genPasswordToken } from '@/utils/salt'
+import { TOKEN_SIGN_IN } from '@/types/serverConfig'
+import { tokenFromEncodedPassword } from '@/utils/salt'
 
 export interface SavedServer {
   id: string
   name: string
   url: string
   username: string
-  /** Token or encoded password, exactly as the app stores it for the active server. */
+  /** The token (utils/salt.ts), as the app stores it for the active server. */
   password: string
-  authType: AuthType
+  authType: number
   protocolVersion: string
   serverType: string
   extensionsSupported: unknown
@@ -57,7 +57,23 @@ export const useServersStore = create<ServersState>()(
           servers: s.servers.map((x) => (x.id === id ? { ...x, name } : x)),
         })),
     }),
-    { name: 'clearplay_servers' },
+    {
+      name: 'clearplay_servers',
+      // Sign-ins saved as the password itself become tokens (0.8.0).
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<ServersState>
+        return {
+          ...current,
+          ...saved,
+          servers: (saved.servers ?? []).map((s) => {
+            const token = tokenFromEncodedPassword(s.password)
+            return token
+              ? { ...s, password: token, authType: TOKEN_SIGN_IN }
+              : s
+          }),
+        }
+      },
+    },
   ),
 )
 
@@ -81,9 +97,9 @@ export function currentServerSnapshot(): SavedServer | null {
     url: d.url,
     username: d.username,
     password: d.password,
-    authType: d.authType as AuthType,
+    authType: TOKEN_SIGN_IN,
     protocolVersion: d.protocolVersion ?? '1.16.0',
-    serverType: d.serverType ?? 'subsonic',
+    serverType: d.serverType ?? 'navidrome',
     extensionsSupported: d.extensionsSupported,
   }
 }
@@ -98,51 +114,44 @@ export function rememberCurrentServer() {
   if (!exists) useServersStore.getState().upsert(snap)
 }
 
-/** Verifies credentials (token auth first, then password) and returns a SavedServer. */
+/** Checks a sign-in and makes a SavedServer of it, or says what is wrong. */
 export async function verifyServer(
   rawUrl: string,
   username: string,
   password: string,
   name?: string,
-): Promise<SavedServer | null> {
+): Promise<{ server: SavedServer } | { problem: SignInProblem }> {
   const url = normalizeUrl(rawUrl)
-  for (const authType of [AuthType.TOKEN, AuthType.PASSWORD]) {
-    const token =
-      authType === AuthType.TOKEN
-        ? genPasswordToken(password)
-        : genEncodedPassword(password)
-    if (await pingServer(url, username, token, authType)) {
-      const info = await queryServerInfo(url)
-      return {
-        id: `${username}@${url}`,
-        name: name?.trim() || defaultServerName(url),
-        url,
-        username,
-        password: token,
-        authType,
-        protocolVersion: info.protocolVersion,
-        serverType: info.serverType,
-        extensionsSupported: info.extensionsSupported,
-      }
-    }
+  const result = await checkSignIn(url, username, password)
+  if (!result.ok) return { problem: result }
+  return {
+    server: {
+      id: `${username}@${url}`,
+      name: name?.trim() || defaultServerName(url),
+      url,
+      username,
+      password: result.token,
+      authType: TOKEN_SIGN_IN,
+      protocolVersion: result.info.protocolVersion,
+      serverType: result.info.type,
+      extensionsSupported: result.info.extensionsSupported,
+    },
   }
-  return null
 }
 
 /** Round-trip time of a ping in ms, or null if unreachable within the timeout. */
 export async function measureServer(server: SavedServer, timeoutMs = 3000) {
   const started = performance.now()
-  const ok = await Promise.race([
+  const answer = await Promise.race([
     pingServer(
       server.url,
       server.username,
       server.password,
-      server.authType,
       server.protocolVersion,
     ),
-    new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs)),
-  ]).catch(() => false)
-  return ok ? Math.round(performance.now() - started) : null
+    new Promise<'late'>((r) => setTimeout(() => r('late'), timeoutMs)),
+  ])
+  return answer === 'ok' ? Math.round(performance.now() - started) : null
 }
 
 /** Switches the app to a saved server and reloads so every view refetches. */

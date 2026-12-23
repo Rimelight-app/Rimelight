@@ -47,19 +47,16 @@ await win.evaluate(() => {
   lr.setCustomUrlEnabled(true)
   c.app.getState().artwork.setEnabled(true)
   c.app.getState().artwork.setCustomUrlEnabled(true)
-  c.app.getState().podcasts.setActive(true)
 })
 const saved = () =>
   win.evaluate(() => ({
     lrclib: window.__cp.player.getState().settings.privacy.lrclib.customUrl,
     covers: window.__cp.app.getState().artwork.baseUrl,
-    podcasts: window.__cp.app.getState().podcasts.serviceUrl,
   }))
 
 const fields = [
   { name: 'LRCLIB', page: 'privacy', key: 'lrclib', error: 'lrclib-url-error', selector: 'input[name="customUrl"]' },
   { name: 'live cover service', page: 'privacy', key: 'covers', error: 'live-covers-url-error', selector: 'input[name="baseUrl"]' },
-  { name: 'podcast service', page: 'content', key: 'podcasts', error: 'podcast-url-error', selector: 'input[name="serviceUrl"]' },
 ]
 
 for (const f of fields) {

@@ -23,13 +23,3 @@ export async function protectedLoader() {
   }
   return redirect(ROUTES.SERVER_CONFIG)
 }
-
-export async function podcastsLoader() {
-  const { active } = useAppStore.getState().podcasts
-
-  if (!active) {
-    return redirect(ROUTES.LIBRARY.HOME)
-  }
-
-  return null
-}

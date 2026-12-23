@@ -1,5 +1,5 @@
 import { httpClient, httpClientOrThrow } from '@/api/httpClient'
-import { useAppStore } from '@/store/app.store'
+import { isUsingLocalLibrary } from '@/service/local-library'
 import { ISearchResponse } from '@/types/responses/search'
 
 export interface SearchQueryOptions {
@@ -22,9 +22,9 @@ function searchRequest({
   songOffset = 0,
   signal,
 }: Search) {
-  // Navidrome expects double quotes "" but other servers expect an empty string
-  const serverType = useAppStore.getState().data.serverType
-  const searchAllQuery = serverType === 'navidrome' ? '""' : ''
+  // Everything: Navidrome wants two quotation marks, the server for the music
+  // on this computer nothing.
+  const searchAllQuery = isUsingLocalLibrary() ? '' : '""'
 
   return {
     method: 'GET',

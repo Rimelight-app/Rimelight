@@ -2,7 +2,7 @@
 // another page (in 0.6.9 the delete-playlist, logout and remove-radio ones did
 // neither). Usage (from tools/dev-rig): perf/xrun.sh node e2e-confirm-close.mjs
 import path from 'node:path'
-import { api, findPlaylist, go, launch, RIG, sleep } from './perf/lib.mjs'
+import { findPlaylist, go, launch, RIG, sleep } from './perf/lib.mjs'
 
 let passed = 0
 let failed = 0
@@ -21,9 +21,6 @@ const assert = (ok, msg) => {
   if (!ok) throw new Error(msg)
 }
 
-const radios = (await api('getInternetRadioStations')).internetRadioStations?.internetRadioStation ?? []
-if (!radios.length)
-  await api('createInternetRadioStation', { name: 'Rig Radio One', streamUrl: 'http://127.0.0.1:9/one.mp3' })
 const pl = await findPlaylist('Playlist 300')
 
 const s = await launch({ userData: path.join(RIG, 'userdata-confirm'), fresh: true, size: [1440, 900] })
@@ -49,12 +46,6 @@ const openers = {
     await win.locator('header button[aria-haspopup="menu"]').last().click()
     await sleep(500)
     await win.getByRole('menuitem', { name: /log ?out/i }).click()
-  },
-  'remove radio': async () => {
-    await go(win, '/library/radios', 2500)
-    await win.locator('[data-test-id="table-row"]').first().locator('button[aria-haspopup="menu"]').click()
-    await sleep(500)
-    await win.getByRole('menuitem', { name: /^Delete radio$/ }).click()
   },
 }
 
