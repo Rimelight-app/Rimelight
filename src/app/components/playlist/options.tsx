@@ -2,6 +2,7 @@ import { OptionsButtons } from '@/app/components/options/buttons'
 import { DownloadOptionHandler } from '@/app/components/options/download-handler'
 import { DropdownMenuSeparator } from '@/app/components/ui/dropdown-menu'
 import { useOptions } from '@/app/hooks/use-options'
+import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useIsPlaylistPlaying, usePlayerActions } from '@/store/player.store'
 import { usePlaylists, useRemovePlaylist } from '@/store/playlists.store'
@@ -54,7 +55,9 @@ export function PlaylistOptions({
     callback: GetSongsToQueueCallback,
     source?: PlaybackSource,
   ) {
-    const playlistWithEntries = await subsonic.playlists.getOne(playlist.id)
+    const playlistWithEntries = await orTell(
+      subsonic.playlists.getOne(playlist.id),
+    )
     if (!playlistWithEntries) return
 
     callback(playlistWithEntries.entry, source)

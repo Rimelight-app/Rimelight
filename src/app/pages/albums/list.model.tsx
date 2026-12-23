@@ -14,7 +14,6 @@ import {
   YearFilter,
   YearSortOptions,
 } from '@/utils/albumsFilter'
-import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
@@ -122,7 +121,6 @@ export function useAlbumsListModel() {
     // Coming back to Albums doesn't refetch every loaded page: albums added
     // on the server show up within 5 minutes (or after a restart).
     staleTime: 5 * 60 * 1000,
-    retry: retryPageLoad,
   })
 
   useEffect(() => {

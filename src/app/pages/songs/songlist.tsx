@@ -24,7 +24,6 @@ import { shuffleLibrary } from '@/service/library-shuffle'
 import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'
 import { AlbumsFilters, AlbumsSearchParams } from '@/utils/albumsFilter'
-import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
@@ -98,7 +97,6 @@ export default function SongList() {
     initialPageParam: 0,
     queryFn: fetchSongs,
     getNextPageParam: (lastPage) => lastPage.nextOffset,
-    retry: retryPageLoad,
   })
 
   const { data: songCountData, isLoading: songCountIsLoading } = useTotalSongs()

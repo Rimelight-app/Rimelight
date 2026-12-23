@@ -1,4 +1,3 @@
-import omit from 'lodash/omit'
 import defaultAlbumArt from '@/assets/default_album_art.png'
 import defaultArtistArt from '@/assets/default_artist_art.png'
 import {
@@ -14,6 +13,8 @@ export type QueryType = Record<string, string | number | undefined>
 
 export interface FetchOptions extends RequestInit {
   query?: QueryType
+  /** How long it may take (TIME_LIMIT_MS); 'normal' if not said. */
+  timeLimit?: keyof typeof TIME_LIMIT_MS
 }
 
 /** Who is asking: the name and the saved token (utils/salt.ts). */
@@ -55,66 +56,114 @@ function getUrl(path: string, options?: QueryType) {
   return url
 }
 
-async function browserFetch<T>(
-  url: string,
-  options: RequestInit,
-): Promise<{ count: number; data: T } | undefined> {
-  try {
-    const response = await fetch(url, options)
-
-    if (response.ok) {
-      const data = await response.json()
-      return {
-        count: parseInt(response.headers.get('x-total-count') || '0', 10),
-        data: data['subsonic-response'] as T,
-      }
-    }
-
-    return undefined
-  } catch (error) {
-    // A request the app cancelled on purpose (e.g. leaving Stats) isn't one.
-    if ((error as Error)?.name !== 'AbortError') {
-      console.error('Error on browserFetch request', error)
-    }
-    return undefined
-  }
-}
-
-export async function httpClient<T>(
-  path: string,
-  options: FetchOptions,
-): Promise<{ count: number; data: T } | undefined> {
-  try {
-    const url = getUrl(path, options.query)
-    const init = omit(options, 'query')
-
-    return await browserFetch<T>(url, init)
-  } catch (error) {
-    console.error('Error on httpClient request', error)
-    return undefined
-  }
+/**
+ * How long a request may take, body included. One place for all of them
+ * (0.8.0; until 0.7.5 most had no limit, and a server that took a request but
+ * never answered left the page waiting for ever).
+ */
+export const TIME_LIMIT_MS = {
+  /** Small and often: ping, playback reports, the saved queue. */
+  quick: 8_000,
+  /** What a page or a click waits for. */
+  normal: 15_000,
+  /** Big answers and work the server has to do first. */
+  long: 60_000,
 }
 
 /**
- * A page's main request failed. `kind` decides what the page shows: the 404
- * page, "Couldn't load this page" with Retry, or "The server rejected your
- * login" (see classifyPageError).
+ * A request failed. `kind` decides what is shown (classifyPageError): no
+ * answer, a rejected login, something that isn't there, or a server that
+ * answered with an error. "Failed" is never shown as "empty".
  */
 export class ServerError extends Error {
   constructor(
     readonly kind: PageErrorKind,
     message: string,
+    /** The time limit ran out: asking again at once would only wait again. */
+    readonly late = false,
   ) {
     super(message)
     this.name = 'ServerError'
   }
 }
 
+/** Told whether each request got an answer (service/connection.ts). */
+let onAnswer: (answered: boolean) => void = () => {}
+export const watchAnswers = (fn: (answered: boolean) => void) => {
+  onAnswer = fn
+}
+
+/** Sends a request and reads its answer; throws a ServerError or AbortError. */
+async function send<T>(
+  path: string,
+  options: FetchOptions,
+): Promise<{ count: number; data: T & SubsonicStatus }> {
+  const { query, timeLimit = 'normal', signal, ...init } = options
+  const limit = AbortSignal.timeout(TIME_LIMIT_MS[timeLimit])
+  const noAnswer = (error: unknown) => {
+    // Cancelled on purpose (a newer search, another account): not a failure.
+    if (signal?.aborted) return error
+    onAnswer(false)
+    return new ServerError(
+      'noAnswer',
+      `${path}: ${String(error)}`,
+      limit.aborted,
+    )
+  }
+  let response: Response
+  try {
+    response = await fetch(getUrl(path, query), {
+      ...init,
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
+    })
+  } catch (error) {
+    throw noAnswer(error)
+  }
+  onAnswer(true)
+  if (!response.ok) {
+    throw new ServerError(
+      classifyPageError({ status: response.status }),
+      `${path}: HTTP ${response.status}`,
+    )
+  }
+  let body: { 'subsonic-response'?: T & SubsonicStatus }
+  try {
+    body = await response.json()
+  } catch (error) {
+    if (signal?.aborted || limit.aborted) throw noAnswer(error)
+    throw new ServerError(classifyPageError({ badBody: true }), 'bad JSON')
+  }
+  const data = body?.['subsonic-response']
+  if (!data) {
+    throw new ServerError(classifyPageError({ badBody: true }), 'no body')
+  }
+  return {
+    count: Number.parseInt(response.headers.get('x-total-count') || '0', 10),
+    data,
+  }
+}
+
 /**
- * Like httpClient, but throws a ServerError instead of returning undefined,
- * and treats a Subsonic "failed" answer as an error. For the request a page
- * can't show anything without (an album, an artist, a playlist).
+ * For what a page shows and what a click needs: throws a ServerError when it
+ * fails, also for a Subsonic "failed" answer. With the list's total
+ * (Navidrome's x-total-count).
  */
+export async function httpListOrThrow<T>(
+  path: string,
+  options: FetchOptions,
+): Promise<{ count: number; data: T }> {
+  const { count, data } = await send<T>(path, options)
+  if (data.status === 'failed') {
+    const code = data.error?.code ?? 0
+    throw new ServerError(
+      classifyPageError({ subsonicCode: code }),
+      `${path}: Subsonic error ${code}: ${data.error?.message ?? ''}`,
+    )
+  }
+  return { count, data }
+}
+
+/** The same without the total. */
 export async function httpClientOrThrow<T>(
   path: string,
   options: FetchOptions,
@@ -122,46 +171,21 @@ export async function httpClientOrThrow<T>(
   return (await httpListOrThrow<T>(path, options)).data
 }
 
-/** The same with the list's total (Navidrome's x-total-count). */
-export async function httpListOrThrow<T>(
+/**
+ * For things nobody waits for (reports, listens, checks): the answer as it
+ * is, also a "failed" one, or undefined without one. Not for what a page
+ * shows: there "undefined" would look like "empty".
+ */
+export async function httpClient<T>(
   path: string,
   options: FetchOptions,
-): Promise<{ count: number; data: T }> {
-  const url = getUrl(path, options.query)
-  let response: Response
+): Promise<{ count: number; data: T } | undefined> {
   try {
-    response = await fetch(url, omit(options, 'query'))
+    return await send<T>(path, options)
   } catch (error) {
-    // Cancelled on purpose (a newer search, another account): not a failure.
-    if ((error as Error)?.name === 'AbortError') throw error
-    throw new ServerError('server', `network: ${String(error)}`)
-  }
-  if (!response.ok) {
-    throw new ServerError(
-      classifyPageError({ status: response.status }),
-      `HTTP ${response.status}`,
-    )
-  }
-  let body: { 'subsonic-response'?: T & SubsonicStatus }
-  try {
-    body = await response.json()
-  } catch {
-    throw new ServerError(classifyPageError({ badBody: true }), 'bad JSON')
-  }
-  const data = body?.['subsonic-response']
-  if (!data) {
-    throw new ServerError(classifyPageError({ badBody: true }), 'no body')
-  }
-  if (data.status === 'failed') {
-    const code = data.error?.code ?? 0
-    throw new ServerError(
-      classifyPageError({ subsonicCode: code }),
-      `Subsonic error ${code}: ${data.error?.message ?? ''}`,
-    )
-  }
-  return {
-    count: Number.parseInt(response.headers.get('x-total-count') || '0', 10),
-    data,
+    if ((error as Error)?.name !== 'AbortError')
+      console.warn(`[request] ${(error as Error)?.message ?? error}`)
+    return undefined
   }
 }
 

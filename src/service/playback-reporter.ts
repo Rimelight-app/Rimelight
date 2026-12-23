@@ -62,7 +62,7 @@ async function post(r: PlaybackReport, keepalive = false) {
     const response = await httpClient<SubsonicResponse>('/reportPlayback', {
       method: 'GET',
       keepalive,
-      signal: AbortSignal.timeout(8000),
+      timeLimit: 'quick',
       query: {
         mediaId: r.mediaId,
         mediaType: 'song',

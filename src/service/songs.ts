@@ -1,4 +1,4 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import {
   FavoritesResponse,
   GetSongResponse,
@@ -20,7 +20,7 @@ async function getRandomSongs({
   fromYear,
   toYear,
 }: GetRandomSongsParams) {
-  const response = await httpClient<RandomSongsResponse>('/getRandomSongs', {
+  const data = await httpClientOrThrow<RandomSongsResponse>('/getRandomSongs', {
     method: 'GET',
     query: {
       size: size?.toString(),
@@ -30,26 +30,26 @@ async function getRandomSongs({
     },
   })
 
-  return response?.data.randomSongs.song
+  return data.randomSongs?.song ?? []
 }
 
 async function getFavoriteSongs() {
-  const response = await httpClient<FavoritesResponse>('/getStarred2', {
+  const data = await httpClientOrThrow<FavoritesResponse>('/getStarred2', {
     method: 'GET',
   })
 
-  return response?.data.starred2
+  return data.starred2
 }
 
 async function getTopSongs(artistName: string) {
-  const response = await httpClient<TopSongsResponse>('/getTopSongs', {
+  const data = await httpClientOrThrow<TopSongsResponse>('/getTopSongs', {
     method: 'GET',
     query: {
       artist: artistName,
     },
   })
 
-  return response?.data.topSongs.song
+  return data.topSongs?.song
 }
 
 async function getAllSongs(songCount: number) {
@@ -65,14 +65,14 @@ async function getAllSongs(songCount: number) {
 }
 
 async function getSong(id: string) {
-  const response = await httpClient<GetSongResponse>('/getSong', {
+  const data = await httpClientOrThrow<GetSongResponse>('/getSong', {
     method: 'GET',
     query: {
       id,
     },
   })
 
-  return response?.data.song
+  return data.song
 }
 
 export const songs = {

@@ -1,4 +1,4 @@
-import { httpClient } from '@/api/httpClient'
+import { FetchOptions, httpClient } from '@/api/httpClient'
 import { useAppStore } from '@/store/app.store'
 import { isMpvSession } from '@/store/bitperfect.store'
 import { usePlayerStore } from '@/store/player.store'
@@ -41,7 +41,7 @@ type SongListResponse = SubsonicResponse<{
 async function post<T>(
   path: string,
   params: [string, string][],
-  init: RequestInit = {},
+  init: FetchOptions = {},
 ) {
   const body = new URLSearchParams(params)
   return httpClient<T>(path, {
@@ -123,9 +123,9 @@ async function saveToServer(options: { keepalive?: boolean } = {}) {
   if (!window) return false
   const position = String(currentPositionMs())
   const params: [string, string][] = window.ids.map((id) => ['id', id])
-  const init: RequestInit = {
+  const init: FetchOptions = {
     keepalive: options.keepalive,
-    signal: AbortSignal.timeout(8000),
+    timeLimit: 'quick',
   }
   const res = getServerExtensions().indexBasedQueueEnabled
     ? await post<SubsonicResponse>(
@@ -158,7 +158,7 @@ async function getFromServer(): Promise<SavedQueue<ISong> | null> {
   const byIndex = getServerExtensions().indexBasedQueueEnabled
   const res = await httpClient<PlayQueueResponse>(
     byIndex ? '/getPlayQueueByIndex' : '/getPlayQueue',
-    { method: 'GET', signal: AbortSignal.timeout(8000) },
+    { method: 'GET', timeLimit: 'quick' },
   )
   if (res?.data?.status !== 'ok') return null
   const q = (byIndex ? res.data.playQueueByIndex : res.data.playQueue) ?? {}
@@ -257,10 +257,11 @@ async function restoreFromServer() {
 async function saveAsPlaylist(name: string) {
   const list = usePlayerStore.getState().songlist.currentList.slice(0, 2000)
   if (!list.length) return false
-  const res = await post<SubsonicResponse>('/createPlaylist', [
-    ['name', name],
-    ...list.map((s) => ['songId', s.id] as [string, string]),
-  ])
+  const res = await post<SubsonicResponse>(
+    '/createPlaylist',
+    [['name', name], ...list.map((s) => ['songId', s.id] as [string, string])],
+    { timeLimit: 'long' },
+  )
   return res?.data?.status === 'ok'
 }
 

@@ -11,7 +11,7 @@ import { BadgesData } from '@/app/components/header-info'
 import ListWrapper from '@/app/components/list-wrapper'
 import { StickyHeader } from '@/app/components/sticky-header'
 import { useDetectSticky } from '@/app/hooks/use-detect-sticky'
-import ErrorPage from '@/app/pages/error-page'
+import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
 import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { queryKeys } from '@/utils/queryKeys'
@@ -24,7 +24,7 @@ export default function Genre() {
 
   const genre = decodeURIComponent(genreName)
 
-  const { data, isLoading, isFetched } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: [queryKeys.genre.albums, genre],
     queryFn: () =>
       subsonic.albums.getAlbumList({ type: 'byGenre', genre, size: 500 }),
@@ -41,10 +41,12 @@ export default function Genre() {
   }, [data])
 
   if (isLoading) return <GenreFallback />
-  if (isFetched && !data?.list) {
-    return <ErrorPage status={404} statusText="Not Found" />
+  if (error && !data) {
+    return <PageLoadError error={error} onRetry={() => refetch()} />
   }
-  if (!data?.list) return <GenreFallback />
+  if (!data) return <GenreFallback />
+  if (!data.list.length)
+    return <ErrorPage status={404} statusText="Not Found" />
 
   const albums = data.list
 

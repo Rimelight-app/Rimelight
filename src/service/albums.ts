@@ -1,8 +1,4 @@
-import {
-  httpClient,
-  httpClientOrThrow,
-  httpListOrThrow,
-} from '@/api/httpClient'
+import { httpClientOrThrow, httpListOrThrow } from '@/api/httpClient'
 import {
   AlbumInfoResponse,
   AlbumListResponse,
@@ -42,32 +38,19 @@ function listRequest(params: Partial<AlbumListParams>) {
   }
 }
 
-async function getAlbumList(params: Partial<AlbumListParams> = {}) {
-  const response = await httpClient<AlbumListResponse>(
-    '/getAlbumList2',
-    listRequest(params),
-  )
-
-  return {
-    albumsCount: response?.count,
-    list: response?.data.albumList2.album,
-  }
-}
-
-/** For the Albums page: a failure is an error, not an empty library (0.7.5). */
-async function getAlbumListOrThrow(
-  params: Partial<AlbumListParams>,
+/** A failure is an error, not an empty library (0.7.5). */
+async function getAlbumList(
+  params: Partial<AlbumListParams> = {},
   signal?: AbortSignal,
 ) {
   const { count, data } = await httpListOrThrow<AlbumListResponse>(
     '/getAlbumList2',
     { ...listRequest(params), signal },
   )
-  return { albumsCount: count, list: data.albumList2?.album }
+  return { albumsCount: count, list: data.albumList2?.album ?? [] }
 }
 
-/** For the album page: throws a ServerError when it can't be loaded. */
-async function getOneOrThrow(id: string) {
+async function getOne(id: string) {
   const data = await httpClientOrThrow<GetAlbumResponse>('/getAlbum', {
     method: 'GET',
     query: { id },
@@ -75,32 +58,21 @@ async function getOneOrThrow(id: string) {
   return data.album
 }
 
-async function getOne(id: string) {
-  const response = await httpClient<GetAlbumResponse>('/getAlbum', {
-    method: 'GET',
-    query: {
-      id,
-    },
-  })
-
-  return response?.data.album
-}
-
 async function getInfo(id: string) {
-  const response = await httpClient<AlbumInfoResponse>('/getAlbumInfo2', {
+  const data = await httpClientOrThrow<AlbumInfoResponse>('/getAlbumInfo2', {
     method: 'GET',
+    // The server may ask Last.fm and others first.
+    timeLimit: 'long',
     query: {
       id,
     },
   })
 
-  return response?.data.albumInfo
+  return data.albumInfo
 }
 
 export const albums = {
   getAlbumList,
-  getAlbumListOrThrow,
   getOne,
-  getOneOrThrow,
   getInfo,
 }

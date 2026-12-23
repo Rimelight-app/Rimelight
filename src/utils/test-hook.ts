@@ -1,6 +1,7 @@
 import { flightLog } from '@/app/components/fullscreen/cover-flight'
 import { lensMapStats } from '@/app/components/liquid/lens'
 import { audioEngine } from '@/app/hooks/use-audio-context'
+import { queryClient } from '@/lib/queryClient'
 import { useConnectionStore } from '@/service/connection'
 import { currentHtmlElement } from '@/service/html-song-player'
 import { currentMpvElement } from '@/service/mpv-player'
@@ -12,6 +13,7 @@ import { useHandoffStore } from '@/store/handoff.store'
 import { usePlayerStore } from '@/store/player.store'
 import { useRatingsStore } from '@/store/ratings.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
+import { useScrobbleStore } from '@/store/scrobble.store'
 import { useThemeStore } from '@/store/theme.store'
 import probeUrl from './level-probe-worklet.js?url&no-inline'
 import { resolveOutputDevice } from './output-device'
@@ -126,6 +128,8 @@ export function installTestHook() {
       levelProbe: createLevelProbe(),
       lensMapStats,
       coverFlight: flightLog,
+      queryClient,
+      scrobble: useScrobbleStore,
     },
   })
 }

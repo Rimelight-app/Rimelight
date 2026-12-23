@@ -39,8 +39,8 @@ export function RemoveSongFromPlaylistDialog() {
     },
   })
 
-  async function handleRemoveFromPlaylist() {
-    await updateMutation.mutateAsync({
+  function handleRemoveFromPlaylist() {
+    updateMutation.mutate({
       playlistId: actionData.playlistId,
       songIndexToRemove: actionData.songIndexes,
     })

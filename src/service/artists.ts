@@ -1,4 +1,4 @@
-import { httpClient, httpClientOrThrow } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import {
   ArtistInfoResponse,
   ArtistResponse,
@@ -23,8 +23,7 @@ async function getAll(signal?: AbortSignal) {
   return artistsList.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** For the artist page: throws a ServerError when it can't be loaded. */
-async function getOneOrThrow(id: string) {
+async function getOne(id: string) {
   const data = await httpClientOrThrow<ArtistResponse>('/getArtist', {
     method: 'GET',
     query: { id },
@@ -32,31 +31,21 @@ async function getOneOrThrow(id: string) {
   return data.artist
 }
 
-async function getOne(id: string) {
-  const response = await httpClient<ArtistResponse>('/getArtist', {
-    method: 'GET',
-    query: {
-      id,
-    },
-  })
-
-  return response?.data.artist
-}
-
 async function getInfo(id: string) {
-  const response = await httpClient<ArtistInfoResponse>('/getArtistInfo', {
+  const data = await httpClientOrThrow<ArtistInfoResponse>('/getArtistInfo', {
     method: 'GET',
+    // The server may ask Last.fm and others first.
+    timeLimit: 'long',
     query: {
       id,
     },
   })
 
-  return response?.data.artistInfo
+  return data.artistInfo
 }
 
 export const artists = {
   getOne,
-  getOneOrThrow,
   getInfo,
   getAll,
 }

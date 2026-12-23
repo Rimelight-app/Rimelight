@@ -26,7 +26,6 @@ import {
 } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
-import { retryPageLoad } from '@/utils/pageLoad'
 import { recallEntry, viewAccount } from '@/utils/view-memory'
 
 const SONGS = 60
@@ -131,7 +130,7 @@ export default function SearchPage() {
   const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ['rimelight-search', viewAccount(), query],
     queryFn: ({ signal }) =>
-      search.getOrThrow({
+      search.get({
         query,
         songCount: SONGS,
         albumCount: ALBUMS,
@@ -141,7 +140,6 @@ export default function SearchPage() {
     enabled: query.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
-    retry: retryPageLoad,
   })
 
   // The last search's results stay only as a dimmed stand-in that can't be

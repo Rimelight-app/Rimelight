@@ -43,11 +43,11 @@ export function retryDelayMs(attempt: number): number {
   return attempt < steps.length ? steps[attempt] : 60_000
 }
 
-export type PageErrorKind = 'notFound' | 'server' | 'auth'
+export type PageErrorKind = 'notFound' | 'server' | 'auth' | 'noAnswer'
 
 /**
- * How a failed page load looks to the user. `status` is the HTTP status (0
- * when the request never got an answer), `subsonicCode` the code of a
+ * How a failed page load looks to the user. `status` is the HTTP status
+ * (without any answer it is 'noAnswer', api/httpClient.ts), `subsonicCode` the code of a
  * Subsonic "failed" answer, `badBody` when the answer wasn't valid JSON.
  */
 export function classifyPageError(e: {

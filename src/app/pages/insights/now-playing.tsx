@@ -21,6 +21,7 @@ import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
 import { deviceName } from '@/service/queue-handoff'
+import { problemText } from '@/service/server-message'
 import { stats } from '@/service/stats'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import {
@@ -475,7 +476,7 @@ function AboutArtist() {
 
 function ServerListeners() {
   const { t } = useTranslation()
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ['rimelight-now-playing'],
     queryFn: stats.getNowPlaying,
     refetchInterval: 15_000,
@@ -486,7 +487,7 @@ function ServerListeners() {
       {!data || data.length === 0 ? (
         <p className="flex items-center gap-2 text-[13px] text-white/50">
           <Radio className="size-4" />
-          {t('rimelight.nowPlaying.empty')}
+          {error ? problemText(error) : t('rimelight.nowPlaying.empty')}
         </p>
       ) : (
         <ul className="grid gap-2 lg:grid-cols-2">

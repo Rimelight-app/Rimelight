@@ -2,6 +2,7 @@ import { get, set } from 'idb-keyval'
 import deburr from 'lodash/deburr'
 import kebabCase from 'lodash/kebabCase'
 import { useAppStore } from '@/store/app.store'
+import { TIME_LIMIT_MS } from './httpClient'
 
 export const defaultArtworkServiceUrl = 'https://artwork.m8tec.top'
 const artworkSearchPath = '/api/v1/artwork/search'
@@ -52,7 +53,9 @@ export async function getAnimatedArtworkUrl(
     const searchUrl = getArtworkSearchUrl()
     searchUrl.search = query.toString()
 
-    const response = await fetch(searchUrl)
+    const response = await fetch(searchUrl, {
+      signal: AbortSignal.timeout(TIME_LIMIT_MS.normal),
+    })
 
     if (!response.ok) {
       return null

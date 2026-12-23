@@ -52,10 +52,10 @@ export function RemovePlaylistDialog() {
     },
   })
 
-  async function handleRemovePlaylist(e: MouseEvent<HTMLButtonElement>) {
+  function handleRemovePlaylist(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault()
 
-    await removeMutation.mutateAsync(playlistId)
+    removeMutation.mutate(playlistId)
   }
 
   return (

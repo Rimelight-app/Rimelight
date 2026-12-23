@@ -5,6 +5,7 @@ import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { SongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
 import ListWrapper from '@/app/components/list-wrapper'
+import { LoadProblem } from '@/app/components/load-problem'
 import { DataTable } from '@/app/components/ui/data-table'
 import { genresColumns } from '@/app/tables/genres-columns'
 import { useTranslation } from '@/i18n'
@@ -21,13 +22,28 @@ export default function GenresList() {
   const navigate = useNavigate()
   const columns = genresColumns()
 
-  const { data: genres, isLoading } = useQuery({
+  const {
+    data: genres,
+    error,
+    isFetching,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: [queryKeys.genre.all],
     queryFn: subsonic.genres.get,
   })
 
   if (isLoading) return <SongListFallback />
-  if (!genres) return null
+  if (!genres)
+    return error ? (
+      <LoadProblem
+        className="py-32"
+        title={t('rimelight.pageFailed.genres')}
+        error={error}
+        busy={isFetching}
+        onRetry={() => refetch()}
+      />
+    ) : null
 
   const filteredGenres = genres
     .filter((genre) => genre.albumCount >= 2)

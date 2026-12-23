@@ -1,11 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import { showMessagePill } from '@/app/components/player/queue-pill'
 import i18n from '@/i18n'
 import { usePlayerStore } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import type { ISong } from '@/types/responses/song'
-import { logger } from '@/utils/logger'
 import { useConnectionStore } from './connection'
 import { isUsingLocalLibrary } from './local-library'
 import {
@@ -14,6 +13,7 @@ import {
   radioQueue,
   radioRequest,
 } from './radio-rules'
+import { orTell } from './server-message'
 
 export { albumRadioSeed, artistRadioSeed } from './radio-rules'
 
@@ -66,16 +66,16 @@ export function useRadioOnline() {
 export async function startRadio(seed: RadioSeed, seedSong?: ISong) {
   const request = radioRequest(seed, isUsingLocalLibrary())
   if (!request) return false
-  let similar: ISong[] = []
-  try {
-    const res = await httpClient<SimilarResponse>(request.path, {
+  // A failure isn't "nothing found" (0.8.0).
+  const answer = await orTell(
+    httpClientOrThrow<SimilarResponse>(request.path, {
       method: 'GET',
+      timeLimit: 'long',
       query: request.query,
-    })
-    similar = res?.data?.[request.key]?.song ?? []
-  } catch (e) {
-    logger.error('[radio] similar songs failed', e)
-  }
+    }),
+  )
+  if (!answer) return false
+  const similar = answer[request.key]?.song ?? []
   const queue = radioQueue(seedSong ?? null, similar)
   if (queue.length === 0) {
     showMessagePill(

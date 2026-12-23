@@ -186,7 +186,7 @@ export async function refreshServerExtensions() {
   if (!isServerConfigured || !url) return
   const res = await httpClient<ExtensionsResponse>(
     '/getOpenSubsonicExtensions',
-    { method: 'GET', signal: AbortSignal.timeout(8000) },
+    { method: 'GET', timeLimit: 'quick' },
   )
   const list = res?.data?.openSubsonicExtensions
   if (res?.data?.status !== 'ok' || !Array.isArray(list)) return

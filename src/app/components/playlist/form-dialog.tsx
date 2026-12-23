@@ -79,7 +79,7 @@ export function CreatePlaylistDialog() {
       toast.success(t('playlist.form.create.toast.success'))
     },
     onError: () => {
-      toast.error(t('playlist.form.create.toast.success'))
+      toast.error(t('playlist.form.create.toast.error'))
     },
   })
 
@@ -102,19 +102,17 @@ export function CreatePlaylistDialog() {
   })
 
   async function onSubmit({ name, comment, isPublic }: PlaylistSchema) {
-    if (isCreation) {
-      await createMutation.mutateAsync({
-        name,
-        comment,
-        isPublic: isPublic ? 'true' : 'false',
-      })
-    } else {
-      await updateMutation.mutateAsync({
-        playlistId: data.id,
-        name,
-        comment,
-        isPublic: isPublic ? 'true' : 'false',
-      })
+    const fields = {
+      name,
+      comment,
+      isPublic: isPublic ? ('true' as const) : ('false' as const),
+    }
+    try {
+      if (isCreation) await createMutation.mutateAsync(fields)
+      else await updateMutation.mutateAsync({ playlistId: data.id, ...fields })
+    } catch {
+      // onError said so; the window stays open with what was typed.
+      return
     }
 
     setPlaylistDialogState(false)

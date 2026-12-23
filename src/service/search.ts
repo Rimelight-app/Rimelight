@@ -1,4 +1,4 @@
-import { httpClient, httpClientOrThrow } from '@/api/httpClient'
+import { type FetchOptions, httpClientOrThrow } from '@/api/httpClient'
 import { isUsingLocalLibrary } from '@/service/local-library'
 import { ISearchResponse } from '@/types/responses/search'
 
@@ -21,6 +21,7 @@ function searchRequest({
   songCount = 20,
   songOffset = 0,
   signal,
+  timeLimit,
 }: Search) {
   // Everything: Navidrome wants two quotation marks, the server for the music
   // on this computer nothing.
@@ -29,6 +30,7 @@ function searchRequest({
   return {
     method: 'GET',
     signal,
+    timeLimit,
     query: {
       query: query || searchAllQuery,
       artistCount: artistCount.toString(),
@@ -41,20 +43,10 @@ function searchRequest({
   }
 }
 
-type Search = SearchQueryOptions & { signal?: AbortSignal }
+type Search = SearchQueryOptions & Pick<FetchOptions, 'signal' | 'timeLimit'>
 
+/** A failure is an error, not "nothing found" (0.7.5). */
 async function get(options: Search) {
-  const response = await httpClient<ISearchResponse>(
-    '/search3',
-    searchRequest(options),
-  )
-
-  return response?.data.searchResult3
-}
-
-/** For the pages that show the results: a failure is an error, not "nothing
- * found" (0.7.5). */
-async function getOrThrow(options: Search) {
   const data = await httpClientOrThrow<ISearchResponse>(
     '/search3',
     searchRequest(options),
@@ -64,5 +56,4 @@ async function getOrThrow(options: Search) {
 
 export const search = {
   get,
-  getOrThrow,
 }

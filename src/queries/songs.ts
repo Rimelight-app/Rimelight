@@ -11,7 +11,7 @@ export async function songsSearch(
   params: SongSearchParams,
   signal?: AbortSignal,
 ) {
-  const response = await subsonic.search.getOrThrow({
+  const response = await subsonic.search.get({
     signal,
     artistCount: 0,
     albumCount: 0,
@@ -33,7 +33,7 @@ export async function songsSearch(
 }
 
 export async function getArtistAllSongs(artistId: string) {
-  const artist = await subsonic.artists.getOneOrThrow(artistId)
+  const artist = await subsonic.artists.getOne(artistId)
 
   if (!artist || !artist.album) return emptyResponse
 

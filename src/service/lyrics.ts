@@ -1,6 +1,6 @@
 import { get, set } from 'idb-keyval'
 import { iso6392BTo1, iso6392TTo1 } from 'iso-639-2'
-import { httpClient } from '@/api/httpClient'
+import { httpClient, ServerError, TIME_LIMIT_MS } from '@/api/httpClient'
 import { useAppStore } from '@/store/app.store'
 import { usePlayerStore } from '@/store/player.store'
 import {
@@ -147,6 +147,8 @@ async function getLyrics(
   // not include timing information, fetch them from the LrcLib
 
   let osUnsyncedLyricsFound: ILyric | undefined
+  // No answer isn't "no lyrics" (0.8.0): then the end is an error.
+  let serverAnswered = true
 
   if (songLyricsEnabled) {
     const response = await httpClient<StructuredLyricsResponse>(
@@ -159,6 +161,7 @@ async function getLyrics(
       },
     )
 
+    if (!response) serverAnswered = false
     if (response && preferSyncedLyrics) {
       const { structuredLyrics } = response.data.lyricsList ?? {}
 
@@ -214,6 +217,8 @@ async function getLyrics(
     },
   })
 
+  if (!response) serverAnswered = false
+
   // Navidrome answers "no match" with { value: "" }: an object, so truthy.
   const lyricNotFound = !hasLyricsText(response?.data.lyrics)
 
@@ -230,6 +235,7 @@ async function getLyrics(
       return found
     }
 
+    if (!serverAnswered) throw new ServerError('noAnswer', 'lyrics')
     return lyrics
   }
 
@@ -239,6 +245,7 @@ async function getLyrics(
     return found
   }
 
+  if (!serverAnswered) throw new ServerError('noAnswer', 'lyrics')
   return response?.data.lyrics
 }
 
@@ -343,6 +350,7 @@ async function getLyricsFromLRCLib(getLyricsData: GetLyricsData) {
       headers: {
         'Lrclib-Client': lrclibClient,
       },
+      signal: AbortSignal.timeout(TIME_LIMIT_MS.normal),
     })
     const response: LRCLibResponse = await request.json()
 

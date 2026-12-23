@@ -16,7 +16,6 @@ import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
 import { ColumnFilter } from '@/types/columnFilter'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
-import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 
 export default function Playlist() {
@@ -33,8 +32,7 @@ export default function Playlist() {
     refetch,
   } = useQuery({
     queryKey: [queryKeys.playlist.single, playlistId],
-    queryFn: () => subsonic.playlists.getOneOrThrow(playlistId),
-    retry: retryPageLoad,
+    queryFn: () => subsonic.playlists.getOne(playlistId),
   })
 
   // Only while there is nothing to show yet: a background refetch keeps the

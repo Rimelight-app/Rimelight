@@ -4,6 +4,7 @@ import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 async function pingInfo() {
   const response = await httpClient<SubsonicResponse>('/ping.view', {
     method: 'GET',
+    timeLimit: 'quick',
   })
 
   return response?.data

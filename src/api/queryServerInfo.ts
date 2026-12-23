@@ -1,5 +1,5 @@
 import { subsonicClient } from '@/utils/appName'
-import { authQueryParams } from './httpClient'
+import { authQueryParams, TIME_LIMIT_MS } from './httpClient'
 
 export type ServerInfo = {
   /** What the server calls itself, in small letters ("navidrome"). */
@@ -24,7 +24,7 @@ export async function queryServerInfo(url: string): Promise<ServerInfo | null> {
   const ask = async (path: string) => {
     const response = await fetch(`${url}/rest/${path}.view?${queries}`, {
       method: 'GET',
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(TIME_LIMIT_MS.normal),
     })
     return (await response.json())?.['subsonic-response']
   }

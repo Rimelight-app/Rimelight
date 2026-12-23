@@ -6,6 +6,7 @@ import {
   scrollAreaViewportSelector,
 } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
+import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerRef, usePlayerSonglist } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
@@ -33,7 +34,11 @@ export function LyricsTab({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient()
   const queryKey = [queryKeys.song.lyrics, artist, title, duration]
 
-  const { data: lyrics, isLoading } = useQuery({
+  const {
+    data: lyrics,
+    error,
+    isLoading,
+  } = useQuery({
     queryKey,
     queryFn: () =>
       subsonic.lyrics.getLyrics(
@@ -63,6 +68,8 @@ export function LyricsTab({ compact = false }: { compact?: boolean }) {
     ) : (
       <UnsyncedLyrics lyrics={lyrics} compact={compact} />
     )
+  } else if (error) {
+    return <CenteredMessage>{problemText(error)}</CenteredMessage>
   } else {
     return <CenteredMessage>{noLyricsFound}</CenteredMessage>
   }

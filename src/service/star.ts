@@ -1,25 +1,25 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 
-async function starItem(id: string) {
-  const result = await httpClient<SubsonicResponse>('/star', {
-    method: 'GET',
-    query: {
-      id,
-    },
-  })
-  return result?.data?.status === 'ok'
+/** Hearts change only when the server said so; a failure is told in a pill. */
+async function save(path: '/star' | '/unstar', id: string) {
+  try {
+    await httpClientOrThrow<SubsonicResponse>(path, {
+      method: 'GET',
+      query: { id },
+    })
+    return true
+  } catch (error) {
+    // Loaded here: the pill needs the player, and the player needs this file.
+    const { tellProblem } = await import('./server-message')
+    tellProblem(error)
+    return false
+  }
 }
 
-async function unstarItem(id: string) {
-  const result = await httpClient<SubsonicResponse>('/unstar', {
-    method: 'GET',
-    query: {
-      id,
-    },
-  })
-  return result?.data?.status === 'ok'
-}
+const starItem = (id: string) => save('/star', id)
+
+const unstarItem = (id: string) => save('/unstar', id)
 
 interface HandleStarItem {
   id: string

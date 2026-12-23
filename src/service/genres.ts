@@ -1,13 +1,13 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import { GenresResponse } from '@/types/responses/genre'
 import { SongsByGenreResponse } from '@/types/responses/song'
 
 async function get() {
-  const response = await httpClient<GenresResponse>('/getGenres', {
+  const data = await httpClientOrThrow<GenresResponse>('/getGenres', {
     method: 'GET',
   })
 
-  return response?.data.genres.genre
+  return data.genres?.genre ?? []
 }
 
 interface GetSongsByGenreParams {
@@ -21,16 +21,19 @@ async function getSongsByGenre({
   count = 500,
   offset = 0,
 }: GetSongsByGenreParams) {
-  const response = await httpClient<SongsByGenreResponse>('/getSongsByGenre', {
-    method: 'GET',
-    query: {
-      genre,
-      count: count.toString(),
-      offset: offset.toString(),
+  const data = await httpClientOrThrow<SongsByGenreResponse>(
+    '/getSongsByGenre',
+    {
+      method: 'GET',
+      query: {
+        genre,
+        count: count.toString(),
+        offset: offset.toString(),
+      },
     },
-  })
+  )
 
-  return response?.data.songsByGenre.song
+  return data.songsByGenre?.song ?? []
 }
 
 export const genres = {

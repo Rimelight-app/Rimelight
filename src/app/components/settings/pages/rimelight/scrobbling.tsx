@@ -13,12 +13,13 @@ import {
 import { Switch } from '@/app/components/ui/switch'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { scrobble } from '@/service/scrobble'
+import { scrobble, waitingListens } from '@/service/scrobble'
 import { useScrobbleStore } from '@/store/scrobble.store'
 
 export function ScrobblingSettings() {
   const { t } = useTranslation()
-  const { enabled, setEnabled, log, pending } = useScrobbleStore()
+  const { enabled, setEnabled, log, ...listens } = useScrobbleStore()
+  const pending = waitingListens(listens.pending)
   const [retrying, setRetrying] = useState(false)
 
   return (

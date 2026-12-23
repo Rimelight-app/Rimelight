@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMatches } from 'react-router-dom'
 import { getDownloadUrl } from '@/api/httpClient'
 import { showQueuePill } from '@/app/components/player/queue-pill'
+import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
 import { usePlaylistRemoveSong } from '@/store/playlists.store'
@@ -63,10 +64,7 @@ export function useOptions() {
   })
 
   async function addToPlaylist(id: string, songIdToAdd: SongIdToAdd) {
-    await updateMutation.mutateAsync({
-      playlistId: id,
-      songIdToAdd,
-    })
+    await orTell(updateMutation.mutateAsync({ playlistId: id, songIdToAdd }))
   }
 
   const createMutation = useMutation({
@@ -79,12 +77,14 @@ export function useOptions() {
   })
 
   async function createNewPlaylist(name: string, songIdToAdd: SongIdToAdd) {
-    await createMutation.mutateAsync({
-      name,
-      comment: '',
-      isPublic: 'false',
-      songIdToAdd,
-    })
+    await orTell(
+      createMutation.mutateAsync({
+        name,
+        comment: '',
+        isPublic: 'false',
+        songIdToAdd,
+      }),
+    )
   }
 
   function removeSongFromPlaylist(songIndexes: string[]) {

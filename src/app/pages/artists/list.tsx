@@ -16,7 +16,6 @@ import { subsonic } from '@/service/subsonic'
 import { useAppArtistsViewType } from '@/store/app.store'
 import { usePlayerActions } from '@/store/player.store'
 import { ISimilarArtist } from '@/types/responses/artist'
-import { retryPageLoad } from '@/utils/pageLoad'
 import { queryKeys } from '@/utils/queryKeys'
 
 const MemoShadowHeader = memo(ShadowHeader)
@@ -47,7 +46,6 @@ export default function ArtistsList() {
   } = useQuery({
     queryKey: [queryKeys.artist.all],
     queryFn: ({ signal }) => subsonic.artists.getAll(signal),
-    retry: retryPageLoad,
   })
 
   async function handlePlayArtistRadio(artist: ISimilarArtist) {

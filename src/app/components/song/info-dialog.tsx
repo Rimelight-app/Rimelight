@@ -14,6 +14,7 @@ import {
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
+import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useSongInfo } from '@/store/ui.store'
 import { formatBitrate, formatSamplingRate } from '@/utils/audioInfo'
@@ -27,7 +28,11 @@ export function SongInfoDialog() {
   const { t } = useTranslation()
   const { songId, modalOpen, reset } = useSongInfo()
 
-  const { data: song, isLoading } = useQuery({
+  const {
+    data: song,
+    error,
+    isLoading,
+  } = useQuery({
     queryKey: [queryKeys.song.info, songId],
     queryFn: () => subsonic.songs.getSong(songId),
     enabled: modalOpen,
@@ -93,7 +98,7 @@ export function SongInfoDialog() {
         )}
         {!song && !isLoading && (
           <div className="flex w-full h-32 items-center justify-center p-6">
-            <p>{t('songInfo.error')}</p>
+            <p>{error ? problemText(error) : t('songInfo.error')}</p>
           </div>
         )}
 

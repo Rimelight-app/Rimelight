@@ -684,7 +684,7 @@
       "playsCount_other": "{{n}} plays",
       "empty": "Nothing played yet.",
       "footnote": "Based on the play counts Navidrome records for your user (scrobbles)",
-      "error": "Couldn't load the statistics: the server didn't answer for part of the library. Press Refresh to try again."
+      "error": "Couldn't load the statistics"
     },
     "nowPlaying": {
       "kicker": "Listening on your server",
@@ -1091,6 +1091,19 @@
       "more": "More options",
       "favorite": "Favorite",
       "volume": "Volume"
+    },
+    "problem": {
+      "noAnswer": "{{server}} doesn't answer. Check that it's running and that you're connected.",
+      "auth": "The server rejected your login",
+      "notFound": "This isn't on the server any more",
+      "server": "The server couldn't do that. Try again in a moment."
+    },
+    "pageFailed": {
+      "playlists": "Couldn't load your playlists",
+      "favorites": "Couldn't load your favorites",
+      "genres": "Couldn't load the genres",
+      "home": "Couldn't load Home",
+      "homeRows": "Couldn't load all of Home"
     }
   },
   "perf": {

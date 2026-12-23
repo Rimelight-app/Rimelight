@@ -1,4 +1,4 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import { ISong } from '@/types/responses/song'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import { StatsSong, statsFields } from '@/utils/libraryStats'
@@ -29,17 +29,18 @@ type ScanStatusResponse = SubsonicResponse<{
 }>
 
 async function getNowPlaying() {
-  const response = await httpClient<NowPlayingResponse>('/getNowPlaying', {
+  const data = await httpClientOrThrow<NowPlayingResponse>('/getNowPlaying', {
     method: 'GET',
+    timeLimit: 'quick',
   })
-  return response?.data.nowPlaying.entry ?? []
+  return data.nowPlaying?.entry ?? []
 }
 
 async function getScanStatus() {
-  const response = await httpClient<ScanStatusResponse>('/getScanStatus', {
+  const data = await httpClientOrThrow<ScanStatusResponse>('/getScanStatus', {
     method: 'GET',
   })
-  return response?.data.scanStatus
+  return data.scanStatus
 }
 
 const PAGE = 500
@@ -71,12 +72,12 @@ async function getAllSongs(
           songCount: PAGE,
           songOffset: offset + i * PAGE,
           signal,
+          timeLimit: 'long',
         }),
       ),
     )
     signal?.throwIfAborted()
     for (const result of batch) {
-      if (!result) throw new Error('Stats: a page of songs could not be loaded')
       const songs = result.song ?? []
       for (const song of songs) all.push(statsFields(song))
       if (songs.length < PAGE) done = true

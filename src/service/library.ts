@@ -1,20 +1,21 @@
-import { httpClient } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import { ScanResponse } from '@/types/responses/library'
 
 async function getScanStatus() {
-  const response = await httpClient<ScanResponse>('/getScanStatus', {
+  const data = await httpClientOrThrow<ScanResponse>('/getScanStatus', {
     method: 'GET',
   })
 
-  return response?.data.scanStatus
+  return data.scanStatus
 }
 
 async function startScan() {
-  const response = await httpClient<ScanResponse>('/startScan', {
+  const data = await httpClientOrThrow<ScanResponse>('/startScan', {
     method: 'GET',
+    timeLimit: 'long',
   })
 
-  return response?.data.scanStatus
+  return data.scanStatus
 }
 
 export const library = {

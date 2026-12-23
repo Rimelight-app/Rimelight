@@ -3,6 +3,7 @@ import { ServerError } from '@/api/httpClient'
 import { Button } from '@/app/components/ui/button'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
+import { problemText } from '@/service/server-message'
 import { useAppStore } from '@/store/app.store'
 
 interface IError {
@@ -76,7 +77,11 @@ export function PageLoadError({
       </h1>
 
       <p className="leading-7 mt-6 text-center">
-        {t(auth ? `${k}.authText` : `${k}.loadText`)}
+        {auth
+          ? t(`${k}.authText`)
+          : kind === 'noAnswer'
+            ? problemText(error)
+            : t(`${k}.loadText`)}
       </p>
 
       <div className="mt-6 flex gap-2">

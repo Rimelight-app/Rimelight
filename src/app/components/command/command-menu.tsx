@@ -12,6 +12,7 @@ import {
 } from '@/app/components/ui/command'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
+import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
 import { byteLength } from '@/utils/byteLength'
@@ -43,7 +44,7 @@ export default function CommandMenu() {
     byteLength(query) >= 2 && activePage !== 'PLAYLISTS',
   )
 
-  const { data: searchResult } = useQuery({
+  const { data: searchResult, error } = useQuery({
     queryKey: [queryKeys.search, query],
     queryFn: () =>
       subsonic.search.get({
@@ -147,7 +148,9 @@ export default function CommandMenu() {
 
               {showNotFoundMessage && (
                 <div className="flex justify-center items-center p-4 mt-2 mx-2 bg-accent/40 rounded border border-border">
-                  <p className="text-sm">{t('command.noResults')}</p>
+                  <p className="text-sm">
+                    {error ? problemText(error) : t('command.noResults')}
+                  </p>
                 </div>
               )}
 

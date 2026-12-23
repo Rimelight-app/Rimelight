@@ -6,6 +6,7 @@ import { ImageLoader } from '@/app/components/image-loader'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
+import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { Playlist } from '@/types/responses/playlist'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
@@ -16,11 +17,13 @@ export function CommandPlaylists({ runCommand }: CommandItemProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: playlists } = useQuery({
+  const { data: playlists, error } = useQuery({
     queryKey: [queryKeys.playlist.all],
     queryFn: subsonic.playlists.getAll,
   })
 
+  if (error && !playlists)
+    return <p className="px-4 py-3 text-center text-sm">{problemText(error)}</p>
   if (!playlists || playlists.length === 0) return null
 
   return (

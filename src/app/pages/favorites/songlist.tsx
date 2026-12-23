@@ -2,6 +2,7 @@ import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { LoadProblem } from '@/app/components/load-problem'
 import { DataTableList } from '@/app/components/ui/data-table-list'
 import { useFavoriteSongs } from '@/app/hooks/use-favorite-songs'
 import { songsColumns } from '@/app/tables/songs-columns'
@@ -16,12 +17,21 @@ export default function SongList() {
   const columns = songsColumns()
   const { setSongList } = usePlayerActions()
 
-  const { data, isLoading } = useFavoriteSongs()
+  const { data, error, isFetching, isLoading, refetch } = useFavoriteSongs()
 
   if (isLoading) {
     return <InfinitySongListFallback />
   }
-  if (!data) return null
+  if (!data)
+    return error ? (
+      <LoadProblem
+        className="py-32"
+        title={t('rimelight.pageFailed.favorites')}
+        error={error}
+        busy={isFetching}
+        onRetry={() => refetch()}
+      />
+    ) : null
 
   const songlist = data.songs
   const songCount = data.songs.length

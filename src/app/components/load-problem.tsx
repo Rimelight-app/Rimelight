@@ -6,6 +6,7 @@ import { Button } from '@/app/components/ui/button'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
+import { problemText } from '@/service/server-message'
 import { useAppStore } from '@/store/app.store'
 
 /**
@@ -29,6 +30,7 @@ export function LoadProblem({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const auth = error instanceof ServerError && error.kind === 'auth'
+  const noAnswer = error instanceof ServerError && error.kind === 'noAnswer'
   const k = 'rimelight.pageErrors'
 
   return (
@@ -46,7 +48,12 @@ export function LoadProblem({
         strokeWidth={1.75}
         aria-hidden
       />
-      <span>{auth ? t(`${k}.authTitle`) : title}</span>
+      <span>
+        {auth ? t(`${k}.authTitle`) : title}
+        {noAnswer && (
+          <span className="block text-white/55">{problemText(error)}</span>
+        )}
+      </span>
       {auth ? (
         <Button
           size="sm"

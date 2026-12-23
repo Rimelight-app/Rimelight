@@ -24,6 +24,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Now playing | `e2e`, pictures |
 | Statistics | `stats-unit`, `perf/requests`, pictures |
 | Sign-in, sign-out | `e2e-local`, `e2e-address-fields`, `e2e-account-scope` |
+| No answer: every page says so, Retry, back by itself | `e2e-no-answer` |
 | Error pages | `playback-errors-unit`, `perf/break`, pictures |
 
 ## Playing
@@ -103,7 +104,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | "Continue here" with Android, both ways | `e2e-handoff`, `handoff-unit`, `queue-handoff-unit` |
 | "Continue here" with a real phone | **hand** |
 | Playback reports (Now Playing on the server) | `e2e-playback-report`, `playback-report-unit` |
-| Scrobbling with a waiting list | `e2e-features` |
+| Scrobbling with a waiting list, for the right account | `scrobble-unit`, `e2e-no-answer`, `e2e-features` |
 
 ## Look
 

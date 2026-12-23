@@ -1,5 +1,5 @@
 import { subsonicClient } from '@/utils/appName'
-import { authQueryParams } from './httpClient'
+import { authQueryParams, TIME_LIMIT_MS } from './httpClient'
 
 export async function pingServer(
   url: string,
@@ -19,6 +19,7 @@ export async function pingServer(
 
     const response = await fetch(`${url}/rest/ping.view?${queries}`, {
       method: 'GET',
+      signal: AbortSignal.timeout(TIME_LIMIT_MS.normal),
     })
     const data = await response.json()
 

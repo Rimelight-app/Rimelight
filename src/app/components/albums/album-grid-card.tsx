@@ -4,6 +4,7 @@ import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { ImageLoader } from '@/app/components/image-loader'
 import { PreviewCard } from '@/app/components/preview-card/card'
 import { ROUTES } from '@/routes/routesList'
+import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useIsAlbumPlaying, usePlayerActions } from '@/store/player.store'
 import { Albums } from '@/types/responses/album'
@@ -17,7 +18,7 @@ function AlbumCard({ album }: AlbumCardProps) {
   const { isAlbumActive, isAlbumPlaying } = useIsAlbumPlaying(album.id)
 
   async function playCurrentAlbum() {
-    const response = await subsonic.albums.getOne(album.id)
+    const response = await orTell(subsonic.albums.getOne(album.id))
 
     if (response) {
       setSongList(response.song, 0, false, {

@@ -1,4 +1,4 @@
-import { httpClient, httpClientOrThrow } from '@/api/httpClient'
+import { httpClientOrThrow } from '@/api/httpClient'
 import {
   CreateParams,
   PlaylistsResponse,
@@ -9,15 +9,14 @@ import {
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 
 async function getAll() {
-  const response = await httpClient<PlaylistsResponse>('/getPlaylists', {
+  const data = await httpClientOrThrow<PlaylistsResponse>('/getPlaylists', {
     method: 'GET',
   })
 
-  return response?.data.playlists.playlist ?? []
+  return data.playlists?.playlist ?? []
 }
 
-/** For the playlist page: throws a ServerError when it can't be loaded. */
-async function getOneOrThrow(id: string) {
+async function getOne(id: string) {
   const data = await httpClientOrThrow<PlaylistWithEntriesResponse>(
     '/getPlaylist',
     {
@@ -28,22 +27,8 @@ async function getOneOrThrow(id: string) {
   return data.playlist
 }
 
-async function getOne(id: string) {
-  const response = await httpClient<PlaylistWithEntriesResponse>(
-    '/getPlaylist',
-    {
-      method: 'GET',
-      query: {
-        id,
-      },
-    },
-  )
-
-  return response?.data.playlist
-}
-
 async function remove(id: string) {
-  await httpClient<SubsonicResponse>('/deletePlaylist', {
+  await httpClientOrThrow<SubsonicResponse>('/deletePlaylist', {
     method: 'DELETE',
     query: {
       id,
@@ -59,14 +44,15 @@ async function create(name: string, songs?: string[]) {
     songs.forEach((song) => query.append('songId', song))
   }
 
-  const response = await httpClient<SinglePlaylistResponse>(
+  const data = await httpClientOrThrow<SinglePlaylistResponse>(
     `/createPlaylist?${query.toString()}`,
     {
       method: 'GET',
+      timeLimit: 'long',
     },
   )
 
-  return response?.data.playlist
+  return data.playlist
 }
 
 async function update({
@@ -102,9 +88,13 @@ async function update({
     }
   }
 
-  await httpClient<SubsonicResponse>(`/updatePlaylist?${query.toString()}`, {
-    method: 'GET',
-  })
+  await httpClientOrThrow<SubsonicResponse>(
+    `/updatePlaylist?${query.toString()}`,
+    {
+      method: 'GET',
+      timeLimit: 'long',
+    },
+  )
 }
 
 export async function createWithDetails(data: CreateParams) {
@@ -123,7 +113,6 @@ export async function createWithDetails(data: CreateParams) {
 export const playlists = {
   getAll,
   getOne,
-  getOneOrThrow,
   remove,
   create,
   createWithDetails,

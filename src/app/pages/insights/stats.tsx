@@ -3,6 +3,7 @@ import { Clock, Disc3, Headphones, Library, RefreshCw } from 'lucide-react'
 import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { LoadProblem } from '@/app/components/load-problem'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
@@ -125,7 +126,7 @@ export default function StatsPage() {
   const { t } = useTranslation()
   const [loaded, setLoaded] = useState(0)
 
-  const { data, isLoading, isFetching, isError, refetch, dataUpdatedAt } =
+  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } =
     useQuery({
       queryKey: ['rimelight-stats'],
       // signal: leaving the page stops the download.
@@ -158,12 +159,16 @@ export default function StatsPage() {
         </button>
       </div>
 
-      {isError && !data && !isFetching ? (
+      {error && !data && !isFetching ? (
         <div
           data-testid="stats-error"
-          className="glass-panel flex h-48 flex-col items-center justify-center gap-2 rounded-[20px] text-white/60"
+          className="glass-panel flex h-48 items-center justify-center rounded-[20px] px-6"
         >
-          <p className="text-sm">{t('rimelight.stats.error')}</p>
+          <LoadProblem
+            title={t('rimelight.stats.error')}
+            error={error}
+            onRetry={() => refetch()}
+          />
         </div>
       ) : isLoading || !data ? (
         <div className="glass-panel flex h-48 flex-col items-center justify-center gap-2 rounded-[20px] text-white/60">

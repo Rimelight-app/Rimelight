@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { watchAnswers } from '@/api/httpClient'
 import { queryClient } from '@/lib/queryClient'
 import { useAppStore } from '@/store/app.store'
 import { defaultServerName, useServersStore } from '@/store/servers.store'
@@ -16,7 +17,7 @@ import { retryDelayMs } from './playback-errors-rules'
 
 type ConnectionState = {
   /** Set while the server can't be reached. */
-  unreachable: null | { since: number; reason: 'startup' | 'playback' }
+  unreachable: null | { since: number; reason: 'startup' | 'playback' | 'page' }
 }
 
 export const useConnectionStore = create<ConnectionState>()(() => ({
@@ -106,7 +107,7 @@ function stopWatching() {
 }
 
 /** The server didn't answer: show the pill and start asking again. */
-export function markUnreachable(reason: 'startup' | 'playback') {
+export function markUnreachable(reason: 'startup' | 'playback' | 'page') {
   const current = useConnectionStore.getState().unreachable
   if (current) {
     // Already watching; a playback failure keeps the startup wording.
@@ -118,3 +119,25 @@ export function markUnreachable(reason: 'startup' | 'playback') {
   window.addEventListener('online', onOnline)
   schedule()
 }
+
+/**
+ * A request got no answer: one ping tells a server that is away from one
+ * request that went wrong. If it is away, the pill says so and everything
+ * loads again by itself when it is back; an answer to anything else ends the
+ * wait early.
+ */
+let doubting = false
+watchAnswers((answered) => {
+  const away = useConnectionStore.getState().unreachable !== null
+  if (answered) {
+    if (away) check()
+    return
+  }
+  if (away || doubting || checking) return
+  doubting = true
+  const id = watchId
+  serverAnswers().then((answers) => {
+    doubting = false
+    if (!answers && id === watchId) markUnreachable('page')
+  })
+})

@@ -14,6 +14,7 @@ import { ContextMenuItem } from '@/app/components/ui/context-menu'
 import { DropdownMenuItem } from '@/app/components/ui/dropdown-menu'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
+import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { queryKeys } from '@/utils/queryKeys'
 
@@ -30,7 +31,7 @@ export function AddToPlaylistSubMenu({
 }: AddToPlaylistSubMenuProps) {
   const { t } = useTranslation()
 
-  const { data: playlists } = useQuery({
+  const { data: playlists, error } = useQuery({
     queryKey: [queryKeys.playlist.all],
     queryFn: subsonic.playlists.getAll,
   })
@@ -74,7 +75,11 @@ export function AddToPlaylistSubMenu({
         <ScrollArea className="h-[300px]" type="always">
           <CommandList className="max-h-fit max-w-[298px]">
             <CommandEmpty className="p-1">
-              <NoPlaylistsMessage />
+              {error && !playlists ? (
+                <p className="px-2 py-1 text-sm">{problemText(error)}</p>
+              ) : (
+                <NoPlaylistsMessage />
+              )}
             </CommandEmpty>
             <CommandGroup>
               {playlists &&

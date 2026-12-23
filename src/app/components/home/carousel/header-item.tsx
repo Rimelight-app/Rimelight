@@ -8,6 +8,7 @@ import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
+import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useIsAlbumPlaying, usePlayerActions } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
@@ -19,7 +20,7 @@ export function HeaderItem({ song }: { song: ISong }) {
   const { isAlbumActive, isAlbumPlaying } = useIsAlbumPlaying(song.albumId)
 
   async function handlePlaySongAlbum() {
-    const album = await subsonic.albums.getOne(song.albumId)
+    const album = await orTell(subsonic.albums.getOne(song.albumId))
 
     if (!album) return
 

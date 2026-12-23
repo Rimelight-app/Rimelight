@@ -1,6 +1,7 @@
 import { Disc3, Shuffle } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
 import { useTranslation } from '@/i18n'
+import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
 
@@ -13,7 +14,7 @@ export function GenreButtons({ genre }: GenreButtonsProps) {
   const { setSongList } = usePlayerActions()
 
   async function handleShuffleTracks() {
-    const songs = await subsonic.genres.getSongsByGenre({ genre })
+    const songs = await orTell(subsonic.genres.getSongsByGenre({ genre }))
 
     if (songs && songs.length > 0) {
       setSongList(songs, 0, true)
@@ -21,7 +22,9 @@ export function GenreButtons({ genre }: GenreButtonsProps) {
   }
 
   async function handleShuffleAlbums() {
-    const songs = await subsonic.songs.getRandomSongs({ genre, size: 500 })
+    const songs = await orTell(
+      subsonic.songs.getRandomSongs({ genre, size: 500 }),
+    )
 
     if (songs && songs.length > 0) {
       setSongList(songs, 0, false)

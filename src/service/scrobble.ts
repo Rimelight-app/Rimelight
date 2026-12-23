@@ -4,10 +4,24 @@ import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import dateTime from '@/utils/dateTime'
 import { logger } from '@/utils/logger'
 import { getServerExtensions } from '@/utils/servers'
+import { viewAccount } from '@/utils/view-memory'
+import { useConnectionStore } from './connection'
+import {
+  afterAnswer,
+  type ListenAnswer,
+  listenAnswer,
+  listensOf,
+  type PendingListen,
+  withAccount,
+} from './scrobble-rules'
 
 type SongRef = { id: string; title?: string; artist?: string }
 
-async function post(id: string, submission: boolean, time: number) {
+async function post(
+  id: string,
+  submission: boolean,
+  time: number,
+): Promise<ListenAnswer> {
   const response = await httpClient<SubsonicResponse>('/scrobble', {
     method: 'GET',
     query: {
@@ -16,13 +30,14 @@ async function post(id: string, submission: boolean, time: number) {
       time: time.toString(),
     },
   })
-  return response?.data?.status === 'ok'
+  return listenAnswer(response?.data)
 }
 
 /**
  * Reports playback to the server, which forwards it to Last.fm/ListenBrainz
  * when those are linked in Navidrome. Listens that fail (offline, server
- * restarting, VPN hiccup) are kept and retried with their original time, so
+ * restarting, VPN hiccup) are kept, however long it takes, and sent with
+ * their original time to the account that heard them (scrobble-rules.ts), so
  * they still land in the right place in your history.
  */
 async function send(song: SongRef | string, submission = true) {
@@ -34,15 +49,11 @@ async function send(song: SongRef | string, submission = true) {
   if (!submission && getServerExtensions().playbackReportEnabled) return
 
   const time = dateTime().valueOf()
+  // Whose listen it is, before the wait: the account can change meanwhile.
+  const account = viewAccount()
   logger.info(`${submission ? 'Scrobbling' : 'Now playing'}`, { id: ref.id })
 
-  let ok = false
-  try {
-    ok = await post(ref.id, submission, time)
-  } catch {
-    ok = false
-  }
-
+  const answer = await post(ref.id, submission, time)
   const base = {
     id: ref.id,
     title: ref.title ?? '',
@@ -54,41 +65,61 @@ async function send(song: SongRef | string, submission = true) {
     store.addLog({
       ...base,
       kind: 'nowPlaying',
-      status: ok ? 'sent' : 'failed',
+      status: answer === 'sent' ? 'sent' : 'failed',
     })
     return
   }
 
-  if (ok) {
+  if (answer === 'sent') {
     store.addLog({ ...base, kind: 'listen', status: 'sent' })
     flush()
     return
   }
 
   store.addLog({ ...base, kind: 'listen', status: 'queued' })
-  store.setPending([
-    ...store.pending,
-    { id: ref.id, title: base.title, artist: base.artist, time, attempts: 1 },
-  ])
+  useScrobbleStore.setState((state) => ({
+    pending: [
+      ...state.pending,
+      {
+        id: ref.id,
+        title: base.title,
+        artist: base.artist,
+        time,
+        attempts: 0,
+        account,
+      },
+    ],
+  }))
 }
+
+/** The listens of the account signed in now. */
+export const waitingListens = (pending: PendingListen[]) =>
+  listensOf(pending, viewAccount())
 
 let flushing = false
 
-/** Re-sends queued listens, oldest first. */
+/**
+ * Sends the waiting listens of this account, oldest first. The first one
+ * without an answer ends the round: the rest would only wait as well.
+ */
 async function flush() {
   if (flushing) return
   flushing = true
   try {
-    const { pending, setPending, addLog } = useScrobbleStore.getState()
-    const remaining: typeof pending = []
-    for (const item of pending) {
-      let ok = false
-      try {
-        ok = await post(item.id, true, item.time)
-      } catch {
-        ok = false
-      }
-      if (ok) {
+    const account = viewAccount()
+    const { addLog } = useScrobbleStore.getState()
+    useScrobbleStore.setState((s) => ({
+      pending: withAccount(s.pending, account),
+    }))
+    const waiting = listensOf(useScrobbleStore.getState().pending, account)
+    for (const item of waiting) {
+      const answer = await post(item.id, true, item.time)
+      // Signed in as somebody else meanwhile: the answer is still about this
+      // listen, but the next request would go to the wrong account.
+      useScrobbleStore.setState((s) => ({
+        pending: afterAnswer(s.pending, item, answer),
+      }))
+      if (answer === 'sent') {
         addLog({
           id: item.id,
           title: item.title,
@@ -97,11 +128,9 @@ async function flush() {
           status: 'sent',
           at: item.time,
         })
-      } else if (item.attempts < 50) {
-        remaining.push({ ...item, attempts: item.attempts + 1 })
       }
+      if (answer === 'wait' || viewAccount() !== account) return
     }
-    setPending(remaining)
   } finally {
     flushing = false
   }
@@ -109,7 +138,10 @@ async function flush() {
 
 let started = false
 
-/** Retries queued listens every minute and when the network comes back. */
+/**
+ * Retries waiting listens every minute, when the network comes back and as
+ * soon as the server answers again.
+ */
 function startRetryLoop() {
   if (started) return
   started = true
@@ -117,6 +149,9 @@ function startRetryLoop() {
     if (useScrobbleStore.getState().pending.length) flush()
   }, 60_000)
   window.addEventListener('online', () => flush())
+  useConnectionStore.subscribe((now, before) => {
+    if (before.unreachable && !now.unreachable) flush()
+  })
   window.setTimeout(() => flush(), 5_000)
 }
 
