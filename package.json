@@ -27,7 +27,7 @@
     "build:unpack": "electron-builder --dir",
     "build:win": "electron-builder --win --x64",
     "build:linux": "electron-builder --linux --x64",
-    "build:test:linux": "electron-builder --config electron-builder.test.yml --linux --x64 --publish never",
+    "build:test:linux": "electron-builder --config electron-builder.test.yml --linux AppImage --x64 --publish never",
     "build:test:win": "electron-builder --config electron-builder.test.yml --win --x64 --publish never",
     "prepare": "husky"
   },

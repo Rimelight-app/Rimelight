@@ -17,12 +17,8 @@ nsis:
   uninstallDisplayName: Rimelight Test
 linux:
   executableName: rimelight-test
-  target:
-    - target: AppImage
-      arch:
-        - x64
   desktop:
     entry:
       Name: Rimelight Test
-      StartupWMClass: Rimelight Test
+      StartupWMClass: Rimelight-test
 publish: null
