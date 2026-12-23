@@ -156,7 +156,7 @@ try {
     const name = `Rig queue ${Date.now() % 100000}`
     await act('setSongList', songs, 0)
     if (!(await win.locator('button[aria-label="Save queue as playlist"], button[aria-label="Save as playlist"]').count()))
-      await win.evaluate(() => window.__cp.player.setState((p) => ({ ...p, playerState: { ...p.playerState, queueState: true, lyricsState: false, mainDrawerState: true } })))
+      await win.evaluate(() => window.__cp.player.getState().actions.showPanel('queue'))
     await sleep(1200)
     const button = win.locator('button:has(svg.lucide-list-plus)').last()
     await button.click()

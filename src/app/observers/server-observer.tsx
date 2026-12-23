@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { watchQueueServer } from '@/playback/queue-server'
 import { watchAccount } from '@/service/account-scope'
 import { isLocalServer } from '@/service/local-library'
 import { useAppStore } from '@/store/app.store'
@@ -19,6 +20,7 @@ const CHECKED = 'clearplay_fastest_checked'
  */
 export function ServerObserver() {
   useEffect(() => watchAccount(), [])
+  useEffect(() => watchQueueServer(), [])
   useEffect(() => {
     rememberCurrentServer()
     // Extensions change when the server is updated (e.g. reportPlayback).

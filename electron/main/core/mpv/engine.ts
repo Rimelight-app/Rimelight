@@ -835,12 +835,17 @@ class MpvEngine {
     const token = ++this.gen
     const client = await this.ensure()
     const spec = await this.specFor(req.deviceKey)
+    // A newer song was asked for meanwhile: from here on only that one speaks
+    // to mpv (0.8.0; with two skips within a millisecond the first song's
+    // commands could arrive last, and it played instead of the second).
+    if (token !== this.gen) return token
     this.loaded = false
     // loadfile replace (and stop) clear mpv's playlist: nothing is queued.
     this.resetGapless()
 
     // Leaving a device: give a suspended PipeWire sink back.
     if (this.spec && this.spec.key !== spec.key) await this.resumeSink()
+    if (token !== this.gen) return token
     this.spec = spec
 
     let fallback: MpvOutputState['fallback'] = null
@@ -945,19 +950,32 @@ class MpvEngine {
       this.applied.device === want.device &&
       this.applied.exclusive === want.exclusive &&
       this.applied.samplerate === want.samplerate
-    await client.set('pause', true)
+    // One command after another, and none once a newer song was asked for.
+    const steps: (() => Promise<unknown>)[] = [() => client.set('pause', true)]
     if (!same) {
-      // Close the device before changing how it is opened.
-      await client.command('stop').catch(() => {})
-      await client.set('audio-device', mapDevice(device))
+      // Half done is not applied: a newer load has to say all of it again.
+      this.applied = null
+      steps.push(
+        // Close the device before changing how it is opened.
+        () => client.command('stop').catch(() => {}),
+        () => client.set('audio-device', mapDevice(device)),
+      )
       if (spec.wasapi || isWindows)
-        await client.set('audio-exclusive', exclusive)
-      await client.set('audio-samplerate', req.samplerate)
-      this.applied = want
+        steps.push(() => client.set('audio-exclusive', exclusive))
+      steps.push(async () => {
+        await client.set('audio-samplerate', req.samplerate)
+        if (token === this.gen) this.applied = want
+      })
     }
-    await client.set('volume', Math.max(0, Math.min(100, req.softVolume)))
-    await client.set('loop-file', req.loop ? 'inf' : 'no')
-    await client.set('speed', req.speed > 0 ? req.speed : 1)
+    steps.push(
+      () => client.set('volume', Math.max(0, Math.min(100, req.softVolume))),
+      () => client.set('loop-file', req.loop ? 'inf' : 'no'),
+      () => client.set('speed', req.speed > 0 ? req.speed : 1),
+    )
+    for (const step of steps) {
+      await step()
+      if (token !== this.gen) return 'stale'
+    }
     this.logs = []
 
     const outcome = new Promise<'ok' | 'failed'>((resolve) => {

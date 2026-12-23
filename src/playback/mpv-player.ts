@@ -1,10 +1,6 @@
 import { getSongStreamUrl } from '@/api/httpClient'
-import {
-  GaplessNext,
-  nextGaplessSong,
-  repeatOf,
-  sameNext,
-} from '@/service/gapless-rules'
+import { t } from '@/i18n'
+import { GaplessNext, sameNext } from '@/service/gapless-rules'
 import { useAppStore } from '@/store/app.store'
 import { useSleepTimer } from '@/store/audio-fx.store'
 import {
@@ -12,7 +8,6 @@ import {
   useBitPerfect,
   useMpvRuntime,
 } from '@/store/bitperfect.store'
-import { usePlayerStore } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import type { ISong } from '@/types/responses/song'
 import {
@@ -29,6 +24,12 @@ import type {
   MpvLoadRequest,
   MpvOutputState,
 } from '../../electron/preload/types'
+
+import { playNextSong, setVolume } from './commands'
+import { storeNextSong } from './next-song'
+import { songAt } from './queue-rules'
+import { MAX_RESTARTS, mayRestart } from './restart-rules'
+import { onPlayback, usePlaybackStore, useQueueStore } from './stores'
 
 /**
  * Renderer side of the mpv engine. MpvMediaElement stands in for the <audio>
@@ -66,6 +67,17 @@ function api() {
   return window.api.mpv
 }
 
+/** mpv keeps stopping: say so, and leave the rest to the user. */
+function tellMpvStopped() {
+  // Loaded here: the pill needs the player, and the player needs this file.
+  import('@/app/components/player/queue-pill').then(({ showMessagePill }) =>
+    showMessagePill(t('rimelight.playbackErrors.mpvStopped'), {
+      kind: 'error',
+      ms: 8000,
+    }),
+  )
+}
+
 /** Called once before the app renders. */
 export async function initMpvEngine() {
   if (!isDesktop() || !window.api?.mpv) return
@@ -80,14 +92,14 @@ export async function initMpvEngine() {
     // Back on the built-in engine: give it its own volume back.
     const { builtinVolume, set } = useBitPerfect.getState()
     if (builtinVolume !== null) {
-      usePlayerStore.getState().actions.setVolume(builtinVolume)
+      setVolume(builtinVolume)
       set({ builtinVolume: null })
     }
     return
   }
   const bp = useBitPerfect.getState()
   if (bp.builtinVolume === null) {
-    bp.set({ builtinVolume: usePlayerStore.getState().playerState.volume })
+    bp.set({ builtinVolume: usePlaybackStore.getState().volume })
   }
   // mpv plays songs only from this server (or the local library server).
   useAppStore.subscribe(
@@ -195,7 +207,7 @@ async function buildRequest(o: LoadOptions): Promise<MpvLoadRequest> {
   await ensureCaps(key)
   const prefs = useBitPerfect.getState().devices[key]
   const mode = effectiveVolumeMode(prefs, kind)
-  const slider = usePlayerStore.getState().playerState.volume
+  const slider = usePlaybackStore.getState().volume
   const samplerate = outputRateFor(o.song)
   const quietStart = kind === 'exclusive' && !prefs?.started && mode !== 'fixed'
 
@@ -270,7 +282,7 @@ let lastApplied: { key: string; value: number } | null = null
 /** Moves the volume slider without sending the value back to the device. */
 function setSliderQuietly(level: number) {
   lastApplied = { key: activeDeviceKey(), value: Math.round(level) }
-  usePlayerStore.getState().actions.setVolume(Math.round(level))
+  setVolume(Math.round(level))
 }
 
 /** The slider's level for the selected device. */
@@ -345,18 +357,6 @@ export function reloadCurrent() {
 
 // ---------------- gapless: the next song ----------------
 
-/** The store's next song (gapless-rules.ts), for both engines. */
-export function storeNextSong(): ISong | null {
-  const p = usePlayerStore.getState()
-  return nextGaplessSong({
-    enabled: useRimelightSettings.getState().gapless,
-    list: p.songlist.currentList,
-    index: p.songlist.currentSongIndex,
-    repeat: repeatOf(p.playerState.loopState),
-    sleepAfterSong: useSleepTimer.getState().until === 'track',
-  })
-}
-
 /** The mpv URL of a song (as player.tsx builds it for mpv: the original file). */
 const mpvSongUrl = (id: string) => getSongStreamUrl(id, '0', 'raw')
 
@@ -364,9 +364,7 @@ const mpvSongUrl = (id: string) => getSongStreamUrl(id, '0', 'raw')
 function computeNext(): GaplessNext | null | undefined {
   const el = current
   if (!el || !el.song || !el.src) return null
-  const p = usePlayerStore.getState()
-  const playing = p.songlist.currentList[p.songlist.currentSongIndex]
-  if (playing?.id !== el.song.id) return undefined
+  if (songAt(useQueueStore.getState())?.id !== el.song.id) return undefined
   const next = storeNextSong()
   if (!next) return null
   return {
@@ -406,7 +404,7 @@ let gaplessStarted = false
 function startGaplessNext() {
   if (gaplessStarted) return
   gaplessStarted = true
-  usePlayerStore.subscribe(scheduleGaplessNext)
+  onPlayback(scheduleGaplessNext)
   useSleepTimer.subscribe(scheduleGaplessNext)
   useRimelightSettings.subscribe(scheduleGaplessNext)
   useBitPerfect.subscribe(scheduleGaplessNext)
@@ -453,7 +451,8 @@ export class MpvMediaElement extends EventTarget {
   private released = false
   private pendingSeek: number | null = null
   private releaseTimer: number | undefined
-  private restarts = 0
+  /** When mpv was started again after stopping by itself. */
+  private restarts: number[] = []
   /** Gapless step: the next 'duration' is the new song's metadata. */
   private metaPending = false
   /** setupDuration rewinds to the saved progress: not after a gapless step. */
@@ -650,7 +649,6 @@ export class MpvMediaElement extends EventTarget {
           this.mainToken = ev.token
         }
         this.loaded = true
-        this.restarts = 0
         if (!Number.isFinite(this._duration))
           this._duration = Number.POSITIVE_INFINITY
         this.dispatchEvent(new Event('loadedmetadata'))
@@ -684,13 +682,20 @@ export class MpvMediaElement extends EventTarget {
         if (!this._paused) this.load(this._time)
         break
       case 'exit':
-        // mpv stopped unexpectedly: start it again where we were.
+        // mpv stopped unexpectedly: start it again where we were, but not
+        // for ever (restart-rules.ts; until 0.7.5 every song that loaded
+        // started the count over).
         this.released = true
         this.loaded = false
-        if (!this._paused && this.restarts < 3) {
-          this.restarts++
+        if (this._paused) break
+        if (mayRestart(this.restarts, Date.now())) {
+          this.restarts = [...this.restarts, Date.now()].slice(-MAX_RESTARTS)
           this.load(this._time)
+          break
         }
+        this.restarts = []
+        this.pause()
+        tellMpvStopped()
         break
       default:
         break
@@ -708,8 +713,7 @@ export class MpvMediaElement extends EventTarget {
       this._time = 0
       this._duration = Number.NaN
       this.metaPending = true
-      this.restarts = 0
-      usePlayerStore.getState().actions.advanceGapless()
+      playNextSong()
       this.dispatchEvent(new Event('timeupdate'))
       return
     }

@@ -1021,7 +1021,8 @@
       "alacConvertFailed": "Couldn't play {{title}}: mpv couldn't convert this ALAC file",
       "stoppedInARow": "Couldn't play {{count}} songs in a row. Playback stopped.",
       "serverUnreachable": "Can't reach {{server}}",
-      "retrying": "Can't reach {{server}}. Retrying…"
+      "retrying": "Can't reach {{server}}. Retrying…",
+      "mpvStopped": "mpv keeps stopping. Press Play to try again, or choose the built-in engine in Settings."
     },
     "pageErrors": {
       "loadTitle": "Couldn't load this page",

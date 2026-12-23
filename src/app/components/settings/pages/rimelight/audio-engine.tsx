@@ -19,7 +19,7 @@ import {
   recheckDevice,
   reloadCurrent,
   syncSliderToDevice,
-} from '@/service/mpv-player'
+} from '@/playback/mpv-player'
 import {
   OutputInfoPlacement,
   useBitPerfect,

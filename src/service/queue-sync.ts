@@ -1,4 +1,5 @@
 import { FetchOptions, httpClient } from '@/api/httpClient'
+import { liveMpvElement } from '@/playback/mpv-player'
 import { useAppStore } from '@/store/app.store'
 import { isMpvSession } from '@/store/bitperfect.store'
 import { usePlayerStore } from '@/store/player.store'
@@ -6,7 +7,6 @@ import { ISong } from '@/types/responses/song'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import { getServerExtensions } from '@/utils/servers'
 import { isUsingLocalLibrary } from './local-library'
-import { liveMpvElement } from './mpv-player'
 import {
   DESKTOP_APP,
   NowPlaying,

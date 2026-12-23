@@ -15,7 +15,8 @@ import '@/i18n'
 import App from '@/App'
 
 import { queryClient } from '@/lib/queryClient'
-import { initMpvEngine } from '@/service/mpv-player'
+import { initMpvEngine } from '@/playback/mpv-player'
+import { startPlayer, startSound } from '@/playback/start'
 import { blockFeatures } from '@/utils/browser'
 import { installFrameOverlay } from '@/utils/frame-overlay'
 import { installTestHook } from '@/utils/test-hook'
@@ -23,6 +24,7 @@ import { installTestHook } from '@/utils/test-hook'
 blockFeatures()
 installTestHook()
 installFrameOverlay()
+startPlayer()
 
 // The audio engine (built-in or mpv) must be known before the player renders.
 const engineReady = Promise.race([
@@ -31,6 +33,7 @@ const engineReady = Promise.race([
 ])
 
 engineReady.finally(() => {
+  startSound()
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

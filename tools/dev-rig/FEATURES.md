@@ -32,7 +32,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Feature | Checked by |
 |---|---|
 | Built-in engine: play, pause, next, previous, seek | `e2e`, `e2e-seek` |
-| mpv engine, bit-perfect, device choice, fixed volume, fallback | `e2e-mpv`, `e2e-engine`, `bitperfect-unit` |
+| mpv engine, bit-perfect, device choice, fixed volume, fallback, restarts | `e2e-queue-engine`, `e2e-mpv`, `e2e-engine`, `bitperfect-unit` |
 | Bit-perfect on a real device | **hand** (EW200) |
 | Gapless, both engines | `e2e-gapless`, `gapless-unit` |
 | Equaliser, presets, preamp, mono, speed | `e2e-features` (settings and speed); the sound: **hand** |
@@ -40,7 +40,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Output device, found again by name | `e2e` |
 | Visualiser | `e2e` |
 | Sleep timer | `e2e-features`, `e2e-mpv` |
-| Shuffle, repeat | `e2e`, `queue-entries-unit` |
+| Shuffle, repeat | `e2e`, `queue-rules-unit`, `e2e-queue-engine` |
 | Auto DJ ("Keep playing similar music") | `e2e-gapless`, `gapless-unit` |
 | Start radio (similar songs) | `radio-unit`, `perf/radio`, `e2e-radio-button` |
 | Shuffle the library | `e2e` |
@@ -58,7 +58,9 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Clear | `e2e` |
 | Save as playlist, save to and load from the server | `e2e-features`, `e2e-handoff` |
 | "Next songs" pill | `e2e` |
-| Kept over a restart, with the position | `e2e-player-snapshot`, `profile-compat` |
+| Kept over a restart and a crash, with the position | `e2e-queue-engine`, `queue-rules-unit`, `e2e-player-snapshot`, `profile-compat` |
+| Goes with its server | `e2e-queue-engine` |
+| Song changes with 10 000 songs don't freeze the window | `perf/targets` |
 
 ## Lyrics
 

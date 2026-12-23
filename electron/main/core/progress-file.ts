@@ -16,7 +16,10 @@ function file() {
   return join(app.getPath('userData'), 'player-progress.json')
 }
 
-/** Only {progress, accumulated, savedAt} with finite numbers is kept. */
+/**
+ * Only {progress, accumulated, savedAt} with finite numbers, and since 0.8.0
+ * `entry` (which song of the queue it is), is kept.
+ */
 function valid(text: unknown): text is string {
   if (typeof text !== 'string' || text.length > MAX_BYTES) return false
   try {
@@ -27,8 +30,9 @@ function valid(text: unknown): text is string {
       Number.isFinite(v.progress) &&
       Number.isFinite(v.accumulated) &&
       Number.isFinite(v.savedAt) &&
+      (v.entry === undefined || typeof v.entry === 'string') &&
       Object.keys(v).every((k) =>
-        ['progress', 'accumulated', 'savedAt'].includes(k),
+        ['progress', 'accumulated', 'savedAt', 'entry'].includes(k),
       )
     )
   } catch {

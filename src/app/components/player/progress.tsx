@@ -1,28 +1,24 @@
 import clsx from 'clsx'
-import { RefObject, useMemo } from 'react'
+import { useMemo } from 'react'
 import { ProgressSlider } from '@/app/components/ui/slider'
 import { useSeek, useSpokenTime } from '@/app/hooks/use-seek'
 import { useTranslation } from '@/i18n'
 import {
+  usePlayerCurrentList,
   usePlayerDuration,
   usePlayerProgress,
-  usePlayerSonglist,
+  usePlayerRef,
 } from '@/store/player.store'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 
-interface PlayerProgressProps {
-  audioRef: RefObject<HTMLAudioElement | null>
-}
-
-export function PlayerProgress({ audioRef }: PlayerProgressProps) {
+export function PlayerProgress() {
   const { t } = useTranslation()
   const spoken = useSpokenTime()
   const progress = usePlayerProgress()
   const currentDuration = usePlayerDuration()
-  const { currentList } = usePlayerSonglist()
-  const { preview, seekable, bind } = useSeek(() => audioRef.current)
-
-  const isEmpty = currentList.length === 0
+  const isEmpty = usePlayerCurrentList().length === 0
+  const element = usePlayerRef()
+  const { preview, seekable, bind } = useSeek(() => element)
 
   const songDuration = useMemo(
     () => convertSecondsToTime(currentDuration ?? 0),

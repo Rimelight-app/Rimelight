@@ -169,6 +169,9 @@ jobs:
       - name: Unit checks (queue entries - remove one of two, Undo)
         run: node tools/dev-rig/queue-entries-unit.mjs
 
+      - name: Unit checks (what each command does to the queue, and saving it)
+        run: node tools/dev-rig/queue-rules-unit.mjs
+
       - name: Unit checks (seeking - one seek per gesture, keys, spoken time)
         run: node tools/dev-rig/seek-unit.mjs
 

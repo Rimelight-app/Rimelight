@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { audioEngine } from '@/app/hooks/use-audio-context'
+import { audioEngine } from '@/playback/audio-output'
 import { usePlayerIsPlaying } from '@/store/player.store'
 
 const BARS = 72

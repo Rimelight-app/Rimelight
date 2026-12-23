@@ -36,6 +36,7 @@ export const SCRIPTS = [
   { f: 'e2e.mjs', rig: 'small', min: 10, size: '1600x1000' },
   { f: 'e2e-features.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-sign-in.mjs', rig: 'small', min: 5, size: '1440x900' },
+  { f: 'e2e-queue-engine.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-no-answer.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-mpv.mjs', rig: 'small', min: 12, size: '1600x1000' },
   { f: 'e2e-engine.mjs', rig: 'small', min: 4 },

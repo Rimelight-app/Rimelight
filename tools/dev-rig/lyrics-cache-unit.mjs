@@ -66,11 +66,11 @@ console.error = () => {}
 
 const app = await importApp(`
 export { lyrics } from '@/service/lyrics'
-export { usePlayerStore } from '@/store/player.store'
+export { usePlayerSettingsStore } from '@/store/player-settings.store'
 export { useAppStore } from '@/store/app.store'
 export { get, set, del, keys, clear } from 'idb-keyval'
 `)
-const { lyrics, usePlayerStore, useAppStore, get, set, keys, clear } = app
+const { lyrics, usePlayerSettingsStore, useAppStore, get, set, keys, clear } = app
 
 useAppStore.setState((s) => {
   s.data.url = URL_
@@ -81,8 +81,8 @@ useAppStore.setState((s) => {
   s.pages.lyricsCacheEnabled = true
 })
 const setPreferSynced = (on) =>
-  usePlayerStore.setState((s) => {
-    s.settings.lyrics.preferSyncedLyrics = on
+  usePlayerSettingsStore.setState((s) => {
+    s.lyrics.preferSyncedLyrics = on
   })
 
 const SONG = { id: 'song-1', artist: 'Rig Artist', title: 'Song', duration: 200 }

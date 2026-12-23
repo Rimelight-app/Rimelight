@@ -50,8 +50,10 @@ export interface IPlayerState {
    * The last song that couldn't be played (after its retry). Cleared when
    * the next song plays. Not saved.
    */
-  playbackError: { songId: string; title: string } | null
+  playbackError: PlaybackError | null
 }
+
+export type PlaybackError = { songId: string; title: string }
 
 export interface IPlayerProgress {
   progress: number
@@ -162,8 +164,6 @@ export interface IPlayerActions {
     shuffle?: boolean,
     playbackSource?: PlaybackSource | null,
   ) => void
-  setCurrentSong: () => void
-  checkIsSongStarred: () => void
   starSongInQueue: (id: string, starred: boolean) => void
   starCurrentSong: () => Promise<boolean>
   setPlayingState: (status: boolean) => void
@@ -175,11 +175,6 @@ export interface IPlayerActions {
   toggleShuffle: () => void
   checkActiveSong: (id: string) => boolean
   playNextSong: () => void
-  /**
-   * Gapless: the next song already took over from the last one (the engine
-   * started it). Same as playNextSong; the playing state stays.
-   */
-  advanceGapless: () => void
   playPrevSong: () => void
   hasNextSong: () => boolean
   hasPrevSong: () => boolean
@@ -189,12 +184,9 @@ export interface IPlayerActions {
   clearQueue: () => void
   /** Updates a song's rating everywhere it appears in the queue. */
   setSongRatingInQueue: (id: string, rating: number) => void
-  resetProgress: () => void
   setProgress: (progress: number) => void
   setVolume: (volume: number) => void
   handleVolumeWheel: (isScrollingDown: boolean) => void
-  setCurrentDuration: (duration: number) => void
-  setAudioPlayerRef: (ref: HTMLAudioElement) => void
   setNextOnQueue: (songlist: ISong[]) => void
   setLastOnQueue: (songlist: ISong[], keepSource?: boolean) => void
   /** Reorders the queue (and the unshuffled order) with the same function. */
@@ -214,15 +206,9 @@ export interface IPlayerActions {
   toggleLyricsAction: () => void
   showPanel: (tab: 'lyrics' | 'queue' | null) => void
   closeDrawer: () => void
-  setHasSyncedTheCurrentTrack: (value: boolean) => void
-  setHasScrobbledTheCurrentTrack: (value: boolean) => void
-  incrementAccumulatedTime: (delta: number) => void
-  resetAccumulatedTime: () => void
-  playFirstSongInQueue: () => void
   handleSongEnded: () => void
   getCurrentProgress: () => number
   resetConfig: () => void
-  updateQueueChecks: () => void
   setCurrentSongColor: (value: string | null) => void
   setCurrentSongIntensity: (value: number) => void
   setUseSongColorOnQueue: (value: boolean) => void

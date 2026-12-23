@@ -41,12 +41,17 @@ dom.window.fetch = (...a) => fetch(...a)
 const app = await importApp(`
 export * as handoff from '@/service/handoff'
 export { queueSync } from '@/service/queue-sync'
-export { usePlayerStore } from '@/store/player.store'
+export { usePlaybackStore, useQueueStore, queueState } from '@/playback/stores'
 export { useAppStore } from '@/store/app.store'
 export { useRimelightSettings } from '@/store/rimelight-settings.store'
 export { useHandoffStore } from '@/store/handoff.store'
 `)
-const { handoff, queueSync, usePlayerStore, useAppStore, useRimelightSettings, useHandoffStore } = app
+const { handoff, queueSync, useAppStore, useRimelightSettings, useHandoffStore, usePlaybackStore, useQueueStore, queueState } = app
+/** The queue as the app would have it, at `index`. */
+const playQueue = (list, index, isPlaying) => {
+  useQueueStore.setState(queueState({ currentList: list, originalList: list, shuffledList: [], currentSongIndex: index, originalSongIndex: index, isShuffleActive: false }))
+  usePlaybackStore.setState({ isPlaying })
+}
 
 useAppStore.setState((s) => {
   s.data.url = URL_
@@ -67,13 +72,7 @@ async function reset({ playing = false } = {}) {
   handoff.pauseHere() // cancels a waiting save, clears "dirty"
   handoff.takePauseHere()
   useHandoffStore.setState({ offer: null, leftBehind: null, leftBehindShown: false })
-  usePlayerStore.setState((s) => {
-    s.songlist.currentList = songs
-    s.songlist.originalList = songs
-    s.songlist.currentSongIndex = 3
-    s.songlist.currentSong = songs[3]
-    s.playerState.isPlaying = playing
-  })
+  playQueue(songs, 3, playing)
   server.queue = null
   server.nowPlaying = []
   queueSync.startQueueAt = realStart
@@ -114,9 +113,7 @@ for (const reason of ['quit', 'sleep', 'lock']) {
 await t('played (then paused): lock saves once', async () => {
   await reset()
   handoff.played()
-  usePlayerStore.setState((s) => {
-    s.playerState.isPlaying = false
-  })
+  usePlaybackStore.setState({ isPlaying: false })
   assert.equal(await handoff.saveNow('lock'), true)
   assert.equal(saves().length, 1)
   assert.equal(saves()[0].endpoint, 'savePlayQueueByIndex')
@@ -133,9 +130,7 @@ await t('a song change here, paused: quit saves once', async () => {
 await t('after a save, paused: a second quit sends nothing', async () => {
   await reset()
   handoff.played()
-  usePlayerStore.setState((s) => {
-    s.playerState.isPlaying = false
-  })
+  usePlaybackStore.setState({ isPlaying: false })
   await handoff.saveNow('lock')
   calls.length = 0
   assert.equal(await handoff.saveNow('quit'), false)
@@ -193,12 +188,7 @@ await t('Continue: saves back once, even before the player reports playing', asy
   await handoff.look()
   assert.ok(useHandoffStore.getState().offer, 'offer shows')
   queueSync.startQueueAt = async (entries, index) => {
-    usePlayerStore.setState((s) => {
-      s.songlist.currentList = entries
-      s.songlist.currentSongIndex = index
-      s.songlist.currentSong = entries[index]
-      s.playerState.isPlaying = false // not reported yet
-    })
+    playQueue(entries, index, false) // not reported yet
     return true
   }
   calls.length = 0

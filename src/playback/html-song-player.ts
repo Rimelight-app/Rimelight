@@ -1,7 +1,7 @@
-import { storeNextSong } from '@/service/mpv-player'
-import { usePlayerStore } from '@/store/player.store'
 import type { ISong } from '@/types/responses/song'
 import { withoutCacheToken } from '@/utils/song-stream-url'
+import { playNextSong } from './commands'
+import { storeNextSong } from './next-song'
 
 /**
  * Built-in engine, songs: a stand-in for the <audio> element (the same
@@ -341,7 +341,7 @@ export class HtmlSongElement extends EventTarget {
     })
     // The ended element is free for the song after this one.
     this.clearSlot(ended)
-    usePlayerStore.getState().actions.advanceGapless()
+    playNextSong()
     // The player reads the new duration; it must not seek the song that
     // just started (setupDuration rewinds to the saved progress).
     this.ignoreSeek = true

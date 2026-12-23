@@ -1,11 +1,5 @@
 import clsx from 'clsx'
-import {
-  ComponentPropsWithoutRef,
-  RefObject,
-  useEffect,
-  useRef,
-  WheelEvent,
-} from 'react'
+import { ComponentPropsWithoutRef, useRef, WheelEvent } from 'react'
 import { VolumeIcon } from '@/app/components/icons/volume-icon'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
@@ -19,13 +13,9 @@ import { PopoverVolume } from './popover-volume'
 
 interface PlayerVolumeProps {
   disabled: boolean
-  audioRef: RefObject<HTMLAudioElement | null>
 }
 
-export function PlayerVolume({
-  disabled: noMedia,
-  audioRef,
-}: PlayerVolumeProps) {
+export function PlayerVolume({ disabled: noMedia }: PlayerVolumeProps) {
   const { t } = useTranslation()
   const { volume, handleVolumeWheel } = usePlayerVolume()
   const { useAudioHotkeys } = usePlayerHotkeys()
@@ -34,12 +24,6 @@ export function PlayerVolume({
 
   useAudioHotkeys('mod+up', () => !fixed && handleVolumeWheel(false))
   useAudioHotkeys('mod+down', () => !fixed && handleVolumeWheel(true))
-
-  useEffect(() => {
-    if (!audioRef.current) return
-
-    audioRef.current.volume = volume / 100
-  }, [audioRef, volume])
 
   const tooltipText = fixed
     ? t('rimelight.bitperfect.fixedVolume')
