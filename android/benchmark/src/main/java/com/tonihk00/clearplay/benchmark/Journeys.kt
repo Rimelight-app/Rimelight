@@ -171,6 +171,7 @@ val UiAutomatorTestScope.uiDevice: UiDevice get() = device
  */
 object Smooth {
     private const val TAG = "RLBench"
+    private val LIBRARY_PILLS = java.util.regex.Pattern.compile("Albums|Artists|Songs|Playlists|Favorites|Genres|Downloads")
 
     private val density get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     private fun dp(v: Float) = (v * density).toInt()
@@ -185,7 +186,8 @@ object Smooth {
         }
         for (attempt in 0 until 3) {
             (fresh { d.findObjects(By.text("Library")).maxByOrNull { it.visibleBounds.top } } ?: Journeys.run { fail("No Library tab") }).checkedClick()
-            if (d.wait(Until.hasObject(By.text("Albums")), 6_000) == true) break
+            // Any of its pills: with Playlists or Genres chosen the strip has scrolled Albums away.
+            if (d.wait(Until.hasObject(By.text(LIBRARY_PILLS)), 6_000) == true) break
             d.checkedBack(); d.waitForIdle()
         }
         d.waitForIdle()
