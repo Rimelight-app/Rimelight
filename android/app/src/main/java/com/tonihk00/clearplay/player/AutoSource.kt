@@ -10,6 +10,7 @@ import com.tonihk00.clearplay.data.api.MusicLibrary
 import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.data.library.WhatPlays
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -27,7 +28,7 @@ interface AutoSource {
         data object Starting : Where
         data object SignedOut : Where
         data class Online(val library: MusicLibrary, val client: SubsonicClient, val server: String) : Where
-        /** Signed in, but the server doesn't answer: [offline] is downloads (and phone music). */
+        /** Signed in, but the server doesn't answer: [offline] lists only what plays (WhatPlays). */
         data class Offline(val server: String, val offline: MusicLibrary) : Where
         /** "Use music on this phone": no server. */
         data class Local(val library: MusicLibrary) : Where
@@ -36,7 +37,7 @@ interface AutoSource {
     /** Waits up to 5 s while the signed-in account is still being read (cold start), then says where the library is. */
     suspend fun where(): Where
 
-    /** Completed downloads (covers as srv:<base>|<id>). */
+    /** Finished downloads that play (covers as srv:<base>|<id>). */
     fun downloads(): List<Song>
 
     /** The phone's own music, empty when Settings → phone music is off. */
@@ -51,7 +52,7 @@ interface AutoSource {
     /** Queue items, built exactly as the app builds them (bitrate, format, downloads, phone music). */
     fun items(songs: List<Song>): List<MediaItem>
 
-    /** Emits when the account or the library (online, offline, downloads, phone music) changes. */
+    /** Emits when the account or what plays (online, offline, downloads, phone music) changes. */
     val changes: Flow<Unit>
 
     /** The server didn't answer a request: check again (the app then switches to downloads). */
@@ -83,14 +84,19 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
                     withTimeoutOrNull((COLD_START_MS - age).coerceAtMost(5_000)) { app.connection.online.first { it } }
                 }
                 if (app.connection.online.value) AutoSource.Where.Online(app.appLibrary ?: s.client, s.client, name)
-                else AutoSource.Where.Offline(name, app.onPhone.value)
+                else AutoSource.Where.Offline(name, WhatPlays(app.appLibrary ?: app.onPhone.value, app.playable.value, downloads() + phoneMusic()))
             }
             Session.Local -> AutoSource.Where.Local(app.library.value ?: OfflineLibrary(downloads() + phoneMusic(), app.downloads::savedLyrics))
             else -> AutoSource.Where.SignedOut
         }
     }
 
-    override fun downloads(): List<Song> = app.downloads.songs.value.map(app::withOfflineCover)
+    /** With the library's tags where it knows the song; none offline when Playback source is "Always server". */
+    override fun downloads(): List<Song> {
+        val plays = app.playable.value
+        val now = app.downloadedSongs.value.associateBy { it.id }
+        return app.downloads.songs.value.filter(plays::song).map { now[it.id] ?: app.withOfflineCover(it) }
+    }
 
     override fun phoneMusic(): List<Song> = if (app.settings.state.value.phoneMusic) app.phone.songs.value else emptyList()
 
@@ -107,7 +113,7 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
 
     /** The library is the same object online and offline, and whatever is downloaded: those count on their own. */
     override val changes: Flow<Unit> =
-        combine(app.session, app.connection.online, app.onPhone) { s, on, ph -> listOf(s, on, ph) }.distinctUntilChanged().drop(1).map { }
+        combine(app.session, app.playable, app.connection.online, app.onPhone) { s, plays, on, ph -> listOf(s, plays, on, ph) }.distinctUntilChanged().drop(1).map { }
 
     override fun serverFailed() = app.connection.recheck()
     override fun similar(): SimilarSource? = app.similarSource()

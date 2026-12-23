@@ -111,6 +111,26 @@ class AutoHomeRefreshTest {
         assertEquals(listOf("shuffle", "list/newest", "list/recent", "list/frequent"), homeIds())
     }
 
+    /** 1.8.0 (D6): an open album page has a Start radio row, which goes with the server. */
+    @Test fun anOpenAlbumPageIsToldToo() {
+        await(browser.subscribe("album/al1", null))
+        fun ids() = await(browser.getChildren("album/al1", 0, Int.MAX_VALUE, null)).value!!.map { it.mediaId }
+        assertEquals(true, "radio-album/al1" in ids())
+        settle(); changed.clear()
+        source.downloads = com.tonihk00.clearplay.FakeServer.album("al1").song
+        source.goOffline()
+        source.changes.tryEmit(Unit)
+        settle()
+        assertEquals(listOf("album/al1"), changed.filter { it.startsWith("album/") })
+        assertEquals(false, "radio-album/al1" in ids())
+
+        await(browser.unsubscribe("album/al1"))
+        changed.clear()
+        source.changes.tryEmit(Unit)
+        settle()
+        assertEquals("closed: not told any more", 0, changed.count { it.startsWith("album/") })
+    }
+
     @Test fun theServerIsCheckedOnlyWhileACarShowsHome() {
         val main = shadowOf(Looper.getMainLooper())
         main.idleFor(AutoBrowser.HOME_CHECK_MS * 3, TimeUnit.MILLISECONDS)

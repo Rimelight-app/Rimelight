@@ -22,7 +22,6 @@ import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.MusicLibrary
 import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.Song
-import com.tonihk00.clearplay.data.api.SubsonicClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
@@ -33,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Android Auto's browse tree (PlaybackService's LibraryCallback asks it): loads what [AutoTree]
- * lays out from the library, off the main thread with 8 s per server call, keeps each list for
- * 5 minutes, and turns rows into MediaItems with CoverProvider covers and monochrome icons.
+ * lays out from the library, off the main thread with 8 s per call (the library is on the phone;
+ * before its first full read the server is asked), and turns rows into MediaItems with CoverProvider covers and monochrome icons.
  */
 @UnstableApi
 class AutoBrowser(
@@ -51,10 +50,6 @@ class AutoBrowser(
         /** How many the list stands for ("Showing 393 of 10000" when it doesn't fit): its songs, else its rows. */
         val total: Int get() = songs?.size ?: nodes.size
     }
-
-    private class Entry(val at: Long, val loaded: Loaded)
-
-    private val cache = ConcurrentHashMap<String, Entry>()
 
     /** Each browser's ROOT_CHILDREN_LIMIT from its root hints (Android Auto: 4). */
     private val rootLimits = ConcurrentHashMap<String, Int>()
@@ -75,6 +70,9 @@ class AutoBrowser(
     private val homeWatchers = java.util.Collections.newSetFromMap(ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>())
     private var homeWatch: kotlinx.coroutines.Job? = null
 
+    /** The lists each browser shows ([subscribed]). */
+    private val open = ConcurrentHashMap<MediaSession.ControllerInfo, MutableSet<String>>()
+
     /**
      * onSubscribe: true for a list of the tree (Media3's default asks onGetItem, which this tree
      * doesn't answer, and so refused every subscription: notifyChildrenChanged never reached the
@@ -84,6 +82,7 @@ class AutoBrowser(
     fun subscribed(browser: MediaSession.ControllerInfo, parentId: String): Boolean {
         val id = AutoIds.parse(parentId) ?: return false
         if (!browsable(id)) return false
+        open.getOrPut(browser) { ConcurrentHashMap.newKeySet() } += parentId
         if (id == HOME) {
             homeWatchers += browser
             if (homeWatch?.isActive != true) homeWatch = scope.launch { watchHome() }
@@ -92,10 +91,14 @@ class AutoBrowser(
     }
 
     fun unsubscribed(browser: MediaSession.ControllerInfo, parentId: String) {
+        open[browser]?.remove(parentId)
         if (AutoIds.parse(parentId) == HOME) homeWatchers -= browser
     }
 
-    fun disconnected(browser: MediaSession.ControllerInfo) { homeWatchers -= browser }
+    fun disconnected(browser: MediaSession.ControllerInfo) {
+        open -= browser
+        homeWatchers -= browser
+    }
 
     /** Online with Home shown: ask the server every [HOME_CHECK_MS] (offline, the app already retries every 20 s). */
     private suspend fun watchHome() {
@@ -169,20 +172,9 @@ class AutoBrowser(
 
     private fun unreachableText(server: String) = "Can't reach ${server.ifEmpty { "the server" }}. Downloads still work."
 
-    /** The subtitle of row [row] in the cached list [list] (no loading), e.g. a Start radio row's album name. */
-    fun cachedSubtitle(list: AutoId, row: AutoId): String? {
-        val e = cache[AutoIds.encode(list)]?.takeIf { clock() - it.at < CACHE_MS } ?: return null
-        return e.loaded.nodes.firstOrNull { it.id == row }?.subtitle
-    }
-
-    /** The list for [id], from the cache when it is younger than 5 minutes. Null: nothing to show for [where]. */
-    suspend fun loaded(id: AutoId, where: AutoSource.Where, rootLimit: Int = AutoTree.MAX_TABS): Loaded? {
-        val key = AutoIds.encode(id)
-        cache[key]?.let { if (clock() - it.at < CACHE_MS) return it.loaded }
-        val loaded = withContext(Dispatchers.Default) { load(id, where, rootLimit) } ?: return null
-        if (id != AutoId.Root) cache[key] = Entry(clock(), loaded)
-        return loaded
-    }
+    /** The list for [id] as the library has it now. Null: nothing to show for [where]. */
+    suspend fun loaded(id: AutoId, where: AutoSource.Where, rootLimit: Int = AutoTree.MAX_TABS): Loaded? =
+        withContext(Dispatchers.Default) { load(id, where, rootLimit) }
 
     private fun mode(where: AutoSource.Where): AutoTree.Mode? = when (where) {
         is AutoSource.Where.Online -> AutoTree.Mode.Online
@@ -191,7 +183,7 @@ class AutoBrowser(
         else -> null
     }
 
-    /** The library lists are read from: the server online, downloads (and phone music) otherwise. */
+    /** The library lists are read from: all of it online, otherwise only what plays. */
     private fun libraryOf(where: AutoSource.Where): MusicLibrary? = when (where) {
         is AutoSource.Where.Online -> where.library
         is AutoSource.Where.Offline -> where.offline
@@ -262,23 +254,22 @@ class AutoBrowser(
 
     // ------------------------------------------------------------------ A–Z and letter folders
 
-    private class Az(val at: Long, val rows: List<AutoNode>, val folders: List<AutoLetters.Folder>?)
+    private class Az(val rows: List<AutoNode>, val folders: List<AutoLetters.Folder>?)
 
-    private val azCache = ConcurrentHashMap<AutoId.LetterList, Az>()
+    /** The letter folders last made: measuring thousands of rows takes a while, and the library seldom changes. */
+    private val azMade = ConcurrentHashMap<AutoId.LetterList, Az>()
 
     /**
      * Albums / Artists A–Z: every row, and when they don't all fit one list (Media3's 256 KB)
-     * the letter folders they are shown in instead (null: the flat list fits). Kept 5 minutes.
+     * the letter folders they are shown in instead (null: the flat list fits).
      */
     private suspend fun az(list: AutoId.LetterList, lib: MusicLibrary): Pair<List<AutoNode>, List<AutoLetters.Folder>?> {
-        azCache[list]?.let { if (clock() - it.at < CACHE_MS) return it.rows to it.folders }
         val rows = when (list) {
             AutoId.LetterList.Albums -> AutoTree.albumsAZ(allAlbums(lib))
             AutoId.LetterList.Artists -> AutoTree.artistsAZ(call { lib.artists() })
         }
-        val folders = letterFolders(rows)
-        azCache[list] = Az(clock(), rows, folders)
-        return rows to folders
+        val made = azMade[list]?.takeIf { it.rows == rows } ?: Az(rows, letterFolders(rows)).also { azMade[list] = it }
+        return made.rows to made.folders
     }
 
     private suspend fun letter(id: AutoId.Letter, lib: MusicLibrary): Loaded {
@@ -309,7 +300,7 @@ class AutoBrowser(
         error("letter folders don't fit")
     }
 
-    /** Every album: Navidrome gives at most 500 a page. */
+    /** Every album: before the first full read the server answers, at most 500 a page. */
     private suspend fun allAlbums(lib: MusicLibrary): List<Album> {
         if (!lib.serverAnswers) return lib.albumList(size = Int.MAX_VALUE)
         val all = ArrayList<Album>()
@@ -336,8 +327,8 @@ class AutoBrowser(
     private val searches = ConcurrentHashMap<String, Found>()
 
     /**
-     * onSearch: searches now (the server, or downloads and phone music offline) and tells the
-     * browser when the results are ready (notifySearchResultChanged); onGetSearchResult reads them.
+     * onSearch: searches now (offline only what plays) and tells the browser when the results are
+     * ready (notifySearchResultChanged); onGetSearchResult reads them.
      */
     fun search(browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
         scope.launch {
@@ -349,7 +340,7 @@ class AutoBrowser(
     }
 
     fun searchResult(query: String, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-        val nodes = searches[query]?.takeIf { clock() - it.at < CACHE_MS }?.nodes
+        val nodes = searches[query]?.takeIf { clock() - it.at < SEARCH_KEPT_MS }?.nodes
             ?: try { searchNodes(query) } catch (e: ServerProblem) {
                 source.serverFailed()
                 return@future LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "Search failed"))
@@ -366,7 +357,7 @@ class AutoBrowser(
         return AutoTree.search(com.tonihk00.clearplay.data.api.SearchRanking.ranked(q, r, AutoTree.SEARCH_ARTISTS))
     }
 
-    /** The library a request is answered from: the server online, downloads (and phone music) otherwise. */
+    /** The library a request is answered from: all of it online, otherwise only what plays. */
     suspend fun library(): MusicLibrary? = libraryOf(source.where())
 
     // ------------------------------------------------------------------ changes
@@ -375,23 +366,20 @@ class AutoBrowser(
     fun songChanged(song: Song) {
         if (resumeSong?.id == song.id) return
         resumeSong = song
-        val home = AutoIds.encode(AutoId.Tab(AutoId.TabKind.Home))
-        cache.remove(home)
-        session?.notifyChildrenChanged(home, 5, null)
+        session?.notifyChildrenChanged(AutoIds.encode(HOME), 5, null)
     }
 
     /**
-     * The account or the library changed (also the server going away or coming back: the library
-     * switches between the server and downloads): everything is loaded again, and each list the
-     * car shows is told once.
+     * The account or what plays changed (also the server going away or coming back): each list the car
+     * shows is told once. An open album page too: without the server it has no Start radio.
      */
     fun invalidate() {
-        cache.clear()
-        azCache.clear()
         searches.clear()
         val s = session ?: return
         s.notifyChildrenChanged(AutoIds.encode(AutoId.Root), AutoTree.MAX_TABS, null)
-        for (t in AutoId.TabKind.entries) s.notifyChildrenChanged(AutoIds.encode(AutoId.Tab(t)), 5, null)
+        val tabs = AutoId.TabKind.entries.map { AutoIds.encode(AutoId.Tab(it)) }
+        for (t in tabs) s.notifyChildrenChanged(t, 5, null)
+        for (p in open.values.flatten().toSet() - tabs.toSet() - AutoIds.encode(AutoId.Root)) s.notifyChildrenChanged(p, 5, null)
     }
 
     // ------------------------------------------------------------------ items
@@ -508,7 +496,8 @@ class AutoBrowser(
 
     companion object {
         const val SIGN_IN_TEXT = "Open Rimelight on your phone to sign in"
-        const val CACHE_MS = 5 * 60_000L
+        /** How long found songs wait for the car to fetch them (onSearch → onGetSearchResult). */
+        private const val SEARCH_KEPT_MS = 5 * 60_000L
         /** How often the server is asked while a car shows Home. */
         const val HOME_CHECK_MS = 30_000L
         private val HOME = AutoId.Tab(AutoId.TabKind.Home)

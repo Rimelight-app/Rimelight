@@ -5,7 +5,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.tonihk00.clearplay.data.api.Song
-import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.data.library.AppLibrary
 
 /**
  * What a play request from outside the app (Android Auto's tree, an app starting a song by its
@@ -83,14 +83,13 @@ class AutoPlay(
     }
 
     /**
-     * Start radio from the car: the seed's name from the list the row was in (cached) or one server
-     * call, then Radio.start (similar music on, the songs as a "Radio: <name>" queue). Anything
+     * Start radio from the car: the seed's name from the library, then Radio.start (similar music on, the songs as a "Radio: <name>" queue). Anything
      * short of songs throws NothingToPlay with the app's message, before anything changed.
      */
     private suspend fun radio(id: AutoId, where: AutoSource.Where): Plan {
         val online = where as? AutoSource.Where.Online
         val lib = online?.library
-        suspend fun name(list: AutoId, load: suspend () -> String): String? = browser.cachedSubtitle(list, id) ?: lib?.let {
+        suspend fun name(load: suspend () -> String): String? = lib?.let {
             try {
                 kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS) { load() }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -100,8 +99,8 @@ class AutoPlay(
             }
         }
         val seed: Radio.Seed = when (id) {
-            is AutoId.RadioAlbum -> Radio.Seed.OfAlbum(id.id, name(AutoId.Album(id.id)) { lib!!.album(id.id).name } ?: "this album")
-            is AutoId.RadioArtist -> Radio.Seed.OfArtist(id.id, name(AutoId.Artist(id.id)) { lib!!.artist(id.id).name } ?: "this artist")
+            is AutoId.RadioAlbum -> Radio.Seed.OfAlbum(id.id, name { lib!!.album(id.id).name } ?: "this album")
+            is AutoId.RadioArtist -> Radio.Seed.OfArtist(id.id, name { lib!!.artist(id.id).name } ?: "this artist")
             else -> throw NothingToPlay("Couldn't play this")
         }
         val src = source.similar().takeIf { online != null } ?: throw NothingToPlay(Radio.nothingFound(seed))
@@ -138,7 +137,7 @@ class AutoPlay(
         return songById(id.songId, where)?.let { Plan(listOf(it), 0) }
     }
 
-    /** The songs of a list, as the car shows it (cached for 5 minutes); null when it can't be loaded. */
+    /** The songs of a list, as the car shows it; null when it can't be loaded. */
     private suspend fun songsOf(id: AutoId, where: AutoSource.Where): List<Song>? = songList(id, where)?.songs
 
     /** A song list and its name, as the car shows it; null when it can't be loaded. */
@@ -161,7 +160,9 @@ class AutoPlay(
         source.downloads().firstOrNull { it.id == id }?.let { return it }
         source.phoneMusic().firstOrNull { it.id == id }?.let { return it }
         if (id.startsWith(Song.LOCAL_PREFIX)) return null
-        val client = (where as? AutoSource.Where.Online)?.client ?: return null
+        val online = where as? AutoSource.Where.Online ?: return null
+        (online.library as? AppLibrary)?.song(id)?.let { return it }
+        val client = online.client
         return try {
             kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS) { client.song(id) }
         } catch (e: kotlinx.coroutines.CancellationException) {
