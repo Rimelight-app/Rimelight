@@ -127,10 +127,15 @@ class V180AlbumMotionTest : V180App() {
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         val page = cover(PAPER)!!
+        val at = backAt()
         val back = rule.activity.onBackPressedDispatcher
         fun swipe(): List<Rect> {
             rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }; frame(); frame()
-            return (1..6).map { i -> rule.runOnUiThread { back.dispatchOnBackProgressed(event(i * 0.1f)) }; frame(); frame(); cover(PAPER)!! }
+            return (1..6).map { i ->
+                rule.runOnUiThread { back.dispatchOnBackProgressed(event(i * 0.1f)) }; frame(); frame()
+                assertEquals("the rest of the page stays where it is", at, backAt())
+                cover(PAPER)!!.also { assertTrue("whole: $it", abs(it.width() - it.height()) <= 6) }
+            }
         }
         val drag = swipe()
         assertTrue("smaller with every step of the finger: $drag", drag.zipWithNext().all { (a, b) -> b.width() < a.width() })

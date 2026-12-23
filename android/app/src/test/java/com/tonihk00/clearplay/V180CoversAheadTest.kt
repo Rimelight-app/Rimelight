@@ -7,12 +7,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 1.8.0 (E2): the albums' covers are on the phone before the grid shows them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class V180CoversAheadTest : V180CoverApp() {
+    /** The app's own clock goes on too: covers wait 3 s after the library. */
+    private fun later(ms: Long) = repeat((ms / 100).toInt()) { ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); Thread.sleep(4) }
+
     private fun library(albums: Int) { nd.songs = V180Server.big(albums * 10) }
 
     @Test fun everyAlbumsCoverIsLoadedOnceTwoAtATime() {
@@ -37,7 +42,7 @@ class V180CoversAheadTest : V180CoverApp() {
         loader.diskCache!!.clear()
         app.onScreen.value = false; settle(); app.onScreen.value = true
         lib.reload()
-        settle(6_000)
+        later(6_000)
         val again = CoversAhead(app.cacheDir.resolve("covers-ahead")) { throw AssertionError("asked again for $it") }
         run { again.run(url, lib.albumList("alphabeticalByName", 500).map { it.coverArt!! }) }
         assertEquals(30, covers().size)
@@ -56,7 +61,7 @@ class V180CoversAheadTest : V180CoverApp() {
         nd.pictures = { id, size -> Thread.sleep(20); good(id, size) }
         unmetered(true)
         signIn()
-        settle(6_000)
+        later(6_000)
         assertEquals("not on screen", 0, covers().size)
         fun stopsAt(stop: () -> Unit) {
             val from = covers().size
@@ -65,7 +70,7 @@ class V180CoversAheadTest : V180CoverApp() {
             settle()
             val then = covers().size
             assertTrue("stopped on the way: $then", then < 60)
-            settle(6_000)
+            later(6_000)
             assertEquals("and stays so", then, covers().size)
         }
         app.onScreen.value = true
@@ -81,7 +86,7 @@ class V180CoversAheadTest : V180CoverApp() {
         app.onScreen.value = true
         unmetered(true)
         signIn()
-        settle(8_000)
+        later(8_000)
         assertEquals(0, covers().size)
     }
 }

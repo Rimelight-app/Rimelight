@@ -101,12 +101,16 @@ class V180CoversTest : V180CoverApp() {
         connection(true)
         await("the others once the server answers") { files == 3 && covers().size >= before + 3 }
         settle()
-        assertEquals("the refused one isn't asked for over and over", before + 3, covers().size)
+        assertEquals(before + 3, covers().size)
         assertEquals(null, kept("mf-s3"))
+        download("s1", "s2", "s3")
+        await("another download's") { kept("mf-s2") != null }
+        settle()
+        assertEquals("the refused one isn't asked for with every change", before + 4, covers().size)
         nd.pictures = good
         connection(false); connection(true)
-        await("but again once the server was gone") { files == 4 }
-        assertEquals(before + 4, covers().size)
+        await("but again once the server was gone") { files == 5 }
+        assertEquals(before + 5, covers().size)
     }
 
     @Test fun clearCacheAndAFullCacheLeaveThem() {
