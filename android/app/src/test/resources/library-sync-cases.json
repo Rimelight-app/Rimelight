@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "date": "2026-12-23",
   "about": "Shared rules for the library that lives on the device (Rimelight desktop 0.8.0, Rimelight for Android 1.8.0): when to read the server, how much, and when a read may replace the stored library. Both apps run every case against their own code. Change this file first, in both apps, when a rule changes. Times are ISO 8601 server times and are only compared for being equal; spans are milliseconds. Counts are numbers of songs or albums.",
   "notes": [
@@ -14,7 +14,7 @@
     "plan": "After getScanStatus: what to read. in: stored (null: nothing accepted yet) with serverVersion, lastScan, songs, msSinceFullRead; server with serverVersion, lastScan, songs (its count), scanning; unmetered; reload (the user asked). out: wait (ask again later), waitForUnmetered (the app goes on without a stored library), light (getStarred2, getPlaylists, changed playlists), full.",
     "songPages": "While reading songs through search3 with an empty query: in: expected (the sum of the albums' song counts), read, emptyPagesInARow. out: readOn, stop.",
     "accept": "After a full read: in: albumsRead, albumsTotal (x-total-count, null: not sent), songsRead, songsInAlbums, attempt (1 or 2), songsReadBefore (the first attempt's number), sameScan (lastScan equal before and after), scanning (at the end). out: accept, acceptAndLog, readSongsAgain, discard (the stored library stays).",
-    "playlist": "Light refresh, per playlist: in: stored and server, each null or changed + songCount. out: keep, read, delete.",
+    "playlist": "Light refresh, per playlist: in: stored and server, each null or changed + songCount; expired (left out: false): a smart playlist whose validUntil has passed. out: keep, read, delete.",
     "waiting": "A song from the server with the like and rating that still wait on this device: in: song, waiting (null, or liked and/or rating). out: what to show and store.",
     "merge": "Changes to one song in order; out: what waits.",
     "sent": "After sending one waiting change: in: answer (ok, refused, loginRefused, none), changedMeanwhile. out: done, sendNewer, undo, keep."
@@ -98,7 +98,9 @@
       {"name": "new", "description": "Not stored yet.", "in": {"stored": null, "server": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}}, "out": "read"},
       {"name": "new and empty", "description": "An empty playlist has no songs to read.", "in": {"stored": null, "server": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 0}}, "out": "read"},
       {"name": "gone", "description": "The server no longer lists it.", "in": {"stored": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}, "server": null}, "out": "delete"},
-      {"name": "no time", "description": "The server names no time: only the number can tell.", "in": {"stored": {"changed": null, "songCount": 12}, "server": {"changed": null, "songCount": 12}}, "out": "keep"}
+      {"name": "no time", "description": "The server names no time: only the number can tell.", "in": {"stored": {"changed": null, "songCount": 12}, "server": {"changed": null, "songCount": 12}}, "out": "keep"},
+      {"name": "smart playlist, still valid", "description": "The server chose its songs a moment ago.", "in": {"stored": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}, "server": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}, "expired": false}, "out": "keep"},
+      {"name": "smart playlist, time is up", "description": "A smart playlist chooses its songs again only when it is read, and its `changed` moves only then: past its validUntil it is read.", "in": {"stored": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}, "server": {"changed": "2026-12-20T08:23:03.869Z", "songCount": 12}, "expired": true}, "out": "read"}
     ],
     "waiting": [
       {"name": "nothing waits", "description": "The server's own values.", "in": {"song": {"liked": true, "rating": 4}, "waiting": null}, "out": {"liked": true, "rating": 4}},

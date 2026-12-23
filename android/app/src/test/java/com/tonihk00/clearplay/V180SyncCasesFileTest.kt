@@ -16,7 +16,7 @@ class V180SyncCasesFileTest {
     private val root = Json.parseToJsonElement(text).jsonObject
 
     @Test fun everyRuleIsExplainedAndHasNamedCases() {
-        assertEquals(1, root["version"]!!.jsonPrimitive.int)
+        assertEquals(2, root["version"]!!.jsonPrimitive.int)
         val cases = root["cases"]!!.jsonObject
         assertEquals(root["rules"]!!.jsonObject.keys, cases.keys)
         for ((rule, list) in cases) {
