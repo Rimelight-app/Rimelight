@@ -104,8 +104,13 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     val density = LocalDensity.current
     player.library = { app.library.value }
 
-    val actions = remember(nav, player, client) {
-        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it })
+    val backs = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    val actions = remember(nav, player, client, backs) {
+        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it }, backs = backs)
+    }
+    androidx.compose.runtime.DisposableEffect(actions) {
+        backs?.addHandler(actions.backWhileOpening, androidx.navigationevent.NavigationEventDispatcher.PRIORITY_OVERLAY)
+        onDispose { actions.backWhileOpening.remove() }
     }
 
     OutsideRequests(

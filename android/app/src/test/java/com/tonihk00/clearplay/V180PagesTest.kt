@@ -96,6 +96,28 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         assertEquals(emptyList<String>(), asked(from))
     }
 
+    /** The page is read before it opens. Back and a tab tapped in that moment mean what they meant until 1.7.3. */
+    @Test fun backOrATabBeforeThePageIsThere() {
+        signIn(); show()
+        fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        val album = run { app.appLibrary!!.albumList("alphabeticalByName", 1) }.single().name
+        repeat(3) {
+            tap(album, now = true); back()
+            assertEquals("the app stays", false, rule.activity.isFinishing)
+            settle()
+            assertEquals("on its list", false to true, seesIcon("Back") to sees(album))
+        }
+        tap(album)
+        assertTrue("and the album opens as before", seesIcon("Back"))
+        back(); settle()
+        assertEquals(false to false, seesIcon("Back") to rule.activity.isFinishing)
+        tap(album, now = true); goTo("Stats")
+        assertEquals("the tab that was tapped last", false to true, seesIcon("Back") to sees("Statistics"))
+        // Nothing is left behind: Back on a tab's first page leaves the app.
+        goTo("Library"); back()
+        assertTrue(rule.activity.isFinishing)
+    }
+
     /** Library tabs, an album, a playlist and search: the connection goes and comes back. */
     @Test fun aLostConnectionLeavesEveryPageWhereItIs() {
         signIn(); show()

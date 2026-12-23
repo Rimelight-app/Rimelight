@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventTransitionState
 import com.tonihk00.clearplay.ClearPlayApp
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Song
@@ -15,6 +17,7 @@ import com.tonihk00.clearplay.ui.Opened
 import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.UiActions
 import com.tonihk00.clearplay.ui.components.NOT_DOWNLOADED
+import com.tonihk00.clearplay.ui.components.OverlayBackHandler
 import com.tonihk00.clearplay.ui.library.artistPage
 import com.tonihk00.clearplay.ui.library.genrePage
 import com.tonihk00.clearplay.ui.library.playlistPage
@@ -23,10 +26,13 @@ import com.tonihk00.clearplay.ui.player.PlayerControls
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What pages, rows and menus can do ([UiActions]). [context] only tells whether the network is metered. */
@@ -40,24 +46,40 @@ internal class AppActions(
     private val toast: ToastState,
     private val closePlayer: () -> Unit,
     private val openMenu: (Song) -> Unit,
+    private val backs: NavigationEventDispatcher? = null,
 ) : UiActions {
     /** The page about to open, read already. */
     val opened = Opened()
     private var opening: Job? = null
 
     /**
+     * Back in the moment between the tap and the page: the page stays closed. Without this, Back would leave
+     * the page the tap was made on, or the app. Never switched while a back gesture runs: that would take the
+     * gesture away from the page it belongs to (see BackDuringTransition).
+     */
+    val backWhileOpening = OverlayBackHandler { opening?.cancel() }.apply { isBackEnabled = false }
+    private fun gestureRuns() = backs?.transitionState?.value is NavigationEventTransitionState.InProgress
+
+    /**
      * Opens [route] with its content: [read] takes some milliseconds from the phone, so the page is complete
      * in its first frame. Before the library is stored, and if it takes longer than that, it opens at once
-     * and loads by itself.
+     * and loads by itself. If something else opened in that moment (a tab), it doesn't open any more.
      */
     private fun open(route: String, name: String, tables: Array<String>, read: suspend AppLibrary.() -> Any) {
         opening?.cancel()
         val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored } ?: return nav.navigate(route)
         val stamp = lib.stamp(*tables)
         val content = app.appScope.async(Dispatchers.Default) { runCatching { lib.read() }.getOrNull() }
+        val from = nav.currentBackStackEntry?.id
+        if (!gestureRuns()) backWhileOpening.isBackEnabled = true
         opening = scope.launch {
-            withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp, it)) }
-            nav.navigate(route)
+            try {
+                withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp, it)) }
+                if (nav.currentBackStackEntry?.id == from) nav.navigate(route)
+            } finally {
+                if (gestureRuns()) withContext(NonCancellable) { backs?.transitionState?.first { it !is NavigationEventTransitionState.InProgress } }
+                if (opening === coroutineContext[Job]) backWhileOpening.isBackEnabled = false
+            }
         }
     }
 
