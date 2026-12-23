@@ -52,7 +52,8 @@ class V173RecoveryTest {
     @get:Rule val rule = createComposeRule()
 
     private class Pages(private val total: Int = 450) : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         val asked = ArrayList<Int>()
         var gate = CompletableDeferred(Unit)
         var error: Exception? = null

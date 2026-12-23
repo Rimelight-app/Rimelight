@@ -40,7 +40,7 @@ class RadioUiTest {
     private val actions = object : UiActions { override fun startRadio(seed: Radio.Seed) { started += seed } }
 
     /** Music on this phone: not the server. */
-    private val phoneLibrary = object : MusicLibrary by FakeServer.client { override val isRemote = false }
+    private val phoneLibrary = object : MusicLibrary by FakeServer.client { override val hasServer = false; override val serverAnswers = false }
 
     private fun show(online: Boolean = true, library: MusicLibrary? = FakeServer.client, content: @Composable () -> Unit) {
         rule.setContent {

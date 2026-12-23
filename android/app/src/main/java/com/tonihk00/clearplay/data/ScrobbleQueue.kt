@@ -91,7 +91,10 @@ class ScrobbleQueue(private val file: File, private val now: () -> Long = System
     }
 }
 
-/** Sends [queue]'s listens for [client]'s server, off the main thread. */
-suspend fun ScrobbleQueue.flushTo(client: SubsonicClient): Int = withContext(Dispatchers.IO) {
-    flush(client.server) { client.scrobble(it.id, submission = true, timeMs = it.timeMs) }
+/** Sends the queue's listens for [client]'s server, off the main thread; [accepted]: the server has counted it. */
+suspend fun ScrobbleQueue.flushTo(client: SubsonicClient, accepted: suspend (PendingScrobble) -> Unit = {}): Int = withContext(Dispatchers.IO) {
+    flush(client.server) {
+        client.scrobble(it.id, submission = true, timeMs = it.timeMs)
+        runCatching { accepted(it) } // counted is counted, whatever happens here
+    }
 }

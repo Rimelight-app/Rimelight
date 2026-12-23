@@ -38,7 +38,8 @@ class V173SearchLyricsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private class Finder : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         val answers = HashMap<String, CompletableDeferred<Boolean>>()
         override suspend fun search(query: String, songs: Int, albums: Int, artists: Int): SearchResult {
             if (answers[query]?.await() == false) throw java.io.IOException("no")

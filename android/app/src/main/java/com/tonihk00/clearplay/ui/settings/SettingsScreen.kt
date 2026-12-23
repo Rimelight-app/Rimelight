@@ -100,7 +100,31 @@ data class SettingsUi(
     /** Library scan line ("Scanning… 1 204 items", "Last scan: …"), or null before the first check. */
     val scan: String? = null,
     val scanning: Boolean = false,
+    /** Reload library's line ([libraryLine]); null: no such row (no server). */
+    val library: String? = null,
 )
+
+/** What Settings says about the library kept on this phone, and how reading it goes. */
+fun libraryLine(
+    progress: com.tonihk00.clearplay.data.library.LibrarySync.Progress,
+    /** How many songs are stored; null: nothing yet. */
+    songs: Int?,
+    online: Boolean,
+): String {
+    fun n(i: Int) = "%,d".format(java.util.Locale.ROOT, i).replace(',', ' ')
+    return when (progress) {
+        is com.tonihk00.clearplay.data.library.LibrarySync.Progress.Reading ->
+            if (progress.of > 0) "Reading… ${n(progress.songs)} of ${n(progress.of)} songs" else "Reading…"
+        com.tonihk00.clearplay.data.library.LibrarySync.Progress.ServerScans -> "Waiting until the server has finished its scan"
+        com.tonihk00.clearplay.data.library.LibrarySync.Progress.WaitsForWifi -> "Waiting for Wi-Fi. Tap to load it now"
+        com.tonihk00.clearplay.data.library.LibrarySync.Progress.Failed -> "Couldn't read the library. Tap to try again"
+        else -> when {
+            songs != null -> "${n(songs)} song${if (songs == 1) "" else "s"} listed on this phone"
+            online -> "Read it from the server again"
+            else -> "Needs your server"
+        }
+    }
+}
 
 interface SettingsActions {
     fun switchServer(s: ServerConfig) {}
@@ -113,6 +137,8 @@ interface SettingsActions {
     fun setSleep(minutes: Int?, endOfSong: Boolean) {}
     fun phoneMusic(on: Boolean) {}
     fun scanLibrary() {}
+    /** Reads everything from the server again. */
+    fun reloadLibrary() {}
     /** Settings → Live covers (its own page). */
     fun openLiveCovers() {}
     /** Settings → Back up and restore (its own page). */
@@ -184,6 +210,10 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
                     ui.scan ?: "Find new and changed music on the server",
                 ) { if (!ui.scanning) actions.scanLibrary() }
                 Divider()
+                if (ui.library != null) {
+                    ActionRow(R.drawable.ic_library, "Reload library", ui.library) { actions.reloadLibrary() }
+                    Divider()
+                }
             }
             ActionRow(R.drawable.ic_plus, "Add a server", "Home, Tailscale or a friend's") { actions.addServer() }
             Divider()

@@ -185,6 +185,8 @@ private fun ownerKey(library: com.tonihk00.clearplay.data.api.MusicLibrary?): St
     null -> ""
     is com.tonihk00.clearplay.data.api.SubsonicClient ->
         com.tonihk00.clearplay.player.CoverUris.hashOf("${library.server.user}@${library.server.baseUrl}")
+    is com.tonihk00.clearplay.data.library.AppLibrary ->
+        com.tonihk00.clearplay.player.CoverUris.hashOf("${library.client.server.user}@${library.client.server.baseUrl}")
     is com.tonihk00.clearplay.data.api.OfflineLibrary -> "offline"
     else -> System.identityHashCode(library).toString()
 }
@@ -409,7 +411,7 @@ private fun SelectionTitle(count: Int, onSelectAll: () -> Unit, onClose: () -> U
 private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp) {
     val actions = LocalActions.current
     val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
-    val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.isRemote != false
+    val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false
     fun run(a: com.tonihk00.clearplay.ui.AlbumBulk) { actions.albums(albums, a); onClose() }
     IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
     IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
@@ -432,22 +434,24 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
     val grid = rememberLazyGridState()
     val diskName = "albums-$ALBUM_SORT"
     val nearEnd by remember(albums) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
-    LaunchedEffect(client) {
+    val from = com.tonihk00.clearplay.ui.answersFrom(client)
+    LaunchedEffect(client, from) {
         if (client == null) return@LaunchedEffect
+        val asked = com.tonihk00.clearplay.ui.askedServer(client)
         val store = com.tonihk00.clearplay.ui.libraryCache()
         // The first page of the server's last answer, on disk: shown at once (read off the main
         // thread, before anything is asked), then loaded again.
-        if (albums.isEmpty() && !end && store != null && client is com.tonihk00.clearplay.data.api.SubsonicClient) {
+        if (albums.isEmpty() && !end && store != null && asked != null) {
             val saved = withContext(Dispatchers.IO) {
-                store.read(client.server, diskName, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), client.serverVersion)
+                store.read(asked.server, diskName, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), asked.serverVersion)
             }
             if (!saved.isNullOrEmpty()) { albums += saved; paged.fromDisk = true }
         }
-        val asked = store?.generation ?: 0
+        val generation = store?.generation ?: 0
         if (paged.fromDisk) {
             // Refresh the page from disk; swap it only if the server's answer differs.
             val page = attempt { client.albumList(ALBUM_SORT, size = 60, offset = 0) }.getOrElse {
-                if (client.isRemote) lost()
+                if (client.hasServer) lost()
                 null
             }
             if (page != null) {
@@ -456,7 +460,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                     albums += page
                 }
                 end = page.size < 60
-                saveFirstPage(client, diskName, page, asked)
+                saveFirstPage(client, diskName, page, generation)
             }
             paged.fromDisk = false
         }
@@ -468,11 +472,11 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
             } finally {
                 loading = false
             }
-            if (result.isFailure && client.isRemote) lost()
+            if (result.isFailure && client.hasServer) lost()
             val page = result.getOrElse { paged.error = it; return@loadPages false }
             if (page.size < 60) end = true
             albums += page
-            if (offset == 0) saveFirstPage(client, diskName, page, asked)
+            if (offset == 0) saveFirstPage(client, diskName, page, generation)
             true
         }
     }
@@ -487,7 +491,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
     }
     paged.error?.takeIf { albums.isEmpty() }?.let { e ->
         val retry = { paged.tries++; Unit }
-        return if (client?.isRemote != false && e is com.tonihk00.clearplay.data.api.SubsonicException) {
+        return if (client?.serverAnswers != false && e is com.tonihk00.clearplay.data.api.SubsonicException) {
             com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(e, client!!, retry)) {}
         } else OfflineState(onDownloads, retry)
     }
@@ -545,7 +549,7 @@ private suspend fun <T> loadPages(paged: com.tonihk00.clearplay.ui.Paged<T>, wan
 
 /** Keeps a server's first page of albums on disk (LibraryCache). */
 private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.MusicLibrary, name: String, page: List<Album>, asked: Int) {
-    val c = library as? com.tonihk00.clearplay.data.api.SubsonicClient ?: return
+    val c = com.tonihk00.clearplay.ui.askedServer(library) ?: return
     withContext(Dispatchers.IO) {
         com.tonihk00.clearplay.ui.libraryCache()?.write(c.server, name, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), page, c.serverVersion, asked)
     }
@@ -573,11 +577,12 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
     var end by paged::end
     val list = rememberLazyListState()
     val nearEnd by remember(songs) { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 15 } }
-    LaunchedEffect(client) {
+    val from = com.tonihk00.clearplay.ui.answersFrom(client)
+    LaunchedEffect(client, from) {
         if (client == null) return@LaunchedEffect
         loadPages(paged, { !end && (nearEnd || songs.isEmpty()) }) {
             val page = attempt { client.songs(200, songs.size) }.getOrElse {
-                if (client.isRemote && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
+                if (client.hasServer && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
                 paged.error = it
                 return@loadPages false
             }

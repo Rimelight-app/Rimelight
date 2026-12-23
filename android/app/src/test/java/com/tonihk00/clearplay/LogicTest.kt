@@ -60,6 +60,6 @@ class LogicTest {
         assertEquals(4, lib.artists().size)
         assertTrue(lib.search("glass").songs.any { it.title == "Glass Harbour" })
         assertEquals("Electronic", lib.genres().first().value)
-        assertTrue(!lib.isRemote)
+        assertTrue(!lib.serverAnswers)
     }
 }

@@ -395,7 +395,10 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<MediaSession.ConnectionResult> {
             val rule = AutoAccess.ruleFor(session, controller, packageName, debuggable)
             AutoAccess.connected(controller, rule, debuggable)
-            if (rule == AutoAccess.Rule.AndroidAuto || rule == AutoAccess.Rule.Automotive || rule == AutoAccess.Rule.DebugTestApp) logAudioPathForCar("car connected (${controller.packageName})")
+            if (rule == AutoAccess.Rule.AndroidAuto || rule == AutoAccess.Rule.Automotive || rule == AutoAccess.Rule.DebugTestApp) {
+                logAudioPathForCar("car connected (${controller.packageName})")
+                ClearPlayApp.instance.libraryEvent(com.tonihk00.clearplay.data.library.SyncRules.Event.carConnected)
+            }
             return Futures.immediateFuture(AutoAccess.result(session, controller, rule))
         }
 
@@ -462,13 +465,13 @@ class PlaybackService : MediaLibraryService() {
             val heart = rating as? androidx.media3.common.HeartRating
             val item = session.player.currentMediaItem
             val client = app.client
-            if (controller.packageName != packageName || heart == null || !heart.isRated || item == null || client == null || !app.connection.online.value) {
+            if (controller.packageName != packageName || heart == null || !heart.isRated || item == null || client == null) {
                 return Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED))
             }
             return scope.future {
                 val song = item.toSong()
                 if (song.isLocal) return@future androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED)
-                if (app.edits.apply(song).isStarred != heart.isHeart) app.edits.toggleStar(client, song)
+                if (app.edits.apply(song).isStarred != heart.isHeart) app.toggleLike(song)
                 androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS)
             }
         }

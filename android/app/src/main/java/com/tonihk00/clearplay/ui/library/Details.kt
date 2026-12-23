@@ -373,7 +373,7 @@ fun DownloadButton(songs: List<Song>) {
     val allDone = songs.isNotEmpty() && mine.size == songs.size && mine.all { it.done }
     val active = mine.any { it.active }
     // Offline or phone music: nothing to download (still show the check if it's all here).
-    val canDownload = com.tonihk00.clearplay.ui.LocalLibrary.current?.isRemote != false && songs.any { !it.isLocal }
+    val canDownload = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false && songs.any { !it.isLocal }
     if (!canDownload && !allDone) return
     when {
         active -> Box(Modifier.size(46.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {

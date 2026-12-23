@@ -41,7 +41,8 @@ class V173PlaceTest {
     @get:Rule val rule = createComposeRule()
 
     private class Lib(val name: String) : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         val asked = ArrayList<String>()
         override suspend fun albumList(type: String, size: Int, offset: Int, genre: String?): List<Album> {
             asked += "albums$offset"

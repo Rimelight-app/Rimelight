@@ -311,7 +311,7 @@ class AutoBrowser(
 
     /** Every album: Navidrome gives at most 500 a page. */
     private suspend fun allAlbums(lib: MusicLibrary): List<Album> {
-        if (lib !is SubsonicClient) return lib.albumList(size = Int.MAX_VALUE)
+        if (!lib.serverAnswers) return lib.albumList(size = Int.MAX_VALUE)
         val all = ArrayList<Album>()
         while (true) {
             val page = call { lib.albumList("alphabeticalByName", ALBUM_PAGE, all.size) }

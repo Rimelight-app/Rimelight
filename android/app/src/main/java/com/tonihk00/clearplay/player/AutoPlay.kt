@@ -161,7 +161,7 @@ class AutoPlay(
         source.downloads().firstOrNull { it.id == id }?.let { return it }
         source.phoneMusic().firstOrNull { it.id == id }?.let { return it }
         if (id.startsWith(Song.LOCAL_PREFIX)) return null
-        val client = (where as? AutoSource.Where.Online)?.library as? SubsonicClient ?: return null
+        val client = (where as? AutoSource.Where.Online)?.client ?: return null
         return try {
             kotlinx.coroutines.withTimeoutOrNull(AutoBrowser.CALL_TIMEOUT_MS) { client.song(id) }
         } catch (e: kotlinx.coroutines.CancellationException) {

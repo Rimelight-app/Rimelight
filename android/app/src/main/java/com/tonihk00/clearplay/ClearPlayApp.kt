@@ -15,17 +15,25 @@ import com.tonihk00.clearplay.data.PhoneMusic
 import com.tonihk00.clearplay.data.Downloads
 import com.tonihk00.clearplay.data.flushTo
 import com.tonihk00.clearplay.data.ServerStore
-import com.tonihk00.clearplay.data.SongEdits
+import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.data.library.AppLibrary
+import com.tonihk00.clearplay.data.library.EditQueue
+import com.tonihk00.clearplay.data.library.LibraryStore
+import com.tonihk00.clearplay.data.library.SyncRules
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.player.toSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
@@ -70,8 +78,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     }
 
     /** Similar songs come from the server only while it answers: null offline, with music on this phone, or signed out. */
-    fun similarSource(): com.tonihk00.clearplay.player.SimilarSource? =
-        library.value as? com.tonihk00.clearplay.data.api.SubsonicClient
+    fun similarSource(): com.tonihk00.clearplay.player.SimilarSource? = client?.takeIf { connection.online.value }
 
     /** The player service's own player while the service runs (main thread only). */
     @Volatile var servicePlayer: androidx.media3.common.Player? = null
@@ -121,7 +128,8 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** The home-screen widget's cover or title was tapped: open the full player (replayed once to a late collector). */
     val openPlayerRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
-    val edits = SongEdits()
+    /** Likes and ratings: shown at once, kept until the server has them. */
+    val edits: EditQueue by lazy { EditQueue(filesDir.resolve("edits.json")) }
 
     /** Live album covers: created when a place that is switched on first shows an album; closed when all are off. */
     @Volatile private var live: com.tonihk00.clearplay.live.LiveCovers? = null
@@ -142,20 +150,89 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** Server reachability; offline means the library comes from downloads and phone music. */
     val connection: ConnectionMonitor by lazy { ConnectionMonitor(this, appScope) { client } }
 
-    /**
-     * What the screens read: the server while it answers, otherwise this app's downloads plus
-     * (if allowed) the phone's own music, laid out the same way.
-     */
+    /** This app's downloads plus (if allowed) the phone's own music, laid out like a library. */
     @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val onPhone: StateFlow<OfflineLibrary> by lazy {
+        combine(downloads.songs, phone.songs, settings.state.map { it.phoneMusic }.distinctUntilChanged()) { dl, ph, on ->
+            OfflineLibrary(dl.map(::withOfflineCover) + (if (on) ph else emptyList()), downloads::savedLyrics)
+        }.stateIn(appScope, SharingStarted.Eagerly, OfflineLibrary(emptyList(), downloads::savedLyrics))
+    }
+
+    /**
+     * What the screens read. Signed in to a server: one [AppLibrary] for as long as that account is in
+     * use, whether the server answers or not. With "Use music on this phone": [onPhone].
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val library: StateFlow<com.tonihk00.clearplay.data.api.MusicLibrary?> by lazy {
-        combine(session, connection.online, downloads.songs, phone.songs, settings.state) { s, online, dl, ph, st ->
-            val offlineSongs = dl.map(::withOfflineCover) + (if (st.phoneMusic) ph else emptyList())
+        session.flatMapLatest<Session, com.tonihk00.clearplay.data.api.MusicLibrary?> { s ->
             when (s) {
-                is Session.Active -> if (online) s.client else com.tonihk00.clearplay.data.api.OfflineLibrary(offlineSongs, downloads::savedLyrics)
-                Session.Local -> com.tonihk00.clearplay.data.api.OfflineLibrary(offlineSongs, downloads::savedLyrics)
-                else -> null
+                is Session.Active -> flowOf(libraryOf(s.client))
+                Session.Local -> { closeLibrary(); onPhone }
+                Session.LoggedOut -> { closeLibrary(); flowOf(null) }
+                Session.Loading -> flowOf(null)
             }
         }.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** The signed-in account's library (main thread). */
+    var appLibrary: AppLibrary? = null
+        private set
+    /** Accounts signed out of: their stored library is deleted once nothing reads it any more. */
+    private val signedOut = HashSet<String>()
+
+    private fun libraryOf(client: SubsonicClient): AppLibrary {
+        appLibrary?.let { if (it.account == AppLibrary.accountOf(client)) return it.also { l -> l.use(client) } }
+        closeLibrary()
+        val file = LibraryStore.fileOf(this, client.server)
+        appScope.launch(Dispatchers.IO) { LibraryStore.keepLast(this@ClearPlayApp, file) }
+        return AppLibrary(
+            client, LibraryStore(this, file), appScope, connection.online, onPhone,
+            unmetered = { connection.unmetered.value }, edits = edits, lost = connection::recheck,
+        ).also { appLibrary = it }
+    }
+
+    private fun closeLibrary() {
+        val l = appLibrary ?: return
+        appLibrary = null
+        val delete = signedOut.remove(l.account)
+        appScope.launch { l.close(delete) }
+    }
+
+    /** Signing out of [server], or removing it: its library leaves the phone. */
+    fun forgetLibrary(server: com.tonihk00.clearplay.data.api.ServerConfig) {
+        val account = "${server.baseUrl}|${server.user}"
+        if (appLibrary?.account == account) signedOut += account // closed first, by [library]
+        else appScope.launch(Dispatchers.IO) { LibraryStore.delete(this@ClearPlayApp, server) }
+    }
+
+    // ---- likes, ratings, listens ----
+
+    fun toggleLike(song: com.tonihk00.clearplay.data.api.Song) = keep(song.id, edits.toggleLike(song))
+
+    fun rate(song: com.tonihk00.clearplay.data.api.Song, stars: Int) = keep(song.id, edits.rate(song, stars))
+
+    private fun keep(id: String, shown: EditQueue.Shown?) {
+        if (shown == null) return
+        appScope.launch {
+            edits.save()
+            appLibrary?.edited(id, shown)
+            sendWaiting()
+        }
+    }
+
+    /** Sends what waits for the server, if it answers: listens first, then likes and ratings. */
+    suspend fun sendWaiting() {
+        val c = client ?: return
+        if (!connection.online.value) return
+        runCatching { scrobbles.flushTo(c) { p -> appLibrary?.listened(p.id, p.timeMs) } }
+        val undone = edits.flush(c.server, object : EditQueue.Sender {
+            override suspend fun like(id: String, on: Boolean) = if (on) c.star(id) else c.unstar(id)
+            override suspend fun rate(id: String, rating: Int) = c.setRating(id, rating)
+        })
+        for (u in undone) {
+            appLibrary?.edited(u.id, EditQueue.Shown(u.starred, u.rating, 0))
+            playbackMessages.tryEmit(if (u.like) "Couldn't save the like" else "Couldn't save the rating")
+        }
     }
 
     lateinit var settings: AppSettings
@@ -180,9 +257,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
 
     /** Sends queued listens now, if the server answers. */
     fun flushScrobbles() {
-        val c = client ?: return
-        if (!connection.online.value) return
-        appScope.launch { runCatching { scrobbles.flushTo(c) } }
+        appScope.launch { sendWaiting() }
     }
 
     /** Offline downloads; created on first use (the cache folder is locked to one instance). */
@@ -285,7 +360,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             kotlinx.coroutines.flow.merge(
                 session.map { (it as? Session.Active)?.client?.server?.let { c -> com.tonihk00.clearplay.player.QueueStore.keyOf(c) } ?: it.toString() }.distinctUntilChanged().drop(1).map { },
                 connection.online.drop(1).map { },
-                edits.edits.drop(1).map { },
+                edits.shown.drop(1).map { },
             ).collect { com.tonihk00.clearplay.widget.WidgetRepo.request(this@ClearPlayApp, network = true, why = "account-online-likes") }
         }
         handoff = com.tonihk00.clearplay.player.Handoff(
@@ -320,11 +395,25 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                 shortcuts.publish(saved?.songs?.getOrNull(saved.index))
             }
         }
-        // Listens made offline go out as soon as the server answers again.
+        // Listens, likes and ratings made offline go out as soon as the server answers again.
         appScope.launch {
             combine(session, connection.online) { s, online -> (s as? Session.Active)?.client?.takeIf { online } }
-                .collect { c -> if (c != null) runCatching { scrobbles.flushTo(c) } }
+                .collect { c -> if (c != null) sendWaiting() }
         }
+        // The library on the phone: when to see whether the server has something new (SyncRules).
+        appScope.launch {
+            var before: Session = Session.Loading
+            session.collectLatest { s ->
+                kotlinx.coroutines.withContext(Dispatchers.IO) { edits } // its file is read here
+                edits.use((s as? Session.Active)?.client?.server)
+                // A login just made, or another account: not the one the app was started with.
+                val login = before !is Session.Loading
+                before = s
+                if (login && s is Session.Active) libraryEvent(SyncRules.Event.signIn)
+            }
+        }
+        appScope.launch { connection.online.drop(1).collect { if (it) appLibrary?.sync?.event(SyncRules.Event.serverBack) } }
+        appScope.launch { connection.unmetered.collect { if (it) appLibrary?.sync?.networkIsFree() } }
         // Signed in / server answering: find out once per server whether it takes reportPlayback.
         appScope.launch {
             combine(session, connection.online) { s, online -> (s as? Session.Active)?.client?.takeIf { online } }
@@ -346,6 +435,14 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                         stats.refresh(server) { offset -> c.songs(com.tonihk00.clearplay.data.stats.STATS_PAGE, offset) }
                     }
                 }
+        }
+    }
+
+    /** Something happened after which the server may have something new ([SyncRules]): waits for the account when it is still being read. */
+    fun libraryEvent(event: SyncRules.Event) {
+        appScope.launch {
+            val s = session.first { it !is Session.Loading }
+            if (s is Session.Active) (library.first { it is AppLibrary || session.value !== s } as? AppLibrary)?.sync?.event(event)
         }
     }
 

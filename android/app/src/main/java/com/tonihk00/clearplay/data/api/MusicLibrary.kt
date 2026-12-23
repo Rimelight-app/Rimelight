@@ -5,8 +5,11 @@ package com.tonihk00.clearplay.data.api
  * (downloads) and phone music use [OfflineLibrary], so every screen looks the same.
  */
 interface MusicLibrary {
-    /** False for downloads/phone music: no playlists, ratings or scrobbles. */
-    val isRemote: Boolean
+    /** There is a server behind it, whether it answers now or not: likes, ratings, downloads, listens. False for "Use music on this phone". */
+    val hasServer: Boolean
+
+    /** The server answers now: what isn't on the phone can be asked for and played. */
+    val serverAnswers: Boolean
 
     suspend fun albumList(type: String = "alphabeticalByName", size: Int = 60, offset: Int = 0, genre: String? = null): List<Album>
     suspend fun album(id: String): Album

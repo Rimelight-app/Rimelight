@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.DownloadState
-import com.tonihk00.clearplay.data.SongEdits
+import com.tonihk00.clearplay.data.library.AppLibrary
+import com.tonihk00.clearplay.data.library.EditQueue
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.MusicLibrary
@@ -69,7 +70,7 @@ interface UiActions {
 /** Start radio is offered: the server answers and this is server music (not "music on this phone"). */
 @Composable
 fun radioAvailable(song: Song? = null): Boolean =
-    com.tonihk00.clearplay.player.Radio.available(LocalOnline.current, LocalLibrary.current?.isRemote == true, song)
+    com.tonihk00.clearplay.player.Radio.available(LocalOnline.current, LocalLibrary.current?.hasServer == true, song)
 
 enum class AlbumBulk { Play, Shuffle, PlayNext, AddToQueue, Download, RemoveDownload }
 
@@ -82,7 +83,7 @@ val LocalLoginRefused = compositionLocalOf { false }
 object NoActions : UiActions
 
 val LocalActions = staticCompositionLocalOf<UiActions> { NoActions }
-val LocalEdits = staticCompositionLocalOf { SongEdits() }
+val LocalEdits = staticCompositionLocalOf { EditQueue(null) }
 
 /** Download state per song id (empty in previews and tests). */
 val LocalDownloadStates = compositionLocalOf<Map<String, DownloadState>> { emptyMap() }
@@ -106,11 +107,11 @@ val LocalPlaybackSource = compositionLocalOf { com.tonihk00.clearplay.data.Playb
 /** Background strength from Settings → Appearance. */
 val LocalBackdropMode = compositionLocalOf { Backdrop.Balanced }
 
-/** Applies this session's likes/ratings to a loaded song. */
+/** The song with the likes and ratings made here ([EditQueue]). */
 @Composable
 fun Song.edited(): Song {
     val edits = LocalEdits.current
-    val map by edits.edits.collectAsState()
+    val map by edits.shown.collectAsState()
     return edits.apply(this, map)
 }
 
@@ -153,7 +154,7 @@ fun classifyPageError(e: Throwable): PageError = when {
 
 /** What a page says after [e]; offline (downloads and phone music) it loads again by itself once the server answers, so no Retry. */
 fun failedLoad(e: Throwable, library: MusicLibrary, retry: () -> Unit): Load.Failed {
-    if (!library.isRemote) return Load.Failed(com.tonihk00.clearplay.ui.login.friendlyError(e), PageError.NotFound)
+    if (!library.serverAnswers) return Load.Failed(com.tonihk00.clearplay.ui.login.friendlyError(e), PageError.NotFound)
     return when (val kind = classifyPageError(e)) {
         PageError.NotFound -> Load.Failed(e.message ?: "Not found", kind)
         PageError.Auth -> Load.Failed("Your username or password is no longer accepted.", kind)
@@ -196,12 +197,24 @@ class Paged<T> {
     var fromDisk by androidx.compose.runtime.mutableStateOf(false)
 }
 
+/** Where [library] answers from now ([AppLibrary.From]); null for a library that is always the same. */
+@Composable
+fun answersFrom(library: MusicLibrary?): AppLibrary.From? = (library as? AppLibrary)?.from?.collectAsState()?.value
+
+/** The server's client while [library]'s answers come straight from it. */
+fun askedServer(library: MusicLibrary?): SubsonicClient? = when (library) {
+    is SubsonicClient -> library
+    is AppLibrary -> library.client.takeIf { library.from.value == AppLibrary.From.Server }
+    else -> null
+}
+
 @Composable
 fun <T> rememberPaged(name: String): Paged<T> {
     val library = LocalLibrary.current ?: LocalClient.current
+    val from = answersFrom(library)
     val cache = screenCache()
     @Suppress("UNCHECKED_CAST")
-    return remember(library, name) { cache.map.getOrPut("$name@${System.identityHashCode(library)}") { Paged<T>() } as Paged<T> }
+    return remember(library, from, name) { cache.map.getOrPut("$name@${System.identityHashCode(library)}$from") { Paged<T>() } as Paged<T> }
 }
 
 /** A list kept on disk by [com.tonihk00.clearplay.data.LibraryCache] under [name]. */
@@ -220,14 +233,16 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
     // Keyed by where in the UI this load sits too: two loads with the same (or no) keys, like
     // the Artists and Genres tabs, must never share an entry.
     val site = androidx.compose.runtime.currentCompositeKeyHash
-    val cacheKey = "load@${System.identityHashCode(library)}@$site:${keys.joinToString("|")}"
+    val from = answersFrom(library)
+    val cacheKey = "load@${System.identityHashCode(library)}$from@$site:${keys.joinToString("|")}"
     @Suppress("UNCHECKED_CAST")
     val cached = cache.map[cacheKey] as Load.Done<T>?
-    val server = (library as? SubsonicClient)?.server
+    val client = askedServer(library)
+    val server = client?.server
     // Retry on a failed page: a new try is a new key for produceState.
     var tries by remember(cacheKey) { androidx.compose.runtime.mutableIntStateOf(0) }
     val onDisk = disk != null && server != null
-    return produceState<Load<T>>(cached ?: if (onDisk) Load.Reading else Load.Loading, library, tries, *keys) {
+    return produceState<Load<T>>(cached ?: if (onDisk || from == AppLibrary.From.Store) Load.Reading else Load.Loading, library, from, tries, *keys) {
         // Also when the library switched back to one this screen has loaded before.
         if (cached != null) { value = cached; return@produceState }
         if (tries > 0 && value is Load.Failed) value = Load.Loading
@@ -239,20 +254,20 @@ fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: susp
         // old list never replaces a fresh one.
         val store = libraryCache().takeIf { onDisk }
         val fromDisk: T? = if (store == null || tries > 0) null else withContext(Dispatchers.IO) {
-            store.read(server!!, disk!!.name, disk.serializer, (library as SubsonicClient).serverVersion)
+            store.read(server!!, disk!!.name, disk.serializer, client!!.serverVersion)
         }
-        if (fromDisk != null) value = Load.Done(fromDisk) else if (value is Load.Reading) value = Load.Loading
+        if (fromDisk != null) value = Load.Done(fromDisk) else if (value is Load.Reading && onDisk) value = Load.Loading
         val asked = store?.generation ?: 0
         attempt { library.block() }.fold({ fresh ->
             val done = Load.Done(fresh)
             cache.map[cacheKey] = done
             if (fromDisk == null || fresh != fromDisk) value = done
             if (store != null) {
-                val version = (library as SubsonicClient).serverVersion
+                val version = client!!.serverVersion
                 withContext(Dispatchers.IO) { store.write(server!!, disk!!.name, disk.serializer, fresh, version, asked) }
             }
         }, {
-            if (library.isRemote && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
+            if (library.hasServer && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
             // With the list from disk on screen, keep showing it.
             if (fromDisk == null) {
                 value = failedLoad(it, library) { tries++ }

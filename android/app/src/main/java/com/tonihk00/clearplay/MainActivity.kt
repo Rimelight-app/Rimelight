@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        ClearPlayApp.instance.libraryEvent(com.tonihk00.clearplay.data.library.SyncRules.Event.appOpened)
         // Continue on other devices: look at the server's queue (at most once per 30 s).
         ClearPlayApp.instance.handoff.lookOnForeground()
         // The home-screen widget: one redraw of what is saved (no network), a safety net.

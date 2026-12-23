@@ -77,7 +77,8 @@ class V173ShotsTest(private val state: String, private val says: String, private
 
     /** The first page comes ([first]) or doesn't, the second never does. */
     private fun library(first: Boolean) = object : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         override suspend fun albumList(type: String, size: Int, offset: Int, genre: String?): List<Album> =
             if (first && offset == 0) List(size) { Album(id = "al$it", name = "Album $it", artist = "Someone", year = 2020, coverArt = "al${it % 4 + 1}", songCount = 12) }
             else throw SubsonicException(0, "no")

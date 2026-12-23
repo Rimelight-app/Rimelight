@@ -152,6 +152,7 @@ fun AppRoot() {
                             app.player.reset()
                             app.queueStore.clear()
                             app.libraryCache.clear(s.client.server)
+                            app.forgetLibrary(s.client.server)
                             app.servers.remove(s.client.server)
                         }
                     }
@@ -308,14 +309,12 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
             }
             override fun songMenu(song: Song) { menuSong = song }
             override fun toggleLike(song: Song) {
-                val c = client
-                if (c == null || !app.connection.online.value) return toast.show("Likes need your server")
-                scope.launch { app.edits.toggleStar(c, song) }
+                if (client == null) return toast.show("Likes need your server")
+                app.toggleLike(song)
             }
             override fun rate(song: Song, stars: Int) {
-                val c = client
-                if (c == null || !app.connection.online.value) return toast.show("Ratings need your server")
-                scope.launch { app.edits.rate(c, song, stars) }
+                if (client == null) return toast.show("Ratings need your server")
+                app.rate(song, stars)
             }
             override fun download(songs: List<Song>) {
                 val c = client
@@ -393,15 +392,16 @@ private fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onLo
     var lyrics by remember { mutableStateOf<LyricsState>(LyricsState.None) }
     var lyricsFor by remember { mutableStateOf<String?>(null) }
     val current = state.current
-    LaunchedEffect(current?.id, state.starts, library) {
+    LaunchedEffect(current?.id, state.starts, library, online) {
         if (current == null) { lyrics = LyricsState.None; lyricsFor = null; return@LaunchedEffect }
         if (lyricsFor != current.id) lyrics = LyricsState.Loading
         lyricsFor = current.id
         val lib = library
+        val asked = lib?.serverAnswers == true
         val result = lib?.lyrics(current) ?: com.tonihk00.clearplay.data.api.LyricsResult.Failed(null)
         val l = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.tonihk00.clearplay.data.LyricsSync.resolve(
-                result, remote = lib?.isRemote == true, downloaded = app.downloads.states.value[current.id]?.done == true,
+                result, remote = asked, downloaded = app.downloads.states.value[current.id]?.done == true,
                 saved = app.downloads.lyrics, id = current.id,
             )
         }
@@ -1090,7 +1090,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
                     app.servers.saveAndActivate(s)
                 }
             }
-            override fun removeServer(s: com.tonihk00.clearplay.data.api.ServerConfig) { scope.launch { app.servers.remove(s) } }
+            override fun removeServer(s: com.tonihk00.clearplay.data.api.ServerConfig) { app.forgetLibrary(s); scope.launch { app.servers.remove(s) } }
             override fun addServer() = onAddServer()
             override fun signOut() = onLogout()
             override fun update(change: (com.tonihk00.clearplay.data.Settings) -> com.tonihk00.clearplay.data.Settings) {
@@ -1131,6 +1131,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
                             st = c.scanStatus()
                         }
                         scanText = "Scan finished · ${"%,d".format(st.count).replace(',', ' ')} items"
+                        app.libraryEvent(com.tonihk00.clearplay.data.library.SyncRules.Event.scanFinished)
                     }.onFailure { e ->
                         scanText = if (e is com.tonihk00.clearplay.data.api.SubsonicException && e.code == 50) {
                             "Only an admin account can start a scan"
@@ -1141,11 +1142,17 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
                     scanning = false
                 }
             }
+            override fun reloadLibrary() = app.libraryEvent(com.tonihk00.clearplay.data.library.SyncRules.Event.reload)
             override fun phoneMusic(on: Boolean) {
                 if (on && !app.phone.hasPermission()) askPhone.launch(app.phone.permission)
                 else scope.launch { app.settings.update { s -> s.copy(phoneMusic = on) } }
             }
         }
+    }
+    val library = (com.tonihk00.clearplay.ui.LocalLibrary.current as? com.tonihk00.clearplay.data.library.AppLibrary)?.let { l ->
+        val progress by l.sync.progress.collectAsState()
+        val stored by l.sync.state.collectAsState()
+        com.tonihk00.clearplay.ui.settings.libraryLine(progress, stored?.songs, online)
     }
     val licence by androidx.compose.runtime.produceState<String?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.tonihk00.clearplay.ui.settings.readAppLicence(app) }
@@ -1167,6 +1174,7 @@ private fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConn
             localMode = client == null,
             scan = scanText,
             scanning = scanning,
+            library = library,
         ),
         actions, bottom,
     )

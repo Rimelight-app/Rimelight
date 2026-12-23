@@ -3,7 +3,8 @@
   Android 12+: what may leave the phone in a cloud backup or a device-to-device transfer.
   android:allowBackup="false" turns cloud backup off, but on Android 12+ device-to-device transfer
   ignores it, so the login (DataStore "clearplay": server address, user, token and salt) is
-  excluded here explicitly. Cloud backup stays off for everything, as before.
+  excluded here explicitly. So are the stored libraries ("library/"): copies of what the servers
+  list, read again on the new phone. Cloud backup stays off for everything, as before.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -15,5 +16,6 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/clearplay.preferences_pb" />
+        <exclude domain="file" path="library" />
     </device-transfer>
 </data-extraction-rules>

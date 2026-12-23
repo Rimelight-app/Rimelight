@@ -63,7 +63,8 @@ data class ServerConfig(
 
 /** OpenSubsonic client. All calls are suspend and throw [SubsonicException] on API errors. */
 class SubsonicClient(val server: ServerConfig, private val http: HttpClient = defaultHttp) : MusicLibrary, com.tonihk00.clearplay.data.library.LibrarySource, com.tonihk00.clearplay.player.SimilarSource {
-    override val isRemote = true
+    override val hasServer = true
+    override val serverAnswers = true
 
     private fun authQuery(): String =
         "u=${enc(server.user)}&t=${server.token}&s=${server.salt}&v=$API_VERSION&c=$CLIENT"

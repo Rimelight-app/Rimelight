@@ -65,7 +65,7 @@ class V166LyricsSyncTest {
         val lib = OfflineLibrary(listOf(song), s::load)
         val r = runBlocking { lib.lyrics(song) }
         assertEquals(LyricsResult.Found(old), r)
-        assertEquals(old, LyricsSync.resolve(r, remote = lib.isRemote, downloaded = true, saved = s, id = "s1"))
+        assertEquals(old, LyricsSync.resolve(r, remote = lib.serverAnswers, downloaded = true, saved = s, id = "s1"))
         assertEquals(old, s.load("s1"))
         s.delete("s1")
         assertEquals(LyricsResult.None, runBlocking { lib.lyrics(song) })
@@ -81,7 +81,7 @@ class V166LyricsSyncTest {
                     is Throwable -> throw a
                     else -> a
                 }
-                "isRemote", "getIsRemote" -> true
+                "getHasServer", "getServerAnswers" -> true
                 else -> throw UnsupportedOperationException(m.name)
             }
         } as MusicLibrary

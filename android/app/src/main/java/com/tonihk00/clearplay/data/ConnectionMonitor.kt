@@ -29,6 +29,9 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
      * network's fault, and only a new login helps.
      */
     val loginRefused: StateFlow<Boolean> = _loginRefused
+    private val _unmetered = MutableStateFlow(isUnmetered())
+    /** The network costs nothing by the byte (Wi-Fi, usually): a big library is only read for the first time on one. */
+    val unmetered: StateFlow<Boolean> = _unmetered
     private var retry: Job? = null
     private var check: Job? = null
     /** What reachability depends on, as last seen (see [NetKey]). */
@@ -38,8 +41,9 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
         runCatching {
             cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) { lastKey = null; recheck() }
-                override fun onLost(network: Network) { lastKey = null; recheck() }
+                override fun onLost(network: Network) { lastKey = null; _unmetered.value = false; recheck() }
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    _unmetered.value = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                     // Signal strength and bandwidth estimates change every few seconds (on the
                     // emulator: 20 pings a minute with the app idle). Only a change that can
                     // matter for reaching the server asks again.
@@ -70,6 +74,9 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
             )
         }
     }
+
+    private fun isUnmetered(): Boolean =
+        cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
 
     private fun hasNetwork(): Boolean {
         val caps = cm?.getNetworkCapabilities(cm.activeNetwork) ?: return false

@@ -44,7 +44,8 @@ class V172PagingTest {
 
     /** Answers page requests when the test says so; counts them by offset. */
     private class Paged : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         val asked = ArrayList<Int>()
         var gate = CompletableDeferred(Unit)
         var fail = false

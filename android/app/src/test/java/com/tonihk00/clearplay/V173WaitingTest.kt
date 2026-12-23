@@ -66,7 +66,8 @@ class V173WaitingTest(private val page: String, private val text: String) {
     private val albums = (0..19).map { Album(id = "al$it", name = "Album $it", artist = "Someone", year = 2020, coverArt = "al${it % 4 + 1}", songCount = 12) }
 
     private val slow = object : MusicLibrary by OfflineLibrary(emptyList()) {
-        override val isRemote = true
+        override val hasServer = true
+        override val serverAnswers = true
         override suspend fun albumList(type: String, size: Int, offset: Int, genre: String?): List<Album> { answer.await(); return albums }
         override suspend fun songs(size: Int, offset: Int): List<Song> { answer.await(); return songs }
         override suspend fun artists(): List<Artist> { answer.await(); return (0..19).map { Artist(id = "a$it", name = "Artist $it", coverArt = "al1") } }

@@ -6,7 +6,8 @@ package com.tonihk00.clearplay.data.api
  * as with a server, so the screens don't change when the connection drops.
  */
 class OfflineLibrary(private val all: List<Song>, private val lyricsOf: (String) -> Lyrics? = { null }) : MusicLibrary {
-    override val isRemote = false
+    override val hasServer = false
+    override val serverAnswers = false
 
     private val byAlbum: Map<String, List<Song>> by lazy {
         all.groupBy { it.albumId ?: "song:${it.id}" }

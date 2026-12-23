@@ -79,14 +79,11 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
                 // (no network for a process started in the background yet, the first ping not back).
                 // Wait a little for the server check rather than show the car the offline library.
                 val age = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                if (app.library.value !is SubsonicClient && age < COLD_START_MS) {
-                    withTimeoutOrNull((COLD_START_MS - age).coerceAtMost(5_000)) { app.library.first { it is SubsonicClient } }
+                if (!app.connection.online.value && age < COLD_START_MS) {
+                    withTimeoutOrNull((COLD_START_MS - age).coerceAtMost(5_000)) { app.connection.online.first { it } }
                 }
-                when (val lib = app.library.value) {
-                    is SubsonicClient -> AutoSource.Where.Online(lib, lib, name)
-                    null -> AutoSource.Where.Online(s.client, s.client, name)
-                    else -> AutoSource.Where.Offline(name, lib)
-                }
+                if (app.connection.online.value) AutoSource.Where.Online(app.appLibrary ?: s.client, s.client, name)
+                else AutoSource.Where.Offline(name, app.onPhone.value)
             }
             Session.Local -> AutoSource.Where.Local(app.library.value ?: OfflineLibrary(downloads() + phoneMusic(), app.downloads::savedLyrics))
             else -> AutoSource.Where.SignedOut
@@ -108,11 +105,9 @@ class AppAutoSource(private val app: ClearPlayApp) : AutoSource {
 
     override fun items(songs: List<Song>): List<MediaItem> = queueItems(songs, app.client, app)
 
-    /** Online the library is the same client whatever is downloaded, so downloads and phone music count on their own. */
+    /** The library is the same object online and offline, and whatever is downloaded: those count on their own. */
     override val changes: Flow<Unit> =
-        combine(app.session, app.library, app.downloads.songs, app.phone.songs, app.settings.state.map { it.phoneMusic }) { s, lib, dl, ph, on ->
-            listOf(s, lib, dl, ph, on)
-        }.distinctUntilChanged().drop(1).map { }
+        combine(app.session, app.connection.online, app.onPhone) { s, on, ph -> listOf(s, on, ph) }.distinctUntilChanged().drop(1).map { }
 
     override fun serverFailed() = app.connection.recheck()
     override fun similar(): SimilarSource? = app.similarSource()
