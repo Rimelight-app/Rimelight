@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,7 +29,7 @@ import dev.chrisbanes.haze.hazeSource
 /** The full player over the app, and the cover that travels between it and the mini player. */
 @Composable
 internal fun PlayerLayer(
-    state: PlayerState,
+    state: State<PlayerState>,
     controls: PlayerControls,
     lyrics: LyricsState,
     sleep: PlayerConnection.Sleep?,
@@ -65,7 +66,7 @@ internal fun PlayerLayer(
             onDispose { flight.end(); flight.shown = null; flight.sheet = null; flight.pull = { 0f } }
         }
         Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-            FullPlayer(state, controls, lyrics, onClose = { flight.closing(covers); flight.closed(); onClose() },
+            FullPlayer(state.value, controls, lyrics, onClose = { flight.closing(covers); flight.closed(); onClose() },
                 // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
                 backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f, kept = true) }, sleep = sleep, streamCap = streamCap, onReveal = onReveal, liveBlur = liveBlur, open = open, onPull = { if (open) flight.closing(covers) })
         }

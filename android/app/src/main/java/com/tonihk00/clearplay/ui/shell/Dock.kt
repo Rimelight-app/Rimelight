@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,7 +41,7 @@ import dev.chrisbanes.haze.HazeState
 
 /** Mini player and tab bar, both frosted glass floating over the page. */
 @Composable
-internal fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerControls, haze: HazeState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun Dock(nav: NavHostController, state: State<PlayerState>, controls: PlayerControls, haze: HazeState?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     // The active tab is the last tab in the history (an album opened from Search belongs to Search).
     // currentBackStack is @RestrictTo, used on purpose (see BackDuringTransition).
     @android.annotation.SuppressLint("RestrictedApi")
@@ -48,7 +49,7 @@ internal fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerCo
     val selected = stack.lastOrNull { e -> Tab.entries.any { it.route == e.destination.route } }
         ?.let { e -> Tab.entries.first { it.route == e.destination.route } }
     DockContent(
-        state, controls, haze, onOpen,
+        { Bar(state, controls, onOpen, haze, it) }, haze,
         selected = selected,
         onTab = { t ->
             if (t == selected) {
@@ -68,18 +69,21 @@ internal fun Dock(nav: NavHostController, state: PlayerState, controls: PlayerCo
     )
 }
 
+/** The mini player. It alone reads the state here: a pause redraws the bar and nothing around it. */
+@Composable
+internal fun Bar(state: State<PlayerState>, controls: PlayerControls, onOpen: () -> Unit, haze: HazeState?, modifier: Modifier = Modifier) =
+    MiniPlayer(state.value, controls, onOpen, haze, modifier)
+
 @Composable
 private fun DockContent(
-    state: PlayerState,
-    controls: PlayerControls,
+    miniPlayer: @Composable (Modifier) -> Unit,
     haze: HazeState?,
-    onOpen: () -> Unit,
     selected: Tab?,
     onTab: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().sideInsets().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
-        if (LocalLiquidMode.current == LiquidMode.Off) MiniPlayer(state, controls, onOpen, haze, Modifier.padding(bottom = 8.dp))
+        if (LocalLiquidMode.current == LiquidMode.Off) miniPlayer(Modifier.padding(bottom = 8.dp))
         if (LocalLiquidMode.current != LiquidMode.Off) {
             com.tonihk00.clearplay.ui.liquid.GlassTabBar(selected?.ordinal ?: 0, haze, { onTab(Tab.entries[it]) }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -150,5 +154,5 @@ private fun TabLabel(tab: Tab, color: Color, size: androidx.compose.ui.unit.Text
 /** For screenshot tests: the dock without navigation. */
 @Composable
 internal fun DockPreview(state: PlayerState, selectedIndex: Int) {
-    DockContent(state, object : PlayerControls {}, null, {}, Tab.entries[selectedIndex], {})
+    DockContent({ MiniPlayer(state, object : PlayerControls {}, {}, null, it) }, null, Tab.entries[selectedIndex], {})
 }

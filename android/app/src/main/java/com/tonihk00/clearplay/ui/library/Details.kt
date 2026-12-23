@@ -173,22 +173,17 @@ fun DetailHeader(
                     // Liquid: the only tinted button on the page, in the cover's main colour.
                     val tint = rememberPlayTint(coverArt)
                     if (albumId != null) {
-                        val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
-                        val active = now.albumId == albumId
-                        val playing = active && now.playing
-                        TintedPill(tint, { if (active) actions.togglePlay() else actions.play(songs) },
-                            Modifier.animateContentSize(tween(if (com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft))) { ink ->
-                            TintedPillLabel(if (playing) R.drawable.ic_pause_filled else R.drawable.ic_play_filled, if (playing) "Pause" else "Play", ink)
+                        AlbumPlay(albumId, songs) { playing, onClick ->
+                            TintedPill(tint, onClick,
+                                Modifier.animateContentSize(tween(if (com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft))) { ink ->
+                                TintedPillLabel(if (playing) R.drawable.ic_pause_filled else R.drawable.ic_play_filled, if (playing) "Pause" else "Play", ink)
+                            }
                         }
                     } else {
                         TintedPill(tint, { actions.play(songs, queue = queue) }) { ink -> TintedPillLabel(R.drawable.ic_play_filled, "Play", ink) }
                     }
                 } else if (albumId != null) {
-                    // Like the desktop: while a song from this album is loaded, the pill pauses and
-                    // resumes it; otherwise it plays the album from the start.
-                    val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
-                    val active = now.albumId == albumId
-                    PlayPausePill(active && now.playing, { if (active) actions.togglePlay() else actions.play(songs) })
+                    AlbumPlay(albumId, songs) { playing, onClick -> PlayPausePill(playing, onClick) }
                 } else {
                     PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs, queue = queue) })
                 }
@@ -199,6 +194,18 @@ fun DetailHeader(
             }
         }
     }
+}
+
+/**
+ * Like the desktop: while a song from this album is loaded, the pill pauses and resumes it; otherwise it
+ * plays the album from the start. Its own scope: a pause redraws the pill, not the page's header.
+ */
+@Composable
+private fun AlbumPlay(albumId: String, songs: List<Song>, pill: @Composable (playing: Boolean, onClick: () -> Unit) -> Unit) {
+    val actions = LocalActions.current
+    val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
+    val active = now.albumId == albumId
+    pill(active && now.playing) { if (active) actions.togglePlay() else actions.play(songs) }
 }
 
 /** Songs in a quiet glass card, like the desktop track table. */
@@ -364,22 +371,38 @@ fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
     }
 }
 
+/** How much of a list is downloaded: finished songs, whether some are on their way, and [part] of it all (0 to 1). */
+private data class DownloadedPart(val done: Int, val active: Boolean, val part: Float) {
+    companion object {
+        fun of(songs: List<Song>, states: Map<String, com.tonihk00.clearplay.data.DownloadState>): DownloadedPart {
+            if (states.isEmpty() || songs.isEmpty()) return DownloadedPart(0, false, 0f)
+            var done = 0; var active = false; var percent = 0.0
+            for (s in songs) {
+                val d = states[s.id] ?: continue
+                if (d.done) done++ else if (d.active) active = true
+                percent += if (d.done) 100f else d.percent
+            }
+            return DownloadedPart(done, active, (percent / songs.size / 100).toFloat())
+        }
+    }
+}
+
 /** Download all / progress / downloaded (tap to remove) for a list of songs. */
 @Composable
 fun DownloadButton(songs: List<Song>) {
     val actions = LocalActions.current
     val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
-    val mine = songs.mapNotNull { states[it.id] }
-    val allDone = songs.isNotEmpty() && mine.size == songs.size && mine.all { it.done }
-    val active = mine.any { it.active }
+    // Drawn again when these songs' downloads move on, not at every step of any download.
+    val mine by androidx.compose.runtime.remember(states, songs) { androidx.compose.runtime.derivedStateOf { DownloadedPart.of(songs, states.value) } }
+    val allDone = mine.done == songs.size && songs.isNotEmpty()
+    val active = mine.active
     // Offline or phone music: nothing to download (still show the check if it's all here).
     val canDownload = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false && songs.any { !it.isLocal }
     if (!canDownload && !allDone) return
     when {
         active -> Box(Modifier.size(46.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
-            val pct = songs.sumOf { (states[it.id]?.let { s -> if (s.done) 100f else s.percent } ?: 0f).toDouble() } / songs.size
             androidx.compose.material3.CircularProgressIndicator(
-                progress = { (pct / 100).toFloat() },
+                progress = { mine.part },
                 modifier = Modifier.size(22.dp),
                 color = Cp.TextStrong,
                 trackColor = Cp.Muted,

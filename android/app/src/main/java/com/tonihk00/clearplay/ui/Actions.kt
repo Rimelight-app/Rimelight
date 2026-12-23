@@ -85,8 +85,18 @@ object NoActions : UiActions
 val LocalActions = staticCompositionLocalOf<UiActions> { NoActions }
 val LocalEdits = staticCompositionLocalOf { EditQueue(null) }
 
-/** Download state per song id (empty in previews and tests). */
-val LocalDownloadStates = compositionLocalOf<Map<String, DownloadState>> { emptyMap() }
+/**
+ * Download state per song id (empty in previews and tests). It changes every second while something downloads:
+ * read one song's with [downloadOf], or what a list needs through derivedStateOf, never the map itself.
+ */
+val LocalDownloadStates = staticCompositionLocalOf<State<Map<String, DownloadState>>> { androidx.compose.runtime.mutableStateOf(emptyMap()) }
+
+/** [songId]'s download. Only what calls this is drawn again when that one moves on. */
+@Composable
+fun downloadOf(songId: String): DownloadState? {
+    val all = LocalDownloadStates.current
+    return remember(all, songId) { androidx.compose.runtime.derivedStateOf { all.value[songId] } }.value
+}
 
 /** Completed downloads, newest first. */
 val LocalDownloadedSongs = compositionLocalOf<List<Song>> { emptyList() }

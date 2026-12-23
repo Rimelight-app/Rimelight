@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.After
+import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,21 +46,25 @@ class V180AppTest {
         app.appScope.launch { app.playbackMessages.collect { messages += it } }
     }
 
-    /** The saved login is one file for every test in this JVM: leave it empty. */
     @After fun signOut() {
         run { app.servers.setLocalMode(false) }
         for (s in run { app.servers.servers.first() }) leave(s)
         await("signed out") { app.session.value == Session.LoggedOut && app.appLibrary == null }
         nd.stop()
-        // This JVM's next app would share the saved login with this one.
         app.appScope.cancel()
+        OwnStores.next()
+    }
+
+    companion object {
+        @JvmStatic @BeforeClass fun ownStores() = OwnStores.begin()
+        @JvmStatic @AfterClass fun putStoresBack() = OwnStores.end()
     }
 
     private fun await(what: String, until: () -> Boolean) {
         val end = System.nanoTime() + 15_000_000_000
         while (!until()) {
             if (System.nanoTime() > end) throw AssertionError("$what: not after 15 s. Asked: ${nd.log.takeLast(12)}")
-            ShadowLooper.idleMainLooper()
+            ShadowLooper.idleMainLooper(10, java.util.concurrent.TimeUnit.MILLISECONDS) // and its clock goes on: offline is said after 2 s
             Thread.sleep(5)
         }
     }

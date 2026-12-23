@@ -228,7 +228,7 @@ fun SimpleRow(title: String, subtitle: String, onClick: () -> Unit, modifier: Mo
 /** Quiet marker in song rows: a check when downloaded, a thin progress ring while downloading. */
 @Composable
 fun DownloadBadge(songId: String, size: androidx.compose.ui.unit.Dp = 14.dp) {
-    val st = com.tonihk00.clearplay.ui.LocalDownloadStates.current[songId] ?: return
+    val st = com.tonihk00.clearplay.ui.downloadOf(songId) ?: return
     when {
         st.done -> CpIcon(R.drawable.ic_circle_check, size = size, tint = Cp.TextSoft)
         st.active -> androidx.compose.material3.CircularProgressIndicator(

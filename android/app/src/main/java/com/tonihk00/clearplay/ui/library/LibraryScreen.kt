@@ -411,6 +411,7 @@ private fun SelectionTitle(count: Int, onSelectAll: () -> Unit, onClose: () -> U
 private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp) {
     val actions = LocalActions.current
     val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
+    val someDownloaded by remember(states) { derivedStateOf { states.value.isNotEmpty() } }
     val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false
     fun run(a: com.tonihk00.clearplay.ui.AlbumBulk) { actions.albums(albums, a); onClose() }
     IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
@@ -418,7 +419,7 @@ private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp)
     IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
     IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
     if (remote) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
-    if (states.isNotEmpty()) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    if (someDownloaded) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
 }
 
 @Composable

@@ -73,7 +73,7 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         if (!song.isLocal) MenuItem(if (song.isStarred) R.drawable.ic_heart_filled else R.drawable.ic_heart, if (song.isStarred) "Remove from favourites" else "Add to favourites") {
             actions.toggleLike(song)
         }
-        val dl = com.tonihk00.clearplay.ui.LocalDownloadStates.current[raw.id]
+        val dl = com.tonihk00.clearplay.ui.downloadOf(raw.id)
         if (!raw.isLocal) when {
             dl?.done == true -> MenuItem(R.drawable.ic_circle_check, "Remove download") { actions.removeDownload(listOf(raw)); onDismiss() }
             dl?.active == true -> MenuItem(R.drawable.ic_download, "Downloading… ${dl.percent.toInt()}%") {}

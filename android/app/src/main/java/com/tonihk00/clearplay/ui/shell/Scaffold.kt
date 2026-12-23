@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,7 @@ import com.tonihk00.clearplay.ClearPlayApp
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.player.PlayerConnection
+import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.LocalConnectionLost
 import com.tonihk00.clearplay.ui.LocalDownloadStates
@@ -49,7 +52,6 @@ import com.tonihk00.clearplay.ui.library.BackButton
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
 import com.tonihk00.clearplay.ui.login.LoginScreen
-import com.tonihk00.clearplay.ui.player.MiniPlayer
 import com.tonihk00.clearplay.ui.player.SongMenu
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import dev.chrisbanes.haze.glass.hazeGlassContainer
@@ -66,7 +68,10 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     // Only while the app is on screen: with the screen off or the app in the background the
     // composition kept following every song change and loaded each song's lyrics (2 requests a
     // song) for a screen nobody saw. Back on screen, the state is current again at once.
-    val state by player.state.collectAsStateWithLifecycle()
+    // Read in parts: a pause must not compose the whole app again, only what shows it.
+    val state = player.state.collectAsStateWithLifecycle()
+    val current by remember(state) { derivedStateOf { state.value.current } }
+    val starts by remember(state) { derivedStateOf { state.value.starts } }
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
@@ -80,11 +85,6 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     // The song menu and sleep timer draw here, above the page, dock and full player (GlassSheet).
     val sheetHost = remember { com.tonihk00.clearplay.ui.components.SheetHost() }
     sheetHost.haze = haze
-    val dlStates by app.downloads.states.collectAsState()
-    val dlSongsRaw by app.downloads.songs.collectAsState()
-    val dlPending by app.downloads.pending.collectAsState()
-    val lastUrl by app.lastServerUrl.collectAsState()
-    val dlSongs = remember(dlSongsRaw, lastUrl) { dlSongsRaw.map(app::withOfflineCover) }
     val library by app.library.collectAsState()
     val online by app.connection.online.collectAsState()
     val loginRefused by app.connection.loginRefused.collectAsState()
@@ -121,8 +121,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
         openPlayer = { fullOpen = true },
     )
 
-    val current = state.current
-    val lyrics = rememberLyrics(app, current, state.starts, library, online)
+    val lyrics = rememberLyrics(app, current, starts, library, online)
     // Warm the big cover as soon as a song starts, so the full player opens without a blink.
     LaunchedEffect(current?.coverArt) {
         current?.coverArt?.let { art ->
@@ -166,13 +165,8 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
 
     CompositionLocalProvider(
         LocalActions provides actions,
-        LocalDownloadStates provides dlStates,
-        com.tonihk00.clearplay.ui.LocalPendingDownloads provides remember(dlPending, client, online) {
-            com.tonihk00.clearplay.ui.PendingWork(dlPending, client?.takeIf { online }?.let { c -> { app.downloads.retryFailed(c) } })
-        },
+        LocalDownloadStates provides app.downloads.states.collectAsState(),
         LocalPlaybackSource provides settings.playbackSource,
-        LocalNowPlaying provides NowPlaying(current?.albumId, state.isPlaying),
-        LocalDownloadedSongs provides dlSongs,
         LocalLibrary provides library,
         LocalOnline provides (client == null || online),
         com.tonihk00.clearplay.ui.LocalLoginRefused provides (client != null && loginRefused),
@@ -183,7 +177,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
         com.tonihk00.clearplay.ui.components.LocalLiveSettings provides settings.liveCovers,
         com.tonihk00.clearplay.ui.components.LocalLiveScene provides liveScene,
         com.tonihk00.clearplay.ui.player.LocalArtFlight provides flight,
-    ) {
+    ) { WhatPagesFollow(app, state, client, online) {
         Box(Modifier.fillMaxSize()) {
             // Everything under the dock is a Haze source, so the bars can blur it. The dock (and
             // the toast / pills above it) and the full player are sources too, on higher layers:
@@ -256,7 +250,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                     )
                 }
                 if (liquid) {
-                    MiniPlayer(state, controls, openFromMini, haze,
+                    Bar(state, controls, openFromMini, haze,
                         Modifier.onSizeChanged { miniHeight = with(density) { it.height.toDp() } }
                             .padding(horizontal = 10.dp).padding(bottom = PillGap))
                 }
@@ -293,5 +287,26 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 }
             }
         }
-    }
+    } }
+}
+
+/**
+ * What only some pages show and what changes by itself: what plays, finished downloads and those on their way.
+ * Read here instead of in the scaffold, so a pause or a finished download composes those pages again and not
+ * the app: [content] stays the same and is skipped.
+ */
+@Composable
+private fun WhatPagesFollow(app: ClearPlayApp, state: State<PlayerState>, client: SubsonicClient?, online: Boolean, content: @Composable () -> Unit) {
+    val now by remember(state) { derivedStateOf { NowPlaying(state.value.current?.albumId, state.value.isPlaying) } }
+    val downloaded by app.downloads.songs.collectAsState()
+    val pending by app.downloads.pending.collectAsState()
+    val lastUrl by app.lastServerUrl.collectAsState()
+    CompositionLocalProvider(
+        LocalNowPlaying provides now,
+        LocalDownloadedSongs provides remember(downloaded, lastUrl) { downloaded.map(app::withOfflineCover) },
+        com.tonihk00.clearplay.ui.LocalPendingDownloads provides remember(pending, client, online) {
+            com.tonihk00.clearplay.ui.PendingWork(pending, client?.takeIf { online }?.let { c -> { app.downloads.retryFailed(c) } })
+        },
+        content = content,
+    )
 }

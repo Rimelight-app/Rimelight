@@ -31,9 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -133,6 +130,10 @@ fun FullPlayer(
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
+    // A pause changes the button, the seek bar and the lyrics' clock. What is composed around them reads the
+    // state in there, so the cover, the header and the queue aren't composed again.
+    val now by androidx.compose.runtime.rememberUpdatedState(state)
+    val listed = remember(state.queue, state.index, state.current, state.endless) { PlayerState(state.current, queue = state.queue, index = state.index, endless = state.endless) }
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
     var sleepSheet by remember { mutableStateOf(false) }
     fun toggle(p: Panel) { panel = if (panel == p) Panel.None else p }
@@ -244,9 +245,9 @@ fun FullPlayer(
                     when (p) {
                         Panel.None -> Box(Modifier.fillMaxSize().leaving(p != panel)) {
                             CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
-                                SeekBar(controls::position, state.durationMs, state.isPlaying, "${raw.id}#${state.starts}", controls::seekTo, timing = controls.timing)
+                                SeekBar(controls::position, now.durationMs, now.isPlaying, "${now.current?.id}#${now.starts}", controls::seekTo, timing = controls.timing)
                                 Spacer(Modifier.height(6.dp))
-                                TransportRow(state, controls)
+                                TransportRow(now, controls)
                             }
                         }
                         Panel.Lyrics -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
@@ -254,7 +255,7 @@ fun FullPlayer(
                             Box(Modifier.weight(1f).animateEnterExit(slide, stay).padding(horizontal = 24.dp)) {
                                 DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
                                     is LyricsState.Ready -> LyricsView(
-                                        lyrics.lyrics, controls::position, state.isPlaying, controls::seekTo,
+                                        lyrics.lyrics, controls::position, now.isPlaying, controls::seekTo,
                                         songKey = raw.id, fixedPositionMs = fixedPositionMs,
                                         timing = controls.timing, live = open && panel == Panel.Lyrics,
                                     )
@@ -266,7 +267,8 @@ fun FullPlayer(
                         Panel.Queue -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
                             SmallHeader(song)
                             Box(Modifier.weight(1f)) {
-                                QueueList(state, controls, Modifier.animateEnterExit(slide, stay), glass = queueGlass)
+                                // (The slide on a box of its own: as the list's modifier it would be a new one at every pause.)
+                                Box(Modifier.animateEnterExit(slide, stay)) { QueueList(listed, controls, glass = queueGlass) }
                                 UndoPill(controls, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp))
                             }
                         }
@@ -497,7 +499,7 @@ fun QualityLine(song: Song, streamCap: Pair<Int, String>?, modifier: Modifier = 
     )
     if (parts.isEmpty()) return
     val hiRes = (song.bitDepth ?: 0) >= 24 && (song.samplingRate ?: 0) >= 48_000
-    val download = com.tonihk00.clearplay.ui.LocalDownloadStates.current[song.id]
+    val download = com.tonihk00.clearplay.ui.downloadOf(song.id)
     val downloaded = com.tonihk00.clearplay.ui.LocalPlaybackSource.current.useDownload(
         downloaded = download?.done == true,
         online = com.tonihk00.clearplay.ui.LocalOnline.current,
