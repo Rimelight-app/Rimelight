@@ -929,8 +929,10 @@ class MpvEngine {
       hwLevel,
       hwDb,
     }
-    this.output.output = await this.readOutputParams(client, spec, exclusive)
+    const output = await this.readOutputParams(client, spec, exclusive)
     if (token !== this.gen) return token
+    // Into what is there now: the volume may have changed meanwhile.
+    this.output = { ...this.output, output }
     this.emit({ type: 'output', output: this.output })
     return token
   }
@@ -1102,10 +1104,12 @@ class MpvEngine {
   async setPause(paused: boolean) {
     if (!this.client?.running) return
     await this.client.set('pause', paused).catch(() => {})
+    const { gen } = this
     if (!paused && this.output?.exclusive && this.spec?.hw) {
-      // Confirm what the device runs at once sound flows.
+      // Confirm what the device runs at once sound flows. That can take a
+      // second: by then it may be another song's output (0.8.0).
       const out = await this.readOutputParams(this.client, this.spec, true)
-      if (out && this.output) {
+      if (out && this.output && this.gen === gen) {
         this.output = { ...this.output, output: out }
         this.emit({ type: 'output', output: this.output })
       }

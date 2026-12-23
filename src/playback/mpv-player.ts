@@ -471,6 +471,22 @@ export class MpvMediaElement extends EventTarget {
     this.load()
   }
 
+  /**
+   * Another song, playing or paused. Nothing is said to mpv about the song
+   * before it: "go on" would let that one sound for a moment.
+   */
+  open(url: string, playing: boolean) {
+    if (url === this._src) {
+      if (playing) this.play()
+      else this.pause()
+      return
+    }
+    const changed = this._paused === playing
+    this._paused = !playing
+    this.src = url
+    if (changed) this.dispatchEvent(new Event(playing ? 'play' : 'pause'))
+  }
+
   get currentTime() {
     return this._time
   }

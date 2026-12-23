@@ -45,9 +45,8 @@ export class MpvDriver implements Driver {
   setSong(song: ISong, url: string, playing: boolean) {
     this.mpv.song = song
     this.marker.dataset.mpvSrc = url
-    // Before the address: a new source starts playing or paused as asked.
-    this.setPlaying(playing)
-    this.mpv.src = url
+    this.mpv.open(url, playing)
+    updatePosition(this.mpv)
   }
 
   noteSong(song: ISong) {
