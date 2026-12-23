@@ -73,6 +73,7 @@ export function sanitizeHtml(
     ALLOW_ARIA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!fragment) return ''
   for (const a of Array.from(fragment.querySelectorAll('a:not([href])'))) {
     a.replaceWith(...Array.from(a.childNodes))
   }
