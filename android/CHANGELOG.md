@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.7.3] - unreleased
+## [1.7.3] - 2026-12-23
 
 ### Changed
 - **Scrolling Albums in Liquid Glass with live glass blur is much smoother:** about nineteen in twenty fewer dropped frames (159 → 7 per 1,000; 5 in normal Glass). What lies under the glass is drawn once and moved, instead of drawn again for every piece of glass, and the phone gets ready while your finger rests on the page. The Library tabs' glass now works at the same quality as the tab bar and the mini player. The covers still move, blur and bend live under the glass. Measured on a Motorola edge 30 neo at 120 Hz.
