@@ -17,6 +17,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Whether the server answers. Checked at start, whenever the network changes and every
  * 20 s while offline, so the app falls back to downloads and returns by itself.
+ *
+ * One lost check says little (Wi-Fi changing over to mobile data, a lift): the app is offline only after
+ * two in a row, [AGAIN_MS] apart, and online again after the first good one.
  */
 class ConnectionMonitor(context: Context, private val scope: CoroutineScope, private val client: () -> SubsonicClient?) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -34,6 +37,8 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
     val unmetered: StateFlow<Boolean> = _unmetered
     private var retry: Job? = null
     private var check: Job? = null
+    /** The first of two failed checks: when, and of which login. Kept while other checks come in between. */
+    private var failedAt: Pair<Long, SubsonicClient>? = null
     /** What reachability depends on, as last seen (see [NetKey]). */
     private var lastKey: NetKey? = null
 
@@ -92,9 +97,18 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
             // first real check look like coming back online, and every cold start downloaded
             // the whole library again for Statistics (ClearPlayApp's reconnect refresh).
             val c = client() ?: return@launch
-            val answer = if (hasNetwork()) ask(c) else Answer.None
-            // Another server meanwhile: this answer says nothing about it.
-            if (client() !== c) return@launch recheck()
+            var answer: Answer
+            while (true) {
+                answer = if (hasNetwork()) ask(c) else Answer.None
+                // Another server meanwhile: this answer says nothing about it.
+                if (client() !== c) return@launch recheck()
+                if (answer != Answer.None || !_online.value) break
+                val now = android.os.SystemClock.elapsedRealtime()
+                val first = failedAt?.takeIf { it.second === c }?.first ?: now.also { failedAt = it to c }
+                if (now - first >= AGAIN_MS) break
+                delay(AGAIN_MS - (now - first))
+            }
+            failedAt = null
             say(answer)
             retry?.cancel()
             if (answer != Answer.Ok) {
@@ -126,6 +140,9 @@ class ConnectionMonitor(context: Context, private val scope: CoroutineScope, pri
     } ?: Answer.None
 
     companion object {
+        /** Between the two failed checks that make the app offline. */
+        const val AGAIN_MS = 2_000L
+
         /** A capabilities callback asks the server again only when something that matters changed. */
         fun shouldRecheck(previous: NetKey?, next: NetKey) = previous != next
     }

@@ -90,8 +90,11 @@ class V173ConnectionTest {
         val c = client("dns") { if (asked++ == 0) throw java.net.UnknownHostException("dns.local") else true }
         val m = ConnectionMonitor(RuntimeEnvironment.getApplication(), scope) { c }
         idle()
-        assertEquals(false to false, m.online.value to m.loginRefused.value)
-        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
+        // Until 1.7.3 this one failed check made the app offline for 20 s; since 1.8.0 it takes two (V180ConnectionTest).
+        assertEquals(true to false, m.online.value to m.loginRefused.value)
+        // (The second check gets its answer from another thread, so its own time limit mustn't pass in the same step.)
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS); idle()
+        ShadowLooper.idleMainLooper(18, java.util.concurrent.TimeUnit.SECONDS); idle()
         assertTrue(m.online.value)
         assertEquals(2, asked)
         ShadowLooper.idleMainLooper(120, java.util.concurrent.TimeUnit.SECONDS); idle()
