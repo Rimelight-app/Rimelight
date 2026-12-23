@@ -12,6 +12,7 @@ import coil3.request.crossfade
 import com.tonihk00.clearplay.data.AppSettings
 import com.tonihk00.clearplay.data.ConnectionMonitor
 import com.tonihk00.clearplay.data.PhoneMusic
+import com.tonihk00.clearplay.data.Playable
 import com.tonihk00.clearplay.data.Downloads
 import com.tonihk00.clearplay.data.flushTo
 import com.tonihk00.clearplay.data.ServerStore
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,6 +152,28 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** Server reachability; offline means the library comes from downloads and phone music. */
     val connection: ConnectionMonitor by lazy { ConnectionMonitor(this, appScope) { client } }
 
+    /** What plays now: everything while the server answers, else what is on the phone. */
+    @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val playable: StateFlow<Playable> by lazy {
+        combine(session, connection.online, downloads.songs, settings.state.map { it.playbackSource }.distinctUntilChanged()) { s, on, dl, source ->
+            Playable.of(hasServer = s is Session.Active, online = on, source = source, downloads = dl)
+        }.stateIn(appScope, SharingStarted.Eagerly, Playable())
+    }
+
+    /**
+     * Finished downloads for the Downloads tab: titles and tags as the library has them now, else as they
+     * were saved with the file. The cover stays the saved one: it is there without the server.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val downloadedSongs: StateFlow<List<com.tonihk00.clearplay.data.api.Song>> by lazy {
+        combine(downloads.songs, lastServerUrl, library.flatMapLatest { l -> (l as? AppLibrary)?.stamps("song")?.map { l } ?: flowOf(null) }) { saved, _, l -> saved to l }
+            .mapLatest { (saved, l) ->
+                val now = l?.songsWithIds(saved.map { it.id }).orEmpty().associateBy { it.id }
+                saved.map { s -> withOfflineCover(now[s.id]?.copy(coverArt = s.coverArt, server = s.server) ?: s) }
+            }.stateIn(appScope, SharingStarted.Eagerly, emptyList())
+    }
+
     /** This app's downloads plus (if allowed) the phone's own music, laid out like a library. */
     @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     val onPhone: StateFlow<OfflineLibrary> by lazy {
@@ -187,7 +211,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         appScope.launch(Dispatchers.IO) { LibraryStore.keepLast(this@ClearPlayApp, file) }
         return AppLibrary(
             client, LibraryStore(this, file), appScope, connection.online, onPhone,
-            unmetered = { connection.unmetered.value }, edits = edits, lost = connection::recheck,
+            unmetered = { connection.unmetered.value }, edits = edits, plays = { playable.value }, lost = connection::recheck,
         ).also { appLibrary = it }
     }
 
@@ -254,6 +278,13 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
             com.tonihk00.clearplay.data.stats.StatsStore(filesDir.resolve("stats")), appScope,
         )
     }
+
+    /** Reads every song's play count from the server again, for Statistics and for the library on the phone. */
+    fun refreshStats(client: SubsonicClient): kotlinx.coroutines.Deferred<com.tonihk00.clearplay.data.stats.StatsSnapshot> =
+        stats.refresh(client.server, library = { listed ->
+            val l = appLibrary?.takeIf { it.isStored && it.account == AppLibrary.accountOf(client) }
+            if (l == null) listed else l.counted(listed)
+        }) { offset -> client.songs(com.tonihk00.clearplay.data.stats.STATS_PAGE, offset) }
 
     /** Sends queued listens now, if the server answers. */
     fun flushScrobbles() {
@@ -432,7 +463,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
                     val server = c.server
                     val known = kotlinx.coroutines.withContext(Dispatchers.IO) { stats.saved(server) } != null
                     if (known && !stats.fetchedWithin(server, 60_000)) {
-                        stats.refresh(server) { offset -> c.songs(com.tonihk00.clearplay.data.stats.STATS_PAGE, offset) }
+                        refreshStats(c)
                     }
                 }
         }

@@ -46,10 +46,12 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Artist
-import com.tonihk00.clearplay.data.api.Playlist
+import com.tonihk00.clearplay.data.api.MusicLibrary
 import com.tonihk00.clearplay.data.api.Song
+import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.ui.LoadBox
 import com.tonihk00.clearplay.ui.LocalActions
+import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.UiActions
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.rememberLoad
@@ -67,6 +69,7 @@ import com.tonihk00.clearplay.ui.theme.Cp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -96,7 +99,6 @@ fun StartRadioButton(seed: com.tonihk00.clearplay.player.Radio.Seed) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailHeader(
     label: String,
@@ -104,6 +106,20 @@ fun DetailHeader(
     coverArt: String?,
     chips: List<String>,
     songs: List<Song>,
+    subtitle: String? = null,
+    onSubtitle: (() -> Unit)? = null,
+    albumId: String? = null,
+    live: com.tonihk00.clearplay.live.LiveCoverRules.Query? = null,
+) = DetailHeader(label, title, coverArt, chips, androidx.compose.runtime.remember(songs) { PageSongs(songs) }, subtitle, onSubtitle, albumId = albumId, live = live)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DetailHeader(
+    label: String,
+    title: String,
+    coverArt: String?,
+    chips: List<String>,
+    songs: PageSongs,
     subtitle: String? = null,
     onSubtitle: (() -> Unit)? = null,
     roundCover: Boolean = false,
@@ -166,30 +182,38 @@ fun DetailHeader(
                 chips.forEach { MetaChip(it) }
             }
         }
-        if (songs.isNotEmpty()) {
+        if (songs.size > 0) {
             Spacer(Modifier.height(20.dp))
+            // Offline these take only what is downloaded; with nothing of it here they are off.
+            val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+            val some by androidx.compose.runtime.remember(songs, playable) { androidx.compose.runtime.derivedStateOf { playable.value.any(songs.ids) } }
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            // Songs that are at hand are taken at once, the others are read first.
+            fun take(shuffle: Boolean = false, then: (List<Song>) -> Unit) {
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { songs.toPlay(playable.value, shuffle).let { if (it.isNotEmpty()) then(it) } }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (LocalLiquidMode.current != LiquidMode.Off) {
                     // Liquid: the only tinted button on the page, in the cover's main colour.
                     val tint = rememberPlayTint(coverArt)
                     if (albumId != null) {
-                        AlbumPlay(albumId, songs) { playing, onClick ->
+                        AlbumPlay(albumId, some, { take { actions.play(it) } }) { playing, enabled, onClick ->
                             TintedPill(tint, onClick,
-                                Modifier.animateContentSize(tween(if (com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft))) { ink ->
+                                Modifier.animateContentSize(tween(if (com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current) 0 else Cp.ControlMs, easing = Cp.EaseOutSoft)), enabled) { ink ->
                                 TintedPillLabel(if (playing) R.drawable.ic_pause_filled else R.drawable.ic_play_filled, if (playing) "Pause" else "Play", ink)
                             }
                         }
                     } else {
-                        TintedPill(tint, { actions.play(songs, queue = queue) }) { ink -> TintedPillLabel(R.drawable.ic_play_filled, "Play", ink) }
+                        TintedPill(tint, { take { actions.play(it, queue = queue) } }, enabled = some) { ink -> TintedPillLabel(R.drawable.ic_play_filled, "Play", ink) }
                     }
                 } else if (albumId != null) {
-                    AlbumPlay(albumId, songs) { playing, onClick -> PlayPausePill(playing, onClick) }
+                    AlbumPlay(albumId, some, { take { actions.play(it) } }) { playing, enabled, onClick -> PlayPausePill(playing, onClick, enabled = enabled) }
                 } else {
-                    PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs, queue = queue) })
+                    PrimaryPill("Play", R.drawable.ic_play_filled, { take { actions.play(it, queue = queue) } }, enabled = some)
                 }
-                IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { actions.play(songs, shuffle = true, queue = queue) }, size = 46.dp, outlined = true)
-                IconButtonCp(R.drawable.ic_list_start, "Play next", { actions.playNext(songs) }, size = 46.dp, outlined = true)
-                IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { actions.addToQueue(songs) }, size = 46.dp, outlined = true)
+                IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { take(shuffle = true) { actions.play(it, shuffle = true, queue = queue) } }, size = 46.dp, outlined = true, enabled = some)
+                IconButtonCp(R.drawable.ic_list_start, "Play next", { take { actions.playNext(it) } }, size = 46.dp, outlined = true, enabled = some)
+                IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { take { actions.addToQueue(it) } }, size = 46.dp, outlined = true, enabled = some)
                 DownloadButton(songs)
             }
         }
@@ -201,39 +225,83 @@ fun DetailHeader(
  * plays the album from the start. Its own scope: a pause redraws the pill, not the page's header.
  */
 @Composable
-private fun AlbumPlay(albumId: String, songs: List<Song>, pill: @Composable (playing: Boolean, onClick: () -> Unit) -> Unit) {
+private fun AlbumPlay(albumId: String, plays: Boolean, play: () -> Unit, pill: @Composable (playing: Boolean, enabled: Boolean, onClick: () -> Unit) -> Unit) {
     val actions = LocalActions.current
     val now = com.tonihk00.clearplay.ui.LocalNowPlaying.current
     val active = now.albumId == albumId
-    pill(active && now.playing) { if (active) actions.togglePlay() else actions.play(songs) }
+    pill(active && now.playing, active || plays) { if (active) actions.togglePlay() else play() }
 }
 
 /** Songs in a quiet glass card, like the desktop track table. */
-private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, actions: UiActions, numbered: Boolean, queue: String? = null) {
-    itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, raw ->
-        val first = i == 0
-        val last = i == songs.lastIndex
-        val shape = androidx.compose.foundation.shape.RoundedCornerShape(
-            topStart = if (first) Cp.Radius else 0.dp, topEnd = if (first) Cp.Radius else 0.dp,
-            bottomStart = if (last) Cp.Radius else 0.dp, bottomEnd = if (last) Cp.Radius else 0.dp,
-        )
-        Box(Modifier.padding(horizontal = 12.dp).background(if (LocalLiquidMode.current == LiquidMode.Off) Cp.GlassFill else LiquidTokens.card, shape).padding(horizontal = 6.dp).padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp)) {
-            val song = raw.edited()
-            SongRow(
-                song,
-                { actions.play(songs, i, queue = queue) },
-                { actions.songMenu(song) },
-                playing = raw.id == playingId,
-                showCover = !numbered,
-                trackNumber = if (numbered) song.track ?: (i + 1) else null,
-            )
-        }
+private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, actions: UiActions) {
+    itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, raw -> CardRow(i, songs.size, raw, playingId, actions, number = raw.track ?: (i + 1)) { actions.play(songs, i) } }
+}
+
+/** The same for a list that may be very long ([SongRows]). */
+private fun LazyListScope.songCard(rows: SongRows, playingId: String?, actions: UiActions, onPlay: (Int) -> Unit) {
+    items(rows.size, key = rows::key) { i -> CardRow(i, rows.size, rows[i], playingId, actions, number = null) { onPlay(i) } }
+}
+
+@Composable
+private fun CardRow(i: Int, size: Int, raw: Song?, playingId: String?, actions: UiActions, number: Int?, onPlay: () -> Unit) {
+    val first = i == 0
+    val last = i == size - 1
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(
+        topStart = if (first) Cp.Radius else 0.dp, topEnd = if (first) Cp.Radius else 0.dp,
+        bottomStart = if (last) Cp.Radius else 0.dp, bottomEnd = if (last) Cp.Radius else 0.dp,
+    )
+    Box(Modifier.padding(horizontal = 12.dp).background(if (LocalLiquidMode.current == LiquidMode.Off) Cp.GlassFill else LiquidTokens.card, shape).padding(horizontal = 6.dp).padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp)) {
+        // Being read (some milliseconds, far down a long list): its place, empty.
+        if (raw == null) return@Box com.tonihk00.clearplay.ui.components.EmptySongRow()
+        val song = raw.edited()
+        SongRow(song, onPlay, { actions.songMenu(song) }, playing = raw.id == playingId, showCover = number == null, trackNumber = number)
     }
+}
+
+/** What a page shows of an album, an artist, a playlist and a genre. Read before the page opens (AppActions) and again by the page. */
+suspend fun MusicLibrary.playlistPage(id: String): ListPage {
+    val stored = (this as? AppLibrary)?.playlistIds(id) ?: return playlist(id).let { ListPage(it.name, it.coverArt, it.owner, it.songCount, it.duration, SongList.of(it.entry)) }
+    val (p, ids) = stored
+    return ListPage(p.name, p.coverArt, p.owner, ids.size, p.duration, rowsOf(ids))
+}
+
+/** Every song of [genre] from the phone; asked from the server only 300, as before. */
+suspend fun MusicLibrary.genrePage(genre: String): ListPage {
+    val rows = (this as? AppLibrary)?.songIdsOfGenre(genre)?.let { rowsOf(it) } ?: SongList.of(songsByGenre(genre, 300))
+    return ListPage(genre, rows.first.firstOrNull()?.coverArt, null, rows.size, 0, rows)
+}
+
+private suspend fun AppLibrary.rowsOf(ids: List<String>): SongList {
+    val version = stamp("song")
+    val first = songsWithIds(ids.take(SongRows.BLOCK))
+    return SongList(ids.size, ids, first.takeIf { it.size == minOf(ids.size, SongRows.BLOCK) }.orEmpty(), version)
+}
+
+data class ListPage(val name: String, val coverArt: String?, val owner: String?, val songCount: Int, val duration: Int, val songs: SongList)
+
+data class ArtistPage(val artist: Artist, val songIds: List<String>, val songs: List<Song>?)
+
+suspend fun MusicLibrary.artistPage(id: String): ArtistPage {
+    val artist = artist(id)
+    val ids = (this as? AppLibrary)?.takeUnless { AppLibrary.isPhones(id) }?.songIdsOfAlbums(artist.album)
+    if (ids != null) return ArtistPage(artist, ids, null)
+    // Songs of every album, for Play / Shuffle; albums load in parallel.
+    val songs = coroutineScope {
+        artist.album.map { al -> async { runCatching { album(al.id).song }.getOrDefault(emptyList()) } }.awaitAll()
+    }.flatten()
+    return ArtistPage(artist, songs.map { it.id }, songs)
+}
+
+/** The page buttons' songs of a list that isn't in memory: read from the library when a button is tapped. */
+@Composable
+private fun pageSongs(ids: List<String>, songs: List<Song>?, max: Int = Int.MAX_VALUE): PageSongs {
+    val library = com.tonihk00.clearplay.ui.LocalLibrary.current
+    return androidx.compose.runtime.remember(ids, songs, library) { PageSongs(ids, songs, max) { (library as? AppLibrary)?.songsWithIds(it).orEmpty() } }
 }
 
 @Composable
 fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
-    val state by rememberLoad(id) { album(id) }
+    val state by rememberLoad("album:$id", *Shows.album) { album(id) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp), cover = null) } }) { a -> AlbumContent(a, bottomPadding, playingId) }
@@ -257,40 +325,40 @@ fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
                 live = androidx.compose.runtime.remember(a) { com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(a) },
             )
         }
-        songCard(a.song, playingId, actions, numbered = true)
+        songCard(a.song, playingId, actions)
     }
 }
 
 @Composable
 fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
-    val actions = LocalActions.current
-    val state by rememberLoad(id) { playlist(id) }
-    PullDownToGoBack(onBack) {
-        LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { p: Playlist ->
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-                    item {
-                        DetailHeader("Playlist", p.name, p.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(p.songCount, "song"), formatLongDuration(p.duration)), p.entry, p.owner, queue = p.name)
-                    }
-                    songCard(p.entry, playingId, actions, numbered = false, queue = p.name)
-                }
-            }
-        }) {
-            BackButton(onBack)
-        }
-    }
+    val state by rememberLoad("playlist:$id", *Shows.playlist) { playlistPage(id) }
+    ListScreen("playlist:$id", state, bottomPadding, onBack, "Playlist", { listOf(com.tonihk00.clearplay.ui.components.countOf(it.songCount, "song"), formatLongDuration(it.duration)) }, playingId, queue = { it.name })
 }
 
 @Composable
 fun GenreScreen(name: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
+    val state by rememberLoad("genre:$name", *Shows.genre) { genrePage(name) }
+    ListScreen("genre:$name", state, bottomPadding, onBack, "Genre", { listOf(com.tonihk00.clearplay.ui.components.countOf(it.songCount, "song")) }, playingId, max = SongRows.QUEUE)
+}
+
+/** A page with a cover and a list of songs that may be very long. */
+@Composable
+private fun ListScreen(key: String, state: com.tonihk00.clearplay.ui.Load<ListPage>, bottomPadding: Dp, onBack: () -> Unit, label: String, chips: (ListPage) -> List<String>, playingId: String?, queue: (ListPage) -> String? = { null }, max: Int = Int.MAX_VALUE) {
     val actions = LocalActions.current
-    val state by rememberLoad(name) { songsByGenre(name, 300) }
+    val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { songs: List<Song> ->
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
-                    item { DetailHeader("Genre", name, songs.firstOrNull()?.coverArt, listOf(com.tonihk00.clearplay.ui.components.countOf(songs.size, "song")), songs) }
-                    songCard(songs, playingId, actions, numbered = false)
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { p: ListPage ->
+                val rows = rememberRows(key, p.songs)
+                val songs = pageSongs(p.songs.ids.orEmpty(), p.songs.first.takeIf { p.songs.complete }, max)
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                ReadRows(rows, list)
+                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+                    item { DetailHeader(label, p.name, p.coverArt, chips(p), songs, p.owner, queue = queue(p)) }
+                    songCard(rows, playingId, actions) { i ->
+                        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { songs.from(i, playable.value).let { (those, at) -> actions.play(those, at, queue = queue(p)) } }
+                    }
                 }
             }
         }) {
@@ -302,17 +370,12 @@ fun GenreScreen(name: String, bottomPadding: Dp, playingId: String?, onBack: () 
 @Composable
 fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
     val actions = LocalActions.current
-    val state by rememberLoad(id) {
-        val artist = artist(id)
-        // Songs of every album, for Play / Shuffle; albums load in parallel.
-        val songs = coroutineScope {
-            artist.album.map { al -> async { runCatching { album(al.id).song }.getOrDefault(emptyList()) } }.awaitAll()
-        }.flatten()
-        artist to songs
-    }
+    val state by rememberLoad("artist:$id", *Shows.artist) { artistPage(id) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
-            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage(round = true) { com.tonihk00.clearplay.ui.components.WaitingTiles(PaddingValues(horizontal = 12.dp)) } }) { (a: Artist, songs: List<Song>) ->
+            LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage(round = true) { com.tonihk00.clearplay.ui.components.WaitingTiles(PaddingValues(horizontal = 12.dp)) } }) { page: ArtistPage ->
+                val a = page.artist
+                val songs = pageSongs(page.songIds, page.songs)
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
@@ -333,7 +396,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
             }
         }) {
             BackButton(onBack)
-            (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.first?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfArtist(a.id, a.name)) }
+            (state as? com.tonihk00.clearplay.ui.Load.Done)?.value?.artist?.let { a -> StartRadioButton(com.tonihk00.clearplay.player.Radio.Seed.OfArtist(a.id, a.name)) }
         }
     }
 }
@@ -341,7 +404,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
 /** Albums from one decade (opened from Statistics → Decades). */
 @Composable
 fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
-    val state by rememberLoad(start) { albumsByYear(start, start + 9) }
+    val state by rememberLoad("decade:$start", *Shows.decade) { albumsByYear(start, start + 9) }
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { albums: List<Album> ->
@@ -374,33 +437,36 @@ fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
 /** How much of a list is downloaded: finished songs, whether some are on their way, and [part] of it all (0 to 1). */
 private data class DownloadedPart(val done: Int, val active: Boolean, val part: Float) {
     companion object {
-        fun of(songs: List<Song>, states: Map<String, com.tonihk00.clearplay.data.DownloadState>): DownloadedPart {
-            if (states.isEmpty() || songs.isEmpty()) return DownloadedPart(0, false, 0f)
+        fun of(ids: List<String>, states: Map<String, com.tonihk00.clearplay.data.DownloadState>): DownloadedPart {
+            if (states.isEmpty() || ids.isEmpty()) return DownloadedPart(0, false, 0f)
             var done = 0; var active = false; var percent = 0.0
-            for (s in songs) {
-                val d = states[s.id] ?: continue
+            for (id in ids) {
+                val d = states[id] ?: continue
                 if (d.done) done++ else if (d.active) active = true
                 percent += if (d.done) 100f else d.percent
             }
-            return DownloadedPart(done, active, (percent / songs.size / 100).toFloat())
+            return DownloadedPart(done, active, (percent / ids.size / 100).toFloat())
         }
     }
 }
 
-/** Download all / progress / downloaded (tap to remove) for a list of songs. */
+/** Download all / progress / downloaded (tap to remove) for a page's songs. */
 @Composable
-fun DownloadButton(songs: List<Song>) {
+fun DownloadButton(songs: PageSongs) {
     val actions = LocalActions.current
     val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Drawn again when these songs' downloads move on, not at every step of any download.
-    val mine by androidx.compose.runtime.remember(states, songs) { androidx.compose.runtime.derivedStateOf { DownloadedPart.of(songs, states.value) } }
-    val allDone = mine.done == songs.size && songs.isNotEmpty()
-    val active = mine.active
-    // Offline or phone music: nothing to download (still show the check if it's all here).
-    val canDownload = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false && songs.any { !it.isLocal }
-    if (!canDownload && !allDone) return
+    val mine by androidx.compose.runtime.remember(states, songs) { androidx.compose.runtime.derivedStateOf { DownloadedPart.of(songs.ids, states.value) } }
+    val allDone = mine.done == songs.size && songs.size > 0
+    val library = com.tonihk00.clearplay.ui.LocalLibrary.current
+    // Phone music: nothing to download (still show the check if it's all here). Without the server the
+    // button stays in its place, off.
+    if (!(library?.hasServer != false && songs.anyOfServer) && !allDone) return
+    val online = com.tonihk00.clearplay.ui.LocalOnline.current
+    fun all(then: (List<Song>) -> Unit) { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { then(songs.all()) } }
     when {
-        active -> Box(Modifier.size(46.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
+        mine.active -> Box(Modifier.size(46.dp).glassPanel(CircleShape), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(
                 progress = { mine.part },
                 modifier = Modifier.size(22.dp),
@@ -409,8 +475,8 @@ fun DownloadButton(songs: List<Song>) {
                 strokeWidth = 2.dp,
             )
         }
-        allDone -> IconButtonCp(R.drawable.ic_circle_check, "Remove download", { actions.removeDownload(songs) }, size = 46.dp, outlined = true, tint = Cp.TextStrong)
-        else -> IconButtonCp(R.drawable.ic_download, "Download", { actions.download(songs) }, size = 46.dp, outlined = true)
+        allDone -> IconButtonCp(R.drawable.ic_circle_check, "Remove download", { all(actions::removeDownload) }, size = 46.dp, outlined = true, tint = Cp.TextStrong)
+        else -> IconButtonCp(R.drawable.ic_download, "Download", { all(actions::download) }, size = 46.dp, outlined = true, enabled = online)
     }
 }
 

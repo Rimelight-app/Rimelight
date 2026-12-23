@@ -30,9 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,10 +63,12 @@ import com.tonihk00.clearplay.data.api.Genre
 import com.tonihk00.clearplay.data.api.Playlist
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.Starred
+import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.ui.EmptyState
+import com.tonihk00.clearplay.ui.Load
 import com.tonihk00.clearplay.ui.LoadBox
-import com.tonihk00.clearplay.ui.attempt
 import com.tonihk00.clearplay.ui.LocalActions
+import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.edited
 import com.tonihk00.clearplay.ui.rememberLoad
 import com.tonihk00.clearplay.ui.components.AlbumCard
@@ -80,9 +82,6 @@ import com.tonihk00.clearplay.ui.components.SimpleRow
 import com.tonihk00.clearplay.ui.components.SongRow
 import com.tonihk00.clearplay.ui.components.formatLongDuration
 import com.tonihk00.clearplay.ui.theme.Cp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
 val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
 
@@ -174,7 +173,9 @@ private fun LibraryHeader() {
                 else -> com.tonihk00.clearplay.ui.components.MetaChip("Offline")
             }
         }
-        IconButtonCp(R.drawable.ic_shuffle, "Shuffle library", { actions.shuffleLibrary() }, outlined = true)
+        val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+        val some by remember(playable) { derivedStateOf { playable.value.some } }
+        IconButtonCp(R.drawable.ic_shuffle, "Shuffle library", { actions.shuffleLibrary() }, outlined = true, enabled = some)
     }
 }
 
@@ -412,75 +413,32 @@ private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp)
     val actions = LocalActions.current
     val states = com.tonihk00.clearplay.ui.LocalDownloadStates.current
     val someDownloaded by remember(states) { derivedStateOf { states.value.isNotEmpty() } }
-    val remote = com.tonihk00.clearplay.ui.LocalLibrary.current?.serverAnswers != false
+    val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+    val some by remember(playable, albums) { derivedStateOf { albums.any { playable.value.album(it.id) } } }
+    val server = com.tonihk00.clearplay.ui.LocalLibrary.current?.hasServer != false
     fun run(a: com.tonihk00.clearplay.ui.AlbumBulk) { actions.albums(albums, a); onClose() }
-    IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
-    IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
-    IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
-    IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
-    if (remote) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
+    IconButtonCp(R.drawable.ic_play_filled, "Play", { run(com.tonihk00.clearplay.ui.AlbumBulk.Play) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
+    IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
+    IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
+    IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
+    if (server) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = com.tonihk00.clearplay.ui.LocalOnline.current)
     if (someDownloaded) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
 }
 
 @Composable
 fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -> Unit = {}) {
-    val lost = com.tonihk00.clearplay.ui.LocalConnectionLost.current
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
-    val actions = LocalActions.current
-    // Kept while Library is in the back stack, so going back keeps the scroll position.
-    val paged = com.tonihk00.clearplay.ui.rememberPaged<Album>("albums")
-    val albums = paged.items
-    var end by paged::end
-    var loading by remember(client) { mutableStateOf(false) }
     val grid = rememberLazyGridState()
-    val diskName = "albums-$ALBUM_SORT"
-    val nearEnd by remember(albums) { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= albums.size - 8 } }
-    val from = com.tonihk00.clearplay.ui.answersFrom(client)
-    LaunchedEffect(client, from) {
-        if (client == null) return@LaunchedEffect
-        val asked = com.tonihk00.clearplay.ui.askedServer(client)
-        val store = com.tonihk00.clearplay.ui.libraryCache()
-        // The first page of the server's last answer, on disk: shown at once (read off the main
-        // thread, before anything is asked), then loaded again.
-        if (albums.isEmpty() && !end && store != null && asked != null) {
-            val saved = withContext(Dispatchers.IO) {
-                store.read(asked.server, diskName, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), asked.serverVersion)
-            }
-            if (!saved.isNullOrEmpty()) { albums += saved; paged.fromDisk = true }
-        }
-        val generation = store?.generation ?: 0
-        if (paged.fromDisk) {
-            // Refresh the page from disk; swap it only if the server's answer differs.
-            val page = attempt { client.albumList(ALBUM_SORT, size = 60, offset = 0) }.getOrElse {
-                if (client.hasServer) lost()
-                null
-            }
-            if (page != null) {
-                if (page != albums.take(60)) {
-                    albums.clear()
-                    albums += page
-                }
-                end = page.size < 60
-                saveFirstPage(client, diskName, page, generation)
-            }
-            paged.fromDisk = false
-        }
-        loadPages(paged, { !end && (nearEnd || albums.isEmpty()) }) {
-            val offset = albums.size
-            loading = true
-            val result = try {
-                attempt { client.albumList(ALBUM_SORT, size = 60, offset = offset) }
-            } finally {
-                loading = false
-            }
-            if (result.isFailure && client.hasServer) lost()
-            val page = result.getOrElse { paged.error = it; return@loadPages false }
-            if (page.size < 60) end = true
-            albums += page
-            if (offset == 0) saveFirstPage(client, diskName, page, generation)
-            true
-        }
-    }
+    // The whole list from the phone; the first tiles of a big one a moment earlier.
+    val stored = isStored(client)
+    val all = if (stored) (rememberLoad("albums", *Shows.albums) { albumList(ALBUM_SORT, Int.MAX_VALUE, 0) }.value as? Load.Done)?.value else null
+    // (not when coming back to a place further down).
+    val start = if (stored && all == null && grid.firstVisibleItemIndex == 0) (rememberLoad("albums-start", *Shows.albums) { albumList(ALBUM_SORT, ALBUM_PAGE, 0) }.value as? Load.Done)?.value else null
+    // Until the library was read for the first time it grows page by page from the server.
+    val growing = rememberGrowing("albums", ALBUM_PAGE, client, !stored, { n -> (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= n - 8 }, lostToo = true) { size, offset -> albumList(ALBUM_SORT, size, offset) }
+    val albums: List<Album> = all ?: start ?: growing.items
+    val end = all != null || (!stored && growing.end)
+    val loading = !stored && growing.loading
     LaunchedEffect(albums.size) { sel?.setVisible?.invoke(albums.toList()) }
     // Startup is "fully drawn" once the first page is in and every cover on screen has loaded
     // (Activity.reportFullyDrawn, read by the startup benchmark). Reported once per activity.
@@ -490,8 +448,8 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
         val visible = grid.layoutInfo.visibleItemsInfo.size
         albums.isNotEmpty() && visible > 0 && coversLoaded >= minOf(visible, albums.size)
     }
-    paged.error?.takeIf { albums.isEmpty() }?.let { e ->
-        val retry = { paged.tries++; Unit }
+    growing.error?.takeIf { albums.isEmpty() && !stored }?.let { e ->
+        val retry = growing::retry
         return if (client?.serverAnswers != false && e is com.tonihk00.clearplay.data.api.SubsonicException) {
             com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(e, client!!, retry)) {}
         } else OfflineState(onDownloads, retry)
@@ -517,8 +475,8 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
                 SelectableAlbum(it, sel, gridHandlesLongPress = sel != null)
             }
         }
-        if (paged.error != null) item(span = { GridItemSpan(maxLineSpan) }) { MoreFailed { paged.tries++ } }
-        if (loading && !paged.fromDisk) item(span = { GridItemSpan(maxLineSpan) }) { LoadBox<Unit>(com.tonihk00.clearplay.ui.Load.Loading) {} }
+        if (!stored && growing.error != null) item(span = { GridItemSpan(maxLineSpan) }) { MoreFailed(growing::retry) }
+        if (loading) item(span = { GridItemSpan(maxLineSpan) }) { LoadBox<Unit>(com.tonihk00.clearplay.ui.Load.Loading) {} }
     }
     }
 }
@@ -530,36 +488,18 @@ private const val EDGE_STALL_MS = 48f
 /** The Albums grid's order (Navidrome's getAlbumList2 type); the only one the grid offers. */
 const val ALBUM_SORT = "alphabeticalByName"
 
-/**
- * Asks for the next page ([load]) whenever the list is [wanted] to grow, one request at a time.
- * Turning round near the end leaves the request running: its page is needed on the way back, and a
- * cancelled one once passed for the end of the library. When [load] returns false (it failed, and
- * [Paged.error] says why), it is asked again once the list has left its end and come back, or on
- * Retry ([Paged.tries]): an empty list can't leave its end.
- */
-private suspend fun <T> loadPages(paged: com.tonihk00.clearplay.ui.Paged<T>, wanted: () -> Boolean, load: suspend () -> Boolean) {
-    // Here again, or the server is back: a first page that failed before is asked for anew.
-    paged.error = null
-    while (true) {
-        androidx.compose.runtime.snapshotFlow(wanted).first { it }
-        val tries = paged.tries
-        paged.error = null
-        if (!load()) androidx.compose.runtime.snapshotFlow { !wanted() || paged.tries != tries }.first { it }
-    }
-}
+/** So many albums at once: the server's pages, and the start of a big library. */
+private const val ALBUM_PAGE = 60
 
-/** Keeps a server's first page of albums on disk (LibraryCache). */
-private suspend fun saveFirstPage(library: com.tonihk00.clearplay.data.api.MusicLibrary, name: String, page: List<Album>, asked: Int) {
-    val c = com.tonihk00.clearplay.ui.askedServer(library) ?: return
-    withContext(Dispatchers.IO) {
-        com.tonihk00.clearplay.ui.libraryCache()?.write(c.server, name, kotlinx.serialization.builtins.ListSerializer(Album.serializer()), page, c.serverVersion, asked)
-    }
-}
+/** The library is on the phone, complete: lists don't grow any more, they are there. */
+@Composable
+private fun isStored(library: com.tonihk00.clearplay.data.api.MusicLibrary?): Boolean =
+    (library as? AppLibrary)?.from?.collectAsState()?.value.let { it == AppLibrary.From.Store || it == AppLibrary.From.Opening }
 
 @Composable
 fun ArtistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
-    val state by rememberLoad("artists", disk = com.tonihk00.clearplay.ui.DiskCached("artists", kotlinx.serialization.builtins.ListSerializer(Artist.serializer()))) { artists() }
+    val state by rememberLoad("artists", *Shows.artists) { artists() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad, androidx.compose.foundation.shape.CircleShape) }) { list: List<Artist> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_user, "No artists yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
@@ -572,51 +512,72 @@ fun ArtistsTab(pad: PaddingValues) {
 fun SongsTab(pad: PaddingValues, playingId: String?) {
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     val actions = LocalActions.current
-    val lost = com.tonihk00.clearplay.ui.LocalConnectionLost.current
-    val paged = com.tonihk00.clearplay.ui.rememberPaged<Song>("songs")
-    val songs = paged.items
-    var end by paged::end
+    val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val list = rememberLazyListState()
-    val nearEnd by remember(songs) { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 15 } }
-    val from = com.tonihk00.clearplay.ui.answersFrom(client)
-    LaunchedEffect(client, from) {
-        if (client == null) return@LaunchedEffect
-        loadPages(paged, { !end && (nearEnd || songs.isEmpty()) }) {
-            val page = attempt { client.songs(200, songs.size) }.getOrElse {
-                if (client.hasServer && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
-                paged.error = it
-                return@loadPages false
-            }
-            if (page.size < 200) end = true
-            songs += page
-            true
+    val stored = isStored(client)
+    // From the phone: every row has its place at once, the songs are read in blocks around the screen.
+    val all = if (stored) (rememberLoad("songs", *Shows.songs) { allSongRows() }.value as? Load.Done)?.value else null
+    val rows = all?.let { rememberRows("songs", it).also { r -> ReadRows(r, list) } }
+    // Until the library was read for the first time it grows page by page from the server.
+    val growing = rememberGrowing("songs", 200, client, !stored, { n -> (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= n - 15 }) { size, offset -> songs(size, offset) }
+    val songs = growing.items
+    // Some milliseconds; a list without its rows would forget where it was left.
+    if (stored && rows == null && songs.isEmpty()) return
+    val empty = if (rows != null) rows.size == 0 else songs.isEmpty()
+    if (empty) {
+        val error = growing.error
+        if (rows == null && !stored && error != null && client != null) {
+            return LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(error, client, growing::retry)) {}
         }
-    }
-    if (songs.isEmpty()) {
-        val error = paged.error
-        if (error != null && client != null) {
-            return com.tonihk00.clearplay.ui.LoadBox<Unit>(com.tonihk00.clearplay.ui.failedLoad(error, client) { paged.tries++ }) {}
-        }
-        if (end) return EmptyState(R.drawable.ic_music, "No songs yet")
+        if (rows != null || growing.end) return EmptyState(R.drawable.ic_music, "No songs yet")
     }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = pad) {
         item {
-            SimpleRow("Shuffle library", "Plays everything in random order, then keeps going", { actions.shuffleLibrary() }, icon = R.drawable.ic_shuffle)
+            val some by remember(playable) { derivedStateOf { playable.value.some } }
+            SimpleRow("Shuffle library", "Plays everything in random order, then keeps going", { actions.shuffleLibrary() }, icon = R.drawable.ic_shuffle, enabled = some)
             Spacer(Modifier.height(8.dp))
         }
-        itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, s ->
+        if (rows != null) items(rows.size, key = rows::key) { i ->
+            val s = rows[i] ?: return@items com.tonihk00.clearplay.ui.components.EmptySongRow()
             val song = s.edited()
-            SongRow(song, { actions.play(songs, i) }, { actions.songMenu(song) }, playing = s.id == playingId)
+            SongRow(song, { scope.launch { (client as AppLibrary).around(i, s, playable.value).let { (those, at) -> actions.play(those, at) } } }, { actions.songMenu(song) }, playing = s.id == playingId)
+        } else {
+            itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, s ->
+                val song = s.edited()
+                SongRow(song, { actions.play(songs, i) }, { actions.songMenu(song) }, playing = s.id == playingId)
+            }
+            if (songs.isEmpty() && !stored) item { com.tonihk00.clearplay.ui.components.Waiting(Modifier.fillParentMaxHeight()) { com.tonihk00.clearplay.ui.components.WaitingRows() } }
+            if (growing.error != null && !stored) item { MoreFailed(growing::retry) }
         }
-        if (songs.isEmpty()) item { com.tonihk00.clearplay.ui.components.Waiting(Modifier.fillParentMaxHeight()) { com.tonihk00.clearplay.ui.components.WaitingRows() } }
-        if (paged.error != null) item { MoreFailed { paged.tries++ } }
     }
+}
+
+/** The list of all songs: how many, and the first of them. */
+private suspend fun com.tonihk00.clearplay.data.api.MusicLibrary.allSongRows(): SongList {
+    this as AppLibrary
+    val version = stamp("song")
+    val n = songCount() ?: 0
+    return SongList(n, null, songs(minOf(n, SongRows.BLOCK), 0), version)
+}
+
+/** What playing row [i] of the list of all songs queues: up to 1,000 songs around it, offline those of them that play. */
+private suspend fun AppLibrary.around(i: Int, song: Song, now: com.tonihk00.clearplay.data.Playable): Pair<List<Song>, Int> {
+    if (now.everything) {
+        val from = (i - SongRows.BEFORE).coerceAtLeast(0)
+        val songs = songs(SongRows.QUEUE, from)
+        // The list may have changed since the tap: that song all the same.
+        return songs to songs.indexOfFirst { it.id == song.id }.let { if (it >= 0) it else (i - from).coerceIn(0, songs.lastIndex.coerceAtLeast(0)) }
+    }
+    val ids = songIdsThatPlay().orEmpty()
+    val (rows, at) = SongRows.queue(ids.size, ids.indexOf(song.id).coerceAtLeast(0), SongRows.QUEUE)
+    return songsWithIds(rows.map { ids[it] }) to at
 }
 
 @Composable
 fun PlaylistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
-    val state by rememberLoad("playlists", disk = com.tonihk00.clearplay.ui.DiskCached("playlists", kotlinx.serialization.builtins.ListSerializer(Playlist.serializer()))) { playlists() }
+    val state by rememberLoad("playlists", *Shows.playlists) { playlists() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Playlist> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_list_music, "No playlists yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
@@ -630,7 +591,7 @@ fun PlaylistsTab(pad: PaddingValues) {
 @Composable
 fun FavoritesTab(pad: PaddingValues, playingId: String?) {
     val actions = LocalActions.current
-    val state by rememberLoad("starred", disk = com.tonihk00.clearplay.ui.DiskCached("favorites", Starred.serializer())) { starred() }
+    val state by rememberLoad("favourites", *Shows.favourites) { starred() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { s: Starred -> FavoritesContent(s, pad, playingId, actions) }
 }
 
@@ -665,7 +626,7 @@ fun FavoritesContent(s: Starred, pad: PaddingValues, playingId: String?, actions
 @Composable
 fun GenresTab(pad: PaddingValues) {
     val actions = LocalActions.current
-    val state by rememberLoad("genres", disk = com.tonihk00.clearplay.ui.DiskCached("genres", kotlinx.serialization.builtins.ListSerializer(Genre.serializer()))) { genres() }
+    val state by rememberLoad("genres", *Shows.genres) { genres() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Genre> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_tag, "No genres yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
@@ -702,31 +663,35 @@ private fun UnfinishedDownloads(pending: com.tonihk00.clearplay.ui.PendingWork) 
     }
 }
 
-/** Downloaded albums (tap to open, long-press to select); everything here plays offline. */
+/** [songs] as albums, in the order their first song comes. */
+private fun albumsOf(songs: List<Song>): List<Album> = songs.groupBy { it.albumId ?: it.id }.map { (id, s) ->
+    val f = s.first()
+    Album(
+        id = id, name = f.album ?: f.title, artist = f.artist, artistId = f.artistId,
+        coverArt = s.firstNotNullOfOrNull { it.coverArt }, songCount = s.size,
+        duration = s.sumOf { it.duration }, year = f.year, genre = f.genre, song = s,
+    )
+}
+
+/** Downloaded albums (tap to open, long-press to select), then the phone's own music; everything here plays offline. */
 @Composable
 fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
     val actions = LocalActions.current
     val songs = com.tonihk00.clearplay.ui.LocalDownloadedSongs.current
     val pending = com.tonihk00.clearplay.ui.LocalPendingDownloads.current
     val unfinished = pending.downloads.running.isNotEmpty() || pending.downloads.failed.isNotEmpty()
-    if (songs.isEmpty()) {
+    val phone = com.tonihk00.clearplay.ui.LocalPhoneMusic.current
+    if (songs.isEmpty() && phone.isEmpty()) {
         if (unfinished) return Column(Modifier.fillMaxSize().padding(pad)) { UnfinishedDownloads(pending) }
         return EmptyState(
             R.drawable.ic_download, "No downloads yet",
             "Tap the download button on an album or playlist, or long-press albums to download several at once.",
         )
     }
-    val albums = remember(songs) {
-        songs.groupBy { it.albumId ?: it.id }.map { (id, s) ->
-            val f = s.first()
-            Album(
-                id = id, name = f.album ?: f.title, artist = f.artist, artistId = f.artistId,
-                coverArt = s.firstNotNullOfOrNull { it.coverArt }, songCount = s.size,
-                duration = s.sumOf { it.duration }, year = f.year, genre = f.genre, song = s,
-            )
-        }
-    }
-    LaunchedEffect(albums) { sel?.setVisible?.invoke(albums) }
+    val albums = remember(songs) { albumsOf(songs) }
+    val phoneAlbums = remember(phone) { albumsOf(phone).sortedBy { it.name.lowercase() } }
+    val every = remember(albums, phoneAlbums) { albums + phoneAlbums }
+    LaunchedEffect(every) { sel?.setVisible?.invoke(every) }
     val grid = rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp),
@@ -734,20 +699,33 @@ fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
         contentPadding = pad,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize().dragSelect(grid, albums, sel) { "dl" + it.id },
+        modifier = Modifier.fillMaxSize().dragSelect(grid, every, sel) { "dl" + it.id },
     ) {
         if (unfinished) item(span = { GridItemSpan(maxLineSpan) }) { UnfinishedDownloads(pending) }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${albums.size} album${if (albums.size == 1) "" else "s"} · ${songs.size} song${if (songs.size == 1) "" else "s"}",
-                    style = MaterialTheme.typography.titleSmall, color = Cp.TextSoft, modifier = Modifier.weight(1f),
-                )
-                IconButtonCp(R.drawable.ic_shuffle, "Shuffle downloads", { actions.play(songs, shuffle = true) }, outlined = true)
-                Spacer(Modifier.size(8.dp))
-                com.tonihk00.clearplay.ui.components.PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs) })
-            }
+        if (songs.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { GroupHead(albums.size, songs, "Shuffle downloads", actions) }
+            items(albums, key = { "dl" + it.id }) { SelectableAlbum(it, sel, gridHandlesLongPress = sel != null) }
         }
-        items(albums, key = { "dl" + it.id }) { SelectableAlbum(it, sel, gridHandlesLongPress = sel != null) }
+        if (phone.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("On this phone", Modifier.padding(start = 4.dp, top = if (songs.isEmpty()) 0.dp else 16.dp)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { GroupHead(phoneAlbums.size, phone, "Shuffle music on this phone", actions) }
+            items(phoneAlbums, key = { "dl" + it.id }) { SelectableAlbum(it, sel, gridHandlesLongPress = sel != null) }
+        }
+    }
+}
+
+/** How much there is, with Shuffle and Play for all of it. */
+@Composable
+private fun GroupHead(albums: Int, songs: List<Song>, shuffle: String, actions: com.tonihk00.clearplay.ui.UiActions) {
+    // Downloads don't play with Playback source on "Always server" and no server.
+    val some = songs.firstOrNull()?.let { com.tonihk00.clearplay.ui.plays(it) } ?: false
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "$albums album${if (albums == 1) "" else "s"} · ${songs.size} song${if (songs.size == 1) "" else "s"}",
+            style = MaterialTheme.typography.titleSmall, color = Cp.TextSoft, modifier = Modifier.weight(1f),
+        )
+        IconButtonCp(R.drawable.ic_shuffle, shuffle, { actions.play(songs, shuffle = true) }, outlined = true, enabled = some)
+        Spacer(Modifier.size(8.dp))
+        com.tonihk00.clearplay.ui.components.PrimaryPill("Play", R.drawable.ic_play_filled, { actions.play(songs) }, enabled = some)
     }
 }

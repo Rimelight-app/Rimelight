@@ -15,7 +15,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -26,18 +25,13 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.DownloadState
-import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.data.library.EditQueue
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.MusicLibrary
-import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.ui.components.CpIcon
-import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.theme.Cp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
 /** Everything a screen can ask the app to do. Screenshot tests pass [NoActions]. */
 interface UiActions {
@@ -181,6 +175,26 @@ val LocalLibrary = compositionLocalOf<MusicLibrary?> { null }
 /** Called when a request fails, so the app re-checks the server and can switch to offline. */
 val LocalConnectionLost = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** What plays now. Each row and button reads its own part (derivedStateOf), so a lost connection redraws only what changes. */
+val LocalPlayable = staticCompositionLocalOf<State<com.tonihk00.clearplay.data.Playable>> { androidx.compose.runtime.mutableStateOf(com.tonihk00.clearplay.data.Playable()) }
+
+/** Phone music next to a server's library: its own group in Downloads and in offline search. */
+val LocalPhoneMusic = compositionLocalOf<List<Song>> { emptyList() }
+
+/** Whether [song] plays now. */
+@Composable
+fun plays(song: Song): Boolean {
+    val playable = LocalPlayable.current
+    return remember(playable, song.id) { androidx.compose.runtime.derivedStateOf { playable.value.song(song.id) } }.value
+}
+
+/** Whether at least one song of the album plays now. */
+@Composable
+fun albumPlays(id: String): Boolean {
+    val playable = LocalPlayable.current
+    return remember(playable, id) { androidx.compose.runtime.derivedStateOf { playable.value.album(id) } }.value
+}
+
 /** Short confirmation pill ("Added to queue"). */
 val LocalToast = staticCompositionLocalOf<(String) -> Unit> { {} }
 
@@ -194,101 +208,6 @@ class ScreenCache : androidx.lifecycle.ViewModel() {
 
 @Composable
 fun screenCache(): ScreenCache = androidx.lifecycle.viewmodel.compose.viewModel()
-
-/** Paged list kept in [ScreenCache]: items plus whether the end was reached. */
-class Paged<T> {
-    val items = androidx.compose.runtime.mutableStateListOf<T>()
-    var end by androidx.compose.runtime.mutableStateOf(false)
-    /** Why the last request failed; null while asking and once it worked. The rows already there stay. */
-    var error by androidx.compose.runtime.mutableStateOf<Throwable?>(null)
-    /** Counts the taps on Retry: a new one ends the wait after a failure. */
-    var tries by androidx.compose.runtime.mutableIntStateOf(0)
-    /** The first page on screen came from disk and is being loaded again. */
-    var fromDisk by androidx.compose.runtime.mutableStateOf(false)
-}
-
-/** Where [library] answers from now ([AppLibrary.From]); null for a library that is always the same. */
-@Composable
-fun answersFrom(library: MusicLibrary?): AppLibrary.From? = (library as? AppLibrary)?.from?.collectAsState()?.value
-
-/** The server's client while [library]'s answers come straight from it. */
-fun askedServer(library: MusicLibrary?): SubsonicClient? = when (library) {
-    is SubsonicClient -> library
-    is AppLibrary -> library.client.takeIf { library.from.value == AppLibrary.From.Server }
-    else -> null
-}
-
-@Composable
-fun <T> rememberPaged(name: String): Paged<T> {
-    val library = LocalLibrary.current ?: LocalClient.current
-    val from = answersFrom(library)
-    val cache = screenCache()
-    @Suppress("UNCHECKED_CAST")
-    return remember(library, from, name) { cache.map.getOrPut("$name@${System.identityHashCode(library)}$from") { Paged<T>() } as Paged<T> }
-}
-
-/** A list kept on disk by [com.tonihk00.clearplay.data.LibraryCache] under [name]. */
-class DiskCached<T>(val name: String, val serializer: kotlinx.serialization.KSerializer<T>)
-
-/**
- * Loads once per key (and again when the library switches between online and offline). With
- * [disk], the server's last answer is shown at once from disk (no spinner) while it loads again
- * in the background; the new answer replaces it only if it differs, so lists keep their place.
- */
-@Composable
-fun <T> rememberLoad(vararg keys: Any?, disk: DiskCached<T>? = null, block: suspend MusicLibrary.() -> T): State<Load<T>> {
-    val library = LocalLibrary.current ?: LocalClient.current
-    val lost = LocalConnectionLost.current
-    val cache = screenCache()
-    // Keyed by where in the UI this load sits too: two loads with the same (or no) keys, like
-    // the Artists and Genres tabs, must never share an entry.
-    val site = androidx.compose.runtime.currentCompositeKeyHash
-    val from = answersFrom(library)
-    val cacheKey = "load@${System.identityHashCode(library)}$from@$site:${keys.joinToString("|")}"
-    @Suppress("UNCHECKED_CAST")
-    val cached = cache.map[cacheKey] as Load.Done<T>?
-    val client = askedServer(library)
-    val server = client?.server
-    // Retry on a failed page: a new try is a new key for produceState.
-    var tries by remember(cacheKey) { androidx.compose.runtime.mutableIntStateOf(0) }
-    val onDisk = disk != null && server != null
-    return produceState<Load<T>>(cached ?: if (onDisk || from == AppLibrary.From.Store) Load.Reading else Load.Loading, library, from, tries, *keys) {
-        // Also when the library switched back to one this screen has loaded before.
-        if (cached != null) { value = cached; return@produceState }
-        if (tries > 0 && value is Load.Failed) value = Load.Loading
-        if (library == null) {
-            value = Load.Failed("Not connected", PageError.NotFound)
-            return@produceState
-        }
-        // The last answer, read and decoded off the main thread; the request starts after it, so an
-        // old list never replaces a fresh one.
-        val store = libraryCache().takeIf { onDisk }
-        val fromDisk: T? = if (store == null || tries > 0) null else withContext(Dispatchers.IO) {
-            store.read(server!!, disk!!.name, disk.serializer, client!!.serverVersion)
-        }
-        if (fromDisk != null) value = Load.Done(fromDisk) else if (value is Load.Reading && onDisk) value = Load.Loading
-        val asked = store?.generation ?: 0
-        attempt { library.block() }.fold({ fresh ->
-            val done = Load.Done(fresh)
-            cache.map[cacheKey] = done
-            if (fromDisk == null || fresh != fromDisk) value = done
-            if (store != null) {
-                val version = client!!.serverVersion
-                withContext(Dispatchers.IO) { store.write(server!!, disk!!.name, disk.serializer, fresh, version, asked) }
-            }
-        }, {
-            if (library.hasServer && it !is com.tonihk00.clearplay.data.api.SubsonicException) lost()
-            // With the list from disk on screen, keep showing it.
-            if (fromDisk == null) {
-                value = failedLoad(it, library) { tries++ }
-            }
-        })
-    }
-}
-
-/** The app's library cache (null in previews where the app isn't running). */
-fun libraryCache(): com.tonihk00.clearplay.data.LibraryCache? =
-    runCatching { com.tonihk00.clearplay.ClearPlayApp.instance.libraryCache }.getOrNull()
 
 @Composable
 fun <T> LoadBox(

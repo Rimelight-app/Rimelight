@@ -2,6 +2,7 @@ package com.tonihk00.clearplay
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.tonihk00.clearplay.data.Playable
 import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.Playlist
 import com.tonihk00.clearplay.data.api.Song
@@ -18,6 +19,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -47,6 +55,7 @@ class V180LibraryTest {
     private val online = MutableStateFlow(true)
     private val onPhone = MutableStateFlow(OfflineLibrary(emptyList()))
     private var unmetered = true
+    @Volatile private var playable = Playable()
     @Volatile private var clock = 1_800_000_000_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val editsFile = File(context.cacheDir, "edits.json").also { it.delete() }
@@ -61,7 +70,7 @@ class V180LibraryTest {
     private fun library(s: V180Server = server, file: String = "lib.db", url: String = "http://nd.test"): AppLibrary {
         val c = s.client(url)
         edits.use(c.server)
-        return AppLibrary(c, LibraryStore(context, folder.resolve(file)), scope, online, onPhone, { unmetered }, edits, { lost += Unit }, { clock }, { it / 1_000 }).also { open += it }
+        return AppLibrary(c, LibraryStore(context, folder.resolve(file)), scope, online, onPhone, { unmetered }, edits, { playable }, { lost += Unit }, { clock }, { it / 1_000 }).also { open += it }
     }
 
     private suspend fun AppLibrary.check(e: SyncRules.Event = SyncRules.Event.signIn) = withTimeout(30_000) {
@@ -70,6 +79,17 @@ class V180LibraryTest {
     }
 
     private fun ids(l: List<Song>) = l.map { it.id }
+
+    /** [load] now and again after every change to [tables], and when answers begin to come from somewhere else: what a page does (Held). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun <T> AppLibrary.watch(vararg tables: String, load: suspend AppLibrary.() -> T): Flow<T> = from.flatMapLatest { f ->
+        when (f) {
+            AppLibrary.From.Opening -> emptyFlow()
+            AppLibrary.From.Store -> stamps(*tables).conflate().map { load() }
+            AppLibrary.From.Server -> flow { emit(load()) }
+            AppLibrary.From.Phone -> onPhone.map { load() }
+        }
+    }.distinctUntilChanged()
 
     // ---- before the first read ----
 
@@ -137,7 +157,7 @@ class V180LibraryTest {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) = Dispatchers.IO.dispatch(context) { opened.await(); block.run() }
         }
         val c = server.client()
-        val lib = AppLibrary(c, LibraryStore(context, folder.resolve("lib.db"), slow), scope, online, onPhone, { unmetered }, edits, { lost += Unit }, { clock }, { it / 1_000 }).also { open += it }
+        val lib = AppLibrary(c, LibraryStore(context, folder.resolve("lib.db"), slow), scope, online, onPhone, { unmetered }, edits, { playable }, { lost += Unit }, { clock }, { it / 1_000 }).also { open += it }
         val asked = server.log.size
         lib.sync.event(SyncRules.Event.appOpened)
         delay(300) // long enough for the server's answer, if it was asked
@@ -176,6 +196,51 @@ class V180LibraryTest {
             assertEquals(listOf("s2"), ids(lib.search("after").songs))
         }
         assertEquals("requests for all of it", asked, server.log.size)
+    }
+
+    /** Part D: what the pages, Shuffle library and Statistics take from it, without a request. */
+    @Test fun listsOfIdsAndWhatPlays() = runBlocking {
+        server.playlists = listOf(Playlist("p1", "Mine", 3, 300, null, "tester", listOf(server.songs[2], server.songs[0], server.songs[2]), "2026-12-01T00:00:00Z"))
+        val lib = library()
+        assertEquals("nothing is stored yet", listOf(null, null, null, null), listOf(lib.songIdsOfGenre("Pop"), lib.songIdsOfAlbums(server.albums), lib.playlistIds("p1"), lib.songCount()))
+        lib.check()
+        val asked = server.log.size
+        assertEquals(server.songs.filter { s -> s.genres.any { it.name == "Indie" } }.map { it.id }.sorted(), lib.songIdsOfGenre("Indie"))
+        assertEquals(listOf("s6", "s7", "s1", "s2", "s3", "s4", "s5"), lib.songIdsOfAlbums(server.albums))
+        assertEquals("Mine" to listOf("s3", "s1", "s3"), lib.playlistIds("p1")!!.let { (p, ids) -> p.name to ids })
+        assertEquals(listOf("s7", "s1"), ids(lib.songsWithIds(listOf("s7", "not here", "s1"))))
+        assertEquals(null, lib.songIdsThatPlay())
+        playable = Playable(false, setOf("s7", "s2", "gone"), setOf("al-field notes", "al-neon tides"))
+        assertEquals("in the library's order", listOf("s2", "s7"), lib.songIdsThatPlay())
+        repeat(5) { assertEquals("shuffle takes only what plays", setOf("s2", "s7"), ids(lib.randomSongs(50)).toSet()) }
+        assertEquals(listOf("s7"), ids(lib.randomSongs(50, "Folk")))
+        playable = Playable(false)
+        assertEquals(emptyList<Song>(), lib.randomSongs(50))
+        assertEquals(asked, server.log.size)
+    }
+
+    /** A page is read again when something it shows changed, and only then. */
+    @Test fun aChangeIsSaidForItsTablesOnly() = runBlocking {
+        val lib = library()
+        lib.check()
+        withTimeout(10_000) { while (lib.stamp("song", "album").any { it == 0L }) kotlinx.coroutines.delay(5) } // the first read is told a moment later
+        val first = lib.stamp("song") to lib.stamp("album", "kept")
+        lib.check(SyncRules.Event.scanFinished)
+        kotlinx.coroutines.delay(300)
+        assertEquals("the same library again", first, lib.stamp("song") to lib.stamp("album", "kept"))
+        lib.edited("s1", EditQueue.Shown("2026-12-23T00:00:00Z", 4, 1))
+        withTimeout(10_000) { while (lib.stamp("song") == first.first) kotlinx.coroutines.delay(5) }
+        assertEquals("albums didn't change", first.second, lib.stamp("album", "kept"))
+    }
+
+    @Test fun playCountsOfACompleteListAreKept() = runBlocking {
+        val lib = library()
+        lib.check()
+        val listed = server.songs.map { if (it.id == "s6") it.copy(playCount = 40, played = "2026-12-22T10:00:00Z") else it }
+        assertEquals("a part of it is no list", null, lib.counted(listed.drop(1)))
+        assertEquals(0, lib.song("s6")!!.playCount)
+        assertEquals(listed.map { it.id to it.playCount }, lib.counted(listed)!!.map { it.id to it.playCount })
+        assertEquals("2026-12-22T10:00:00Z", lib.song("s6")!!.played)
     }
 
     /** Navidrome names no order for a genre's songs: a small library's come as they lie, a big one's by id. */

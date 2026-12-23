@@ -31,6 +31,7 @@ import com.tonihk00.clearplay.ui.components.LocalSheetFaint
 import com.tonihk00.clearplay.ui.components.SheetGlass
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.StarRating
+import com.tonihk00.clearplay.ui.components.greyUnless
 import com.tonihk00.clearplay.ui.theme.Cp
 
 /**
@@ -65,8 +66,10 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         }
         if (!song.isLocal) StarRating(song.userRating, { actions.rate(song, it) }, Modifier.padding(start = 14.dp, top = 4.dp, bottom = 6.dp), starSize = 20.dp)
         HorizontalDivider(color = Cp.Border, modifier = Modifier.padding(vertical = 6.dp))
-        MenuItem(R.drawable.ic_list_start, "Play next") { actions.playNext(listOf(raw)); onDismiss() }
-        MenuItem(R.drawable.ic_list_plus, "Add to queue") { actions.addToQueue(listOf(raw)); onDismiss() }
+        // Offline and not downloaded: what would need the song itself is off; likes, stars and pages work.
+        val plays = com.tonihk00.clearplay.ui.plays(raw)
+        MenuItem(R.drawable.ic_list_start, "Play next", plays) { actions.playNext(listOf(raw)); onDismiss() }
+        MenuItem(R.drawable.ic_list_plus, "Add to queue", plays) { actions.addToQueue(listOf(raw)); onDismiss() }
         if (com.tonihk00.clearplay.ui.radioAvailable(raw)) MenuItem(R.drawable.ic_radio, "Start radio") {
             onDismiss(); actions.startRadio(com.tonihk00.clearplay.player.Radio.Seed.OfSong(raw))
         }
@@ -77,7 +80,7 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         if (!raw.isLocal) when {
             dl?.done == true -> MenuItem(R.drawable.ic_circle_check, "Remove download") { actions.removeDownload(listOf(raw)); onDismiss() }
             dl?.active == true -> MenuItem(R.drawable.ic_download, "Downloading… ${dl.percent.toInt()}%") {}
-            else -> MenuItem(R.drawable.ic_download, "Download") { actions.download(listOf(raw)); onDismiss() }
+            else -> MenuItem(R.drawable.ic_download, "Download", plays) { actions.download(listOf(raw)); onDismiss() }
         }
         song.albumId?.let { id -> MenuItem(R.drawable.ic_disc_3, "Go to album") { onDismiss(); actions.openAlbum(id) } }
         song.artistId?.let { id -> MenuItem(R.drawable.ic_user, "Go to artist") { onDismiss(); actions.openArtist(id) } }
@@ -86,10 +89,10 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun MenuItem(icon: Int, label: String, onClick: () -> Unit) {
+private fun MenuItem(icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        if (LocalLiquidMode.current != LiquidMode.Off) Modifier.fillMaxWidth().liquidMenuItem(onClick)
-        else Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
+        (if (LocalLiquidMode.current != LiquidMode.Off) Modifier.fillMaxWidth().liquidMenuItem(onClick, enabled)
+        else Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp)).greyUnless(enabled),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CpIcon(icon, size = 20.dp, tint = Cp.TextSoft)

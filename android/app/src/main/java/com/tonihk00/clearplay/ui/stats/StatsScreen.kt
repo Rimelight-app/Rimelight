@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.api.Song
+import com.tonihk00.clearplay.data.library.AppLibrary
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import com.tonihk00.clearplay.ui.EmptyState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.LocalLibrary
@@ -58,11 +61,13 @@ import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.MetaChip
+import com.tonihk00.clearplay.ui.components.NOT_DOWNLOADED
+import com.tonihk00.clearplay.ui.components.greyUnless
+import com.tonihk00.clearplay.ui.components.saysUnless
 import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.data.stats.LibraryStats
 import com.tonihk00.clearplay.data.stats.Ranked
-import com.tonihk00.clearplay.data.stats.STATS_PAGE
 import com.tonihk00.clearplay.data.stats.computeStats
 import com.tonihk00.clearplay.data.stats.fmtBytes
 import com.tonihk00.clearplay.data.stats.fmtHours
@@ -189,13 +194,25 @@ private fun serverStats(client: com.tonihk00.clearplay.data.api.SubsonicClient, 
         cache.addCloseable("stats-load", AutoCloseable { repo.cancel(client.server) })
         onDispose { }
     }
-    LaunchedEffect(client, online) {
+    val app = com.tonihk00.clearplay.ClearPlayApp.instance
+    val library = LocalLibrary.current as? AppLibrary
+    // The library on this phone: its numbers at once, and again after every change (a listen, a read).
+    suspend fun count(l: AppLibrary) {
+        val readAt = l.sync.state.value?.fullReadAt ?: return
+        com.tonihk00.clearplay.ui.attempt { repo.count(client.server, l.stamp("song") to l.account, readAt) { l.allSongs() } }
+    }
+    LaunchedEffect(library) {
+        library?.from?.collectLatest { from -> if (from == AppLibrary.From.Store) library.stamps("song").conflate().collect { count(library) } }
+    }
+    LaunchedEffect(client, online, library) {
+        library?.sync?.loaded?.await()
+        if (library?.isStored == true) count(library)
         val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.saved(client.server) }
         diskChecked = true
         if (!online || !repo.isStale(saved)) return@LaunchedEffect
         failed = false
         try {
-            repo.refresh(client.server) { offset -> client.songs(STATS_PAGE, offset) }.await()
+            app.refreshStats(client).await()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e // left the page; the fetch itself carries on in the app
         } catch (e: Exception) {
@@ -208,7 +225,7 @@ private fun serverStats(client: com.tonihk00.clearplay.data.api.SubsonicClient, 
     // A failure keeps the numbers shown and says so.
     val refresh = StatsRefresh(enabled = online, running = updating) {
         if (!online) return@StatsRefresh
-        val job = repo.refresh(client.server) { offset -> client.songs(STATS_PAGE, offset) }
+        val job = app.refreshStats(client)
         scope.launch {
             try {
                 job.await()
@@ -382,15 +399,18 @@ private fun TopAlbums(albums: List<Ranked>) {
 @Composable
 private fun TopSongs(songs: List<Song>) {
     val actions = LocalActions.current
+    val toast = com.tonihk00.clearplay.ui.LocalToast.current
     Column {
         songs.forEachIndexed { i, s ->
+            val plays = com.tonihk00.clearplay.ui.plays(s)
+            val grey = Modifier.greyUnless(plays)
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { actions.play(songs, i) }.padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (plays) actions.play(songs, i) else toast(NOT_DOWNLOADED) }.saysUnless(plays).padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${i + 1}", style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, modifier = Modifier.width(26.dp))
-                Cover(s.coverArt, Modifier.size(40.dp), RoundedCornerShape(8.dp), 150)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Cover(s.coverArt, Modifier.size(40.dp).then(grey), RoundedCornerShape(8.dp), 150)
+                Column(Modifier.weight(1f).padding(start = 12.dp).then(grey)) {
                     Text(s.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.artist.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint, maxLines = 1)
                 }

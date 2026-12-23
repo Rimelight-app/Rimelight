@@ -26,13 +26,13 @@ internal const val menuSigma = 3.5f
 internal val menuFill = Color(14, 14, 20).copy(alpha = .34f)
 
 @Composable
-internal fun Modifier.liquidMenuItem(onClick: () -> Unit): Modifier {
+internal fun Modifier.liquidMenuItem(onClick: () -> Unit, enabled: Boolean = true): Modifier {
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
     return padding(horizontal = LiquidGeometry.sheetRowInset)
         .clip(ContinuousRoundedCornerShape(LiquidGeometry.sheetRowRadius))
         .background(if (down) LiquidTokens.pressed else Color.Transparent)
-        .clickable(source, null, onClick = onClick)
+        .clickable(source, null, enabled = enabled, onClick = onClick)
         .padding(horizontal = 14.dp, vertical = 14.dp)
 }
 

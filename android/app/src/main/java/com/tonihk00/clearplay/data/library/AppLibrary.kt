@@ -2,6 +2,7 @@ package com.tonihk00.clearplay.data.library
 
 import android.database.SQLException
 import android.util.Log
+import com.tonihk00.clearplay.data.Playable
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Artist
 import com.tonihk00.clearplay.data.api.Genre
@@ -19,16 +20,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -46,10 +47,12 @@ class AppLibrary(
     parent: CoroutineScope,
     /** Whether the server answers. */
     private val online: StateFlow<Boolean>,
-    /** Downloads and phone music, laid out as a library. */
-    private val onPhone: StateFlow<OfflineLibrary>,
+    /** Downloads and phone music, laid out as a library: what offline pages show until this one is stored. */
+    val onPhone: StateFlow<OfflineLibrary>,
     private val unmetered: () -> Boolean,
     private val edits: EditQueue,
+    /** What plays now ([Playable]). */
+    private val plays: () -> Playable = { Playable() },
     /** A request got no answer: find out whether the server is gone. */
     private val lost: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
@@ -74,15 +77,26 @@ class AppLibrary(
         wait = wait,
     )
 
-    init { scope.launch { sync.load() } }
+    private val looked = MutableStateFlow(false)
+    private val stamps = MutableStateFlow<Map<String, Long>>(emptyMap())
 
-    /** Where answers come from now. A page is loaded again when this changes, and only then. */
-    enum class From { Store, Server, Phone }
+    init {
+        scope.launch { sync.load(); looked.value = true }
+        for (t in TABLES) scope.launch { store.changes(t).collect { stamps.update { it + (t to (it[t] ?: 0L) + 1) } } }
+    }
 
-    val from: StateFlow<From> = combine(sync.state, online) { s, on -> from(s, on) }
-        .stateIn(scope, SharingStarted.Eagerly, from(sync.state.value, online.value))
+    /** Where answers come from now; [Opening]: the file wasn't looked at yet (some milliseconds). */
+    enum class From { Opening, Store, Server, Phone }
 
-    private fun from(s: LibraryState?, on: Boolean) = if (s != null) From.Store else if (on) From.Server else From.Phone
+    val from: StateFlow<From> = combine(sync.state, looked, online) { s, l, on ->
+        if (s != null) From.Store else if (!l) From.Opening else if (on) From.Server else From.Phone
+    }.stateIn(scope, SharingStarted.Eagerly, From.Opening)
+
+    /** Another one after every change to one of [tables]: whether what a page shows is still what is stored. */
+    fun stamp(vararg tables: String): List<Long> = stamps.value.let { s -> tables.map { s[it] ?: 0L } }
+
+    /** [stamp] now and after every change to one of [tables]. */
+    fun stamps(vararg tables: String): Flow<List<Long>> = stamps.map { stamp(*tables) }.distinctUntilChanged()
 
     override val hasServer = true
     override val serverAnswers: Boolean get() = online.value
@@ -125,15 +139,6 @@ class AppLibrary(
             null
         }
     }
-
-    /** [load] now and again after every change to the library, and when answers begin to come from somewhere else. */
-    fun <T> watch(vararg tables: String, load: suspend MusicLibrary.() -> T): Flow<T> = from.flatMapLatest { f ->
-        when (f) {
-            From.Store -> store.watch(*tables) { load() }
-            From.Server -> flow { emit(load()) }
-            From.Phone -> onPhone.flatMapLatest { flow { emit(load()) } }
-        }
-    }.distinctUntilChanged()
 
     private val asking = HashSet<String>()
 
@@ -251,9 +256,15 @@ class AppLibrary(
     override suspend fun genres(): List<Genre> = stored({ genres() }) { genres().map { it.toGenre() } }
 
     override suspend fun songsByGenre(genre: String, count: Int, offset: Int): List<Song> = stored({ songsByGenre(genre, count, offset) }) { s ->
+        songsByIds(idsOfGenre(s, genre).drop(offset).take(count)).map { it.toSong() }
+    }
+
+    /** Every song of [genre] in the server's order; null while nothing is stored. */
+    suspend fun songIdsOfGenre(genre: String): List<String>? = here { idsOfGenre(it, genre) }
+
+    private suspend fun LibraryDao.idsOfGenre(s: LibraryState, genre: String): List<String> {
         val key = "genre:$genre"
-        val kept = keptIds(key)
-        if (kept != null) return@stored songsByIds(kept.drop(offset).take(count)).map { it.toSong() }
+        keptIds(key)?.let { return it }
         val said = genre(genre)?.songCount
         if (s.serverType != NAVIDROME || said != songCountOfGenre(genre)) {
             askBehind(key) {
@@ -266,7 +277,23 @@ class AppLibrary(
                 ids.distinct()
             }
         }
-        (if (s.genresById) songsOfGenreById(genre, count, offset) else songsOfGenre(genre, count, offset)).map { it.toSong() }
+        return if (s.genresById) songIdsOfGenreById(genre) else songIdsOfGenre(genre)
+    }
+
+    /** The songs with [ids] in that order, without those the library doesn't have. */
+    suspend fun songsWithIds(ids: List<String>): List<Song> = here { songsByIds(ids).map { it.toSong() } }.orEmpty()
+
+    /** The songs of [albums], one album after the other, in the server's order; null while nothing is stored. */
+    suspend fun songIdsOfAlbums(albums: List<Album>): List<String>? = here {
+        val by = inParts(albums.map { it.id }) { songIdsOfAlbums(it) }.groupBy { it.albumId }
+        albums.flatMap { a -> by[a.id].orEmpty().map { it.id } }
+    }
+
+    /** What of the library plays now, in its own order; everything (null) while the server answers. */
+    suspend fun songIdsThatPlay(): List<String>? {
+        val p = plays()
+        if (p.everything) return null
+        return here { inParts(p.songs.toList()) { placesOf(it) }.sortedBy { it.pos }.map { it.id } }.orEmpty()
     }
 
     override suspend fun songs(size: Int, offset: Int): List<Song> =
@@ -287,21 +314,33 @@ class AppLibrary(
         all
     }
 
+    /** Only what plays: Shuffle library and its refill come from here, also without the server. */
     override suspend fun randomSongs(size: Int, genre: String?): List<Song> = stored({ randomSongs(size, genre) }) {
+        val those = plays().takeUnless { it.everything }?.songs
+        if (those != null) return@stored songsByIds(those.shuffled().take(if (genre == null) size else those.size)).map { it.toSong() }
+            .filter { s -> genre == null || s.genre == genre || s.genres.any { it.name == genre } }.take(size)
         (if (genre == null) songsRandom(size) else songsRandomOfGenre(genre, size)).shuffled().map { it.toSong() }
     }
 
     override suspend fun playlists(): List<Playlist> = stored({ playlists() }) { playlists().map { it.toPlaylist() } }
 
     override suspend fun playlist(id: String): Playlist = stored({ playlist(id) }) {
-        val row = playlist(id) ?: return@stored null
-        val songs = songsOfPlaylist(id)
+        val (row, ids) = listOfIds(id) ?: return@stored null
+        row.toPlaylist(songsByIds(ids).map { it.toSong() })
+    }
+
+    /** A playlist without its songs, and their ids; null: the server has to say ([playlist]). */
+    suspend fun playlistIds(id: String): Pair<Playlist, List<String>>? = here { listOfIds(id)?.let { (row, ids) -> row.toPlaylist(emptyList()) to ids } }
+
+    private suspend fun LibraryDao.listOfIds(id: String): Pair<PlaylistRow, List<String>>? {
+        val row = playlist(id) ?: return null
+        val ids = songIdsOfPlaylist(id)
         // Songs the library doesn't have (yet): only the server can show those.
-        if (songs.size != playlistSize(id) && online.value) return@stored null
+        if (ids.size != playlistSize(id) && online.value) return null
         // A smart playlist chooses its songs again after a while.
         val until = timeKey(row.validUntil)
         if (until != null && until < now() * 1_000_000) askList(row)
-        row.toPlaylist(songs.map { it.toSong() })
+        return row to ids
     }
 
     private fun askList(row: PlaylistRow) {
@@ -388,16 +427,29 @@ class AppLibrary(
         here { addListen(id, java.time.Instant.ofEpochMilli(timeMs).toString()) }
     }
 
+    /**
+     * All songs with the play counts of [listed], which the server just sent (Statistics): what other devices
+     * played is only in there. Null: nothing is stored, or the list is shorter than the library, so a part of
+     * it is missing (an empty page can also mean that the server failed).
+     */
+    suspend fun counted(listed: List<Song>): List<Song>? = here {
+        if (listed.size < songCount()) return@here null
+        storePlays(listed.map { Plays(it.id, it.playCount, it.played) })
+        Unit
+    }?.let { allSongs() }
+
     companion object {
         private const val TAG = "RimelightLibrary"
         private const val NAVIDROME = "navidrome"
         private const val BLOCK = 2_000
+        /** What pages follow ([stamp]). */
+        private val TABLES = listOf("song", "album", "artist", "genre", "playlist", "playlist_song", "kept")
         /** From this many matches on, going down the most played songs finds enough of them sooner than sorting all. */
         private const val MANY = 2_000
 
         fun accountOf(c: SubsonicClient) = "${c.server.baseUrl}|${c.server.user}"
 
         /** Ids that [OfflineLibrary] and phone music make up: never a server's. */
-        private fun isPhones(id: String) = id.startsWith("local-") || id.startsWith("local:") || id.startsWith("name:") || id.startsWith("song:")
+        fun isPhones(id: String) = id.startsWith("local-") || id.startsWith("local:") || id.startsWith("name:") || id.startsWith("song:")
     }
 }

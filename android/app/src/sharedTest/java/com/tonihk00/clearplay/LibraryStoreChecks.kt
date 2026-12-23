@@ -145,9 +145,8 @@ abstract class LibraryStoreChecks {
     @Test fun genresInAnyCaseByIdAndSongsWithSeveral() = runBlocking {
         val s = listOf(song("c", "x", genres = listOf("Rock", "Pop")), song("a", "x", genres = listOf("Pop")), song("b", "x", genres = listOf("Rock")))
         store.use { read(s, listOf(record("a1"))) }
-        assertEquals(listOf("b", "c"), store.use { songsOfGenreById("rock", 100, 0) }.map { it.id })
-        assertEquals(listOf("c"), store.use { songsOfGenreById("Rock", 1, 1) }.map { it.id })
-        assertEquals("as they lie in the library", listOf("c", "b"), store.use { songsOfGenre("Rock", 100, 0) }.map { it.id })
+        assertEquals(listOf("b", "c"), store.use { songIdsOfGenreById("rock") })
+        assertEquals("as they lie in the library", listOf("c", "b"), store.use { songIdsOfGenre("Rock") })
         assertEquals(2, store.use { songCountOfGenre("POP") })
         assertEquals(setOf("a", "c"), store.use { songsRandomOfGenre("pop", 10) }.mapTo(HashSet()) { it.id })
     }
@@ -249,12 +248,12 @@ abstract class LibraryStoreChecks {
     @Test fun playlistsKeepTheirOrderAndRepeats() = runBlocking {
         val s = List(5) { song("$it", "Song $it") }
         store.use { read(s, listOf(record("a1", songs = 5)), lists = ReadPlaylists(listOf(list("p", 0, 3), list("q", 1, 1)), mapOf("p" to listOf("3", "0", "3"), "q" to listOf("1")))) }
-        assertEquals(listOf("3", "0", "3"), store.use { songsOfPlaylist("p") }.map { it.id })
+        assertEquals(listOf("3", "0", "3"), store.use { songIdsOfPlaylist("p") })
         // Only q is read again; p is gone from a later list.
         store.use { storePlaylists(ReadPlaylists(listOf(list("q", 0, 2)), mapOf("q" to listOf("1", "gone")))) }
         assertEquals(listOf("q"), store.use { playlists() }.map { it.id })
         assertEquals(0, store.use { playlistSize("p") })
-        assertEquals(2 to listOf("1"), store.use { playlistSize("q") to songsOfPlaylist("q").map { it.id } })
+        assertEquals(2 to listOf("1"), store.use { playlistSize("q") to songIdsOfPlaylist("q") })
     }
 
     @Test fun moreIdsThanSqliteTakesParameters() = runBlocking {

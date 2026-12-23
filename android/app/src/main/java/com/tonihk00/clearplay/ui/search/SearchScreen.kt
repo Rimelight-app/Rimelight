@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.api.SearchResult
+import com.tonihk00.clearplay.data.api.Song
+import com.tonihk00.clearplay.data.library.AppLibrary
+import com.tonihk00.clearplay.data.library.SearchText
 import com.tonihk00.clearplay.ui.EmptyState
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.edited
@@ -41,6 +45,8 @@ import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.SongRow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 private const val SLOW_MS = 500L
@@ -51,7 +57,9 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val cache = com.tonihk00.clearplay.ui.screenCache()
-    fun key(q: String) = "search@${System.identityHashCode(client)}:$q"
+    // The library on the phone answers each letter in some milliseconds; the server is asked once typing pauses.
+    val from by remember(client) { (client as? AppLibrary)?.from ?: MutableStateFlow(null) }.collectAsState()
+    fun key(q: String) = "search@${System.identityHashCode(client)}$from:$q"
     var result by remember(client) { mutableStateOf(cache.map[key(query.trim())] as SearchResult?) }
     var failed by remember(client) { mutableStateOf(false) }
     // The answer is taking long: the last query's results stop standing in for this one's.
@@ -60,7 +68,15 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
     var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
 
-    LaunchedEffect(query, client, attempt) {
+    if (from == AppLibrary.From.Store) LaunchedEffect(query, client) {
+        slow = false; failed = false
+        val q = query.trim()
+        if (q.isEmpty()) { result = null; return@LaunchedEffect }
+        val library = client as AppLibrary
+        library.stamps("song", "album", "artist").conflate().collect {
+            com.tonihk00.clearplay.ui.attempt { library.search(q) }.onSuccess { if (it != result) result = it; cache.map[key(q)] = it }.onFailure { failed = result == null }
+        }
+    } else if (from != AppLibrary.From.Opening) LaunchedEffect(query, client, attempt, from) {
         val q = query.trim()
         slow = false
         if (q.isEmpty() || client == null) { result = null; failed = false; return@LaunchedEffect }
@@ -113,11 +129,15 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
 @Composable
 fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomPadding: Dp, playingId: String?, topInset: Dp = 0.dp, onRetry: (() -> Unit)? = null) {
     val actions = LocalActions.current
+    // Offline the phone's own music is found too, as its own group.
+    val phone = com.tonihk00.clearplay.ui.LocalPhoneMusic.current
+    val offline = !com.tonihk00.clearplay.ui.LocalOnline.current
+    val here = remember(phone, query, offline) { if (offline) onThisPhone(phone, query) else emptyList() }
     when {
         query.isBlank() -> return EmptyState(R.drawable.ic_search, "Find something to play", "Search your whole library as you type.")
         failed -> return EmptyState(R.drawable.ic_circle_alert, "Search failed", "Check the connection to your server.", action = onRetry?.let { "Retry" to it })
         result == null -> return
-        result.songs.isEmpty() && result.albums.isEmpty() && result.artists.isEmpty() ->
+        result.songs.isEmpty() && result.albums.isEmpty() && result.artists.isEmpty() && here.isEmpty() ->
             return EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
     }
     val r = result!!
@@ -141,5 +161,18 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
                 SongRow(song, { actions.play(r.songs, i) }, { actions.songMenu(song) }, playing = raw.id == playingId)
             }
         }
+        if (here.isNotEmpty()) {
+            item { SectionLabel("On this phone", Modifier.padding(start = 8.dp, top = 16.dp, bottom = 6.dp)) }
+            itemsIndexed(here, key = { _, s -> "ph" + s.id }) { i, song ->
+                SongRow(song, { actions.play(here, i) }, { actions.songMenu(song) }, playing = song.id == playingId)
+            }
+        }
     }
+}
+
+/** Phone music with [query]'s words in its title, artist or album. */
+private fun onThisPhone(phone: List<Song>, query: String): List<Song> {
+    val words = SearchText.words(query).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
+    return phone.filter { s -> SearchText.words(listOfNotNull(s.title, s.artist, s.album).joinToString(" ")).let { t -> words.all(t::contains) } }.take(60)
 }

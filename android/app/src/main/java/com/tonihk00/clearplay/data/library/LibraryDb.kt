@@ -111,10 +111,10 @@ class LibraryStore(private val context: Context, val file: File, private val io:
         }
     }
 
-    /** [query] now and after every change to one of [tables]; nothing more once this is closed. */
-    fun <T> watch(vararg tables: String, query: suspend LibraryDao.() -> T): Flow<T> = replaced.flatMapLatest {
-        flow { emitAll(open().invalidationTracker.createFlow(*tables)) }.map { use(query) }
-    }.catch { if (it !is Closed && !closed) throw it }
+    /** Every change to one of [tables], from now on; nothing more once this is closed or can't be used. */
+    fun changes(vararg tables: String): Flow<Unit> = replaced.flatMapLatest {
+        flow { emitAll(open().invalidationTracker.createFlow(*tables, emitInitialState = false)) }
+    }.map { }.catch { if (it !is SQLException && !closed) throw it }
 
     private suspend fun replace(d: LibraryDb, why: Exception) = lock.withLock {
         if (db !== d) return@withLock // somebody else already did

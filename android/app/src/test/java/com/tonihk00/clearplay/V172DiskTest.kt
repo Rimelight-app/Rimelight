@@ -1,33 +1,20 @@
 package com.tonihk00.clearplay
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import com.tonihk00.clearplay.data.LibraryCache
 import com.tonihk00.clearplay.data.api.Album
-import com.tonihk00.clearplay.data.api.Artist
 import com.tonihk00.clearplay.data.api.ServerConfig
 import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.live.LiveCoverRules
 import com.tonihk00.clearplay.live.LiveCovers
 import com.tonihk00.clearplay.player.CoverBitmapLoader
 import com.tonihk00.clearplay.player.CoverUris
-import com.tonihk00.clearplay.ui.LocalLibrary
 import com.tonihk00.clearplay.ui.components.fullCoverRequest
-import com.tonihk00.clearplay.ui.library.AlbumsTab
-import com.tonihk00.clearplay.ui.library.ArtistsTab
-import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpHeaders
-import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +28,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,36 +39,12 @@ import java.nio.file.Files
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h880dp-xxhdpi")
 class V172DiskTest {
-    @get:Rule val rule = createComposeRule()
-
     /** The app's own image loader: an earlier test in this JVM may have left its fake one. */
     @OptIn(coil3.annotation.DelicateCoilApi::class)
     @org.junit.Before fun realCovers() = coil3.SingletonImageLoader.setUnsafe(app.newImageLoader(app))
     private val app get() = ClearPlayApp.instance
     private val server = ServerConfig("http://disk.local", "demo", "t", "s")
-    private val gate = CompletableDeferred<String>()
-
-    /** Nothing is answered until [gate] is: what shows before came from disk. */
-    private val client = SubsonicClient(server, HttpClient(MockEngine {
-        respond(gate.await(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
-    }))
-
-    private fun waitFor(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-
-    @Test fun theSavedFirstPageShowsBeforeTheServerAnswers() {
-        app.libraryCache.write(server, "albums-alphabeticalByName", ListSerializer(Album.serializer()), listOf(Album(id = "x", name = "Saved album")), null)
-        rule.setContent { ClearPlayTheme(true) { CompositionLocalProvider(LocalLibrary provides client) { AlbumsTab(PaddingValues(0.dp)) } } }
-        waitFor("Saved album")
-        gate.complete("""{"subsonic-response":{"status":"ok","albumList2":{"album":[{"id":"y","name":"Fresh album"}]}}}""")
-        waitFor("Fresh album")
-        rule.onNodeWithText("Saved album").assertDoesNotExist()
-    }
-
-    @Test fun aSavedListShowsBeforeTheServerAnswers() {
-        app.libraryCache.write(server, "artists", ListSerializer(Artist.serializer()), listOf(Artist(id = "a", name = "Saved artist")), null)
-        rule.setContent { ClearPlayTheme(true) { CompositionLocalProvider(LocalLibrary provides client) { ArtistsTab(PaddingValues(0.dp)) } } }
-        waitFor("Saved artist")
-    }
+    private val client = SubsonicClient(server, HttpClient(MockEngine { respond("{}") }))
 
     @Test fun anAnswerToAQuestionFromBeforeTheClearIsNotSaved() {
         val cache = LibraryCache(Files.createTempDirectory("lib").toFile())

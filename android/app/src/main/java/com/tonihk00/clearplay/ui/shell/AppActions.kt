@@ -8,16 +8,26 @@ import com.tonihk00.clearplay.ClearPlayApp
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.ui.AlbumBulk
+import com.tonihk00.clearplay.ui.Opened
+import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.UiActions
+import com.tonihk00.clearplay.ui.components.NOT_DOWNLOADED
+import com.tonihk00.clearplay.ui.library.artistPage
+import com.tonihk00.clearplay.ui.library.genrePage
+import com.tonihk00.clearplay.ui.library.playlistPage
 import com.tonihk00.clearplay.ui.components.ToastState
 import com.tonihk00.clearplay.ui.player.PlayerControls
 import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What pages, rows and menus can do ([UiActions]). [context] only tells whether the network is metered. */
 internal class AppActions(
@@ -31,29 +41,63 @@ internal class AppActions(
     private val closePlayer: () -> Unit,
     private val openMenu: (Song) -> Unit,
 ) : UiActions {
-    private suspend fun songsOf(albums: List<Album>): List<Song> {
-        val lib = app.library.value ?: return emptyList()
-        return coroutineScope {
-            albums.map { a -> async { a.song.ifEmpty { runCatching { lib.album(a.id).song }.getOrDefault(emptyList()) } } }.awaitAll().flatten()
+    /** The page about to open, read already. */
+    val opened = Opened()
+    private var opening: Job? = null
+
+    /**
+     * Opens [route] with its content: [read] takes some milliseconds from the phone, so the page is complete
+     * in its first frame. Before the library is stored, and if it takes longer than that, it opens at once
+     * and loads by itself.
+     */
+    private fun open(route: String, name: String, tables: Array<String>, read: suspend AppLibrary.() -> Any) {
+        opening?.cancel()
+        val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored } ?: return nav.navigate(route)
+        val stamp = lib.stamp(*tables)
+        val content = app.appScope.async(Dispatchers.Default) { runCatching { lib.read() }.getOrNull() }
+        opening = scope.launch {
+            withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp, it)) }
+            nav.navigate(route)
         }
     }
 
-    override fun openAlbum(id: String) { closePlayer(); nav.navigate("album/${URLEncoder.encode(id, "UTF-8")}") }
-    override fun openArtist(id: String) { closePlayer(); nav.navigate("artist/${URLEncoder.encode(id, "UTF-8")}") }
-    override fun openPlaylist(id: String) = nav.navigate("playlist/${URLEncoder.encode(id, "UTF-8")}")
-    override fun openGenre(name: String) = nav.navigate("genre/${URLEncoder.encode(name, "UTF-8")}")
-    override fun openDecade(start: Int) = nav.navigate("decade/$start")
-    override fun play(songs: List<Song>, index: Int, shuffle: Boolean, queue: String?) = player.play(songs, index, shuffle, queue)
+    private suspend fun songsOf(albums: List<Album>): List<Song> {
+        val lib = app.library.value ?: return emptyList()
+        // From the phone in one go; asked for one by one only before the library is stored, and for phone music.
+        val wanted = albums.filter { it.song.isEmpty() && !AppLibrary.isPhones(it.id) }
+        val stored = (lib as? AppLibrary)?.let { l -> l.songIdsOfAlbums(wanted)?.let { l.songsWithIds(it) } }?.groupBy { it.albumId }.orEmpty()
+        return coroutineScope {
+            albums.map { a -> async { a.song.ifEmpty { stored[a.id] ?: runCatching { lib.album(a.id).song }.getOrDefault(emptyList()) } } }.awaitAll().flatten()
+        }
+    }
+
+    override fun openAlbum(id: String) { closePlayer(); open("album/${URLEncoder.encode(id, "UTF-8")}", "album:$id", Shows.album) { album(id) } }
+    override fun openArtist(id: String) { closePlayer(); open("artist/${URLEncoder.encode(id, "UTF-8")}", "artist:$id", Shows.artist) { artistPage(id) } }
+    override fun openPlaylist(id: String) = open("playlist/${URLEncoder.encode(id, "UTF-8")}", "playlist:$id", Shows.playlist) { playlistPage(id) }
+    override fun openGenre(name: String) = open("genre/${URLEncoder.encode(name, "UTF-8")}", "genre:$name", Shows.genre) { genrePage(name) }
+    override fun openDecade(start: Int) = open("decade/$start", "decade:$start", Shows.decade) { albumsByYear(start, start + 9) }
+
+    /** What of them plays now; says so when nothing does. */
+    private fun playable(songs: List<Song>, index: Int = 0): Pair<List<Song>, Int>? =
+        app.playable.value.of(songs, index).takeIf { it.first.isNotEmpty() || songs.isEmpty() } ?: null.also { toast.show(NOT_DOWNLOADED) }
+
+    override fun play(songs: List<Song>, index: Int, shuffle: Boolean, queue: String?) {
+        val (those, at) = playable(songs, index) ?: return
+        player.play(those, at, shuffle, queue)
+    }
     override fun togglePlay() = player.togglePlay()
     override fun playNext(songs: List<Song>) {
+        @Suppress("NAME_SHADOWING") val songs = playable(songs)?.first ?: return
         player.playNext(songs)
         toast.show(if (songs.size == 1) "Playing next: ${songs[0].title}" else "${plural(songs.size, "song")} play next")
     }
     override fun addToQueue(songs: List<Song>) {
+        @Suppress("NAME_SHADOWING") val songs = playable(songs)?.first ?: return
         player.addToQueue(songs)
         toast.show(if (songs.size == 1) "Added to queue: ${songs[0].title}" else "${plural(songs.size, "song")} added to queue")
     }
     override fun shuffleLibrary() {
+        if (!app.playable.value.some) return toast.show(NOT_DOWNLOADED)
         player.shuffleLibrary()
         toast.show("Shuffling your library")
     }
@@ -98,8 +142,8 @@ internal class AppActions(
             val songs = songsOf(albums)
             if (songs.isEmpty()) return@launch toast.show("Nothing to play")
             when (action) {
-                AlbumBulk.Play -> player.play(songs)
-                AlbumBulk.Shuffle -> player.play(songs, shuffle = true)
+                AlbumBulk.Play -> play(songs)
+                AlbumBulk.Shuffle -> play(songs, shuffle = true)
                 AlbumBulk.PlayNext -> playNext(songs)
                 AlbumBulk.AddToQueue -> addToQueue(songs)
                 AlbumBulk.Download -> download(songs)
@@ -108,6 +152,9 @@ internal class AppActions(
         }
     }
 }
+
+/** A page waits this long for its content at most before it opens without it. */
+private const val OPEN_MS = 100L
 
 /** What the app is asked for from outside its own screens: launcher shortcuts, the widget, messages from the player service. */
 @Composable

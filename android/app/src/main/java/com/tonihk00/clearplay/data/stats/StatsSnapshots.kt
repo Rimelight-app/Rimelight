@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -84,18 +85,38 @@ class StatsRepository(
     /** True if a refresh for this account finished less than [ms] ago (to skip back-to-back fetches). */
     fun fetchedWithin(server: ServerConfig, ms: Long) = saved(server)?.let { now() - it.fetchedAt < ms } == true
 
+    /** The stored library a snapshot was counted from ([AppLibrary.stamp]), per key. */
+    private val counted = HashMap<String, Any>()
+
+    /**
+     * The numbers of the library on this phone, without asking the server: [songs] in the server's order, read
+     * from it at [readAt] at the latest. The same library ([stamp]) isn't counted twice.
+     */
+    suspend fun count(server: ServerConfig, stamp: Any, readAt: Long, songs: suspend () -> List<Song>) {
+        val key = StatsStore.keyOf(server)
+        if (synchronized(counted) { counted[key] } == stamp && key in _snapshots.value) return
+        val stats = songs().let { withContext(Dispatchers.Default) { computeStats(it) } }
+        synchronized(counted) { counted[key] = stamp }
+        val before = withContext(Dispatchers.IO) { saved(server) }
+        // A refresh may have finished meanwhile: it is as new as the newer of the two.
+        val snap = _snapshots.updateAndGet { it + (key to StatsSnapshot(stats, maxOf(it[key]?.fetchedAt ?: 0L, readAt))) }.getValue(key)
+        if (snap != before) withContext(Dispatchers.IO) { store.save(key, snap) }
+    }
+
     /**
      * Fetches and replaces the snapshot. [page] reads one search3 page of 500 songs at the
-     * given offset (the client's `songs(500, offset)`).
+     * given offset (the client's `songs(500, offset)`). [library] gives the songs to count for the
+     * ones the server listed: the stored library's; null: the list isn't complete, which is an error.
      */
-    fun refresh(server: ServerConfig, page: suspend (offset: Int) -> List<Song>): Deferred<StatsSnapshot> {
+    fun refresh(server: ServerConfig, library: suspend (List<Song>) -> List<Song>? = { it }, page: suspend (offset: Int) -> List<Song>): Deferred<StatsSnapshot> {
         val key = StatsStore.keyOf(server)
         synchronized(running) {
             running[key]?.takeIf { it.isActive }?.let { return it }
             val job = scope.async {
                 try {
                     _progress.update { it + (key to 0) }
-                    val songs = fetchAllSongs(page) { n -> _progress.update { it + (key to n) } }
+                    val listed = fetchAllSongs(page) { n -> _progress.update { it + (key to n) } }
+                    val songs = library(listed) ?: throw java.io.IOException("the server listed only ${listed.size} songs")
                     val snap = withContext(Dispatchers.Default) { StatsSnapshot(computeStats(songs), now()) }
                     withContext(Dispatchers.IO) { store.save(key, snap) }
                     _snapshots.update { it + (key to snap) }

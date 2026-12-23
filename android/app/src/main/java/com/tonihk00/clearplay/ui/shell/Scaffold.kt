@@ -166,6 +166,8 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     CompositionLocalProvider(
         LocalActions provides actions,
         LocalDownloadStates provides app.downloads.states.collectAsState(),
+        com.tonihk00.clearplay.ui.LocalPlayable provides app.playable.collectAsState(),
+        com.tonihk00.clearplay.ui.LocalOpened provides actions.opened,
         LocalPlaybackSource provides settings.playbackSource,
         LocalLibrary provides library,
         LocalOnline provides (client == null || online),
@@ -298,12 +300,15 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
 @Composable
 private fun WhatPagesFollow(app: ClearPlayApp, state: State<PlayerState>, client: SubsonicClient?, online: Boolean, content: @Composable () -> Unit) {
     val now by remember(state) { derivedStateOf { NowPlaying(state.value.current?.albumId, state.value.isPlaying) } }
-    val downloaded by app.downloads.songs.collectAsState()
+    val downloaded by app.downloadedSongs.collectAsState()
     val pending by app.downloads.pending.collectAsState()
-    val lastUrl by app.lastServerUrl.collectAsState()
+    val phone by app.phone.songs.collectAsState()
+    val settings by app.settings.state.collectAsState()
     CompositionLocalProvider(
         LocalNowPlaying provides now,
-        LocalDownloadedSongs provides remember(downloaded, lastUrl) { downloaded.map(app::withOfflineCover) },
+        LocalDownloadedSongs provides downloaded,
+        // With "Use music on this phone" it is the library itself.
+        com.tonihk00.clearplay.ui.LocalPhoneMusic provides if (client != null && settings.phoneMusic) phone else emptyList(),
         com.tonihk00.clearplay.ui.LocalPendingDownloads provides remember(pending, client, online) {
             com.tonihk00.clearplay.ui.PendingWork(pending, client?.takeIf { online }?.let { c -> { app.downloads.retryFailed(c) } })
         },

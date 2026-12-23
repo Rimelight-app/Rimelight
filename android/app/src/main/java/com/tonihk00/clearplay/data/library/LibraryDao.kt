@@ -67,11 +67,6 @@ interface LibraryDao {
     @Query("SELECT * FROM song WHERE id = :id") suspend fun song(id: String): SongRow?
     @Query("SELECT * FROM song WHERE id IN (:ids)") suspend fun songsIn(ids: List<String>): List<SongRow>
     @Query("SELECT * FROM song WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, id") suspend fun songsLiked(): List<SongRow>
-    /** By song id, or in the order of the library: which of them is the server's, [LibraryState.genresById] knows. */
-    @Query("SELECT s.* FROM song_genre g JOIN song s ON s.id = g.songId WHERE g.genre = :genre ORDER BY g.songId LIMIT :size OFFSET :offset")
-    suspend fun songsOfGenreById(genre: String, size: Int, offset: Int): List<SongRow>
-    @Query("SELECT s.* FROM song_genre g JOIN song s ON s.id = g.songId WHERE g.genre = :genre ORDER BY s.pos LIMIT :size OFFSET :offset")
-    suspend fun songsOfGenre(genre: String, size: Int, offset: Int): List<SongRow>
     @Query("SELECT count(*) FROM song_genre WHERE genre = :genre") suspend fun songCountOfGenre(genre: String): Int
     @Query("SELECT * FROM song WHERE rowid IN (SELECT rowid FROM song ORDER BY RANDOM() LIMIT :size)") suspend fun songsRandom(size: Int): List<SongRow>
     @Query("SELECT * FROM song WHERE id IN (SELECT songId FROM song_genre WHERE genre = :genre ORDER BY RANDOM() LIMIT :size)")
@@ -87,7 +82,16 @@ interface LibraryDao {
     @Query("SELECT * FROM playlist ORDER BY pos") suspend fun playlists(): List<PlaylistRow>
     @Query("SELECT * FROM playlist WHERE id = :id") suspend fun playlist(id: String): PlaylistRow?
     @Query("SELECT count(*) FROM playlist_song WHERE playlistId = :id") suspend fun playlistSize(id: String): Int
-    @Query("SELECT s.* FROM playlist_song p JOIN song s ON s.id = p.songId WHERE p.playlistId = :id ORDER BY p.position") suspend fun songsOfPlaylist(id: String): List<SongRow>
+
+    // The rows of a long list by their ids; the songs are read when they come on screen.
+    @Query("SELECT s.id FROM playlist_song p JOIN song s ON s.id = p.songId WHERE p.playlistId = :id ORDER BY p.position") suspend fun songIdsOfPlaylist(id: String): List<String>
+    /** By song id, or in the order of the library: which of them is the server's, [LibraryState.genresById] knows. */
+    @Query("SELECT songId FROM song_genre WHERE genre = :genre ORDER BY songId") suspend fun songIdsOfGenreById(genre: String): List<String>
+    @Query("SELECT s.id FROM song_genre g JOIN song s ON s.id = g.songId WHERE g.genre = :genre ORDER BY s.pos") suspend fun songIdsOfGenre(genre: String): List<String>
+    /** Each album's songs in the server's order, as [songsOfAlbum]. */
+    @Query("SELECT id, albumId FROM song WHERE albumId IN (:albums) ORDER BY coalesce(discNumber, 0), coalesce(track, 0), artist COLLATE NOCASE, title, id")
+    suspend fun songIdsOfAlbums(albums: List<String>): List<IdInAlbum>
+    @Query("SELECT id, pos FROM song WHERE id IN (:ids)") suspend fun placesOf(ids: List<String>): List<IdAt>
 
     // ---- the server's own answer, where the tables can't know it ----
     @Query("SELECT ids FROM kept WHERE `key` = :key") suspend fun kept(key: String): String?
@@ -140,6 +144,16 @@ interface LibraryDao {
     @Query("UPDATE artist SET starred = :starred, starredAt = :at WHERE id = :id") suspend fun likeArtist(id: String, starred: String?, at: Long?): Int
     @Query("SELECT id, starred, userRating FROM song WHERE starredAt IS NOT NULL") suspend fun likedSongs(): List<Liked>
     @Query("SELECT id, starred, userRating FROM song WHERE id IN (:ids)") suspend fun likesOf(ids: List<String>): List<Liked>
+
+    @Query("SELECT id, playCount, played FROM song") suspend fun playsOfAll(): List<Plays>
+    @Query("UPDATE song SET playCount = :playCount, played = :played WHERE id = :id") suspend fun setPlays(id: String, playCount: Int, played: String?)
+
+    /** Play counts as the server just listed them; only what differs is written. */
+    @Transaction
+    suspend fun storePlays(songs: List<Plays>) {
+        val had = playsOfAll().associateBy { it.id }
+        for (s in songs) had[s.id]?.let { if (it != s) setPlays(s.id, s.playCount, s.played) }
+    }
 
     @Transaction
     suspend fun setLike(id: String, starred: String?) {
@@ -318,6 +332,10 @@ interface LibraryDao {
         put(state)
     }
 }
+
+data class Plays(val id: String, val playCount: Int, val played: String?)
+data class IdInAlbum(val id: String, val albumId: String?)
+data class IdAt(val id: String, val pos: Int)
 
 /** The server's playlists, and the songs of those that were read (the others didn't change). */
 class ReadPlaylists(val rows: List<PlaylistRow>, val songs: Map<String, List<String>>)

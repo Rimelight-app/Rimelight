@@ -140,17 +140,18 @@ fun IconButtonCp(
 
 /** White pill button, like "Play" on the desktop album header. */
 @Composable
-fun PrimaryPill(text: String, @DrawableRes icon: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PrimaryPill(text: String, @DrawableRes icon: Int?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val bg by animateColorAsState(if (pressed) Color(0xFFD4D4D8) else Cp.Primary, tween(if (pressed) 60 else 260), label = "pill")
     Row(
         modifier
+            .greyUnless(enabled)
             .pressScale(source, 0.94f)
             .clip(CircleShape)
             .background(bg)
-            .clickable(source, null, role = Role.Button) {
+            .clickable(source, null, enabled = enabled, role = Role.Button) {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 onClick()
             }
@@ -169,7 +170,7 @@ fun PrimaryPill(text: String, @DrawableRes icon: Int?, onClick: () -> Unit, modi
  * pill eases to its new width when it switches.
  */
 @Composable
-fun PlayPausePill(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayPausePill(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val reduce = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -178,10 +179,11 @@ fun PlayPausePill(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
     val ms = if (reduce) 0 else Cp.ControlMs
     Row(
         modifier
+            .greyUnless(enabled)
             .pressScale(source, 0.94f)
             .clip(CircleShape)
             .background(bg)
-            .clickable(source, null, role = Role.Button) {
+            .clickable(source, null, enabled = enabled, role = Role.Button) {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 onClick()
             }
