@@ -47,6 +47,21 @@ class V173ConnectionTest {
 
     private fun idle() = repeat(40) { ShadowLooper.idleMainLooper(); Thread.sleep(5) }
 
+    /** The answers come from another thread, which a busy machine may keep waiting. */
+    private fun idle(until: () -> Boolean) {
+        val end = System.nanoTime() + 10_000_000_000
+        do idle() while (!until() && System.nanoTime() < end)
+    }
+
+    /**
+     * Second by second. In one step a check's time limit of 5 s would be over in no time, and a check that is
+     * called off before its thread has started never reaches the server.
+     */
+    private fun pass(seconds: Int) = repeat(seconds) {
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        repeat(5) { ShadowLooper.idleMainLooper(); Thread.sleep(5) }
+    }
+
     @Test fun aSlowCheckThatWasReplacedNeverSaysOffline() {
         val slow = CompletableDeferred<Boolean>()
         var asked = 0
@@ -103,15 +118,15 @@ class V173ConnectionTest {
 
     /** Wi-Fi, mobile data, VPN, Wi-Fi again within moments, the server away: one check at a time, one retry each 20 s. */
     @Test fun changingNetworksLeaveOneRetry() {
-        var asked = 0
-        val c = client("away") { asked++; false }
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val c = client("away") { asked.incrementAndGet(); false }
         val m = ConnectionMonitor(RuntimeEnvironment.getApplication(), scope) { c }
-        repeat(6) { m.recheck(); idle() }
-        val before = asked
-        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
-        assertEquals(before + 1, asked)
-        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS); idle()
-        assertEquals(before + 2, asked)
+        repeat(6) { val so = asked.get(); m.recheck(); idle { asked.get() > so } }
+        val before = asked.get()
+        pass(20); idle { asked.get() > before }
+        assertEquals(before + 1, asked.get())
+        pass(20); idle { asked.get() > before + 1 }
+        assertEquals(before + 2, asked.get())
         assertFalse(m.online.value)
     }
 
