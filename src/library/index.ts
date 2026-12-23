@@ -72,9 +72,22 @@ function failed(error: unknown) {
   if (error instanceof LibraryGone) return
   logger.error('[library]', error)
   if (!(error instanceof LibraryDamaged)) return
-  // It is deleted by now: read everything again.
-  useLibraryStore.setState({ state: null, songs: 0, size: 0 })
+  isEmpty()
   sync?.forget()
+}
+
+/** The damaged file is deleted by now: everything has to be read again. */
+const isEmpty = () =>
+  useLibraryStore.setState({ state: null, songs: 0, size: 0 })
+
+/** The sync's way to write: it goes on by itself after a damaged file. */
+const writeForSync: SyncDeps['write'] = async (op, ...args) => {
+  try {
+    return await (write as SyncDeps['write'])(op, ...args)
+  } catch (error) {
+    if (error instanceof LibraryDamaged) isEmpty()
+    throw error
+  }
 }
 
 /** Lists come as JSON text: unpacked here, once. */
@@ -171,7 +184,7 @@ async function open(event: 'signIn' | 'appOpened') {
   const here = createSync({
     ask: (path, query) =>
       httpBody(path, { query: query as QueryType, timeLimit: 'long' }),
-    write: write as SyncDeps['write'],
+    write: writeForSync,
     serverAnswers,
     state: () => useLibraryStore.getState().state,
     setState: (state) => {
