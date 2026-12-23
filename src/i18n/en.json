@@ -801,6 +801,17 @@
       "doneNew_other": "Library rescanned: {{count}} new songs",
       "failed": "The server didn't start a scan. On Navidrome, rescanning needs an admin account."
     },
+    "library": {
+      "label": "Library on this computer",
+      "info": "Rimelight keeps a copy of what your server knows about your music, so pages open at once. It is checked when you start the app, when you come back to it and every 5 minutes. Your music files are not copied. \"Read again\" reads everything once more.",
+      "button": "Read again",
+      "reading": "Reading your library: {{songs}} of {{of}} songs",
+      "status_one": "{{songs}} song · {{size}} · checked {{ago}}",
+      "status_other": "{{songs}} songs · {{size}} · checked {{ago}}",
+      "serverScans": "Your server is scanning its files. The library is read when it is done.",
+      "failed": "The library couldn't be read yet. Until then, pages ask the server.",
+      "notYet": "Not read yet. Until then, pages ask the server."
+    },
     "servers": {
       "group": "Servers",
       "description": "Save several addresses for your music, for example your home network and Tailscale, and switch with one click.",

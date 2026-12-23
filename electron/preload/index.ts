@@ -132,6 +132,15 @@ const api: IRimelightAPI = {
     rescan: () => ipcRenderer.invoke(IpcChannels.LocalLibraryRescan),
     connect: () => ipcRenderer.invoke(IpcChannels.LocalLibraryConnect),
   },
+  library: {
+    open: (account, proof) =>
+      ipcRenderer.invoke(IpcChannels.LibraryOpen, account, proof),
+    read: (lib, op, args) =>
+      ipcRenderer.invoke(IpcChannels.LibraryRead, lib, op, args),
+    write: (lib, op, args) =>
+      ipcRenderer.invoke(IpcChannels.LibraryWrite, lib, op, args),
+    keep: (accounts) => ipcRenderer.invoke(IpcChannels.LibraryKeep, accounts),
+  },
   mpv: {
     status: () => ipcRenderer.invoke(IpcChannels.MpvStatus),
     probe: () => ipcRenderer.invoke(IpcChannels.MpvProbe),

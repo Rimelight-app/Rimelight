@@ -35,6 +35,16 @@ function setOverride(id: string, value: number) {
   usePlayerStore.getState().actions.setSongRatingInQueue(id, value)
 }
 
+/** Rated on another device: what was chosen here before no longer counts. */
+export function forgetRatings(ids: string[]) {
+  const { overrides } = useRatingsStore.getState()
+  const gone = ids.filter((id) => id in overrides)
+  if (!gone.length) return
+  const left = { ...overrides }
+  for (const id of gone) delete left[id]
+  useRatingsStore.setState({ overrides: left })
+}
+
 /** Saves a rating (0 clears it). Updates the UI first, reverts on failure. */
 export async function rateSong(song: NonNullable<RatedSong>, value: number) {
   const previous =

@@ -1,4 +1,5 @@
 import { httpClient } from '@/api/httpClient'
+import { listened } from '@/library'
 import { useScrobbleStore } from '@/store/scrobble.store'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import dateTime from '@/utils/dateTime'
@@ -30,7 +31,9 @@ async function post(
       time: time.toString(),
     },
   })
-  return listenAnswer(response?.data)
+  const answer = listenAnswer(response?.data)
+  if (submission && answer === 'sent') listened(id, time)
+  return answer
 }
 
 /**

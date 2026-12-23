@@ -1,7 +1,7 @@
 import { del } from 'idb-keyval'
 import { queryClient } from '@/lib/queryClient'
+import { scanned } from '@/library'
 import { subsonic } from '@/service/subsonic'
-import { useAppStore } from '@/store/app.store'
 import { usePlayerStore } from '@/store/player.store'
 
 const POLL_MS = 1500
@@ -39,6 +39,8 @@ export async function rescanLibrary(): Promise<RescanResult> {
     if (!isScanning(next.scanning)) break
   }
 
+  // What the scan found is read before the lists are.
+  await scanned()
   await refreshAfterScan()
 
   return {
@@ -62,8 +64,5 @@ async function refreshAfterScan() {
     await Promise.all(keys.map((k) => del(k).catch(() => undefined)))
   }
 
-  useAppStore.setState((state) => {
-    state.data.songCount = null
-  })
   await queryClient.invalidateQueries()
 }

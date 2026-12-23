@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import debounce from 'lodash/debounce'
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { goodFor } from '@/library/keys'
 import {
   albumSearch,
   getAlbumList,
@@ -120,7 +121,7 @@ export function useAlbumsListModel() {
     enabled: enableMainQuery(),
     // Coming back to Albums doesn't refetch every loaded page: albums added
     // on the server show up within 5 minutes (or after a restart).
-    staleTime: 5 * 60 * 1000,
+    staleTime: goodFor(5 * 60 * 1000),
   })
 
   useEffect(() => {

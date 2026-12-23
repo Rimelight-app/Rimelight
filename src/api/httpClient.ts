@@ -93,11 +93,15 @@ export const watchAnswers = (fn: (answered: boolean) => void) => {
   onAnswer = fn
 }
 
-/** Sends a request and reads its answer; throws a ServerError or AbortError. */
-async function send<T>(
+/**
+ * Sends a request and reads its answer with `read`; throws a ServerError or
+ * an AbortError.
+ */
+async function answerOf<T>(
   path: string,
   options: FetchOptions,
-): Promise<{ count: number; data: T & SubsonicStatus }> {
+  read: (response: Response) => Promise<T>,
+): Promise<{ total: number | null; body: T }> {
   const { query, timeLimit = 'normal', signal, ...init } = options
   const limit = AbortSignal.timeout(TIME_LIMIT_MS[timeLimit])
   const noAnswer = (error: unknown) => {
@@ -126,22 +130,47 @@ async function send<T>(
       `${path}: HTTP ${response.status}`,
     )
   }
-  let body: { 'subsonic-response'?: T & SubsonicStatus }
+  const total = response.headers.get('x-total-count')
   try {
-    body = await response.json()
+    return {
+      total: total === null ? null : Number.parseInt(total, 10),
+      body: await read(response),
+    }
   } catch (error) {
     if (signal?.aborted || limit.aborted) throw noAnswer(error)
     throw new ServerError(classifyPageError({ badBody: true }), 'bad JSON')
   }
+}
+
+async function send<T>(
+  path: string,
+  options: FetchOptions,
+): Promise<{ count: number; data: T & SubsonicStatus }> {
+  const { total, body } = await answerOf(
+    path,
+    options,
+    (response): Promise<{ 'subsonic-response'?: T & SubsonicStatus }> =>
+      response.json(),
+  )
   const data = body?.['subsonic-response']
   if (!data) {
     throw new ServerError(classifyPageError({ badBody: true }), 'no body')
   }
-  return {
-    count: Number.parseInt(response.headers.get('x-total-count') || '0', 10),
-    data,
-  }
+  return { count: total ?? 0, data }
 }
+
+/**
+ * The answer as it came over the line, for the library on this computer
+ * (src/library): its own thread looks into it, not the window. A Subsonic
+ * "failed" answer is one of those; only no answer at all throws here.
+ */
+export const httpBody = (path: string, options: FetchOptions) =>
+  answerOf(
+    path,
+    // The page the user looks at goes first.
+    { method: 'GET', priority: 'low', ...options },
+    async (response) => new Uint8Array(await response.arrayBuffer()),
+  )
 
 /**
  * For what a page shows and what a click needs: throws a ServerError when it

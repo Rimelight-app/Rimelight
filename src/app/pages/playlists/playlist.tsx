@@ -9,6 +9,7 @@ import { PlaylistButtons } from '@/app/components/playlist/buttons'
 import { RemoveSongFromPlaylistDialog } from '@/app/components/playlist/remove-song-dialog'
 import { PlaylistStickyHeader } from '@/app/components/playlist/sticky-header'
 import { DataTable } from '@/app/components/ui/data-table'
+import { useLookAt } from '@/app/hooks/use-look-at'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
 import { songsColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
@@ -25,6 +26,7 @@ export default function Playlist() {
   const { setSongList } = usePlayerActions()
   const [searchActive, setSearchActive] = useState(false)
 
+  useLookAt('playlist', playlistId)
   const {
     data: playlist,
     isLoading,

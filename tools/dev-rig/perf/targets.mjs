@@ -17,7 +17,7 @@
 // its tasks together, both from Chromium's trace, from the action on.
 import fs from 'node:fs'
 import path from 'node:path'
-import { api, cpuByType, findAlbum, findPlaylist, launch, median, processMetrics, RIG, repo, sleep } from './lib.mjs'
+import { api, cpuByType, findAlbum, findPlaylist, launch, libraryReady, median, processMetrics, repo, RIG, sleep } from './lib.mjs'
 import { rendererMain } from './trace-frames.mjs'
 
 const arg = (k, d) => {
@@ -123,16 +123,6 @@ const memory = async (s) => {
   }
   return kb / 1024
 }
-/** A build with the library on the computer: wait until its first read is done. */
-const libraryReady = async (s) => {
-  for (let i = 0; i < 600; i++) {
-    const st = await s.win.evaluate(() => window.__cp.library?.getState?.().phase ?? 'none')
-    if (st === 'none' || st === 'ready') return st
-    await sleep(500)
-  }
-  throw new Error('the library was not read within 5 minutes')
-}
-
 let data
 /** What the rows need from the server, once. */
 async function prepare() {
@@ -157,7 +147,7 @@ const ROWS = {
     once: true,
     fresh: true,
     run: async (s) => {
-      await libraryReady(s)
+      await libraryReady(s.win)
       return (await requests(s, () => go(s, '/library/songs', 6000))).filter((x) => !/getOpenSubsonic|ping|getPlayQueue|savePlayQueue|reportPlayback|scrobble/.test(x)).length
     },
   },
@@ -167,7 +157,7 @@ const ROWS = {
     once: true,
     fresh: true,
     run: async (s) => {
-      await libraryReady(s)
+      await libraryReady(s.win)
       return (await requests(s, () => go(s, '/stats', 15000))).filter((x) => !/getOpenSubsonic|ping|getPlayQueue|savePlayQueue|reportPlayback|scrobble/.test(x)).length
     },
   },
@@ -317,7 +307,7 @@ const ROWS = {
     fresh: true,
     runs: 2,
     run: async (s) => {
-      await libraryReady(s)
+      await libraryReady(s.win)
       await queue(s, data.s300)
       for (let round = 0; round < 2; round++) {
         await go(s, '/library/albums', 2000)
@@ -388,7 +378,7 @@ async function session(which, app, ids) {
     })
     try {
       await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
-      if (!row.fresh) await libraryReady(s)
+      if (!row.fresh) await libraryReady(s.win)
       await theme(s, row.theme ?? 'glass')
       if (row.before) await row.before(s)
       const times = row.once ? 1 : N

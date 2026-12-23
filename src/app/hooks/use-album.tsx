@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { subsonic } from '@/service/subsonic'
 import { queryKeys } from '@/utils/queryKeys'
+import { useLookAt } from './use-look-at'
 
 export const useGetAlbum = (albumId: string) => {
+  useLookAt('album', albumId)
   return useQuery({
     queryKey: [queryKeys.album.single, albumId],
     queryFn: () => subsonic.albums.getOne(albumId),

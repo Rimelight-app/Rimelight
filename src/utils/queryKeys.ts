@@ -36,6 +36,8 @@ const song = {
 }
 
 const search = 'search-key'
+const searchPage = 'rimelight-search'
+const stats = 'rimelight-stats'
 
 const genre = {
   all: 'get-all-genres',
@@ -54,6 +56,8 @@ export const queryKeys = {
   playlist,
   song,
   search,
+  searchPage,
+  stats,
   genre,
   update,
 }

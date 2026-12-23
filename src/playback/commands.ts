@@ -214,6 +214,22 @@ export const restoreQueueEntry = (removed: RemovedEntry<ISong>) => {
 export const setSongRatingInQueue = (id: string, userRating: number) =>
   put(withSongChanged(queue(), id, (song) => ({ ...song, userRating })))
 
+/** Liked or rated on another device: the queue and the player show it. */
+export const songsChangedElsewhere = (
+  songs: { id: string; starred: string | null; rating: number }[],
+) => {
+  const mine = new Set(queue().originalList.map((s) => s.id))
+  let q: Queue = queue()
+  for (const { id, starred, rating } of songs)
+    if (mine.has(id))
+      q = withSongChanged(q, id, (song) => ({
+        ...song,
+        starred: starred ?? undefined,
+        userRating: rating,
+      }))
+  put(q)
+}
+
 /** The server's answer may come after a skip or a new queue: by the id. */
 export const starSongInQueue = (id: string, on: boolean) => {
   const starred = on ? new Date().toISOString() : undefined

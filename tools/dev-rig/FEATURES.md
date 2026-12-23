@@ -11,6 +11,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 
 | Feature | Checked by |
 |---|---|
+| Pages, search and Statistics come from the library on this computer, without a request | `e2e-library`, `library-server` (the same as the server, list by list) |
 | Home: featured albums, rows, place kept | `e2e-home-carousels`, pictures |
 | Albums: grid, filters, sorting, place kept | `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-loading`, pictures |
 | Artists: table and grid, pages | `e2e-loading`, pictures |
@@ -20,7 +21,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Genres, genre page | pictures |
 | Album page: discs, title fade, comment, other albums | `e2e-sticky-title`, `perf/tables`, pictures |
 | Artist page: top songs, albums, biography, similar artists | `e2e-radio-button`, pictures |
-| Search: results while typing, none, failed | `e2e-loading`, `e2e` |
+| Search: results while typing, none, failed | `e2e-loading`, `e2e`, `library-server` (finds what the server finds) |
 | Now playing | `e2e`, pictures |
 | Statistics | `stats-unit`, `perf/requests`, pictures |
 | Sign-in, sign-out | `e2e-local`, `e2e-address-fields`, `e2e-account-scope` |
@@ -92,6 +93,8 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
 | Single file downloads | `e2e-features` (it starts); the saved file: **hand** |
 | Song info, cover in large | pictures |
+| Changes from the phone and on the server reach the library on this computer | `e2e-library`, `library-sync-unit` |
+| The library without the server, after a lost connection, damaged | `e2e-library`, `library-sync-unit` |
 | Rescan | `e2e-handoff`, `e2e-local` |
 | Music on this computer | `e2e-local`, `e2e-local-lyrics`, `e2e-local-alac` |
 | Command menu (Ctrl+K) | `e2e`, `e2e-command-filter`, `e2e-escape-layers` |
@@ -102,7 +105,8 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Feature | Checked by |
 |---|---|
 | Several servers and addresses, quick switching, fastest address | `e2e-features`, `e2e-address-fields` |
-| Another account sees nothing of the last one | `e2e-account-scope`, `e2e-loading` |
+| Another account sees nothing of the last one | `e2e-account-scope`, `e2e-loading`, `e2e-library` |
+| The same server at two addresses has one library | `e2e-library` |
 | "Continue here" with Android, both ways | `e2e-handoff`, `handoff-unit`, `queue-handoff-unit` |
 | "Continue here" with a real phone | **hand** |
 | Playback reports (Now Playing on the server) | `e2e-playback-report`, `playback-report-unit` |

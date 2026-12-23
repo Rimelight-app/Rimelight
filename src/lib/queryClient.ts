@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import { goodFor } from '@/library/keys'
 import { retryPageLoad } from '@/utils/pageLoad'
 
 export const queryClient = new QueryClient({
@@ -9,6 +10,7 @@ export const queryClient = new QueryClient({
     queries: {
       networkMode: 'always',
       refetchOnWindowFocus: false,
+      staleTime: goodFor(0),
       retry: retryPageLoad,
       retryDelay: 1000,
     },

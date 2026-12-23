@@ -110,6 +110,7 @@ export async function launch(opts = {}) {
       FAKE_AUDIO_STATE: fakeState,
       PATH: `${path.join(fakeAudio, 'bin')}:${process.env.PATH}`,
       RIMELIGHT_MPV_DEVICE_MAP: 'alsa/hw:CARD=SIMGOT,DEV=0=null;auto=null',
+      ...(opts.library === false ? { RIMELIGHT_LIBRARY: 'off' } : {}),
       ...(opts.env ?? {}),
     },
     timeout: 60000,
@@ -135,7 +136,10 @@ export async function launch(opts = {}) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const size = opts.size ?? [WIDTH, HEIGHT]
   await setWindowSize(app, size)
-  if (opts.login !== false) await login(win)
+  if (opts.login !== false) {
+    await login(win)
+    if (opts.library !== false) await libraryReady(win)
+  }
   return {
     app,
     win,
@@ -179,6 +183,24 @@ export async function login(win, url = ND) {
     await win.waitForTimeout(3000)
   }
 }
+
+/**
+ * Until the library on this computer is read (docs/library.md): from then on
+ * pages come from there. At once in a version without one. A script about the
+ * time before that starts the app with `library: false`.
+ */
+export const libraryReady = (win, ms = 120_000) =>
+  win.waitForFunction(
+    () => {
+      const x = window.__cp?.library?.store.getState()
+      if (!window.__cp) return false
+      // None for "Music on this computer"; none if it can't be read.
+      if (!x || x.account === null || x.progress.kind === 'failed') return true
+      return x.state?.checkedAt > 0 && x.progress.kind === 'idle'
+    },
+    null,
+    { timeout: ms, polling: 100 },
+  )
 
 export const go = async (win, hash, wait = 1200) => {
   await win.evaluate((h) => {
@@ -298,6 +320,7 @@ export function writeResult(name, data) {
 export async function startProxy(
   port = Number(process.env.FAULT_PORT || 4534),
   rules = [],
+  upstream = ND,
 ) {
   const child = spawn(
     process.execPath,
@@ -306,7 +329,7 @@ export async function startProxy(
       '--port',
       String(port),
       '--upstream',
-      ND,
+      upstream,
       ...rules.flatMap((r) => ['--rule', r]),
     ],
     { stdio: 'ignore' },

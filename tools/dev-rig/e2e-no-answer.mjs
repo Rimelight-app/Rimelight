@@ -2,13 +2,14 @@
 // Playlists, Favorites, Genres and Home were simply empty, a page whose
 // request hung waited for ever, a new playlist was "created" although the
 // server refused it, and listens were lost after 50 tries.
+// Without the library on this computer: with it, pages show that (e2e-library.mjs).
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-no-answer.mjs   ONLY=<regex>
 import path from 'node:path'
 import { api, launch, login, RIG, sleep, startProxy } from './perf/lib.mjs'
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const proxy = await startProxy(4545)
-const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-no-answer'), fresh: true, login: false })
+const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-no-answer'), fresh: true, login: false, library: false })
 const { win } = s
 await login(win, proxy.url)
 let failed = 0

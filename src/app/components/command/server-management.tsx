@@ -4,7 +4,6 @@ import { Badge } from '@/app/components/ui/badge'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
 import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
-import { useAppStore } from '@/store/app.store'
 import dateTime from '@/utils/dateTime'
 
 async function delayedFn<T>(callback: () => T): Promise<T> {
@@ -40,11 +39,6 @@ export function CommandServer() {
   const { mutateAsync, isPending } = useMutation({
     mutationKey: ['server-start-scan'],
     mutationFn: startScan,
-    onSuccess: async () => {
-      useAppStore.setState((state) => {
-        state.data.songCount = null
-      })
-    },
   })
 
   async function handleStartScan() {

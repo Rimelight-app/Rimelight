@@ -1,4 +1,5 @@
 import { httpClientOrThrow } from '@/api/httpClient'
+import { liked } from '@/library'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 
 /** Hearts change only when the server said so; a failure is told in a pill. */
@@ -8,6 +9,7 @@ async function save(path: '/star' | '/unstar', id: string) {
       method: 'GET',
       query: { id },
     })
+    await liked(id, path === '/star')
     return true
   } catch (error) {
     // Loaded here: the pill needs the player, and the player needs this file.

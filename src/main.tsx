@@ -15,8 +15,11 @@ import '@/i18n'
 import App from '@/App'
 
 import { queryClient } from '@/lib/queryClient'
+import { startLibrary, watchSongChanges } from '@/library'
+import { songsChangedElsewhere } from '@/playback/commands'
 import { initMpvEngine } from '@/playback/mpv-player'
 import { startPlayer, startSound } from '@/playback/start'
+import { forgetRatings } from '@/store/ratings.store'
 import { blockFeatures } from '@/utils/browser'
 import { installFrameOverlay } from '@/utils/frame-overlay'
 import { installTestHook } from '@/utils/test-hook'
@@ -25,6 +28,11 @@ blockFeatures()
 installTestHook()
 installFrameOverlay()
 startPlayer()
+watchSongChanges((songs) => {
+  songsChangedElsewhere(songs)
+  forgetRatings(songs.map((s) => s.id))
+})
+startLibrary()
 
 // The audio engine (built-in or mpv) must be known before the player renders.
 const engineReady = Promise.race([

@@ -1,10 +1,12 @@
 import { flightLog } from '@/app/components/fullscreen/cover-flight'
 import { lensMapStats } from '@/app/components/liquid/lens'
 import { queryClient } from '@/lib/queryClient'
+import * as library from '@/library'
 import { audioEngine } from '@/playback/audio-output'
 import { currentHtmlElement } from '@/playback/html-song-player'
 import { currentMpvElement } from '@/playback/mpv-player'
 import { useConnectionStore } from '@/service/connection'
+import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
 import { useAudioFx, useSleepTimer } from '@/store/audio-fx.store'
 import { useBitPerfect, useMpvRuntime } from '@/store/bitperfect.store'
@@ -130,6 +132,15 @@ export function installTestHook() {
       coverFlight: flightLog,
       queryClient,
       scrobble: useScrobbleStore,
+      library: {
+        store: library.useLibraryStore,
+        checkNow: library.checkNow,
+        lookAt: library.lookAt,
+        readAgain: library.readAgain,
+      },
+      star: (id: string, on: boolean) =>
+        subsonic.star.handleStarItem({ id, starred: !on }),
+      playlists: subsonic.playlists,
     },
   })
 }

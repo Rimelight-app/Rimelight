@@ -6,15 +6,12 @@ import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { LoadProblem } from '@/app/components/load-problem'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { checkNow } from '@/library'
+import { goodFor } from '@/library/keys'
 import { ROUTES } from '@/routes/routesList'
 import { stats as statsService } from '@/service/stats'
-import {
-  computeStats,
-  fmtBytes,
-  fmtHours,
-  fmtInt,
-  Ranked,
-} from '@/utils/libraryStats'
+import { fmtBytes, fmtHours, fmtInt, Ranked } from '@/utils/libraryStats'
+import { queryKeys } from '@/utils/queryKeys'
 
 function Tile({
   icon,
@@ -126,16 +123,31 @@ export default function StatsPage() {
   const { t } = useTranslation()
   const [loaded, setLoaded] = useState(0)
 
-  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } =
-    useQuery({
-      queryKey: ['rimelight-stats'],
-      // signal: leaving the page stops the download.
-      queryFn: async ({ signal }) =>
-        computeStats(await statsService.getAllSongs(setLoaded, signal)),
-      staleTime: 10 * 60 * 1000,
-      // A retry downloads the whole library again: Refresh does it instead.
-      retry: false,
-    })
+  const [checking, setChecking] = useState(false)
+
+  const {
+    data: found,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [queryKeys.stats],
+    // signal: leaving the page stops the download.
+    queryFn: ({ signal }) => statsService.getStatistics(setLoaded, signal),
+    staleTime: goodFor(10 * 60 * 1000),
+    // A retry downloads the whole library again: Refresh does it instead.
+    retry: false,
+  })
+  const data = found?.stats
+
+  /** What is new on the server first, then the numbers. */
+  async function refresh() {
+    setChecking(true)
+    await checkNow()
+    await refetch()
+    setChecking(false)
+  }
 
   return (
     <div className="w-full px-8 pb-8 pt-6">
@@ -150,11 +162,13 @@ export default function StatsPage() {
         </div>
         <button
           type="button"
-          onClick={() => refetch()}
-          disabled={isFetching}
+          onClick={refresh}
+          disabled={isFetching || checking}
           className="glass-chip inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white disabled:opacity-50"
         >
-          <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
+          <RefreshCw
+            className={cn('size-4', (isFetching || checking) && 'animate-spin')}
+          />
           {t('rimelight.stats.refresh')}
         </button>
       </div>
@@ -336,8 +350,8 @@ export default function StatsPage() {
 
           <p className="pt-2 text-center text-[11px] text-white/35">
             {t('rimelight.stats.footnote')}
-            {dataUpdatedAt
-              ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            {found?.at
+              ? ` · ${new Date(found.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
               : ''}
           </p>
         </div>

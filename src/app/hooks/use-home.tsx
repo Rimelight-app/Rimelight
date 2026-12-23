@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { subsonic } from '@/service/subsonic'
 import { convertMinutesToMs } from '@/utils/convertSecondsToTime'
 import { queryKeys } from '@/utils/queryKeys'
+import { useLookAt } from './use-look-at'
 
 export const useGetRandomSongs = () => {
   return useQuery({
@@ -33,6 +34,8 @@ export const useGetMostPlayed = () => {
 }
 
 export const useGetRecentlyPlayed = () => {
+  // Listens on another device show up while Home is open, too.
+  useLookAt('home', '', convertMinutesToMs(2))
   return useQuery({
     queryKey: [queryKeys.album.recentlyPlayed],
     queryFn: () =>
@@ -40,7 +43,6 @@ export const useGetRecentlyPlayed = () => {
         size: 16,
         type: 'recent',
       }),
-    refetchInterval: convertMinutesToMs(2),
   })
 }
 

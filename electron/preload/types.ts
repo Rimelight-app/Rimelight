@@ -40,6 +40,10 @@ export enum IpcChannels {
   LocalLibraryRemoveFolder = 'local-library-remove-folder',
   LocalLibraryRescan = 'local-library-rescan',
   LocalLibraryConnect = 'local-library-connect',
+  LibraryOpen = 'library-open',
+  LibraryRead = 'library-read',
+  LibraryWrite = 'library-write',
+  LibraryKeep = 'library-keep',
   MpvStatus = 'mpv-status',
   MpvProbe = 'mpv-probe',
   MpvSetEngine = 'mpv-set-engine',
@@ -256,6 +260,43 @@ export type LocalLibraryConnection = {
   password: string
 }
 
+/** The library of an account on this computer (docs/library.md). */
+export type LibraryOpened = {
+  /** Names it in every question; one of another account is not answered. */
+  lib: string
+  /** What the last full read was made of; null: nothing is stored yet. */
+  state: {
+    serverVersion: string | null
+    lastScan: string | null
+    songs: number
+    fullReadAt: number
+    checkedAt: number
+    participations: boolean
+  } | null
+  songs: number
+  /** Bytes on disk. */
+  size: number
+  /**
+   * Nothing for this address, but this name has a library from another one:
+   * open again with a LibraryProof.
+   */
+  others?: boolean
+}
+
+/** What a server says that no other one can say. */
+export type LibraryProof = {
+  lastScan: string | null
+  playlists: { id: string; created: string | null }[]
+}
+
+export type LibraryAnswer =
+  | { value: unknown }
+  | { error: string }
+  /** The file was damaged and is gone; a new one takes its place. */
+  | { damaged: true }
+  /** Another account is in use by now. */
+  | { gone: true }
+
 export type BackupSaveResult = 'saved' | 'cancelled' | 'error'
 
 export type BackupOpenResult =
@@ -367,6 +408,17 @@ export interface IRimelightAPI {
     removeFolder: (folder: string) => Promise<LocalLibraryState>
     rescan: () => Promise<LocalLibraryState>
     connect: () => Promise<LocalLibraryConnection>
+  }
+  library: {
+    /** The library of "name@address"; null closes it, or it can't be used. */
+    open: (
+      account: string | null,
+      proof?: LibraryProof,
+    ) => Promise<LibraryOpened | null>
+    read: (lib: string, op: string, args: unknown[]) => Promise<LibraryAnswer>
+    write: (lib: string, op: string, args: unknown[]) => Promise<LibraryAnswer>
+    /** Deletes the libraries of every account that isn't named. */
+    keep: (accounts: string[]) => Promise<void>
   }
   mpv: {
     status: () => Promise<MpvEngineStatus>

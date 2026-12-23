@@ -7,11 +7,13 @@
 //   - search: only the last query's results, whatever order the replies come
 //     in; Enter doesn't wait; nothing found and failed are different;
 //   - another account never sees the last one's results.
+// Without the library on this computer: these are the first minutes with a
+// server, when pages still wait for it (docs/library.md; then: e2e-library.mjs).
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-loading.mjs
 import path from 'node:path'
 import { launch, RIG, sleep } from './perf/lib.mjs'
 
-const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-loading'), fresh: true })
+const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-loading'), fresh: true, library: false })
 const { win } = s
 let failed = 0
 const check = (name, ok, detail = '') => {

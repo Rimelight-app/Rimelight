@@ -1,31 +1,54 @@
 import { httpClientOrThrow } from '@/api/httpClient'
+import { playlistsChanged, read, stored, unpack } from '@/library'
 import {
   CreateParams,
+  Playlist,
   PlaylistsResponse,
+  PlaylistWithEntries,
   PlaylistWithEntriesResponse,
   SinglePlaylistResponse,
   UpdateParams,
 } from '@/types/responses/playlist'
+import { ISong } from '@/types/responses/song'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 
-async function getAll() {
-  const data = await httpClientOrThrow<PlaylistsResponse>('/getPlaylists', {
-    method: 'GET',
-  })
-
-  return data.playlists?.playlist ?? []
-}
-
-async function getOne(id: string) {
-  const data = await httpClientOrThrow<PlaylistWithEntriesResponse>(
-    '/getPlaylist',
-    {
-      method: 'GET',
-      query: { id },
+const getAll = () =>
+  stored(
+    async () => unpack<Playlist[]>(await read('playlists')),
+    async () => {
+      const data = await httpClientOrThrow<PlaylistsResponse>('/getPlaylists', {
+        method: 'GET',
+      })
+      return data.playlists?.playlist ?? []
     },
+    'playlists',
   )
-  return data.playlist
-}
+
+const pause = () => new Promise((r) => setTimeout(r, 0))
+
+const getOne = (id: string) =>
+  stored(
+    async () => {
+      const found = await read('playlist', id)
+      if (!found) return null
+      const playlist = unpack<PlaylistWithEntries>(found.head)
+      const entry: ISong[] = []
+      for (const songs of found.songs) {
+        for (const song of unpack<ISong[]>(songs) ?? []) entry.push(song)
+        // A very long one is unpacked in steps: the window stays free.
+        await pause()
+      }
+      return playlist && { ...playlist, entry }
+    },
+    async () => {
+      const data = await httpClientOrThrow<PlaylistWithEntriesResponse>(
+        '/getPlaylist',
+        { method: 'GET', query: { id } },
+      )
+      return data.playlist
+    },
+    'playlists',
+  )
 
 async function remove(id: string) {
   await httpClientOrThrow<SubsonicResponse>('/deletePlaylist', {
@@ -34,9 +57,10 @@ async function remove(id: string) {
       id,
     },
   })
+  await playlistsChanged(id)
 }
 
-async function create(name: string, songs?: string[]) {
+async function make(name: string, songs?: string[]) {
   const query = new URLSearchParams()
   query.append('name', name)
 
@@ -55,7 +79,18 @@ async function create(name: string, songs?: string[]) {
   return data.playlist
 }
 
-async function update({
+async function create(name: string, songs?: string[]) {
+  const playlist = await make(name, songs)
+  await playlistsChanged()
+  return playlist
+}
+
+async function update(params: UpdateParams) {
+  await change(params)
+  await playlistsChanged()
+}
+
+async function change({
   playlistId,
   name,
   comment,
@@ -98,16 +133,17 @@ async function update({
 }
 
 export async function createWithDetails(data: CreateParams) {
-  const playlist = await create(data.name)
+  const playlist = await make(data.name)
 
   if (playlist) {
-    await update({
+    await change({
       playlistId: playlist.id,
       comment: data.comment,
       isPublic: data.isPublic,
       songIdToAdd: data.songIdToAdd,
     })
   }
+  await playlistsChanged()
 }
 
 export const playlists = {

@@ -28,7 +28,6 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
             protocolVersion: '1.16.0',
             serverType: 'navidrome',
             logoutDialogState: false,
-            songCount: null,
           },
           artwork: {
             enabled: false,
@@ -265,7 +264,6 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.data.authType = TOKEN_SIGN_IN
                 state.data.protocolVersion = '1.16.0'
                 state.data.serverType = 'navidrome'
-                state.data.songCount = null
                 state.data.extensionsSupported = {}
                 state.pages.showInfoPanel = true
                 state.pages.hideArtistsSection = false
@@ -299,10 +297,10 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
             // settings of the web version) stays out of the store.
             const merged = merge(
               currentState,
-              omit(
-                pick(saved, ['data', 'artwork', 'pages', 'desktop']),
+              omit(pick(saved, ['data', 'artwork', 'pages', 'desktop']), [
                 'pages.hideRadiosSection',
-              ),
+                'data.songCount',
+              ]),
             )
             const token = tokenFromEncodedPassword(merged.data.password)
             if (token) merged.data.password = token

@@ -13,6 +13,7 @@ import {
 import { ContextMenuItem } from '@/app/components/ui/context-menu'
 import { DropdownMenuItem } from '@/app/components/ui/dropdown-menu'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
+import { useLookAt } from '@/app/hooks/use-look-at'
 import { useTranslation } from '@/i18n'
 import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
@@ -31,6 +32,7 @@ export function AddToPlaylistSubMenu({
 }: AddToPlaylistSubMenuProps) {
   const { t } = useTranslation()
 
+  useLookAt('playlists')
   const { data: playlists, error } = useQuery({
     queryKey: [queryKeys.playlist.all],
     queryFn: subsonic.playlists.getAll,

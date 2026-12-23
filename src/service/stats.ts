@@ -1,7 +1,13 @@
 import { httpClientOrThrow } from '@/api/httpClient'
+import { read, stored, useLibraryStore } from '@/library'
 import { ISong } from '@/types/responses/song'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
-import { StatsSong, statsFields } from '@/utils/libraryStats'
+import {
+  computeStats,
+  LibraryStats,
+  StatsSong,
+  statsFields,
+} from '@/utils/libraryStats'
 import { search } from './search'
 
 export type NowPlayingEntry = ISong & {
@@ -96,8 +102,25 @@ async function getAllSongs(
   })
 }
 
+/** The numbers and how old they are: the last time the library was checked. */
+const getStatistics = (
+  onProgress?: (loaded: number) => void,
+  signal?: AbortSignal,
+) =>
+  stored(
+    async (): Promise<{ stats: LibraryStats; at: number } | null> => {
+      const found = await read('statistics')
+      const at = useLibraryStore.getState().state?.checkedAt ?? 0
+      return found && { stats: found, at }
+    },
+    async () => ({
+      stats: computeStats(await getAllSongs(onProgress, signal)),
+      at: Date.now(),
+    }),
+  )
+
 export const stats = {
   getNowPlaying,
   getScanStatus,
-  getAllSongs,
+  getStatistics,
 }

@@ -12,6 +12,7 @@ import {
 } from '@/app/components/ui/command'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
+import { goodFor } from '@/library/keys'
 import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
@@ -54,7 +55,7 @@ export default function CommandMenu() {
         songCount: 8,
       }),
     enabled: enableQuery,
-    staleTime: convertMinutesToMs(5),
+    staleTime: goodFor(convertMinutesToMs(5)),
   })
 
   const albums = searchResult?.album ?? []

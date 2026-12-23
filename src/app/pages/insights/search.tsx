@@ -17,6 +17,7 @@ import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { ContextMenuProvider } from '@/app/components/table/context-menu'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { goodFor } from '@/library/keys'
 import { ROUTES } from '@/routes/routesList'
 import { search } from '@/service/search'
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { queryKeys } from '@/utils/queryKeys'
 import { recallEntry, viewAccount } from '@/utils/view-memory'
 
 const SONGS = 60
@@ -128,7 +130,7 @@ export default function SearchPage() {
   // One answer per account and query. A newer query cancels the older one,
   // so a late reply has nowhere to go.
   const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
-    queryKey: ['rimelight-search', viewAccount(), query],
+    queryKey: [queryKeys.searchPage, viewAccount(), query],
     queryFn: ({ signal }) =>
       search.get({
         query,
@@ -139,7 +141,7 @@ export default function SearchPage() {
       }),
     enabled: query.length > 0,
     placeholderData: keepPreviousData,
-    staleTime: 60_000,
+    staleTime: goodFor(60_000),
   })
 
   // The last search's results stay only as a dimmed stand-in that can't be

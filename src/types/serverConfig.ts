@@ -51,7 +51,6 @@ export interface IAppData extends IServerConfig {
   isServerConfigured: boolean
   osType: string
   logoutDialogState: boolean
-  songCount: number | null
 }
 
 export interface IAppActions {

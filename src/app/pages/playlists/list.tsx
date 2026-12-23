@@ -9,6 +9,7 @@ import { LoadProblem } from '@/app/components/load-problem'
 import { EmptyPlaylistsPage } from '@/app/components/playlist/empty-page'
 import { Button } from '@/app/components/ui/button'
 import { DataTable } from '@/app/components/ui/data-table'
+import { useLookAt } from '@/app/hooks/use-look-at'
 import { playlistsColumns } from '@/app/tables/playlists-columns'
 import { useTranslation } from '@/i18n'
 import { orTell } from '@/service/server-message'
@@ -22,6 +23,7 @@ export default function PlaylistsPage() {
   const { setSongList } = usePlayerActions()
   const { t } = useTranslation()
 
+  useLookAt('playlists')
   const {
     data: playlists,
     error,

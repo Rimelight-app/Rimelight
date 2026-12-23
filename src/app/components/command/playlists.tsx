@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Dot } from '@/app/components/dot'
 import { ImageLoader } from '@/app/components/image-loader'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
+import { useLookAt } from '@/app/hooks/use-look-at'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { problemText } from '@/service/server-message'
@@ -17,6 +18,7 @@ export function CommandPlaylists({ runCommand }: CommandItemProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
+  useLookAt('playlists')
   const { data: playlists, error } = useQuery({
     queryKey: [queryKeys.playlist.all],
     queryFn: subsonic.playlists.getAll,

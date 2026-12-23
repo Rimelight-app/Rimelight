@@ -5,6 +5,7 @@ import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
 import { initAboutIpc } from './core/about'
 import { setKeepAwake } from './core/keep-awake'
+import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
 import { createAppMenu } from './core/menu'
 import { decideEngineAtLaunch } from './core/mpv/config'
@@ -34,6 +35,7 @@ if (!instanceLock) {
 } else {
   createAppMenu()
   initLocalLibrary()
+  initLibraryIpc()
   initAboutIpc()
   initPerfIpc()
   initProgressFileIpc()
