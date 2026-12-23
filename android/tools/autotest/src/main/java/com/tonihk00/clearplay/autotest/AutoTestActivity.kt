@@ -282,7 +282,7 @@ class Script(private val ctx: Context, private val args: Bundle) {
         if (album != null) {
             val songs = listStep("album", album.mediaId!!, keep = 5).items.orEmpty()
             val third = songs.filter { it.isPlayable && it.mediaId!!.startsWith("song/") }.getOrNull(2)
-            log("album-songs", "album" to album.mediaId, "count" to songs.size, "songIds" to JSONArray(songs.drop(1).map { it.mediaId!!.substringAfterLast('/') }))
+            log("album-songs", "album" to album.mediaId, "count" to songs.size, "songIds" to JSONArray(songs.filter { it.mediaId!!.startsWith("song/") }.map { it.mediaId!!.substringAfterLast('/') }))
             if (third != null) playId("play-third", third.mediaId!!, Uri.decode(third.mediaId!!.substringAfterLast('/')))
         }
         // A search result song: its album from that song.

@@ -140,6 +140,21 @@ def set_sync(on):
     open_tab("Library")
 
 
+def song_row(title):
+    """The title's row, scrolled clear of what floats over the page's end: the tab bar and the mini
+    player. A row behind them is in the view tree too, but a tap there lands on the bar."""
+    for _ in range(6):
+        nodes = ui.dump()
+        rows = [n for n in nodes if n["text"] == title and n["center"][1] > ui.sy(300)]
+        floating = [n["bounds"][1] for n in nodes if n["center"][1] > ui.sy(1900) and n["text"] in ("Library", "Search", "Stats", "Settings")]
+        floating += [n["bounds"][1] for n in nodes if n["desc"] in ("Play", "Pause") and ui.sy(1500) < n["center"][1] < ui.sy(2150)]
+        if rows and rows[0]["bounds"][3] < min(floating, default=ui.sy(2400)) - ui.sy(140):
+            return rows[0]
+        ui.swipe(ui.sx(540), ui.sy(1500), ui.sx(540), ui.sy(1100), 400)
+        time.sleep(1.2)
+    raise TimeoutError(f"'{title}' can't be scrolled clear of the tab bar")
+
+
 def play_album(name, song_index=0):
     open_tab("Library")
     ui.tap("Albums", exact=True)
@@ -151,9 +166,7 @@ def play_album(name, song_index=0):
     if song_index == 0:
         ui.tap("Play", exact=True)
     else:
-        title = album_songs(name)[song_index]["title"]
-        rows = [n for n in ui.dump() if n["text"] == title]
-        ui.tap_xy(*rows[0]["center"])
+        ui.tap_xy(*song_row(album_songs(name)[song_index]["title"])["center"])
     wait_state("PLAYING", 20)
     ui.key("KEYCODE_BACK")
     time.sleep(1)
