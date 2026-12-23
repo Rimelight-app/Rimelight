@@ -26,13 +26,14 @@ import com.tonihk00.clearplay.benchmark.Smooth.toLibrary
  *  - connectionDrop: the host takes the server away at "drop" and gives it back at "restore", 10 s later.
  *    An album is opened in between; then 30 s are watched. Reports whether Albums kept its place.
  *  - downloadWhileScrolling: a 500-song album is downloaded while its page scrolls; removed again at "cleanup"
+ *  - playInBackground: ten minutes of the 600-song queue (muted) behind the launcher; the app's CPU time per minute
  * Every wait reads the accessibility tree directly: UiDevice's own waits for a quiet screen first, which
  * would hide the time a page needs behind its slide.
  */
 internal object Open {
     val names = setOf(
         "openAlbum", "openArtist", "openPlaylist", "searchType", "songChange12", "songChange600", "songChange10000",
-        "connectionDrop", "downloadWhileScrolling",
+        "connectionDrop", "downloadWhileScrolling", "playInBackground",
     )
 
     private val query get() = arg("query", "cold harbour").also { check(Regex("[a-z ]{1,20}").matches(it)) }
@@ -53,9 +54,9 @@ internal object Open {
                 }
                 field().checkedText("")
             }
-            "songChange12", "songChange600", "songChange10000" -> {
+            "songChange12", "songChange600", "songChange10000", "playInBackground" -> {
                 libraryTab("Playlists")
-                val name = "A Queue ${test.removePrefix("songChange")}"
+                val name = "A Queue ${if (test == "playInBackground") "600" else test.removePrefix("songChange")}"
                 (device.wait(Until.findObject(By.pkg(APP).text(name)), 10_000) ?: fail("No $name")).checkedClick()
                 (device.wait(Until.findObject(By.pkg(APP).text("Play")), 30_000) ?: fail("$name didn't open")).checkedClick()
                 if (device.wait(Until.hasObject(By.pkg(APP).desc("Next")), 30_000) != true) fail("Nothing plays")
@@ -89,6 +90,7 @@ internal object Open {
                 SystemClock.sleep(1_200)
             }
             "connectionDrop" -> drop(mark, report)
+            "playInBackground" -> background(mark, report)
             "downloadWhileScrolling" -> {
                 mark("download")
                 (device.findObject(By.pkg(APP).desc("Download")) ?: fail("No Download")).checkedClick()
@@ -189,6 +191,39 @@ internal object Open {
         // The keyboard hides the tab bar, also from the next journey.
         if (device.findObject(By.text("Library")) == null) device.checkedBack()
         if (device.wait(Until.hasObject(By.text("Library")), 5_000) != true) fail("The keyboard didn't close")
+    }
+
+    /** Milliseconds of CPU the app has used so far, all threads (the kernel counts in steps of 10). */
+    private fun UiAutomatorTestScope.cpuMs(pid: String): Long {
+        val stat = device.executeShellCommand("cat /proc/$pid/stat").substringAfterLast(')').trim().split(' ')
+        return (stat[11].toLong() + stat[12].toLong()) * 10
+    }
+
+    /** Nothing is touched while the launcher shows, and the app only comes back if it still does. */
+    private fun UiAutomatorTestScope.background(mark: (String) -> Unit, report: (String) -> Unit) {
+        (device.findObject(By.pkg(APP).desc("Play")) ?: fail("Nothing to play")).checkedClick()
+        if (device.wait(Until.hasObject(By.pkg(APP).desc("Pause")), 10_000) != true) fail("It doesn't play")
+        val pid = device.executeShellCommand("pidof $APP").trim()
+        check(Regex("[0-9]+").matches(pid)) { "No process" }
+        JourneyGuard.before()
+        device.pressHome()
+        mark("background")
+        SystemClock.sleep(60_000) // what the way out of the app still does isn't meant
+        var at = SystemClock.elapsedRealtime()
+        var last = cpuMs(pid)
+        repeat(10) { minute ->
+            at += 60_000
+            SystemClock.sleep(at - SystemClock.elapsedRealtime())
+            val now = cpuMs(pid)
+            report("minute=${minute + 1},cpuMs=${now - last}")
+            last = now
+        }
+        check(JourneyGuard.launcherShows()) { "Another app is in front" }
+        device.executeShellCommand("am start -n $APP/com.tonihk00.clearplay.MainActivity")
+        val pause = device.wait(Until.findObject(By.pkg(APP).desc("Pause")), 10_000) ?: fail("It stopped playing")
+        mark("foreground")
+        pause.checkedClick()
+        if (device.wait(Until.hasObject(By.pkg(APP).desc("Play")), 5_000) != true) fail("It doesn't pause")
     }
 
     /** The album names on screen, top to bottom. */

@@ -74,6 +74,23 @@ class BaselineProfileGenerator {
     }
 
     /**
+     * 1.8.0: pages from the library on the phone: albums, artists and playlists opened, and a search. After
+     * [journeys] on the big rig, which leaves time for the library's first full read. Needs a playlist there.
+     */
+    @Test fun pages() = rule.collect(packageName = TARGET, maxIterations = 6, includeInStartupProfile = false) {
+        pressHome()
+        startActivityAndWait()
+        signInIfNeeded()
+        awaitAlbums()
+        with(Open) {
+            for (page in listOf("openAlbum", "openArtist", "openPlaylist", "searchType")) {
+                setup(page)
+                measure(page, {}, {})
+            }
+        }
+    }
+
+    /**
      * 1.7.3: the same screens in Liquid Glass with live blur, whose code no journey above runs: a cold start
      * in it (also in the startup profile), Albums, the player and its lyrics, an album's song menu, every tab.
      * The queue comes from [startSomething]. The app stays in Liquid Glass afterwards: run this one last.

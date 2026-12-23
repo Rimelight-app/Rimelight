@@ -62,17 +62,27 @@ internal object JourneyGuard {
         if (arg("journey", "") != "continueTen") {
             check(!device.hasObject(By.pkg(APP).text(java.util.regex.Pattern.compile("Continue here|Continue|Pause here"))))
         }
-        // UiDevice.executeShellCommand passes a pipe as a literal argument. Filter
-        // inside a fixed shell script so other activity records never enter the test.
+        JourneyPolicy.top(script("dumpsys activity activities | grep topResumedActivity"))
+        return active()
+    }
+
+    /** The launcher is in front and nothing else: only then may the app come back by itself. */
+    fun launcherShows(): Boolean {
+        check(armed || emulator)
+        return script("dumpsys activity activities | grep topResumedActivity | grep -cE 'com.motorola.launcher3/|com.android.launcher3/|nexuslauncher/'") == "1"
+    }
+
+    /**
+     * UiDevice.executeShellCommand passes a pipe as a literal argument. Filter
+     * inside a fixed shell script so other activity records never enter the test.
+     */
+    private fun script(line: String): String {
         check(Build.VERSION.SDK_INT >= 31)
         val pipes = instrumentation.uiAutomation.executeShellCommandRw("sh")
-        ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { output ->
-            ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { input ->
-                input.write("dumpsys activity activities | grep topResumedActivity\nexit\n".toByteArray())
-            }
-            JourneyPolicy.top(output.bufferedReader().readText().trim())
+        return ParcelFileDescriptor.AutoCloseInputStream(pipes[0]).use { output ->
+            ParcelFileDescriptor.AutoCloseOutputStream(pipes[1]).use { it.write("$line\nexit\n".toByteArray()) }
+            output.bufferedReader().readText().trim()
         }
-        return active()
     }
 
     fun touch(action: Int) {
