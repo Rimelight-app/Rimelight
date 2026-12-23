@@ -318,10 +318,6 @@
       },
       "like": "Like {{song}} by {{artist}}",
       "dislike": "Remove like from {{song}} by {{artist}}",
-      "miniPlayer": {
-        "open": "Open Miniplayer",
-        "close": "Close Miniplayer"
-      },
       "volume": {
         "mute": "Mute",
         "unmute": "Unmute"

@@ -1,12 +1,10 @@
 import { memo, useRef } from 'react'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
-import { MiniPlayerButton } from '@/app/components/mini-player/button'
 import { TrackInfo } from '@/app/components/player/track-info'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/app.store'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import { usePlayerSonglist } from '@/store/player.store'
-import { hasPiPSupport } from '@/utils/browser'
 import { PlayerControls } from './controls'
 import { PlayerExpandButton } from './expand-button'
 import { PlayerLikeButton } from './like-button'
@@ -25,7 +23,6 @@ const MemoPlayerQueueButton = memo(PlayerQueueButton)
 const MemoPlayerVolume = memo(PlayerVolume)
 const MemoPlayerExpandButton = memo(PlayerExpandButton)
 const MemoLyricsButton = memo(PlayerLyricsButton)
-const MemoMiniPlayerButton = memo(MiniPlayerButton)
 
 /** The player bar. The sound itself is playback/engine.ts. */
 export function Player() {
@@ -69,7 +66,6 @@ export function Player() {
             <SleepTimerButton />
             <MemoPlayerVolume disabled={!song} />
             <MemoPlayerExpandButton disabled={!song} />
-            {hasPiPSupport && <MemoMiniPlayerButton />}
           </div>
         </div>
       </div>

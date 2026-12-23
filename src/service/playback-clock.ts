@@ -7,7 +7,7 @@ import {
 
 /**
  * The app's playback clock (0.7.1): one for the playing song, shared by the
- * progress bars (player bar, fullscreen, mini player) and the synced lyrics.
+ * progress bars (player bar, fullscreen) and the synced lyrics.
  * Fed from the playing media element's events (the built-in engine's
  * <audio> and mpv's stand-in both report through them); see
  * playback-clock-rules.ts for how reports become a smooth, never-backwards

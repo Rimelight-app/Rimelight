@@ -14,11 +14,6 @@ export enum MouseButton {
 
 export const isChromeOrFirefox = ['Blink', 'Gecko'].includes(engineName)
 
-// Enable only for browsers
-export const hasPiPSupport = isDesktop()
-  ? false
-  : 'documentPictureInPicture' in window
-
 function preventContextMenu() {
   document.addEventListener('contextmenu', (e) => {
     if (

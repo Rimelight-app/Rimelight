@@ -126,11 +126,6 @@ module.exports = {
           'minmax(40px, 50px) minmax(0px, 3fr) minmax(0px, 2fr) minmax(0px, 1fr) minmax(0px, 1fr) minmax(0px, 1fr) minmax(60px, 70px) minmax(100px, 120px)',
         header:
           'minmax(180px, 1fr) minmax(0px, 1fr) minmax(0px, 1fr) minmax(180px, 1fr)',
-        'mid-player-info': 'minmax(40px, 70px) minmax(168px, 1fr)',
-        'mini-player': 'minmax(30px, 40px) minmax(80px, 1fr) 64px',
-      },
-      gridTemplateRows: {
-        'floating-player': 'minmax(0, 1fr) 40px',
       },
       flexBasis: {
         '1/8': '12.5%',
@@ -162,10 +157,6 @@ module.exports = {
         xl: '0px 1px 2px rgb(0 0 0 / 0.1), 0px 3px 4px rgb(0 0 0 / 0.1), 0px 6px 12px rgb(0 0 0 / 0.1)',
         '2xl':
           '0px 2px 4px rgb(0 0 0 / 0.15), 0px 6px 8px rgb(0 0 0 / 0.15), 0px 10px 24px rgb(0 0 0 / 0.15)',
-      },
-      screens: {
-        'mid-player': { raw: '(min-height: 133px) and (max-height: 170px)' },
-        'mini-player': { raw: '(max-height: 132px)' },
       },
     },
   },

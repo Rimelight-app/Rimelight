@@ -144,6 +144,4 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 
 ## In the code of 0.7.5, but not in the app
 
-- **Mini player** (picture in picture): its button only shows in a web browser,
-  never in the desktop app.
 - **Fullscreen options**: nothing opens this pop-up any more.

@@ -23,7 +23,7 @@ measure and investigate a regression.
 | Thing | Owner | Rate |
 |---|---|---|
 | Playback position for the UI | `src/service/playback-clock.ts` (+ pure `playback-clock-rules.ts`) | events from the media element: built-in ≈ 4/s, mpv ≈ 5/s (main process throttles to 200 ms) |
-| Progress bars (player bar, fullscreen, mini player) | `src/app/components/ui/live-progress.tsx` | Web Animation on the compositor, one step per device pixel; restarted only when the clock's segment changes |
+| Progress bars (player bar, fullscreen) | `src/app/components/ui/live-progress.tsx` | Web Animation on the compositor, one step per device pixel; restarted only when the clock's segment changes |
 | Time text, store `playerProgress` | player store `setProgress` | once a second; equal values are not set |
 | Synced lyrics | `src/app/components/fullscreen/smooth-lyrics.tsx` | one timeout to the next line's start, rechecked against the clock when it fires, on every clock change and when the page becomes visible |
 | Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design |
