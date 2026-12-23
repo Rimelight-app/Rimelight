@@ -58,6 +58,7 @@ internal fun GlassSegmented(
     haze: HazeState?,
     modifier: Modifier = Modifier,
     piece: LiquidTokens.Piece = LiquidTokens.Piece.ThinRegular,
+    performance: HazePerformanceMode? = null, // null = the usual quality; the Library tabs work at the dock's and the mini player's
     item: @Composable (Int) -> Unit,
 ) {
     val reduce = LocalReduceMotion.current
@@ -87,7 +88,7 @@ internal fun GlassSegmented(
             if (scroll.value != destination) scroll.animateScrollTo(destination)
         }
     }
-    Box(modifier.liquidGlass(piece, haze, CircleShape).padding(4.dp)) {
+    Box(modifier.liquidGlass(piece, haze, CircleShape, performance = performance).padding(4.dp)) {
         Row(Modifier.onSizeChanged { viewport = it.width }.horizontalScroll(scroll).selectableGroup().drawBehind {
             if (span.value <= 0f) return@drawBehind
             val stretch = if (reduce) 0f else TabSnap.stretch(x.velocity / span.value)
@@ -105,7 +106,7 @@ internal fun GlassSegmented(
 @Composable
 internal fun LibrarySegments(tabs: List<String>, selected: Int, select: (Int) -> Unit) {
     GlassSegmented(tabs.size, selected, LocalSurface.current,
-        Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), LiquidTokens.Piece.LibraryThin) { i ->
+        Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), LiquidTokens.Piece.LibraryThin, HazePerformanceMode.Performance) { i ->
         Box(Modifier.clip(CircleShape).selectable(i == selected, role = Role.Tab, onClick = { select(i) })
             .heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(tabs[i], overflow = androidx.compose.ui.text.style.TextOverflow.Clip, style = MaterialTheme.typography.titleSmall, maxLines = 1,
