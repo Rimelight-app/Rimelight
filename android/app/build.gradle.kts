@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.baselineprofile)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -118,6 +119,12 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     // Home-screen widget, 1.6.4.
     implementation(libs.glance.appwidget)
+
+    // The library on the phone (1.8.0, data/library/). Room 3 has its own package (androidx.room3), so the
+    // Room 2.2.5 that Glance's WorkManager brings stays as it is. Its SQLite is Android's own
+    // (AndroidSQLiteDriver, from sqlite-framework): no native library is added.
+    implementation(libs.androidx.room3.runtime)
+    ksp(libs.androidx.room3.compiler)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
