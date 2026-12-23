@@ -45,7 +45,7 @@ FIXES = {
     "P no client is not offline": ("data/ConnectionMonitor.kt", [("            val c = client() ?: return@launch\n            val ok = when {\n",
                                                                  "            val c = client()\n            val ok = when {\n                c == null -> false\n")],
         ["*V161FixesTest*"], ["noClientYetIsNotOffline"]),
-    "Tab labels at 2.0": ("ui/AppRoot.kt", [("            maxLines = 1, softWrap = false,\n            autoSize", "            autoSize")],
+    "Tab labels at 2.0": ("ui/shell/Dock.kt", [("            maxLines = 1, softWrap = false,\n            autoSize", "            autoSize")],
         ["*V161FixesTest*"], ["tabLabelsStayOnOneLineAtFontScale2"]),
     "Back key while the sheet has focus": ("ui/components/GlassSheet.kt", [(
         "                        if (e.type == KeyEventType.KeyUp) close()\n                        true", "                        false")],

@@ -22,7 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 
 import com.tonihk00.clearplay.player.Handoff
 import com.tonihk00.clearplay.player.QueueHandoff
-import com.tonihk00.clearplay.ui.AppRoot
+import com.tonihk00.clearplay.ui.shell.AppRoot
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 import com.tonihk00.clearplay.widget.RimelightWidgetWide
 import kotlinx.coroutines.flow.MutableStateFlow

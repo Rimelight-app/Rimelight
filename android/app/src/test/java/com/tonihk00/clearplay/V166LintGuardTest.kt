@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * - Media3's package-private MediaUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES and
  *   LegacyConversions.convertToBrowserItem (androidx/media3/session/RimelightLegacyLists.kt: exact
  *   Android Auto list sizes);
- * - NavController.currentBackStack (@RestrictTo; ui/AppRoot.kt: the whole history decides the
+ * - NavController.currentBackStack (@RestrictTo; ui/shell/Navigation.kt: the whole history decides the
  *   active tab and whether a page can be popped while it settles).
  */
 @RunWith(RobolectricTestRunner::class)

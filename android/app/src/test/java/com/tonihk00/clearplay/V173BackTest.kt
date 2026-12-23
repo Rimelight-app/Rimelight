@@ -23,7 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.asImage
 import coil3.memory.MemoryCache
 import com.tonihk00.clearplay.player.PlayerConnection
-import com.tonihk00.clearplay.ui.AppRoot
+import com.tonihk00.clearplay.ui.shell.AppRoot
 import com.tonihk00.clearplay.ui.components.coverRequest
 import com.tonihk00.clearplay.ui.player.ArtFlight
 import com.tonihk00.clearplay.ui.player.LocalArtFlight

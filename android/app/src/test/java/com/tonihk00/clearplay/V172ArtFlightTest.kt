@@ -23,7 +23,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tonihk00.clearplay.player.PlayerConnection
-import com.tonihk00.clearplay.ui.AppRoot
+import com.tonihk00.clearplay.ui.shell.AppRoot
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -23,7 +23,7 @@ import com.tonihk00.clearplay.data.api.OfflineLibrary
 import com.tonihk00.clearplay.data.api.SubsonicException
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.player.PlayerState
-import com.tonihk00.clearplay.ui.DockPreview
+import com.tonihk00.clearplay.ui.shell.DockPreview
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.LocalDownloadedSongs
 import com.tonihk00.clearplay.ui.LocalLibrary

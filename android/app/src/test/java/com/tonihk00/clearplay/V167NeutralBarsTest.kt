@@ -24,7 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tonihk00.clearplay.player.PlayerState
-import com.tonihk00.clearplay.ui.AppRoot
+import com.tonihk00.clearplay.ui.shell.AppRoot
 import com.tonihk00.clearplay.ui.components.GlassTint
 import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.player.MiniPlayer

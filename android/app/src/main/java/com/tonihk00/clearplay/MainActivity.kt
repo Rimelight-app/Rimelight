@@ -7,7 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.tonihk00.clearplay.player.QueueHandoff
-import com.tonihk00.clearplay.ui.AppRoot
+import com.tonihk00.clearplay.ui.shell.AppRoot
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 
 class MainActivity : ComponentActivity() {

@@ -456,7 +456,7 @@ class V161FixesTest {
     @Test fun tabLabelsStayOnOneLineAtFontScale2() {
         rule.setContent {
             ClearPlayTheme(reduceMotion = true) {
-                com.tonihk00.clearplay.ui.DockPreview(com.tonihk00.clearplay.player.PlayerState(), 3)
+                com.tonihk00.clearplay.ui.shell.DockPreview(com.tonihk00.clearplay.player.PlayerState(), 3)
             }
         }
         rule.waitForIdle()

@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.tonihk00.clearplay.player.PlayerState
-import com.tonihk00.clearplay.ui.DockPreview
+import com.tonihk00.clearplay.ui.shell.DockPreview
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.NoActions
 import com.tonihk00.clearplay.ui.components.LocalClient

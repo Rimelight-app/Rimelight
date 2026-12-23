@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.player.PlayerState
-import com.tonihk00.clearplay.ui.DockPreview
+import com.tonihk00.clearplay.ui.shell.DockPreview
 import com.tonihk00.clearplay.ui.LocalBackdropMode
 import com.tonihk00.clearplay.ui.components.BackdropLayer
 import com.tonihk00.clearplay.ui.components.blurOnce

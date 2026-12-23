@@ -32,7 +32,7 @@ import com.tonihk00.clearplay.ui.components.BackdropLayer
 import com.tonihk00.clearplay.ui.components.LocalPageBackdrop
 import com.tonihk00.clearplay.ui.components.Page
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
-import com.tonihk00.clearplay.ui.underPages
+import com.tonihk00.clearplay.ui.shell.underPages
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
