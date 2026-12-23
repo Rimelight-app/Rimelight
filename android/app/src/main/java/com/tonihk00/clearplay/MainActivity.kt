@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        ClearPlayApp.instance.onScreen.value = true
         ClearPlayApp.instance.libraryEvent(com.tonihk00.clearplay.data.library.SyncRules.Event.appOpened)
         // Continue on other devices: look at the server's queue (at most once per 30 s).
         ClearPlayApp.instance.handoff.lookOnForeground()
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        ClearPlayApp.instance.onScreen.value = isChangingConfigurations
         // Going to the background (not a rotation): save the queue and position right away.
         if (!isChangingConfigurations) {
             ClearPlayApp.instance.handoff.saveNow(QueueHandoff.SaveEvent.lock)

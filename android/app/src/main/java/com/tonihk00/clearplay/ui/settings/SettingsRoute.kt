@@ -97,6 +97,7 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
                     val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         loader.diskCache?.clear()
                         app.fullCovers.diskCache?.clear()
+                        app.covers.ahead.forget()
                         if (live == null) com.tonihk00.clearplay.live.LiveCovers.clearDisk(app)
                         coverBytes()
                     }

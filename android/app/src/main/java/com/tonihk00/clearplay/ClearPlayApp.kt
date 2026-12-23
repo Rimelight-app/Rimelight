@@ -301,8 +301,11 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    /** The covers that stay on the phone: those of downloads. */
+    /** The covers that stay on the phone: those of downloads, and the albums' covers loaded ahead. */
     internal val covers by lazy { AppCovers(this) }
+
+    /** The app is on screen. */
+    val onScreen = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     /** Last server address (kept after sign-out), for covers of downloads made before 1.2. */
     val lastServerUrl: StateFlow<String?> by lazy { servers.lastUrl.stateIn(appScope, SharingStarted.Eagerly, null) }
@@ -452,6 +455,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         }
         appScope.launch { connection.online.drop(1).collect { if (it) appLibrary?.sync?.event(SyncRules.Event.serverBack) } }
         appScope.launch { connection.unmetered.collect { if (it) appLibrary?.sync?.networkIsFree() } }
+        appScope.launch { covers.loadAhead() }
         // Signed in / server answering: find out once per server whether it takes reportPlayback.
         appScope.launch {
             combine(session, connection.online) { s, online -> (s as? Session.Active)?.client?.takeIf { online } }

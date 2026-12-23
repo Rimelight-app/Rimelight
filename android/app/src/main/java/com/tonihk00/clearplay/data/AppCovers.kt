@@ -9,16 +9,19 @@ import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.ui.components.coverRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** When the covers are loaded that stay on the phone: those of the downloads ([DownloadCovers]). */
+/** When the covers are loaded that stay on the phone: those of the downloads ([DownloadCovers]) and the albums' ([CoversAhead]). */
 internal class AppCovers(private val app: ClearPlayApp) {
     val ofDownloads = DownloadCovers(app.filesDir.resolve("download-covers"), ::otherAddresses)
 
@@ -76,5 +79,28 @@ internal class AppCovers(private val app: ClearPlayApp) {
         if (!mayAsk()) return false
         val asked = coverRequest(app, client, art, DownloadCovers.PX) ?: return false
         return loader.toDisk(asked) && saved(asked.diskCacheKey)
+    }
+
+    val ahead = CoversAhead(app.cacheDir.resolve("covers-ahead")) { art ->
+        val request = app.client?.let { coverRequest(app, it, art, CoversAhead.PX) }
+        request != null && (request.data is File || loader.toDisk(request))
+    }
+
+    /** The covers of a library that is read, while the app is on screen, the server answers and the network costs nothing. */
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun loadAhead() {
+        val read = app.library.flatMapLatest { l -> (l as? AppLibrary)?.let { a -> a.sync.state.map { s -> s?.let { a to it.fullReadAt } } } ?: flowOf(null) }
+        combine(read, app.onScreen, app.connection.online, app.connection.unmetered) { r, seen, on, free -> r?.takeIf { seen && on && free } }
+            .distinctUntilChanged().collectLatest { r ->
+                val library = r?.first ?: return@collectLatest
+                delay(FIRST_MS)
+                val albums = library.albumList("alphabeticalByName", CoversAhead.MAX + 1, 0)
+                if (albums.size <= CoversAhead.MAX) ahead.run(library.client.server.baseUrl, albums.mapNotNull { it.coverArt })
+            }
+    }
+
+    private companion object {
+        /** What is on screen comes first. */
+        const val FIRST_MS = 3_000L
     }
 }
