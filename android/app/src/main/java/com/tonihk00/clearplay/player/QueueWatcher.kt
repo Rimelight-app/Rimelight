@@ -51,7 +51,12 @@ class QueueWatcher(
         playWhenReady = player.playWhenReady
     }
 
-    private fun currentIds() = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+    /** The queue's song ids; tells the [SongBook] which songs are in it. */
+    private fun currentIds(): List<String> {
+        val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        SongBook.queueIs(items.map { it.mediaId to it.songServer })
+        return items.map { it.mediaId }
+    }
 
     override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
         lastReason = reason

@@ -8,16 +8,17 @@ import com.tonihk00.clearplay.data.Downloads
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
 
-private const val EXTRA_SONG = "cp.song"
+private const val EXTRA_SERVER = "cp.server"
 
 /**
- * Builds a queue item. The cache key is the song id, so a downloaded song plays from
+ * Builds a queue item and notes its song in the [SongBook]. The cache key is the song id, so a downloaded song plays from
  * storage whatever bitrate the URL asks for. The stream URL travels in requestMetadata.mediaUri because Media3
  * strips localConfiguration when items cross from the controller to the session; the
  * service puts it back in onAddMediaItems.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun Song.toMediaItem(client: SubsonicClient?, maxBitRate: Int = 0, format: String? = null): MediaItem {
+    SongBook.put(this)
     val stream = when {
         isLocal -> com.tonihk00.clearplay.data.PhoneMusic.uriOf(id)
         client != null -> client.streamUrl(id, maxBitRate, format).toUri()
@@ -50,17 +51,19 @@ fun Song.toMetadata(client: SubsonicClient?): MediaMetadata =
         .setIsPlayable(true)
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-        .setExtras(Bundle().apply { putString(EXTRA_SONG, SubsonicClient.json.encodeToString(Song.serializer(), this@toMetadata)) })
+        .apply { if (server != null) setExtras(Bundle(2).apply { putString(EXTRA_SERVER, server) }) }
         .build()
 
 /** This app's package (the cover provider's authority); the release id when the app isn't up (plain JVM tests). */
 internal fun ownPackage(): String = runCatching { com.tonihk00.clearplay.ClearPlayApp.instance.packageName }.getOrDefault("com.tonihk00.clearplay")
 
-/** The Song a queue item was built from (falls back to its plain metadata). */
+/** The server this item's song came from ([Song.server]), or null. */
+val MediaItem.songServer: String? get() = mediaMetadata.extras?.getString(EXTRA_SERVER)
+
+/** The Song a queue item was built from, out of the [SongBook] (falls back to the item's plain metadata). */
 fun MediaItem.toSong(): Song {
-    mediaMetadata.extras?.getString(EXTRA_SONG)?.let { raw ->
-        runCatching { return SubsonicClient.json.decodeFromString(Song.serializer(), raw) }
-    }
+    val server = songServer
+    SongBook.get(mediaId, server)?.let { return it }
     val m = mediaMetadata
     return Song(
         id = mediaId,
@@ -68,6 +71,7 @@ fun MediaItem.toSong(): Song {
         artist = m.artist?.toString(),
         album = m.albumTitle?.toString(),
         duration = ((m.durationMs ?: 0L) / 1000).toInt(),
+        server = server,
     )
 }
 

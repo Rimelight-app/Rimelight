@@ -8,6 +8,7 @@ import com.tonihk00.clearplay.player.AutoAccess
 import com.tonihk00.clearplay.player.CoverProvider
 import com.tonihk00.clearplay.player.CoverUris
 import com.tonihk00.clearplay.player.toMediaItem
+import com.tonihk00.clearplay.player.toSong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -86,7 +87,7 @@ class CoverUrisTest {
         assertEquals("content", art.scheme)
         assertTrue(art.authority!!.endsWith(".covers"))
         assertEquals(CoverUris.Request(song.coverArt!!, 300), CoverUris.parse(art, art.authority!!.removeSuffix(".covers"), FakeServer.client.server.baseUrl, emptySet()))
-        assertEquals("the app's screens keep using coverArt", song.coverArt, item.mediaMetadata.extras!!.getString("cp.song")!!.let { com.tonihk00.clearplay.data.api.SubsonicClient.json.decodeFromString(Song.serializer(), it) }.coverArt)
+        assertEquals("the app's screens keep using coverArt", song.coverArt, item.toSong().coverArt)
     }
 
     @Test fun whoMayRead() {

@@ -306,6 +306,8 @@ class PlayerConnection(
         internal val size: Int,
         internal val last: String?,
         internal val server: String,
+        /** Kept here: the [SongBook] lets it go once it isn't in the queue. */
+        internal val song: Song = item.toSong(),
     ) {
         /** Is [c]'s queue still the one it was taken from (songs added at the end don't matter)? */
         internal fun fits(c: Player, server: String): Boolean {
@@ -330,11 +332,12 @@ class PlayerConnection(
         else all.filter { c.getMediaItemAt(it).mediaId == id }.minByOrNull { kotlin.math.abs(it - index) } ?: return
         if (at !in all) return
         val item = c.getMediaItemAt(at)
+        val song = item.toSong()
         val size = all.last
         c.removeMediaItem(at)
         fun idAt(i: Int) = if (i in 0 until c.mediaItemCount) c.getMediaItemAt(i).mediaId else null
         _removed.value = if (c.mediaItemCount != size) null
-        else Removed(item.toSong().title, item, at, idAt(at - 1), idAt(at), size, idAt(size - 1), serverKey())
+        else Removed(song.title, item, at, idAt(at - 1), idAt(at), size, idAt(size - 1), serverKey(), song)
     }
 
     /** Puts the removed song back in its place, once. What plays goes on; an emptied queue comes back paused. */
@@ -343,6 +346,7 @@ class PlayerConnection(
         if (_removed.value !== which) return
         _removed.value = null
         if (!which.fits(c, serverKey())) return
+        SongBook.put(which.song)
         if (which.size == 0) {
             c.pause()
             c.setMediaItem(which.item)
