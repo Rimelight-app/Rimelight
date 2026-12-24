@@ -1,8 +1,10 @@
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { usePlayerStore } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
+import { COVER_SIZE } from '@/utils/cover-size'
 
-const artworkSizes = ['96', '128', '192', '256', '384', '512']
+/** The system takes the one that suits it. */
+const artworkSizes = [COVER_SIZE.row, COVER_SIZE.card, COVER_SIZE.full]
 
 function removeMediaSession() {
   if (!navigator.mediaSession) return

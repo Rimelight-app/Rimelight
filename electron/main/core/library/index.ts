@@ -17,6 +17,7 @@ import {
   type LibraryOpened,
   type LibraryProof,
 } from '../../../preload/types'
+import { answersIn } from './bytes'
 import createThread from './worker?nodeWorker'
 
 /**
@@ -26,7 +27,7 @@ import createThread from './worker?nodeWorker'
  */
 
 /** The writing thread goes when nothing was written for this long. */
-const WRITER_IDLE_MS = 30_000
+const WRITER_IDLE_MS = 10_000
 
 const folder = () => join(app.getPath('userData'), 'library')
 const indexFile = () => join(folder(), 'accounts.json')
@@ -102,7 +103,8 @@ class Thread {
     return new Promise((resolve) => {
       const id = this.next++
       this.waiting.set(id, resolve)
-      this.worker.postMessage({ id, op, args })
+      // Handed over, not copied.
+      this.worker.postMessage({ id, op, args }, answersIn(args))
     })
   }
   async close() {

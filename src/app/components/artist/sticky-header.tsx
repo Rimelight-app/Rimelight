@@ -50,7 +50,6 @@ export function ArtistStickyHeader({ artist }: ArtistStickyHeaderProps) {
         <StickyHeaderImage
           id={artist.coverArt}
           type="artist"
-          size="700"
           alt={artist.name}
         />
 

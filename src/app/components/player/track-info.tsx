@@ -1,10 +1,10 @@
 import { AudioLines, Maximize2 } from 'lucide-react'
 import type { SyntheticEvent } from 'react'
 import { Fragment } from 'react/jsx-runtime'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
 import { songArtworkArtists } from '@/api/artworkArtists'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
+import { Cover } from '@/app/components/cover'
 import { setBarCover } from '@/app/components/fullscreen/cover-flight'
 import { MarqueeTitle } from '@/app/components/fullscreen/marquee-title'
 import { ImageLoader } from '@/app/components/image-loader'
@@ -20,6 +20,7 @@ import { usePlayerFullscreen } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { ISong } from '@/types/responses/song'
 import { getAudioQuality } from '@/utils/audioQuality'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { builtinStream } from '@/utils/song-stream-rules'
 
 /** A server without CORS: the picture is still a picture. */
@@ -68,16 +69,15 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
           >
             <Maximize2 className="size-4" strokeWidth={2} />
           </div>
-          <ImageLoader id={song.coverArt} type="song" size={400}>
+          <ImageLoader id={song.coverArt} type="song" size={COVER_SIZE.header}>
             {(src) => (
-              <LazyLoadImage
+              <Cover
                 key={song.id}
                 id="track-song-image"
                 src={src}
                 width="100%"
                 height="100%"
                 crossOrigin="anonymous"
-                effect="opacity"
                 className="aspect-square object-cover w-full h-full bg-skeleton text-transparent"
                 data-testid="track-image"
                 alt={`${song.artist} - ${song.title}`}

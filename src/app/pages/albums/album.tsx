@@ -123,7 +123,6 @@ export default function Album() {
         artists={album.artists}
         coverArtId={album.coverArt}
         coverArtType="album"
-        coverArtSize="700"
         coverArtAlt={album.name}
         animatedArtworkArtists={animatedArtworkArtists}
         animatedArtworkAlbum={album.name}

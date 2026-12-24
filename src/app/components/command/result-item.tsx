@@ -1,8 +1,9 @@
 import { Pause, Play } from 'lucide-react'
-import Image from '@/app/components/image'
+import { Cover } from '@/app/components/cover'
 import { ImageLoader } from '@/app/components/image-loader'
 import { Button } from '@/app/components/ui/button'
 import { CoverArt } from '@/types/coverArtType'
+import { COVER_SIZE } from '@/utils/cover-size'
 
 interface ResultItemProps {
   coverArt: string
@@ -24,9 +25,9 @@ export function ResultItem({
   return (
     <div className="flex w-full justify-between items-center">
       <div className="flex gap-2 w-[420px]">
-        <ImageLoader id={coverArt} type={coverArtType} size={100}>
+        <ImageLoader id={coverArt} type={coverArtType} size={COVER_SIZE.row}>
           {(src) => (
-            <Image
+            <Cover
               src={src}
               width={40}
               height={40}

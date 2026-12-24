@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useState } from 'react'
+import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
 import {
   AlbumArtistInfo,
@@ -12,6 +13,7 @@ import { LiquidHeroTint } from '@/app/components/liquid/extension'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { CoverArt } from '@/types/coverArtType'
 import { IFeaturedArtist } from '@/types/responses/artist'
+import { COVER_SIZE, headerCoverSize } from '@/utils/cover-size'
 import { getTextSizeClass } from '@/utils/getTextSizeClass'
 
 interface ImageHeaderProps {
@@ -22,7 +24,6 @@ interface ImageHeaderProps {
   artists?: IFeaturedArtist[]
   coverArtId?: string
   coverArtType: CoverArt
-  coverArtSize: string
   coverArtAlt: string
   animatedArtworkArtists?: string[]
   animatedArtworkAlbum?: string
@@ -43,7 +44,6 @@ export default function ImageHeader({
   artists,
   coverArtId,
   coverArtType,
-  coverArtSize,
   coverArtAlt,
   animatedArtworkArtists,
   animatedArtworkAlbum,
@@ -54,6 +54,9 @@ export default function ImageHeader({
   const hasMultipleArtists = artists ? artists.length > 1 : false
   // Liquid Glass (0.7.0): the Play/Pause button takes the cover's colour.
   const liquid = useIsLiquid()
+  const large = coverArtId
+    ? getSimpleCoverArtUrl(coverArtId, coverArtType, COVER_SIZE.full)
+    : ''
 
   return (
     <div
@@ -73,10 +76,10 @@ export default function ImageHeader({
         >
           {/*
             The 300 px cover is usually already cached (album cards use it),
-            so it shows at once; the sharp 700 px cover fades in over it.
+            so it shows at once; the sharper one fades in over it.
             Nothing covers the header while it loads, so there is no flash.
           */}
-          <ImageLoader id={coverArtId} type={coverArtType} size={300}>
+          <ImageLoader id={coverArtId} type={coverArtType}>
             {(previewSrc) => (
               <HeaderCover
                 src={previewSrc}
@@ -85,7 +88,11 @@ export default function ImageHeader({
               />
             )}
           </ImageLoader>
-          <ImageLoader id={coverArtId} type={coverArtType} size={coverArtSize}>
+          <ImageLoader
+            id={coverArtId}
+            type={coverArtType}
+            size={headerCoverSize()}
+          >
             {(src) => (
               <>
                 <HeaderCover
@@ -94,11 +101,15 @@ export default function ImageHeader({
                   alt={coverArtAlt}
                   className="relative cursor-pointer"
                   onClick={() => setOpen(true)}
+                  // Its large picture, before it is asked for.
+                  onPointerEnter={() => {
+                    if (large) new Image().src = large
+                  }}
                 />
                 <CustomLightBox
                   open={open}
                   close={setOpen}
-                  src={src ?? ''}
+                  src={large}
                   alt={coverArtAlt}
                 />
               </>
@@ -154,10 +165,18 @@ interface HeaderCoverProps {
   alt: string
   className?: string
   onClick?: () => void
+  onPointerEnter?: () => void
 }
 
 /** Cover image that stays invisible until decoded, then fades in. */
-function HeaderCover({ id, src, alt, className, onClick }: HeaderCoverProps) {
+function HeaderCover({
+  id,
+  src,
+  alt,
+  className,
+  onClick,
+  onPointerEnter,
+}: HeaderCoverProps) {
   const [loadedSrc, setLoadedSrc] = useState<string>()
   const loaded = loadedSrc === src
 
@@ -173,6 +192,7 @@ function HeaderCover({ id, src, alt, className, onClick }: HeaderCoverProps) {
       draggable={false}
       onLoad={() => setLoadedSrc(src)}
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
       className={clsx(
         'aspect-square h-full w-full object-cover transition-opacity duration-200 ease-out motion-reduce:transition-none',
         loaded ? 'opacity-100' : 'opacity-0',

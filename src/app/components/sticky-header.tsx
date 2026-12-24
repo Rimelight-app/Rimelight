@@ -1,9 +1,10 @@
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useLayoutEffect, useRef } from 'react'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
+import { Cover } from '@/app/components/cover'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
 import { CoverArt } from '@/types/coverArtType'
+import { COVER_SIZE } from '@/utils/cover-size'
 import {
   getImageHeaderContainer,
   getMainScrollContentElement,
@@ -166,27 +167,25 @@ export function StickyHeaderContent({
   )
 }
 
-type StickyHeaderImageProps = ComponentPropsWithoutRef<typeof LazyLoadImage> & {
+type StickyHeaderImageProps = ComponentPropsWithoutRef<'img'> & {
   id: string
   type: CoverArt
-  size?: string
+  alt: string
 }
 
 export function StickyHeaderImage({
   id,
   type,
-  size = '80',
   ...props
 }: StickyHeaderImageProps) {
   return (
-    <ImageLoader id={id} type={type} size={size}>
+    <ImageLoader id={id} type={type} size={COVER_SIZE.row}>
       {(src) => (
         <div className="w-10 h-10 min-w-10 min-h-10 shrink-0 bg-white/5 rounded-[10px] overflow-hidden shadow-md">
           {src ? (
-            <LazyLoadImage
+            <Cover
               {...props}
               src={src}
-              effect="opacity"
               crossOrigin="anonymous"
               // A server without CORS: the picture is still a picture.
               onError={(e) => {

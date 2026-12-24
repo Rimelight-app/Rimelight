@@ -2,11 +2,12 @@ import clsx from 'clsx'
 import { XIcon } from 'lucide-react'
 import { type CSSProperties, memo } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { Cover } from '@/app/components/cover'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
-import { Cover } from '@/app/components/list/cover'
 import i18n from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { COVER_SIZE } from '@/utils/cover-size'
 
 /** How long a row takes to its new place. */
 export const GLIDE_MS = 150
@@ -89,7 +90,7 @@ export const QueueItem = memo(function QueueItem({
           <Cover
             src={
               song.coverArt
-                ? getSimpleCoverArtUrl(song.coverArt, 'song', '100')
+                ? getSimpleCoverArtUrl(song.coverArt, 'song', COVER_SIZE.row)
                 : undefined
             }
             className="w-10 h-10 rounded-[10px] object-cover text-transparent"

@@ -43,7 +43,6 @@ export function PlaylistStickyHeader({ playlist }: PlaylistStickyHeaderProps) {
         <StickyHeaderImage
           id={playlist.coverArt}
           type="album"
-          size="700"
           alt={playlist.name}
         />
 

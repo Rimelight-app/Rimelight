@@ -11,6 +11,41 @@ interface Place {
   speed: number
 }
 const places = new WeakMap<EventTarget, Place>()
+
+/** Faster than this (pixels per millisecond) nobody can make out a cover: it
+ * is in view for a tenth of a second. A fast spin of the wheel is about 5. */
+const FLYING = 8
+/** A list that stands still, also while its scrollbar is held, is calm. */
+const CALM_MS = 80
+let flying = false
+let calmTimer: ReturnType<typeof setTimeout> | undefined
+let calmFrame = 0
+const waiting = new Set<() => void>()
+function fly(on: boolean) {
+  clearTimeout(calmTimer)
+  cancelAnimationFrame(calmFrame)
+  // One frame more: after a long block the timer comes before the next step
+  // of a scroll that is still going on, which then calls it off.
+  if (on)
+    calmTimer = setTimeout(() => {
+      calmFrame = requestAnimationFrame(() => fly(false))
+    }, CALM_MS)
+  if (flying === on) return
+  flying = on
+  if (on) return
+  const now = [...waiting]
+  waiting.clear()
+  for (const work of now) work()
+}
+/** Is a list being scrolled so fast that covers aren't worth loading? */
+export const flyingPast = () => flying
+/** Does `work` as soon as that is over. Returns the way to call it off. */
+export function whenCalm(work: () => void) {
+  waiting.add(work)
+  return () => {
+    waiting.delete(work)
+  }
+}
 if (typeof document !== 'undefined')
   document.addEventListener(
     'scroll',
@@ -22,6 +57,7 @@ if (typeof document !== 'undefined')
       // The first step after a pause says nothing about the speed.
       const speed = last && ms > 0 && ms < 150 ? (top - last.top) / ms : 0
       places.set(target, { top, at: timeStamp, speed })
+      fly(Math.abs(speed) > FLYING)
     },
     // Before every listener of the element itself.
     { capture: true, passive: true },

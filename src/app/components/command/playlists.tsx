@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { useNavigate } from 'react-router-dom'
+import { Cover } from '@/app/components/cover'
 import { Dot } from '@/app/components/dot'
 import { ImageLoader } from '@/app/components/image-loader'
 import { CommandGroup, CommandItem } from '@/app/components/ui/command'
@@ -11,6 +11,7 @@ import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { Playlist } from '@/types/responses/playlist'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { queryKeys } from '@/utils/queryKeys'
 import { CommandItemProps } from './command-menu'
 
@@ -61,10 +62,9 @@ function PlaylistItem({ playlist }: { playlist: Playlist }) {
 
   return (
     <div className="truncate flex items-center gap-2">
-      <ImageLoader id={playlist.coverArt} type="playlist">
+      <ImageLoader id={playlist.coverArt} type="playlist" size={COVER_SIZE.row}>
         {(src) => (
-          <LazyLoadImage
-            effect="opacity"
+          <Cover
             src={src}
             alt={playlist.name}
             className="bg-accent w-12 min-w-12 h-12 aspect-square rounded shadow-custom-5 text-transparent"

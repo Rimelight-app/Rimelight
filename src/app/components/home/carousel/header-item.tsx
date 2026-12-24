@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
+import { Cover } from '@/app/components/cover'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { ImageLoader } from '@/app/components/image-loader'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
@@ -13,6 +13,7 @@ import { subsonic } from '@/service/subsonic'
 import { useIsAlbumPlaying, usePlayerActions } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { COVER_SIZE } from '@/utils/cover-size'
 
 export function HeaderItem({ song }: { song: ISong }) {
   const { t } = useTranslation()
@@ -57,7 +58,7 @@ export function HeaderItem({ song }: { song: ISong }) {
           : 'w-full h-[212px] 2xl:h-[252px] relative'
       }
     >
-      <ImageLoader id={song.coverArt} type="song" size={400}>
+      <ImageLoader id={song.coverArt} type="song" size={COVER_SIZE.header}>
         {(src) => (
           <>
             <div className="w-full h-full absolute z-10">
@@ -72,10 +73,9 @@ export function HeaderItem({ song }: { song: ISong }) {
                   className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden shadow-[0_20px_40px_-20px_rgb(0_0_0/0.7)]"
                   data-testid="header-image-container"
                 >
-                  <LazyLoadImage
+                  <Cover
                     src={src}
                     alt={song.title}
-                    effect="opacity"
                     width="100%"
                     height="100%"
                     className="aspect-square rounded-2xl object-cover bg-center absolute inset-0 z-0"

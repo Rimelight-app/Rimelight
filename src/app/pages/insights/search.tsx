@@ -27,6 +27,7 @@ import {
 } from '@/store/player.store'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { queryKeys } from '@/utils/queryKeys'
 import { recallEntry, viewAccount } from '@/utils/view-memory'
 
@@ -68,7 +69,7 @@ function SongRow({
       >
         <span className="relative size-10 shrink-0 overflow-hidden rounded-[10px] bg-white/5">
           <img
-            src={getSimpleCoverArtUrl(song.coverArt, 'song', '100')}
+            src={getSimpleCoverArtUrl(song.coverArt, 'song', COVER_SIZE.row)}
             alt=""
             loading="lazy"
             className="size-full object-cover"
@@ -293,7 +294,7 @@ export default function SearchPage() {
                     src={getSimpleCoverArtUrl(
                       a.coverArt ?? a.id,
                       'artist',
-                      '200',
+                      COVER_SIZE.card,
                     )}
                     alt=""
                     loading="lazy"
@@ -353,7 +354,11 @@ export default function SearchPage() {
                   className="group min-w-0"
                 >
                   <img
-                    src={getSimpleCoverArtUrl(album.coverArt, 'album', '300')}
+                    src={getSimpleCoverArtUrl(
+                      album.coverArt,
+                      'album',
+                      COVER_SIZE.card,
+                    )}
                     alt=""
                     loading="lazy"
                     className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"

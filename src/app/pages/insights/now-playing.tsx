@@ -38,6 +38,7 @@ import {
   convertSecondsToHumanRead,
   convertSecondsToTime,
 } from '@/utils/convertSecondsToTime'
+import { COVER_SIZE, headerCoverSize } from '@/utils/cover-size'
 
 const chip =
   'glass-chip inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white/80'
@@ -131,7 +132,7 @@ function Hero() {
       >
         <img
           key={song.id}
-          src={getSimpleCoverArtUrl(song.coverArt, 'song', '500')}
+          src={getSimpleCoverArtUrl(song.coverArt, 'song', headerCoverSize())}
           alt=""
           className="size-full object-cover animate-in fade-in duration-300"
         />
@@ -373,7 +374,7 @@ function AboutArtist() {
           <img
             src={
               info?.largeImageUrl ||
-              getSimpleCoverArtUrl(artist.id, 'artist', '300')
+              getSimpleCoverArtUrl(artist.id, 'artist', COVER_SIZE.card)
             }
             alt=""
             className="size-28 shrink-0 rounded-2xl object-cover ring-1 ring-white/10"
@@ -451,7 +452,11 @@ function AboutArtist() {
                 title={a.name}
               >
                 <img
-                  src={getSimpleCoverArtUrl(a.coverArt, 'album', '200')}
+                  src={getSimpleCoverArtUrl(
+                    a.coverArt,
+                    'album',
+                    COVER_SIZE.card,
+                  )}
                   alt=""
                   loading="lazy"
                   className={cn(
@@ -497,7 +502,7 @@ function ServerListeners() {
               className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-2.5"
             >
               <img
-                src={getSimpleCoverArtUrl(e.coverArt, 'song', '100')}
+                src={getSimpleCoverArtUrl(e.coverArt, 'song', COVER_SIZE.row)}
                 alt=""
                 className="size-11 rounded-xl object-cover"
               />

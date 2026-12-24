@@ -18,6 +18,7 @@ import {
   usePlayerFullscreen,
   usePlayerStore,
 } from '@/store/player.store'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { loadCover } from '@/utils/coverImage'
 import { isLinux, isWindows } from '@/utils/desktop'
 import { FullscreenControls } from './controls'
@@ -90,7 +91,7 @@ export function FullscreenMode() {
     // Glass waited up to 250 ms). The picture that travels is the bar's.
     const art = usePlayerStore.getState().songlist.currentSong?.coverArt
     if (art)
-      for (const size of ['800', '150'])
+      for (const size of [COVER_SIZE.full, COVER_SIZE.colours])
         loadCover(getSimpleCoverArtUrl(art, 'song', size)).catch(() => {})
     setMounted(true)
   }, [isFullscreen])
@@ -362,7 +363,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
             className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-white/10"
             data-testid="fullscreen-cover"
           >
-            <ImageLoader id={song.coverArt} type="song" size={800}>
+            <ImageLoader id={song.coverArt} type="song" size={COVER_SIZE.full}>
               {(src) => (
                 <TrackCover
                   src={src}

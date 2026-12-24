@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { loadCover } from '@/utils/coverImage'
 
 /**
@@ -26,7 +27,9 @@ export function useCoverPicture(coverArt: string | undefined) {
   const [picture, setPicture] = useState<HTMLImageElement | null>(null)
   // The server and account are part of the address: signing in elsewhere is
   // another picture even if the ids are the same.
-  const url = coverArt ? getSimpleCoverArtUrl(coverArt, 'song', '150') : null
+  const url = coverArt
+    ? getSimpleCoverArtUrl(coverArt, 'song', COVER_SIZE.colours)
+    : null
 
   useEffect(() => {
     if (!url) {

@@ -68,7 +68,6 @@ export default function Genre() {
         title={genre}
         coverArtId={coverArtId}
         coverArtType="album"
-        coverArtSize="700"
         coverArtAlt={genre}
         badges={badges}
       />

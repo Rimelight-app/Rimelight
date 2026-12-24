@@ -7,6 +7,7 @@ import {
 import { useAppStore } from '@/store/app.store'
 import { CoverArt } from '@/types/coverArtType'
 import { subsonicClient } from '@/utils/appName'
+import { COVER_SIZE, type CoverSize } from '@/utils/cover-size'
 import { saltWord } from '@/utils/salt'
 
 export type QueryType = Record<string, string | number | undefined>
@@ -226,7 +227,7 @@ type SubsonicStatus = {
 export function getSimpleCoverArtUrl(
   id?: string,
   type: CoverArt = 'album',
-  size = '300',
+  size: CoverSize = COVER_SIZE.card,
 ): string {
   if (!id) {
     // everything except artists uses the same default cover art

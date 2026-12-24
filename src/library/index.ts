@@ -5,6 +5,7 @@ import { isUsingLocalLibrary } from '@/service/local-library'
 import { useAppStore } from '@/store/app.store'
 import { useServersStore } from '@/store/servers.store'
 import { logger } from '@/utils/logger'
+import { giveBack } from '../../electron/main/core/library/bytes'
 import type { Changes } from '../../electron/main/core/library/db'
 import type { LibraryProof } from '../../electron/preload/types'
 import { LibraryDamaged, LibraryGone, read, write } from './client'
@@ -80,10 +81,15 @@ function failed(error: unknown) {
 const isEmpty = () =>
   useLibraryStore.setState({ state: null, songs: 0, size: 0 })
 
-/** The sync's way to write: it goes on by itself after a damaged file. */
+/**
+ * The sync's way to write: it goes on by itself after a damaged file, and it
+ * needs each of the server's answers only once.
+ */
 const writeForSync: SyncDeps['write'] = async (op, ...args) => {
   try {
-    return await (write as SyncDeps['write'])(op, ...args)
+    const written = (write as SyncDeps['write'])(op, ...args)
+    giveBack(args)
+    return await written
   } catch (error) {
     if (error instanceof LibraryDamaged) isEmpty()
     throw error

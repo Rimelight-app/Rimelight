@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { giveBack } from '../main/core/library/bytes'
 import {
   IpcChannels,
   IRimelightAPI,
@@ -137,8 +138,12 @@ const api: IRimelightAPI = {
       ipcRenderer.invoke(IpcChannels.LibraryOpen, account, proof),
     read: (lib, op, args) =>
       ipcRenderer.invoke(IpcChannels.LibraryRead, lib, op, args),
-    write: (lib, op, args) =>
-      ipcRenderer.invoke(IpcChannels.LibraryWrite, lib, op, args),
+    write: (lib, op, args) => {
+      const answer = ipcRenderer.invoke(IpcChannels.LibraryWrite, lib, op, args)
+      // The bridge's own copy: it is on its way.
+      giveBack(args)
+      return answer
+    },
     keep: (accounts) => ipcRenderer.invoke(IpcChannels.LibraryKeep, accounts),
   },
   mpv: {

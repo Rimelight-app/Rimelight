@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { CoverArt } from '@/types/coverArtType'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { extractPalette, loadCover } from '@/utils/coverImage'
 import { liveStyle } from '@/utils/live-style'
 
@@ -43,7 +44,7 @@ export function useHero(id?: string, type: CoverArt = 'album') {
       return
     }
     let cancelled = false
-    loadCover(getSimpleCoverArtUrl(id, type, '300'))
+    loadCover(getSimpleCoverArtUrl(id, type, COVER_SIZE.card))
       .then((img) => {
         if (cancelled) return
         const palette = extractPalette(img)

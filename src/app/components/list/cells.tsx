@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { EllipsisVertical, Heart, PauseIcon, PlayIcon } from 'lucide-react'
 import { type ComponentPropsWithRef, memo, useRef, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { Cover } from '@/app/components/cover'
 import { Dot } from '@/app/components/dot'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Badge } from '@/app/components/ui/badge'
@@ -19,10 +20,10 @@ import type { CoverArt } from '@/types/coverArtType'
 import type { IFeaturedArtist } from '@/types/responses/artist'
 import type { ISong } from '@/types/responses/song'
 import { formatBitrate, formatSamplingRate } from '@/utils/audioInfo'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { formatBytes } from '@/utils/formatBytes'
 import { TABLE_ARTISTS_MAX_NUMBER } from '@/utils/multipleArtists'
 import { queryKeys } from '@/utils/queryKeys'
-import { Cover } from './cover'
 import { ListLink } from './list-link'
 import type { RowInfo } from './records'
 
@@ -126,7 +127,11 @@ export function CoverCell({
       style={{ height: 40, minWidth: 40, minHeight: 40 }}
     >
       <Cover
-        src={coverArt ? getSimpleCoverArtUrl(coverArt, type, '80') : undefined}
+        src={
+          coverArt
+            ? getSimpleCoverArtUrl(coverArt, type, COVER_SIZE.row)
+            : undefined
+        }
         alt={name}
         width={40}
         height={40}

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { parentPort, workerData } from 'node:worker_threads'
+import { giveBack } from './bytes'
 import { LibraryDb } from './db'
 
 /**
@@ -95,4 +96,5 @@ parentPort?.on('message', (question: Question) => {
       damaged,
     })
   }
+  giveBack(question.args)
 })

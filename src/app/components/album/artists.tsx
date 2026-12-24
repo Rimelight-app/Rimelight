@@ -1,9 +1,10 @@
-import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
+import { Cover } from '@/app/components/cover'
 import { Dot } from '@/app/components/dot'
 import { ImageLoader } from '@/app/components/image-loader'
 import { ROUTES } from '@/routes/routesList'
 import { IFeaturedArtist } from '@/types/responses/artist'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { ALBUM_ARTISTS_MAX_NUMBER } from '@/utils/multipleArtists'
 
 type AlbumArtistProps = {
@@ -51,10 +52,9 @@ export function AlbumMultipleArtistsInfo({
 function ArtistImage({ id, name }: AlbumArtistProps) {
   return (
     <div className="size-6 min-w-6 min-h-6 rounded-full bg-accent">
-      <ImageLoader id={id} type="artist" size={100}>
+      <ImageLoader id={id} type="artist" size={COVER_SIZE.row}>
         {(src) => (
-          <LazyLoadImage
-            effect="opacity"
+          <Cover
             src={src}
             alt={name}
             className="w-full h-full rounded-full aspect-square object-cover shadow-md"

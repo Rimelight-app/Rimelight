@@ -43,7 +43,7 @@ export function UserDropdown() {
           className="user-dropdown-trigger"
           aria-label={t('rimelight.names.account')}
         >
-          <Avatar className="w-8 h-8 rounded-full cursor-pointer">
+          <Avatar className="user-dropdown-face w-8 h-8 rounded-full cursor-pointer">
             <AvatarFallback className="text-sm bg-transparent hover:bg-accent">
               <User className="w-4 h-4" />
             </AvatarFallback>

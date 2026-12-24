@@ -371,7 +371,9 @@ img {
   @apply rounded-full default-ring;
 }
 
-.user-dropdown-trigger[data-state="open"] > :first-child {
+/* Named, not `:first-child`: that can be anything, so every menu that opened
+   made the browser look at all of the page (0.8.0). */
+.user-dropdown-trigger[data-state="open"] > .user-dropdown-face {
   @apply bg-accent;
 }
 

@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react'
 import React, { ComponentPropsWithoutRef } from 'react'
-import { Cover } from '@/app/components/list/cover'
+import { Cover } from '@/app/components/cover'
 import { ListLink } from '@/app/components/list/list-link'
 import { Button } from '@/app/components/ui/button'
 import i18n from '@/i18n'
@@ -49,7 +49,8 @@ function Image({ src, alt }: ImageProps) {
       src={src}
       alt={alt}
       className="aspect-square object-cover w-full h-full absolute inset-0 z-0"
-      testId="card-image"
+      data-testid="card-image"
+      lazy
     />
   )
 }

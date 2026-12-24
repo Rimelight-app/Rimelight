@@ -38,12 +38,7 @@ export function AlbumStickyHeader({ album }: AlbumStickyHeaderProps) {
       />
 
       <StickyHeaderContent>
-        <StickyHeaderImage
-          id={album.coverArt}
-          type="album"
-          size="700"
-          alt={album.name}
-        />
+        <StickyHeaderImage id={album.coverArt} type="album" alt={album.name} />
 
         <StickyHeaderTexts title={album.name} subtitle={album.artist} />
       </StickyHeaderContent>

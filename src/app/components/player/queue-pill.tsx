@@ -23,6 +23,7 @@ import {
 import { ageText } from '@/service/queue-handoff'
 import { dismissUndo, undoRemove, useQueueUndo } from '@/service/queue-undo'
 import { useHandoffStore } from '@/store/handoff.store'
+import { COVER_SIZE } from '@/utils/cover-size'
 
 type Pill =
   | { id: number; kind: 'next' | 'last'; count: number }
@@ -216,7 +217,11 @@ function HandoffPill() {
         className={chip}
       >
         <img
-          src={getSimpleCoverArtUrl(offer.song.coverArt, 'song', '80')}
+          src={getSimpleCoverArtUrl(
+            offer.song.coverArt,
+            'song',
+            COVER_SIZE.row,
+          )}
           alt=""
           className="size-8 shrink-0 rounded-full object-cover"
         />

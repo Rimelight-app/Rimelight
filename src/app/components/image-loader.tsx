@@ -1,11 +1,12 @@
 import { ReactNode, useMemo } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { CoverArt } from '@/types/coverArtType'
+import { COVER_SIZE, type CoverSize } from '@/utils/cover-size'
 
 interface ImageLoaderProps {
   id?: string
   type: CoverArt
-  size?: string | number
+  size?: CoverSize
   children: (src: string | undefined, isLoading: boolean) => ReactNode
 }
 
@@ -18,11 +19,11 @@ interface ImageLoaderProps {
 export function ImageLoader({
   id,
   type,
-  size = 300,
+  size = COVER_SIZE.card,
   children,
 }: ImageLoaderProps) {
   const src = useMemo(
-    () => (id ? getSimpleCoverArtUrl(id, type, size.toString()) : ''),
+    () => (id ? getSimpleCoverArtUrl(id, type, size) : ''),
     [id, type, size],
   )
   return <>{children(src, false)}</>

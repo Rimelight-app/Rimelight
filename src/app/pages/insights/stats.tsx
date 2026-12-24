@@ -10,6 +10,7 @@ import { checkNow } from '@/library'
 import { goodFor } from '@/library/keys'
 import { ROUTES } from '@/routes/routesList'
 import { stats as statsService } from '@/service/stats'
+import { COVER_SIZE } from '@/utils/cover-size'
 import { fmtBytes, fmtHours, fmtInt, Ranked } from '@/utils/libraryStats'
 import { queryKeys } from '@/utils/queryKeys'
 
@@ -267,7 +268,11 @@ export default function StatsPage() {
                         {i + 1}
                       </span>
                       <img
-                        src={getSimpleCoverArtUrl(s.coverArt, 'song', '80')}
+                        src={getSimpleCoverArtUrl(
+                          s.coverArt,
+                          'song',
+                          COVER_SIZE.row,
+                        )}
                         alt=""
                         loading="lazy"
                         className="size-9 rounded-[10px] object-cover"
@@ -328,7 +333,11 @@ export default function StatsPage() {
                     className="group min-w-0"
                   >
                     <img
-                      src={getSimpleCoverArtUrl(a.coverArt, 'album', '300')}
+                      src={getSimpleCoverArtUrl(
+                        a.coverArt,
+                        'album',
+                        COVER_SIZE.card,
+                      )}
                       alt=""
                       loading="lazy"
                       className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
