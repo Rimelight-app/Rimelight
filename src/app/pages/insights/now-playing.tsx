@@ -55,7 +55,9 @@ function Panel({
   className?: string
 }) {
   return (
-    <section className={cn('glass-panel rounded-[20px] p-5', className)}>
+    <section
+      className={cn('glass-panel cp-frame rounded-[20px] p-5', className)}
+    >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/55">
           {title}
@@ -121,7 +123,7 @@ function Hero() {
       className={
         liquid
           ? 'relative flex gap-7 rounded-[24px] p-6'
-          : 'glass-panel flex gap-7 rounded-[24px] p-6'
+          : 'glass-panel cp-frame flex gap-7 rounded-[24px] p-6'
       }
     >
       {liquid && <LiquidHeroTint id={song.coverArt} type="song" />}
@@ -557,7 +559,7 @@ export default function NowPlayingPage() {
           </div>
         </>
       ) : (
-        <div className="glass-panel flex h-48 flex-col items-center justify-center gap-3 rounded-[24px] text-white/55">
+        <div className="glass-panel cp-frame flex h-48 flex-col items-center justify-center gap-3 rounded-[24px] text-white/55">
           <Headphones className="size-6" />
           <p className="text-sm">{t('rimelight.np.nothing')}</p>
         </div>

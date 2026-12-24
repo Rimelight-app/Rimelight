@@ -207,7 +207,7 @@ export default function SearchPage() {
           </GlassPiece>
         </div>
       ) : (
-        <div className="glass-panel flex h-14 items-center gap-3 rounded-full px-5">
+        <div className="glass-panel cp-frame flex h-14 items-center gap-3 rounded-full px-5">
           <SearchIcon
             className={cn('size-5 text-white/60', isFetching && 'cp-searching')}
           />
@@ -328,7 +328,7 @@ export default function SearchPage() {
                 {t('rimelight.playAll')}
               </button>
             </div>
-            <div className="glass-panel grid gap-x-4 rounded-[20px] p-2 xl:grid-cols-2">
+            <div className="glass-panel cp-frame grid gap-x-4 rounded-[20px] p-2 xl:grid-cols-2">
               {songs.map((song, i) => (
                 <SongRow
                   key={song.id}
@@ -361,6 +361,7 @@ export default function SearchPage() {
                     )}
                     alt=""
                     loading="lazy"
+                    data-stretch
                     className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                   />
                   <p className="mt-2 truncate text-[13px] font-medium">

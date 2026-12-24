@@ -1,10 +1,10 @@
-import { CSSProperties, memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FullscreenMode } from '@/app/components/fullscreen/page'
 import { useFullscreenStage } from '@/app/components/fullscreen/stage'
 import { AppBackdrop } from '@/app/components/glass/app-backdrop'
 import { NavRail } from '@/app/components/glass/nav-rail'
-import { usePanelMotion } from '@/app/components/glass/panel-motion'
+import { usePageGlide } from '@/app/components/glass/page-glide'
 import { SidePanel } from '@/app/components/glass/side-panel'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Player } from '@/app/components/player/player'
@@ -15,12 +15,7 @@ import { SongInfoDialog } from '@/app/components/song/info-dialog'
 import { Header } from '@/app/layout/header'
 import { LiquidHeader } from '@/app/layout/liquid-header'
 import { cn } from '@/lib/utils'
-import {
-  useLyricsState,
-  useMainDrawerState,
-  usePlayerFullscreen,
-  useQueueState,
-} from '@/store/player.store'
+import { usePlayerFullscreen } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { MainRoutes } from './main'
 import { PageInset, Shell } from './shell'
@@ -88,12 +83,8 @@ function useStartPage() {
 
 export default function BaseLayout() {
   useStartPage()
-  const { mainDrawerState } = useMainDrawerState()
-  const { lyricsState } = useLyricsState()
-  const { queueState } = useQueueState()
-  // The page narrows together with the panel's slide (panel-motion.ts).
-  const panelShown = usePanelMotion((s) => s.shown)
-  const panelOpen = mainDrawerState && (lyricsState || queueState) && panelShown
+  // The page makes room for the right-hand panel: `data-panel` on its inset.
+  usePageGlide()
   const { isFullscreen } = usePlayerFullscreen()
   const liquid = useIsLiquid()
   // The page behind the fullscreen player rests while the sheet covers all of
@@ -126,23 +117,7 @@ export default function BaseLayout() {
           className={
             liquid
               ? 'lg-main w-full bg-transparent'
-              : cn(
-                  'w-full bg-transparent pl-[--content-inset-left] pr-3 transition-[padding]',
-                  panelOpen && 'pr-[calc(var(--side-panel-width)+24px)]',
-                )
-          }
-          style={
-            liquid
-              ? ({
-                  '--cp-panel-time': panelOpen ? '260ms' : '200ms',
-                  '--lg-content-right': panelOpen
-                    ? 'calc(var(--side-panel-width) + 24px)'
-                    : '12px',
-                } as CSSProperties)
-              : {
-                  transitionDuration: panelOpen ? '260ms' : '200ms',
-                  transitionTimingFunction: 'var(--cp-settle)',
-                }
+              : 'w-full bg-transparent pl-[--content-inset-left] pr-3'
           }
         >
           <MemoMainRoutes />

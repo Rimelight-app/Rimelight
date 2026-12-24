@@ -26,7 +26,7 @@ function Tile({
   note?: string
 }) {
   return (
-    <div className="glass-panel rounded-[20px] p-5">
+    <div className="glass-panel cp-frame rounded-[20px] p-5">
       <div className="flex items-center gap-2 text-[12px] font-medium text-white/55">
         <span className="flex size-7 items-center justify-center rounded-full bg-white/[0.08] text-white/80 [&_svg]:size-[15px]">
           {icon}
@@ -51,7 +51,9 @@ function Section({
   className?: string
 }) {
   return (
-    <section className={cn('glass-panel rounded-[20px] p-5', className)}>
+    <section
+      className={cn('glass-panel cp-frame rounded-[20px] p-5', className)}
+    >
       <h2 className="mb-4 text-[15px] font-semibold text-white/90">{title}</h2>
       {children}
     </section>
@@ -109,7 +111,10 @@ function BarList({
             </div>
             {/* A full bar, pushed out to the left: moving it is all that
                 changes when the numbers do. */}
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+            <div
+              data-stretch
+              className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]"
+            >
               <div
                 className="h-full rounded-full bg-white/75 transition-transform duration-700 ease-out group-hover:bg-white"
                 style={{
@@ -181,7 +186,7 @@ export default function StatsPage() {
       {error && !data && !isFetching ? (
         <div
           data-testid="stats-error"
-          className="glass-panel flex h-48 items-center justify-center rounded-[20px] px-6"
+          className="glass-panel cp-frame flex h-48 items-center justify-center rounded-[20px] px-6"
         >
           <LoadProblem
             title={t('rimelight.stats.error')}
@@ -190,7 +195,7 @@ export default function StatsPage() {
           />
         </div>
       ) : isLoading || !data ? (
-        <div className="glass-panel flex h-48 flex-col items-center justify-center gap-2 rounded-[20px] text-white/60">
+        <div className="glass-panel cp-frame flex h-48 flex-col items-center justify-center gap-2 rounded-[20px] text-white/60">
           <RefreshCw className="size-5 animate-spin" />
           <p className="text-sm tabular-nums">
             {t('rimelight.stats.loading', { n: fmtInt(loaded) })}
@@ -344,6 +349,7 @@ export default function StatsPage() {
                       )}
                       alt=""
                       loading="lazy"
+                      data-stretch
                       className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                     />
                     <p className="mt-2 truncate text-[13px] font-medium">

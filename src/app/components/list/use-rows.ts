@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { followPage } from '@/app/components/glass/page-glide'
+import { runningGlide } from '@/app/components/glass/running-glide'
 import { scrolledTo, scrollSpeed } from '@/utils/scroll-top'
 import {
   moveRows,
@@ -65,6 +67,8 @@ export interface Rows {
   pool: number
   /** The list moved itself: draws the rows for that place now. */
   placed: () => void
+  /** The same without drawing: a render with other sizes follows. */
+  look: () => void
   /** Where the first row is while the list is at its top, pixels. */
   start: () => number
 }
@@ -126,10 +130,10 @@ export function useRows({
     [box],
   )
 
-  const measureRef = useRef(() => undefined as void)
+  const readRef = useRef(() => undefined as void)
 
   // More or fewer records, or other row heights: before this render is drawn.
-  const shape = `${count} ${size} ${ahead} ${behind}`
+  const shape = `${count} ${size} ${rules.least} ${ahead} ${behind}`
   const lastShape = useRef(shape)
   if (lastShape.current !== shape) {
     lastShape.current = shape
@@ -153,7 +157,7 @@ export function useRows({
       draw(drawnRef.current)
       return
     }
-    measureRef.current = () => {
+    readRef.current = () => {
       const v = view.current
       v.top = el.scrollTop
       v.height = el.clientHeight
@@ -161,10 +165,12 @@ export function useRows({
         list.getBoundingClientRect().top -
         el.getBoundingClientRect().top +
         v.top
-      look(0)
     }
     const measure = () => {
-      if (!heldRef.current?.()) measureRef.current()
+      // Beside the panel things aren't where they look to be: at its end.
+      if (heldRef.current?.() || runningGlide().length) return
+      readRef.current()
+      look(0)
     }
     measure()
     inView.set(list, () => {
@@ -189,13 +195,19 @@ export function useRows({
     ro.observe(el)
     // What stands above the list may change its height.
     if (el.firstElementChild) ro.observe(el.firstElementChild)
+    const unfollow = followPage({ rest: measure })
     return () => {
+      unfollow()
       el.removeEventListener('scroll', scrolled)
       ro.disconnect()
     }
   }, [scroller, box, look, count > 0])
 
-  const placed = useCallback(() => measureRef.current(), [])
+  const placed = useCallback(() => {
+    readRef.current()
+    look(0)
+  }, [look])
+  const read = useCallback(() => readRef.current(), [])
   const start = useCallback(() => view.current.start, [])
 
   const pool = Math.max(
@@ -204,7 +216,7 @@ export function useRows({
     Math.min(count, poolSize(view.current.height, rules)),
   )
   return useMemo(
-    () => ({ rows: byElement(shown, pool), pool, placed, start }),
-    [shown, pool, placed, start],
+    () => ({ rows: byElement(shown, pool), pool, placed, look: read, start }),
+    [shown, pool, placed, read, start],
   )
 }

@@ -75,7 +75,9 @@ export function Cover({ src, alt, className, lazy, ...props }: CoverProps) {
   useLayoutEffect(() => {
     const img = ref.current
     if (!img || !src) return
-    img.dataset.cover = ''
+    // One that is held in memory (below, `keep`) is there without a wait.
+    img.dataset.cover = img.complete && img.naturalWidth ? 'there' : ''
+    if (img.dataset.cover) return
     const load = () => {
       img.src = src
     }

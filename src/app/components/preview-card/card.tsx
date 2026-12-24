@@ -26,7 +26,10 @@ interface ImageWrapperProps extends Children {
 
 function ImageWrapper({ children, link }: ImageWrapperProps) {
   return (
-    <div className="group flex-1 aspect-square rounded-2xl bg-white/5 ring-1 ring-white/[0.06] relative overflow-hidden shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] transition-transform duration-300 ease-out hover:-translate-y-0.5">
+    <div
+      data-stretch
+      className="group flex-1 aspect-square rounded-2xl bg-white/5 ring-1 ring-white/[0.06] relative overflow-hidden shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] transition-transform duration-300 ease-out hover:-translate-y-0.5"
+    >
       <ListLink
         to={link}
         data-testid="card-image-link"

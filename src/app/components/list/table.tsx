@@ -440,7 +440,7 @@ export function Table<T>({
     return (
       <div className="px-8 pb-4">
         <div
-          className="lg-card lg-table relative w-full cursor-default caption-bottom rounded-[20px] p-2 text-sm"
+          className="lg-card cp-frame lg-table relative w-full cursor-default caption-bottom rounded-[20px] p-2 text-sm"
           data-testid="data-table"
           role="table"
         >
@@ -462,7 +462,7 @@ export function Table<T>({
         {/* Nothing is cut off here: a list inside a frame that has round
             corners and cuts can't be scrolled by the compositor alone. */}
         <div
-          className="relative w-full h-full cursor-default caption-bottom text-sm bg-transparent glass-panel rounded-[20px] p-2"
+          className="relative w-full h-full cursor-default caption-bottom text-sm glass-panel cp-frame cp-frame-empty rounded-[20px] p-2"
           data-testid="data-table"
           role="table"
         >
@@ -490,9 +490,9 @@ export function Table<T>({
           }}
         />
       )}
-      <div className="glass-panel rounded-[20px] p-2">
+      <div className="glass-panel cp-frame rounded-[20px] p-2">
         <div
-          className="relative w-full overflow-hidden rounded-md cursor-default caption-bottom text-sm bg-transparent"
+          className="cp-cuts relative w-full overflow-hidden rounded-md cursor-default caption-bottom text-sm bg-transparent"
           data-testid="data-table"
           role="table"
         >

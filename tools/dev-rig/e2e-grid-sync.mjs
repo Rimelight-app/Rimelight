@@ -1,9 +1,9 @@
 // 0.7.4 (SB-03 / RE-05): the album grid and the right-hand panel.
-// 1. While the panel slides, the cards must take the page's new width in
-//    the same frame: in each frame's ResizeObserver broadcast (after layout,
-//    before paint) the gap between the page's content edge and the last
-//    card's right edge must stay what it is at rest. 0.7.3 wrote the width
-//    one frame later (ResizeObserver → rAF).
+// 1. While the panel slides, the cards must keep up with it: in every frame
+//    the last card's right edge must be as far on its way as the panel is on
+//    its own. (0.7.3 wrote the width one frame later. Up to 0.7.5 the page's
+//    edge moved and this looked at the gap to it; since 0.8.0 the page takes
+//    its width at once and the cards glide.)
 //    Each theme starts on a freshly opened Albums page; then (3) the theme is
 //    switched on the same page and the panel opened again: the grid must
 //    still follow (0.7.3 kept observing the other theme's element).
@@ -35,43 +35,41 @@ async function measure(label) {
     for (const dir of ['open', 'close']) {
       const r = await win.evaluate(async () => {
         const vp = document.querySelector('#main-scroll-area [data-radix-scroll-area-viewport]')
-        const page = document.querySelector('.lg-page') || vp
-        const gap = () => {
-          const cards = [...vp.querySelectorAll('[data-testid=card-image]')]
-          const pool = cards.length ? cards : [...vp.querySelectorAll('a[href*="/library/albums/"]')]
-          if (!pool.length) return NaN
-          const right = Math.max(...pool.map((c) => c.getBoundingClientRect().right))
-          const pr = page.getBoundingClientRect()
-          const pad = parseFloat(getComputedStyle(page).paddingRight) || 0
-          return pr.right - pad - right
+        const panel = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
+        const right = () => {
+          const cards = [...vp.querySelectorAll('[data-stretch]')].map((c) => c.getBoundingClientRect())
+          // Of the rows that are drawn, those in view.
+          const seen = cards.filter((c) => c.bottom > 0 && c.top < innerHeight)
+          return seen.length ? Math.max(...seen.map((c) => c.right)) : Number.NaN
         }
-        const before = gap()
-        const out = []
-        // In-frame reads: this observer was created after the grid's, so in
-        // each frame's ResizeObserver broadcast it runs right after the
-        // grid's callback, after layout and before paint. A read outside the
-        // frame (rAF, a task) can sample the transition at another time.
-        const watched = document.querySelector('.lg-page') || vp
-        const ro = new ResizeObserver(() => out.push(gap()))
-        ro.observe(watched)
+        /** 0: out of sight, 1: in place. */
+        const far = () => {
+          const out = document.documentElement.classList.contains('liquid-glass') ? panel.offsetWidth + 24 : 24
+          return 1 - new DOMMatrixReadOnly(getComputedStyle(panel).transform).m41 / out
+        }
+        const from = { p: Math.round(far()), x: right() }
+        const seen = []
         document.querySelector('[data-testid=player-queue-button]').click()
-        await new Promise((r) => setTimeout(r, 1200))
-        ro.disconnect()
-        const rest = gap()
-        const dev = out.filter(Number.isFinite).map((g) => Math.abs(g - rest))
+        const t0 = performance.now()
+        while (performance.now() - t0 < 1200) {
+          await new Promise((r) => requestAnimationFrame(r))
+          seen.push({ p: far(), x: right() })
+        }
+        const to = { p: Math.round(far()), x: right() }
+        const wants = (p) => from.x + ((p - from.p) / (to.p - from.p)) * (to.x - from.x)
+        const dev = seen.map((f) => Math.abs(f.x - wants(f.p)))
         return {
-          before: +before.toFixed(1),
-          rest: +rest.toFixed(1),
-          frames: dev.length,
-          lagFrames: dev.filter((d) => d > 1.5).length,
+          moved: Math.abs(to.x - from.x),
+          frames: seen.filter((f) => f.p > 0.001 && f.p < 0.999).length,
+          lagFrames: dev.filter((d) => !(d <= 1.5)).length,
           maxDev: +Math.max(0, ...dev).toFixed(1),
-          series: out.map((g) => Math.round(g)),
+          series: seen.map((f) => Math.round(f.x)),
         }
       })
-      if (process.env.DEBUG) console.log(label, dir, r.before, r.rest, JSON.stringify(r.series))
+      if (process.env.DEBUG) console.log(label, dir, r.moved, JSON.stringify(r.series))
       check(
-        `${label} ${dir}: cards follow the page width in the same frame`,
-        Number.isFinite(r.rest) && r.lagFrames === 0,
+        `${label} ${dir}: the cards go with the panel in every frame`,
+        r.moved > 300 && r.frames > 0 && r.lagFrames === 0,
         `${r.lagFrames}/${r.frames} frames off by >1.5 px, max ${r.maxDev} px`,
       )
     }

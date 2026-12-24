@@ -115,7 +115,7 @@ export function StickyHeader({
         style={{ ...style, opacity: 0, pointerEvents: 'none' }}
         {...props}
       >
-        <div className="glass-panel glass-blur rounded-[20px] h-[64px]">
+        <div className="glass-panel cp-frame glass-blur rounded-[20px] h-[64px]">
           <div
             className={cn(
               'flex items-center gap-4 w-full h-full px-4 transition-opacity duration-150 ease-out',

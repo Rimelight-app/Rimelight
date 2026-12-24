@@ -510,18 +510,50 @@ div[data-test-id="table-row"]:hover {
   /* Panels sit on an already-blurred backdrop, so they need no live
      backdrop-filter (the main scrolling cost). Use .glass-blur only where
      content actually moves underneath (sticky bars). */
-  .glass-panel {
+  .glass-panel,
+  .cp-frame::before {
     background: var(--glass-fill);
     border: 1px solid var(--glass-stroke);
     box-shadow:
       0 10px 40px -12px rgb(0 0 0 / 0.45),
       inset 0 1px 0 rgb(255 255 255 / 0.05);
   }
+  /* A .glass-panel that gets wider and narrower with the page (0.8.0): what
+     it looks like is a layer behind its content, which can be stretched by
+     itself while the right-hand panel slides (page-glide.ts). */
+  .cp-frame {
+    position: relative;
+    isolation: isolate;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .cp-frame::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
   .glass-chip {
     background: var(--glass-fill-strong);
     border: 1px solid var(--glass-stroke);
   }
   .glass-blur {
+    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+    background: rgb(20 20 28 / 0.35);
+  }
+  /* Songs in Glass: only its line and shadow. */
+  .cp-frame.cp-frame-empty::before {
+    background: none;
+  }
+  .cp-frame.glass-blur {
+    backdrop-filter: none;
+    background: none;
+  }
+  .cp-frame.glass-blur::before {
     backdrop-filter: blur(var(--glass-blur)) saturate(150%);
     background: rgb(20 20 28 / 0.35);
   }
@@ -540,8 +572,10 @@ div[data-test-id="table-row"]:hover {
 .reduce-effects *::after {
   backdrop-filter: none !important;
   scroll-behavior: auto !important;
-  transition-delay: 0ms !important;
-  transition-duration: 0.01ms !important;
+  /* None at all, not a very short one: by default a transition is for every
+     property, so each change on any element was drawn a frame late. */
+  transition-delay: 0s !important;
+  transition-duration: 0s !important;
 }
 .reduce-effects *:not(.Toastify__progress-bar),
 .reduce-effects *::before,
@@ -550,8 +584,12 @@ div[data-test-id="table-row"]:hover {
   animation-iteration-count: 1 !important;
   animation-duration: 0.01ms !important;
 }
-.reduce-effects .glass-panel {
+.reduce-effects .glass-panel:not(.cp-frame),
+.reduce-effects .cp-frame::before {
   background: rgb(18 18 24 / 0.78);
+}
+.reduce-effects .cp-frame {
+  background: none;
 }
 .reduce-effects .glass-chip {
   background: rgb(255 255 255 / 0.1);
@@ -661,6 +699,55 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 .group:hover .cp-card-shade::before {
   opacity: 1;
+}
+
+/* The page beside the right-hand panel (0.8.0, page-glide.ts). It keeps its
+   edge at the window's, so nothing is cut off that is still on its way to its
+   place; what is in it gets narrower, in one step. In Liquid Glass .lg-page
+   does it (liquid.css). */
+:root:not(.liquid-glass) [data-panel] .cp-page-in {
+  margin-right: calc(var(--side-panel-width) + 12px);
+}
+:root:not(.liquid-glass)
+  [data-panel]
+  #main-scroll-area
+  > [data-orientation="vertical"] {
+  right: calc(var(--side-panel-width) + 12px);
+}
+/* While it gets narrower: carousels and tables cut at their edge, too. Their
+   old edge counts until everything is in place (cards get lower as well, so
+   what is under them comes up from below the new edge). */
+[data-gliding] .cp-carousel-view {
+  overflow: visible;
+  clip-path: inset(0 calc(-1 * (var(--side-panel-width) + 12px)) -160px 0);
+}
+[data-gliding] .cp-cuts {
+  overflow: visible;
+}
+[data-gliding] .cp-page-in .cp-scroll {
+  overflow: visible;
+}
+[data-gliding] .cp-page-in .cp-scroll > [data-radix-scroll-area-viewport] {
+  width: auto;
+  margin-right: calc(-1 * (var(--side-panel-width) + 12px));
+  padding-right: calc(var(--side-panel-width) + 12px);
+}
+
+/* A row that lends its colour to a layer behind it, for the time of a slide:
+   that can be stretched without the texts (page-glide.ts, `lend`). */
+.cp-row[data-lit] {
+  isolation: isolate;
+  background-color: transparent !important;
+  transition: none !important;
+}
+.cp-row[data-lit]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--cp-lit);
+  transform-origin: 0 0;
 }
 
 /* Soft scrollbars everywhere */
@@ -802,7 +889,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
     animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }

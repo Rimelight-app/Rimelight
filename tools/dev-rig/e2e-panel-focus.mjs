@@ -18,11 +18,28 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : reportOnly ? 'NOTE' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
   if (!ok && !reportOnly) failed++
 }
+// How far the page's content ends from the window's edge: 12 px, 384 beside the
+// panel. (Up to 0.7.5 a padding that moved; since 0.8.0 the page takes it at
+// once and what is on it glides, so both are looked at: the room and what still
+// moves on the page.)
+await win.addInitScript(() => {
+  window.__room = () => {
+    const page = document.querySelector('#main-scroll-area .cp-page-in')
+    const st = getComputedStyle(page)
+    const inset = getComputedStyle(document.querySelector('[data-slot=page-inset]'))
+    return ['marginRight', 'paddingRight'].reduce((n, k) => n + Number.parseFloat(st[k]), Number.parseFloat(inset.paddingRight))
+  }
+  window.__moving = (panel) =>
+    panel.getAnimations().length +
+    document.querySelector('#main-scroll-area').getAnimations({ subtree: true }).filter((a) => !a.timeline?.source).length
+})
+await win.reload()
+await win.waitForFunction(() => window.__cp?.player && document.querySelector('[data-testid=side-panel-queue]'), null, { timeout: 30000 })
+await sleep(1500)
 const state = () =>
   win.evaluate(() => {
     const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
     const r = p.getBoundingClientRect()
-    const page = document.querySelector('.lg-page') ?? document.querySelector('[data-slot=page-inset]') ?? document.querySelector('main')
     const st = window.__cp.player.getState().playerState
     return {
       open: p.hasAttribute('data-shown'),
@@ -30,14 +47,14 @@ const state = () =>
       inert: p.inert,
       right: Math.round(r.right),
       width: innerWidth,
-      pad: Math.round(Number.parseFloat(getComputedStyle(page).paddingRight)),
+      pad: Math.round(window.__room()),
       tab: p.querySelector('[aria-pressed=true]')?.dataset.testid ?? null,
       rows: p.querySelectorAll('[data-row-index]').length,
       lines: p.querySelectorAll('p.origin-left').length,
       settled: p.hasAttribute('data-settled'),
       lens: p.hasAttribute('data-lens'),
       liquid: document.documentElement.classList.contains('liquid-glass'),
-      moving: p.getAnimations().length + page.getAnimations().length,
+      moving: window.__moving(p),
       want: st.mainDrawerState ? (st.lyricsState ? 'side-panel-lyrics' : 'side-panel-queue') : null,
       focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
       inside: p.contains(document.activeElement),
@@ -114,8 +131,7 @@ try {
       const y = await win.evaluate(
         () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => {
           const p = document.querySelector('[data-testid=side-panel-queue]').closest('aside')
-          const page = document.querySelector('.lg-page') ?? document.querySelector('[data-slot=page-inset]') ?? document.querySelector('main')
-          r({ moving: p.getAnimations().length + page.getAnimations().length, pad: getComputedStyle(page).paddingRight })
+          r({ moving: window.__moving(p), pad: window.__room() })
         }))),
       )
       check(`${theme}: reduced motion while ${dir}: there at once`, y.moving === 0 && right(await state()), JSON.stringify(y))

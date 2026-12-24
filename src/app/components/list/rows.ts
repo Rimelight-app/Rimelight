@@ -17,6 +17,12 @@ export interface RowRules {
   count: number
   /** From the top of one row to the top of the next, pixels. */
   size: number
+  /**
+   * The shortest the rows will be, if the page's width decides: beside the
+   * right-hand panel. The pool is made for that, so it is always the same one
+   * and no row is thrown away when the panel comes or goes.
+   */
+  least?: number
   /** The least kept ready in the direction of the scroll, rows. */
   ahead: number
   /** The least kept ready on the other side. */
@@ -47,8 +53,13 @@ const GROW_PX = 100
 /** How many rows are drawn, whatever the position. */
 export const poolSize = (
   height: number,
-  { size, ahead, behind }: Pick<RowRules, 'size' | 'ahead' | 'behind'>,
-) => Math.ceil(height / size) + 1 + ahead + behind
+  {
+    size,
+    least = size,
+    ahead,
+    behind,
+  }: Pick<RowRules, 'size' | 'least' | 'ahead' | 'behind'>,
+) => Math.ceil(height / Math.min(size, least)) + 1 + ahead + behind
 
 export function rowsInView(
   { top, height }: Pick<RowView, 'top' | 'height'>,

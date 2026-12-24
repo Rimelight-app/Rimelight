@@ -12,6 +12,8 @@ import {
   useQueueState,
 } from '@/store/player.store'
 import {
+  CLOSE_MS,
+  OPEN_MS,
   panelEvent,
   panelReady,
   slideTransitions,
@@ -22,8 +24,6 @@ import type { PanelTab } from './panel-motion-rules'
 import { QueueActions } from './queue-actions'
 
 const MemoLyrics = memo(LyricsTab)
-const OPEN_MS = 260
-const CLOSE_MS = 200
 const MemoQueue = memo(FullscreenSongQueue)
 // Its buttons and their tooltips have nothing to do with the slide (0.7.5).
 const MemoQueueActions = memo(QueueActions)
@@ -78,10 +78,14 @@ export function SidePanel() {
     }
     // Sliding out or closed: nothing in it can be reached.
     panel.inert = !openTab
-    panelEvent({ type: 'request', tab: openTab, still })
-    // Reduced motion, also when it is turned on half-way through a slide:
-    // the panel and the page go straight to where they were going.
-    if (still) for (const a of slideTransitions(panel).all) a.finish()
+    // Right after this commit, still before anything is drawn: the page's
+    // lists follow at once (page-glide.ts), which React can't do in here.
+    queueMicrotask(() => {
+      panelEvent({ type: 'request', tab: openTab, still })
+      // Reduced motion, also when it is turned on half-way through a slide:
+      // the panel and the page go straight to where they were going.
+      if (still) for (const a of slideTransitions(panel).all) a.finish()
+    })
   }, [openTab, still])
 
   // Opening: the slide starts with the first frame that has everything in it
@@ -96,7 +100,7 @@ export function SidePanel() {
     return () => cancelAnimationFrame(raf)
   }, [phase, generation])
 
-  // The slide's end: the panel in place and the page's edge at rest.
+  // The slide's end: the panel and everything on the page in place.
   useLayoutEffect(() => {
     const panel = ref.current
     if (!panel || (phase !== 'opening' && phase !== 'closing')) return

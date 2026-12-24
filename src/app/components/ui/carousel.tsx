@@ -3,11 +3,14 @@ import useEmblaCarousel, {
 } from 'embla-carousel-react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import * as React from 'react'
+import { followPage } from '@/app/components/glass/page-glide'
+import { runningGlide } from '@/app/components/glass/running-glide'
 
 import { Button } from '@/app/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type CarouselApi = UseEmblaCarouselType[1]
+type EmblaApi = NonNullable<CarouselApi>
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
 type CarouselOptions = UseCarouselParameters[0]
 type CarouselPlugin = UseCarouselParameters[1]
@@ -59,18 +62,69 @@ const Carousel = React.forwardRef<
     const resizeTimer = React.useRef<number | undefined>(undefined)
     // Last size seen of each element Embla watches (its viewport and slides).
     const seenSizes = React.useRef(new WeakMap<Element, number>())
+    React.useEffect(() => () => window.clearTimeout(resizeTimer.current), [])
+
+    /** Measures once, when the page has been still for a while. */
+    const remeasure = React.useCallback((emblaApi: EmblaApi) => {
+      window.clearTimeout(resizeTimer.current)
+      resizeTimer.current = window.setTimeout(() => {
+        // The right-hand panel is still on its way: the page isn't at rest.
+        if (runningGlide().length) {
+          remeasure(emblaApi)
+          return
+        }
+        resizeTimer.current = undefined
+        emblaApi.reInit()
+      }, 150)
+    }, [])
+
+    /**
+     * The carousel has another width than `was`: its position is held as a
+     * share of its track's width, so it looks the same until it is measured
+     * again. True: that isn't possible, it has to be now.
+     */
+    const keepPlace = React.useCallback((emblaApi: EmblaApi, was: number) => {
+      // Autoplay waits until the carousel is measured again (the re-measure
+      // starts it again); a turn in between would jump.
+      const autoplay = (
+        emblaApi.plugins() as {
+          autoplay?: { isPlaying: () => boolean; stop: () => void }
+        }
+      ).autoplay
+      if (autoplay?.isPlaying()) autoplay.stop()
+      if (
+        emblaApi.selectedScrollSnap() === 0 &&
+        emblaApi.scrollProgress() <= 0.001
+      )
+        return false
+      const track = emblaApi.containerNode()
+      if (track.style.transform.includes('%')) return false
+      const engine = emblaApi.internalEngine()
+      // A running scroll writes the position every frame.
+      const moving = !engine.scrollBody.settled()
+      // Looped slides are moved one by one in pixels.
+      const shifted = emblaApi
+        .slideNodes()
+        .some(
+          (node) =>
+            node.style.transform !== '' &&
+            new DOMMatrixReadOnly(node.style.transform).m41 !== 0,
+        )
+      if (moving || shifted || !was || engine.options.axis !== 'x') return true
+      const x = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41
+      track.style.transform = `translate3d(${(x / was) * 100}%,0px,0px)`
+      return false
+    }, [])
+
     // Width of the slide track when Embla last measured it.
     const measuredWidth = React.useRef(0)
-    React.useEffect(() => () => window.clearTimeout(resizeTimer.current), [])
     const [carouselRef, api] = useEmblaCarousel(
       {
         // Embla re-measures every slide on every resize step, so while the
-        // right-hand panel slides in or out it ran each frame for every
-        // carousel on Home and made the slide stutter. Instead it measures
-        // once when the resizing stops (0.6.8). Meanwhile the slides size
-        // themselves in CSS (they are a share of the track's width), and a
-        // scrolled carousel keeps its place: its position is held as a share
-        // of the track's width too, so it looks the same as before.
+        // window was dragged it ran each frame for every carousel on Home.
+        // Instead it measures once when the resizing stops (0.6.8). Meanwhile
+        // the slides size themselves in CSS: they are a share of the track's
+        // width, and so is the place of a scrolled carousel.
         watchResize: (emblaApi, entries) => {
           // Embla's observer also reports every element once when it starts
           // watching (after each re-measure too): not a resize.
@@ -84,54 +138,12 @@ const Carousel = React.forwardRef<
             }
           }
           if (!changed) return false
-          const pending = resizeTimer.current !== undefined
-          window.clearTimeout(resizeTimer.current)
-          const remeasure = () => {
-            resizeTimer.current = window.setTimeout(() => {
-              resizeTimer.current = undefined
-              emblaApi.reInit()
-            }, 150)
-          }
-          if (pending) {
-            remeasure()
-            return false
-          }
-          // Autoplay waits until the carousel is measured again (the
-          // re-measure starts it again); a turn in between would jump.
-          const autoplay = (
-            emblaApi.plugins() as {
-              autoplay?: { isPlaying: () => boolean; stop: () => void }
-            }
-          ).autoplay
-          if (autoplay?.isPlaying()) autoplay.stop()
-          const atStart =
-            emblaApi.selectedScrollSnap() === 0 &&
-            emblaApi.scrollProgress() <= 0.001
-          if (!atStart) {
-            const track = emblaApi.containerNode()
-            const width = measuredWidth.current
-            const engine = emblaApi.internalEngine()
-            const horizontal = engine.options.axis === 'x'
-            // A running scroll writes the position every frame.
-            const moving = !engine.scrollBody.settled()
-            // Looped slides are moved one by one in pixels: measure at once
-            // then, as before.
-            const shifted = emblaApi
-              .slideNodes()
-              .some(
-                (node) =>
-                  node.style.transform !== '' &&
-                  new DOMMatrixReadOnly(node.style.transform).m41 !== 0,
-              )
-            if (moving || shifted || !width || !horizontal) {
-              resizeTimer.current = undefined
-              return true
-            }
-            const x = new DOMMatrixReadOnly(getComputedStyle(track).transform)
-              .m41
-            track.style.transform = `translate3d(${(x / width) * 100}%,0px,0px)`
-          }
-          remeasure()
+          if (
+            resizeTimer.current === undefined &&
+            keepPlace(emblaApi, measuredWidth.current)
+          )
+            return true
+          remeasure(emblaApi)
           return false
         },
         ...opts,
@@ -139,6 +151,22 @@ const Carousel = React.forwardRef<
       },
       plugins,
     )
+    // The page's width jumps beside the right-hand panel (page-glide.ts).
+    React.useEffect(() => {
+      if (!api) return
+      const width = () => api.containerNode().offsetWidth
+      let was = 0
+      return followPage({
+        before: () => {
+          was = width()
+        },
+        after: () => {
+          if (width() === was) return
+          if (keepPlace(api, was)) api.reInit()
+          else remeasure(api)
+        },
+      })
+    }, [api, keepPlace, remeasure])
     const [canScrollPrev, setCanScrollPrev] = React.useState(false)
     const [canScrollNext, setCanScrollNext] = React.useState(false)
 
@@ -240,7 +268,11 @@ const CarouselContent = React.forwardRef<
   const { carouselRef, orientation } = useCarousel()
 
   return (
-    <div ref={carouselRef} className="overflow-hidden" style={props.style}>
+    <div
+      ref={carouselRef}
+      className="cp-carousel-view overflow-hidden"
+      style={props.style}
+    >
       <div
         ref={ref}
         className={cn(

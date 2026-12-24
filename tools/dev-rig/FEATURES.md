@@ -133,6 +133,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
+| The page beside the right-hand panel (0.8.0): on every page covers, texts, columns, frames and carousels go exactly with the panel, laid out once; turning round, fast clicks, Queue to Lyrics, reduced motion, a window that changes | `e2e-panel-glide`, `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-home-carousels` |
 | Covers (0.8.0): five sizes, cards out of view and lists that rush past load none, a page opened again has its covers at once | `e2e-covers` |
 | Closing the app, also while music plays: no error, the program ends | `e2e-quit` |
 | Own title bar | pictures |

@@ -29,8 +29,9 @@ export function HomeHeader() {
     <div className={liquid ? 'lg-home-hero' : 'px-8 pt-6'}>
       <Carousel
         className={cn(
-          'w-full overflow-hidden z-10',
-          !liquid && 'glass-panel rounded-[24px]',
+          'w-full z-10',
+          // The carousel in it cuts its slides; the frame would cut its line.
+          liquid ? 'overflow-hidden' : 'glass-panel cp-frame rounded-[24px]',
         )}
         opts={{
           loop: loopEnabled,

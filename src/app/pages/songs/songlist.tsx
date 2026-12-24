@@ -152,7 +152,7 @@ export default function SongList() {
 
       <div
         className={
-          liquid ? 'w-full' : 'w-full h-[calc(100%-80px)] overflow-auto'
+          liquid ? 'w-full' : 'cp-cuts w-full h-[calc(100%-80px)] overflow-auto'
         }
       >
         {!data ? (

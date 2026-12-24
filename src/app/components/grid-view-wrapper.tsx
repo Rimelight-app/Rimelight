@@ -11,9 +11,13 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'react-router-dom'
-import { usePanelMotion } from '@/app/components/glass/panel-motion'
+import {
+  followPage,
+  pageHasPanel,
+  panelRoom,
+} from '@/app/components/glass/page-glide'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
-import { useRows } from '@/app/components/list/use-rows'
+import { type Rows, useRows } from '@/app/components/list/use-rows'
 import {
   GridViewWrapperType,
   getGridSpot,
@@ -49,8 +53,9 @@ const GridItem = memo(function GridItem<T>({
 const GRID_SAVE_PAUSE_MS = 250
 
 /**
- * 0.7.1: while the page's width changes (the right-hand panel sliding, the
- * window being dragged) the cards are placed by CSS from one variable, --gw
+ * 0.7.1: while the page's width changes (the window being dragged; for the
+ * right-hand panel it jumps, page-glide.ts) the cards are placed by CSS from
+ * one variable, --gw
  * (a card's width), written straight to the grid on each frame. React and the
  * virtualizers catch up once the width has been still this long. Until 0.7.0
  * the grid rendered again on every frame of it. Same positions: the CSS
@@ -102,14 +107,16 @@ function itemStyle(
   } as CSSProperties
 }
 
-function liquidPage(scroll: HTMLElement) {
-  return scroll.querySelector<HTMLElement>('.lg-page')
-}
+/** What has the page's width: beside the right-hand panel it gets narrower. */
+const pageOf = (scroll: HTMLElement) =>
+  scroll.querySelector<HTMLElement>('.cp-page-in') ?? scroll
 
-function pagePadding(page: HTMLElement) {
+/** Without its padding: Liquid Glass keeps its distance from the glass so. */
+function innerWidth(page: HTMLElement) {
   const st = getComputedStyle(page)
   return (
-    (Number.parseFloat(st.paddingLeft) || 0) +
+    page.clientWidth -
+    (Number.parseFloat(st.paddingLeft) || 0) -
     (Number.parseFloat(st.paddingRight) || 0)
   )
 }
@@ -179,6 +186,8 @@ export function GridViewWrapper<T>({
   const [size, setSize] = useState({
     width: defaultWidth,
     height: defaultWidth + titleHeight,
+    /** The height beside the right-hand panel: the lowest it gets. */
+    least: defaultWidth + titleHeight,
   })
   const initialScrollRestored = useRef(false)
 
@@ -192,36 +201,23 @@ export function GridViewWrapper<T>({
     [gridColumnsSize, list.length],
   )
 
-  // Liquid Glass moves the page's width into .lg-page: a theme switch on
-  // this page must observe the other element (0.7.4: the grid kept the old
-  // theme's observer and stopped following the right-hand panel).
+  // Another theme has another padding on the page.
   const liquid = useIsLiquid()
   const calculateSize = useCallback(() => {
     if (!scrollDivRef.current) {
-      return {
-        width: defaultWidth,
-        height: defaultWidth + titleHeight,
-      }
+      const height = defaultWidth + titleHeight
+      return { width: defaultWidth, height, least: height }
     }
-
-    // Liquid Glass (0.7.0): the scroll area runs under the glass edge to
-    // edge and the page keeps its distance inside it (.lg-page padding, which
-    // grows while the right-hand panel is open), so the grid takes the page's
-    // inner width. Glass has no .lg-page and keeps using the scroll area.
-    const page = liquidPage(scrollDivRef.current)
-    const pageWidth = page
-      ? page.clientWidth - pagePadding(page)
-      : scrollDivRef.current.offsetWidth
-    const gapsDifference = (gridColumnsSize - 1) * gap
-    const bothSidesPaddingSize = padding * 2
-    const remainSpace = pageWidth - bothSidesPaddingSize - gapsDifference
-
-    const width = remainSpace / gridColumnsSize
+    const width =
+      (innerWidth(pageOf(scrollDivRef.current)) -
+        padding * 2 -
+        (gridColumnsSize - 1) * gap) /
+      gridColumnsSize
     const height = width + titleHeight
-
     return {
       width,
       height,
+      least: pageHasPanel() ? height : height - panelRoom() / gridColumnsSize,
     }
   }, [defaultWidth, gap, gridColumnsSize, padding, titleHeight])
 
@@ -235,9 +231,11 @@ export function GridViewWrapper<T>({
   const lastHeld = useRef<{ row: number; columns: number; at: number } | null>(
     null,
   )
+  /** The page's width that is taken care of. */
+  const width = useRef(-1)
   const sizeRef = useRef(size)
   sizeRef.current = size
-  const placedRef = useRef<() => void>(() => undefined)
+  const drawnRef = useRef<Rows | null>(null)
   const metrics = useCallback(
     (card: number) => {
       const scroll = scrollDivRef.current
@@ -310,23 +308,29 @@ export function GridViewWrapper<T>({
     el.style.top = ''
     scroll.scrollTop = top
     if (lastHeld.current) lastHeld.current.at = scroll.scrollTop
-    // The scroll event comes a frame later; the rows for this place now.
-    placedRef.current()
   }, [])
+  /** The page has its new width: the cards' size, the place, the rows. */
+  const take = useCallback(() => {
+    const next = calculateSize()
+    endHold(next.width)
+    if (scrollDivRef.current)
+      width.current = innerWidth(pageOf(scrollDivRef.current))
+    const last = sizeRef.current
+    // The scroll event comes a frame later; the rows for this place now.
+    if (last.width === next.width && last.least === next.least) {
+      drawnRef.current?.placed()
+      return
+    }
+    drawnRef.current?.look()
+    setSize(next)
+  }, [calculateSize, endHold])
 
-  // The right-hand panel is about to move: hold before the page does. The
-  // page's inset changes by the panel's width and its gap (base.tsx).
+  // The right-hand panel comes or goes: the page's width jumps, and with it
+  // the cards, their number stays. The row at the top is held over the jump,
+  // and the rows for the new size are there before anything is drawn.
   useLayoutEffect(
-    () =>
-      usePanelMotion.subscribe((s, prev) => {
-        if (s.shown === prev.shown) return
-        const root = getComputedStyle(document.documentElement)
-        const width = Number.parseFloat(
-          root.getPropertyValue('--side-panel-width'),
-        )
-        if (Number.isFinite(width)) startHold((s.shown ? 1 : -1) * (width + 12))
-      }),
-    [startHold],
+    () => followPage({ before: (wider) => startHold(-wider), after: take }),
+    [startHold, take],
   )
 
   // The columns changed (the window crossed a breakpoint): the card that was
@@ -345,7 +349,7 @@ export function GridViewWrapper<T>({
       want.index,
       want.offset,
     )
-    placedRef.current()
+    drawnRef.current?.placed()
   }, [gridColumnsSize])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: liquid: the theme decides which element carries the page width (0.7.4)
@@ -361,27 +365,12 @@ export function GridViewWrapper<T>({
     // narrows. React and the virtualizers catch up once (0.7.4 follow-up).
     let idle = 0
     let lastScroll = 0
-    const apply = () => {
-      const next = calculateSize()
-      endHold(next.width)
-      // Unchanged (the first report after mounting): no React commit.
-      setSize((prev) =>
-        prev.width === next.width && prev.height === next.height ? prev : next,
-      )
-    }
     const commitSize = () => {
       idle = 0
       // The user is scrolling: moving the scroll position now would stop a
       // wheel's glide. The held card is right meanwhile; wait for a pause,
       // unless the rows drawn so far are about to run out.
       const h = hold.current
-      // The panel is still sliding, only slowly (a stall longer than the
-      // wait): the width isn't final. It always ends (panel-motion.ts).
-      const { phase } = usePanelMotion.getState()
-      if (phase === 'opening' || phase === 'closing') {
-        settle()
-        return
-      }
       if (
         h &&
         scroll &&
@@ -392,7 +381,7 @@ export function GridViewWrapper<T>({
         settle()
         return
       }
-      flushSync(apply)
+      flushSync(take)
     }
     // The catch-up re-renders the visible cards (about 10 ms on a slow
     // machine). Once the width has been still for GRID_SETTLE_MS it waits
@@ -436,7 +425,7 @@ export function GridViewWrapper<T>({
         }
         const catchUp = () => {
           setGridColumnsSize(columns)
-          apply()
+          take()
         }
         // In this very frame, before the observer below sees the new width
         // and holds a row of the old columns.
@@ -462,23 +451,20 @@ export function GridViewWrapper<T>({
     window.addEventListener('resize', resizeHandler)
     scroll?.addEventListener('scroll', scrolled, { passive: true })
 
-    // The page (or, in Liquid Glass, .lg-page) changing width: hold the first
-    // card (the panel already did, a dragged window edge starts here, before
-    // this frame is drawn) and restart the catch-up timer. A height-only
-    // change needs nothing.
-    let lastWidth = -1
-    const resizeObserver = new ResizeObserver((entries) => {
-      const w = entries[entries.length - 1]?.contentRect.width ?? -1
-      if (w === lastWidth) return
-      if (lastWidth >= 0) startHold()
-      lastWidth = w
+    // The page changing its width (a dragged window edge): hold the first
+    // card, before this frame is drawn, and restart the catch-up timer. A
+    // change of its height needs nothing, nor does the width that was already
+    // followed beside the panel (above).
+    const page = scroll && pageOf(scroll)
+    const resizeObserver = new ResizeObserver(() => {
+      const now = page ? innerWidth(page) : -1
+      const last = width.current
+      if (now === last) return
+      width.current = now
+      if (last >= 0) startHold()
       settle()
     })
-
-    if (scroll) {
-      const page = liquidPage(scroll)
-      resizeObserver.observe(page ?? scroll)
-    }
+    if (page) resizeObserver.observe(page)
 
     return () => {
       window.removeEventListener('resize', resizeHandler)
@@ -487,7 +473,7 @@ export function GridViewWrapper<T>({
       cancel()
       resizeObserver.disconnect()
     }
-  }, [calculateSize, gridColumnsSize, liquid])
+  }, [calculateSize, gridColumnsSize, liquid, take])
 
   const drawn = useRows({
     scroller: getMainScrollElement,
@@ -496,10 +482,11 @@ export function GridViewWrapper<T>({
     more,
     count: rows,
     size: size.height + gap,
+    least: size.least + gap,
     ahead: 5,
     behind: 1,
   })
-  placedRef.current = drawn.placed
+  drawnRef.current = drawn
   const layout = useMemo(
     () => ({ padding, gap, titleHeight }),
     [padding, gap, titleHeight],

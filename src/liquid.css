@@ -298,10 +298,14 @@
 /* Inside the scroll area the page keeps its distance from the glass, so at
    rest nothing important is under it; it goes under only when scrolled. */
 :root.liquid-glass .lg-page {
-  padding: var(--header-height) var(--lg-content-right, 12px)
-    var(--player-height) var(--content-inset-left);
-  /* Narrows while the right-hand panel slides in, as in Glass. */
-  transition: padding-right var(--cp-panel-time, 260ms) var(--cp-settle);
+  padding: var(--header-height) 12px var(--player-height)
+    var(--content-inset-left);
+}
+/* Beside the right-hand panel. The width jumps; what is on the page glides
+   after it (page-glide.ts). Written on each piece that needs it, not as one
+   value on the page: every element inherits those, and all would be styled. */
+:root.liquid-glass [data-panel] .lg-page {
+  padding-right: calc(var(--side-panel-width) + 24px);
 }
 /* The page's scrollbar runs between the top pieces and the player bar. */
 :root.liquid-glass #main-scroll-area > [data-orientation="vertical"] {
@@ -342,11 +346,6 @@
 
 /* ---------------------------------------------------------------- content */
 
-/* Content cards are not glass: a plain, slightly lighter fill. */
-:root.liquid-glass .lg-card {
-  background-color: var(--lg-card);
-  box-shadow: inset 0 0 0 1px var(--lg-card-stroke);
-}
 /* Tables that scroll with the page: the column header row sticks under the
    top pieces with a firmer edge (opaque, and nothing shows above it). */
 :root.liquid-glass .lg-table-head {
@@ -576,11 +575,16 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
    content (track tables, statistics and Now Playing cards, sort/search/
    shuffle buttons, info chips) are plain fills in Liquid Glass. The floating
    pieces use .lg-glass instead of these classes. */
-:root.liquid-glass .glass-panel:not(.lg-glass) {
+:root.liquid-glass .glass-panel:not(.lg-glass, .cp-frame),
+:root.liquid-glass .cp-frame::before {
   background: var(--lg-card);
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--lg-card-stroke);
   backdrop-filter: none;
+}
+:root.liquid-glass .lg-card.cp-frame::before {
+  inset: 0;
+  border: 0;
 }
 :root.liquid-glass .glass-chip:not(.lg-glass) {
   background: rgb(255 255 255 / 0.08);
@@ -593,19 +597,27 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
   position: relative;
   margin-top: calc(-1 * var(--header-height));
   margin-left: calc(-1 * var(--content-inset-left));
-  margin-right: calc(-1 * var(--lg-content-right, 12px));
+  margin-right: -12px;
+}
+:root.liquid-glass [data-panel] .lg-home-hero {
+  margin-right: calc(-1 * (var(--side-panel-width) + 24px));
 }
 :root.liquid-glass .lg-home-item {
   height: calc(var(--header-height) + 290px);
 }
 :root.liquid-glass .lg-home-item-body {
-  padding: calc(var(--header-height) + 28px)
-    calc(var(--lg-content-right, 12px) + 120px) 40px
+  padding: calc(var(--header-height) + 28px) 132px 40px
     calc(var(--content-inset-left) + 32px);
 }
+:root.liquid-glass [data-panel] .lg-home-item-body {
+  padding-right: calc(var(--side-panel-width) + 144px);
+}
 :root.liquid-glass .lg-home-arrows {
-  right: calc(var(--lg-content-right, 12px) + 32px);
+  right: 44px;
   bottom: 44px;
+}
+:root.liquid-glass [data-panel] .lg-home-arrows {
+  right: calc(var(--side-panel-width) + 56px);
 }
 
 /* Action rows: Play/Pause is the only tinted button (the cover's colour,
@@ -712,7 +724,7 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
     var(--lg-window-bg);
   background-attachment: scroll;
 }
-.lg-side-panel > .lg-sample-view::before {
+.lg-side-panel > .lg-sample > .lg-sample-view::before {
   left: auto;
   right: -12px;
 }

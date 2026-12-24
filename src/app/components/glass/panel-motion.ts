@@ -5,6 +5,7 @@ import {
   type PanelState,
   panelStep,
 } from './panel-motion-rules'
+import { runningGlide } from './running-glide'
 
 /**
  * The right-hand panel's slide (0.7.1, a state machine since 0.7.5). Opening
@@ -24,6 +25,10 @@ export const panelEvent = (event: PanelEvent) => {
   return next
 }
 
+/** The panel's way in and out; the page beside it takes the same. */
+export const OPEN_MS = 260
+export const CLOSE_MS = 200
+
 /** Its content is in the page and, in Liquid Glass, so is its lens. */
 export const panelReady = (panel: HTMLElement | null) =>
   Boolean(
@@ -31,24 +36,21 @@ export const panelReady = (panel: HTMLElement | null) =>
       (!panel.classList.contains('lg-side-panel') || panel.dataset.lens),
   )
 
-/** The element whose padding narrows the page: .lg-page in Liquid Glass, the
-    window's frame around it in Glass (app/layout/shell.tsx). */
-const pageInset = () =>
-  document.querySelector<HTMLElement>('.lg-page') ??
-  document.querySelector<HTMLElement>('[data-slot=page-inset]')
-
-/** The slide's running CSS transitions: the panel's own and the page's. */
+/** What moves now: the panel's CSS transitions, and with them what is on the
+    page (page-glide.ts). */
 export function slideTransitions(panel: HTMLElement) {
-  const running = (el: HTMLElement | null, property: string) =>
-    (el?.getAnimations() ?? []).filter(
-      (a): a is CSSTransition =>
-        a instanceof CSSTransition &&
-        a.transitionProperty.startsWith(property) &&
-        a.playState !== 'finished',
-    )
+  const running = (el: HTMLElement, property: string) =>
+    el
+      .getAnimations()
+      .filter(
+        (a): a is CSSTransition =>
+          a instanceof CSSTransition &&
+          a.transitionProperty.startsWith(property) &&
+          a.playState !== 'finished',
+      )
   return {
     panel: running(panel, 'transform'),
-    all: [...running(panel, ''), ...running(pageInset(), 'padding')],
+    all: [...running(panel, ''), ...runningGlide()],
   }
 }
 
@@ -57,7 +59,7 @@ const MOST_LATE_MS = 1200
 
 /**
  * Calls `done` once the slide that is running now is over: the panel has
- * arrived and the page's edge has stopped moving. Asked of the browser again
+ * arrived and so has everything on the page. Asked of the browser again
  * each time it reports an end: under load Chromium can end a transition once
  * at 0 ms and start it again, and one frame of moving glass would show. A
  * transition that was replaced (a reversal) also ends the wait; the caller's
