@@ -506,6 +506,10 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
         db.albums({ type: 'alphabeticalByName', size: 1e6, offset: 0 }).list,
       ),
       ...j(db.artists()),
+      // Guests on a song: stored, but in no list of artists.
+      ...db
+        .all('SELECT data FROM artist WHERE pos IS NULL')
+        .map((r) => j(r.data)),
       ...j(db.playlists()),
     ]) {
       const { coverArt: _, ...rest } = x
@@ -521,7 +525,7 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
     const more = different.filter(([id, x]) => before.get(id)?.[1] !== x[1])
     return {
       ok: now.size === before.size && !more.length && rows === different.length,
-      note: `${rows} rows, ${different.length} covers${more.length ? `, different: ${more[0][1][0].slice(0, 200)}` : ''}`,
+      note: `${rows} rows, ${different.length} covers of ${now.size}${more.length ? `, different: ${more[0][1][0].slice(0, 200)}` : ''}`,
     }
   }
   let before = everything()
