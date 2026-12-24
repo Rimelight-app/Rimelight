@@ -33,6 +33,9 @@ const check = (name, ok, detail = '') => {
   if (!ok && !reportOnly) failed++
   return ok
 }
+// Some time after a scan Navidrome gives a cover's name an ending of its own
+// (al-ID → al-ID_hash): the lists asked for here may have the older name.
+const picture = (name) => name?.replace(/_[0-9a-f]+$/, '')
 const s = await launch({
   userData: path.join(RIG, 'userdata-lists'),
   fresh: true,
@@ -250,7 +253,7 @@ try {
         // The row under the pointer shows Play instead of its number.
         if (!w || !r.text.includes(w.title))
           wrong.push(`${i}: ${r.text} ≠ ${w?.n} ${w?.title}`)
-        else if (r.cover !== w.cover)
+        else if (picture(r.cover) !== picture(w.cover))
           wrong.push(`${w.n}: cover ${r.cover} ≠ ${w.cover}`)
         else if (!r.loaded || r.opacity < 0.99)
           wrong.push(`${w.n}: cover not there`)
@@ -819,6 +822,8 @@ try {
     await win.mouse.move(700, 9)
     await win.mouse.move(760, 5)
     await sleep(400)
+    // It fades; on a busy machine that takes longer than the 400 ms above.
+    for (let i = 0; i < 16 && (await tip()); i++) await sleep(100)
     check('it goes when the pointer leaves', !(await tip()), await tip())
 
     // A heart, on a song that is in view now.

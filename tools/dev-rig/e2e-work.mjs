@@ -12,6 +12,9 @@
 //           a menu; nor at a new song; nor a second time when a page opens
 //   under   what lies under an open menu can't be clicked: the first click
 //           only closes it
+//   moving  what the pointer sets off on a card, on the large cards of Home and
+//           on the player bar's cover, and the bars of Statistics, change only
+//           their opacity and place; the browser paints and lays out nothing
 //   later   in the fullscreen player the page behind it is not drawn, and it
 //           is there again at once
 //
@@ -26,6 +29,11 @@ const check = (name, ok, detail = '') => {
   console.log(`${tag}  ${name}${detail ? ` (${detail})` : ''}`)
   if (!ok && !reportOnly) failed++
 }
+
+// Something for Statistics to show: listens, a different number of each.
+const heard = (await api('search3', { query: 'Fault', songCount: 6, albumCount: 0, artistCount: 0 })).searchResult3.song
+for (const [i, song] of heard.entries())
+  for (let n = 0; n <= i * 2; n++) await api('scrobble', { id: song.id, submission: 'true' })
 
 const s = await launch({
   userData: path.join(RIG, 'userdata-work'),
@@ -142,6 +150,8 @@ try {
     // dots is open the page is switched off: a click on a link beside it only
     // closes the menu. (The right-click menu lets that click through, as in
     // every version before.)
+    // (Up to 0.7.5 rows had no number: this part can't be compared.)
+    if (reportOnly && !(await win.$('#main-scroll-area [data-row-index="3"]'))) continue
     const place = await win.evaluate(() => {
       const row = document.querySelector('#main-scroll-area [data-row-index="3"]').getBoundingClientRect()
       const dots = document.querySelector('#main-scroll-area [data-row-index="3"] [data-act=more]').getBoundingClientRect()
@@ -181,6 +191,64 @@ try {
     await sleep(1200)
     check(`${theme}: the next click works again`, (await hash()).startsWith('#/library/songs'), await hash())
   }
+
+  // ------------------------------------------------------------ moving
+  const CHEAP = ['opacity', 'transform', 'translate', 'scale']
+  /** What animates 60 ms after `act`, but for a letter's or icon's colour. */
+  const moving = async (act) => {
+    await act()
+    await sleep(60)
+    return win.evaluate(() =>
+      document.getAnimations().map((a) => {
+        const el = a.effect?.target
+        const what = a.transitionProperty ?? a.effect?.getKeyframes?.().flatMap((k) => Object.keys(k)).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)).join() ?? ''
+        return { what, on: `${el?.tagName} ${a.effect?.pseudoElement ?? ''} ${String(el?.className).slice(0, 40)}` }
+      }),
+    )
+  }
+  const only = async (name, act) => {
+    const all = await moving(act)
+    const other = all.filter((a) => a.what.split(',').some((w) => !CHEAP.includes(w)))
+    check(`${name}: only opacity and place change`, all.length > 0 && !other.length, other.length ? other.map((a) => `${a.what} on ${a.on}`).slice(0, 4).join('; ') : `${all.length} animations`)
+    await sleep(900)
+  }
+  await go(win, '/library/albums', 2500)
+  const over = async (selector) => {
+    const b = await win.locator(selector).first().boundingBox()
+    // Into the middle, not onto a button in a corner.
+    await win.mouse.move(b.x + b.width / 2, b.y + b.height / 3)
+  }
+  await win.mouse.move(700, 60)
+  await sleep(600)
+  await only('a card under the pointer', () => over('#main-scroll-area [data-testid=card-image]'))
+  await only('the pointer leaves it', () => win.mouse.move(700, 60))
+  await only('the player bar’s cover under the pointer', () => over('.cp-player-cover'))
+  await win.mouse.move(700, 60)
+  await go(win, '/', 2500)
+  await only('a large card of Home under the pointer', () => over('[data-testid=header-image-container]'))
+  await win.mouse.move(700, 60)
+  await go(win, '/stats', 3500)
+  // They move when Refresh brings other numbers: what may move, and that each
+  // is as long as its number says.
+  const bars = await win.evaluate(() =>
+    [...document.querySelectorAll('li[title] .h-1\\.5 > div')].slice(0, 40).map((b) => {
+      const track = b.parentElement.getBoundingClientRect()
+      const list = b.closest('ul')
+      const number = (li) => Number(li.querySelector('.tabular-nums').textContent.replace(/[^0-9.]/g, ''))
+      const most = Math.max(...[...list.children].map(number))
+      const wants = Math.max(0.02, number(b.closest('li')) / most)
+      return {
+        moves: getComputedStyle(b).transitionProperty,
+        off: Math.abs((b.getBoundingClientRect().right - track.left) / track.width - wants),
+        cut: getComputedStyle(b.parentElement).overflow,
+      }
+    }),
+  )
+  check(
+    'the bars of Statistics change only their place, and are as long as their numbers',
+    bars.length >= 3 && bars.every((b) => b.moves === 'transform' && b.off < 0.06 && b.cut === 'hidden'),
+    `${bars.length} bars, ${JSON.stringify(bars.find((b) => b.moves !== 'transform' || b.off >= 0.06) ?? bars[0])}`,
+  )
   check('no page errors', s.errors.length === 0, s.errors.join('; '))
 } finally {
   await s.close()

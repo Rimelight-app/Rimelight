@@ -650,6 +650,19 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   transition: opacity 0.3s;
 }
 
+/* A card's shade under the pointer: there at once, as it always was. */
+.cp-card-shade::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: linear-gradient(to top, rgb(0 0 0 / 0.45), transparent);
+  opacity: 0;
+}
+.group:hover .cp-card-shade::before {
+  opacity: 1;
+}
+
 /* Soft scrollbars everywhere */
 ::-webkit-scrollbar {
   width: 10px;

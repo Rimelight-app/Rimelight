@@ -65,7 +65,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
         >
           <div
             data-cover-hover
-            className="absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all duration-200 group-hover:bg-black/45 group-hover:opacity-100"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100"
           >
             <Maximize2 className="size-4" strokeWidth={2} />
           </div>

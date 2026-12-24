@@ -107,10 +107,14 @@ function BarList({
                 {value}
               </span>
             </div>
-            <div className="h-1.5 rounded-full bg-white/[0.06]">
+            {/* A full bar, pushed out to the left: moving it is all that
+                changes when the numbers do. */}
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
               <div
-                className="h-full rounded-full bg-white/75 transition-[width] duration-700 ease-out group-hover:bg-white"
-                style={{ width: `${Math.max(2, (item[metric] / max) * 100)}%` }}
+                className="h-full rounded-full bg-white/75 transition-transform duration-700 ease-out group-hover:bg-white"
+                style={{
+                  transform: `translateX(${Math.max(2, (item[metric] / max) * 100) - 100}%)`,
+                }}
               />
             </div>
           </li>

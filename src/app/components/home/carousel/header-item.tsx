@@ -81,9 +81,9 @@ export function HeaderItem({ song }: { song: ISong }) {
                     className="aspect-square rounded-2xl object-cover bg-center absolute inset-0 z-0"
                     data-testid="header-image"
                   />
-                  <div className="w-full h-full flex items-center justify-center rounded-2xl bg-black bg-opacity-0 group-hover:bg-opacity-50 transition-colors duration-300 absolute inset-0 z-10">
+                  <div className="w-full h-full flex items-center justify-center rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 absolute inset-0 z-10">
                     <Button
-                      className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full size-12 bg-white/90 text-[#121216] hover:bg-white"
+                      className="transition-none rounded-full size-12 bg-white/90 text-[#121216] hover:bg-white"
                       variant="default"
                       onClick={handlePlayButton}
                       data-testid={dataTestId}

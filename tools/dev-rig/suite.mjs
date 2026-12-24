@@ -60,7 +60,7 @@ export const SCRIPTS = [
   // ---- the big library: long lists, motion, panels
   { f: 'e2e-scroll-layers.mjs', rig: 'big', min: 9 },
   { f: 'e2e-lists.mjs', rig: 'big', min: 9 },
-  { f: 'e2e-work.mjs', rig: 'big', min: 4, size: '1440x900' },
+  { f: 'e2e-work.mjs', rig: 'big', min: 5, size: '1440x900' },
   { f: 'e2e-covers.mjs', rig: 'big', min: 3, size: '1440x900' },
   // Waits until the server has named the covers of 5 000 albums.
   { f: 'library-server.mjs', rig: 'big', min: 10 },

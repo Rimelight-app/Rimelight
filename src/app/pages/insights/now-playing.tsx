@@ -136,7 +136,7 @@ function Hero() {
           alt=""
           className="size-full object-cover animate-in fade-in duration-300"
         />
-        <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition-all group-hover:bg-black/40 group-hover:opacity-100">
+        <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100">
           <Maximize2 className="size-6" />
         </span>
       </button>
