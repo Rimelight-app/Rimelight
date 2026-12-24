@@ -679,7 +679,6 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   position: absolute;
   left: 0;
   display: flex;
-  height: 56px;
   contain: layout style;
 }
 

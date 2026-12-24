@@ -95,8 +95,9 @@ interface TableProps<T> {
   more?: () => void
 }
 
-/** A row's height, and a disc title's. */
+/** A row's height, and a disc title's. Genres have no cover: they are lower. */
 const ROW = 56
+const LOW_ROW = 52
 /** Rows kept ready ahead of a scroll, and behind it. */
 const AHEAD = 14
 const BEHIND = 3
@@ -146,6 +147,7 @@ export function Table<T>({
 
   // Order, search and page come back with Back and Forward (0.7.5).
   const view = `table-${kind}`
+  const size = kind === 'genre' ? LOW_ROW : ROW
   const [search, setSearch] = useEntryState(`${view}-filter`, '')
   const [sort, setSort] = useEntryState<TableSort | null>(`${view}-sort`, null)
   const [page, setPage] = useEntryState(`${view}-page`, { index: 0, size: 10 })
@@ -182,12 +184,12 @@ export function Table<T>({
     scroller,
     box,
     count: lines.length,
-    size: ROW,
+    size,
     ahead: AHEAD,
     behind: BEHIND,
     more: loadMore,
   })
-  useRemembered({ viewKey, data, order, scroller, drawn })
+  useRemembered({ viewKey, size, data, order, scroller, drawn })
 
   // ---- the selected rows, by their places in the page's list
 
@@ -346,7 +348,7 @@ export function Table<T>({
         className="relative w-full"
         style={
           {
-            height: lines.length * ROW,
+            height: lines.length * size,
             readingFlow: 'source-order',
           } as CSSProperties
         }
@@ -373,6 +375,7 @@ export function Table<T>({
               record={record}
               columns={shown as Column<unknown>[]}
               look={look}
+              size={size}
               chosen={chosen}
               // Neighbours that are selected, too, become one block.
               top={chosen && !isSelected(index - 1)}
@@ -538,6 +541,7 @@ interface TableRowProps extends RowInfo {
   record: unknown
   columns: Column<unknown>[]
   look: 'page' | 'library'
+  size: number
   chosen: boolean
   top: boolean
   bottom: boolean
@@ -552,6 +556,7 @@ const TableRow = memo(function TableRow({
   record,
   columns,
   look,
+  size,
   chosen,
   top,
   bottom,
@@ -586,7 +591,7 @@ const TableRow = memo(function TableRow({
               highlighted && 'row-active bg-white/[0.08]',
             )
       }
-      style={rowStyle(index)}
+      style={rowStyle(index, size)}
     >
       {columns.map((column) => (
         <div
@@ -605,8 +610,12 @@ const TableRow = memo(function TableRow({
   )
 })
 
-const rowStyle = (index: number) =>
-  ({ top: index * ROW, readingOrder: `${index}` }) as CSSProperties
+const rowStyle = (index: number, size: number) =>
+  ({
+    top: index * size,
+    height: size,
+    readingOrder: `${index}`,
+  }) as CSSProperties
 
 const DiscLine = memo(({ index, disc }: { index: number; disc: number }) => {
   const { t } = useTranslation()
@@ -614,7 +623,7 @@ const DiscLine = memo(({ index, disc }: { index: number; disc: number }) => {
     <AlbumDiscNumber
       className="cp-row"
       data-row-index={index}
-      style={rowStyle(index)}
+      style={rowStyle(index, ROW)}
     >
       {t('album.table.discNumber', { number: disc })}
     </AlbumDiscNumber>
@@ -736,12 +745,14 @@ function SearchBox({
  */
 function useRemembered<T>({
   viewKey,
+  size,
   data,
   order,
   scroller,
   drawn: { placed, start },
 }: {
   viewKey?: string
+  size: number
   data: T[]
   order: number[]
   scroller: () => HTMLElement | null
@@ -762,7 +773,7 @@ function useRemembered<T>({
     if (!spot || spot.top <= 0) return
     const ids = new Map(order.map((i, at) => [idOf(data[i]), at]))
     const at = findSpot(spot, (k) => ids.get(k) ?? -1)
-    el.scrollTop = at >= 0 ? start() + at * ROW - spot.offset : spot.top
+    el.scrollTop = at >= 0 ? start() + at * size - spot.offset : spot.top
     placed()
     if (el.closest('#main-scroll-area')) claimScroll(pathname)
   }, [any, scroller])
@@ -775,11 +786,11 @@ function useRemembered<T>({
       if (!done.current) return
       const { data, order } = latest.current
       const top = scrolledTo(el)
-      const first = Math.max(0, Math.ceil((top - start()) / ROW))
+      const first = Math.max(0, Math.ceil((top - start()) / size))
       rememberEntry(viewKey, entry, {
         top,
         keys: order.slice(first, first + 12).map((i) => idOf(data[i])),
-        offset: start() + first * ROW - top,
+        offset: start() + first * size - top,
       })
     }
     el.addEventListener('scroll', save, { passive: true })

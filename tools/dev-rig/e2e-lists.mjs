@@ -128,6 +128,66 @@ try {
   }, songs300)
   await sleep(1500)
 
+  // ----------------------------------------------------- height, place
+  // As in 0.7.5. Genres have no cover and are 4 px lower.
+  await group('height', async () => {
+    const pages = [
+      ['songs', '/library/songs', 56],
+      ['playlists', '/library/playlists', 56],
+      ['favorites', '/library/favorites', 56],
+      ['genres', '/library/genres', 52],
+      ['album', `/library/albums/${album.id}`, 56],
+      ['playlist', `/library/playlists/${p300.id}`, 56],
+    ]
+    for (const [name, hash, want] of pages) {
+      await go(hash)
+      const got = await win.evaluate(
+        ([v, r]) => {
+          const rows = [...document.querySelectorAll(`${v} ${r}`)]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.height > 0)
+            .sort((a, b) => a.top - b.top)
+          const steps = rows.slice(1).map((r, i) => r.top - rows[i].top)
+          return [...new Set([...rows.map((r) => r.height), ...steps])]
+        },
+        [VP, ROW],
+      )
+      check(
+        `${name}: rows of ${want} px, one right after the other`,
+        got.length === 1 && Math.abs(got[0] - want) < 0.1,
+        got.join(', '),
+      )
+    }
+  })
+  await group('place', async () => {
+    const at = () =>
+      win.evaluate((v) => document.querySelector(v).scrollTop, VP)
+    await go('/library/albums', 2500)
+    await top(VP, 900)
+    await sleep(900)
+    await go('/library/artists')
+    await go('/library/albums', 2500)
+    check('Albums is where it was left', (await at()) === 900, await at())
+    // Left right after a scroll, before it has come to rest.
+    for (const to of [0, 1400]) {
+      await win.evaluate(
+        async ([v, y]) => {
+          document.querySelector(v).scrollTop = y
+          await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+          window.location.hash = '/library/artists'
+        },
+        [VP, to],
+      )
+      await sleep(1800)
+      await go('/library/albums', 2500)
+      check(
+        `also when left at once after a scroll to ${to}`,
+        (await at()) === to,
+        await at(),
+      )
+    }
+  })
+
   // ------------------------------------------------------------ reused
   await group('reused', async () => {
     await win.evaluate(() =>

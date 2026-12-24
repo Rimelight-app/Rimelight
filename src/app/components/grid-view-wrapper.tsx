@@ -583,24 +583,41 @@ export function GridViewWrapper<T>({
     saveTimer.current = window.setTimeout(flushSave, GRID_SAVE_PAUSE_MS)
   }, [flushSave, spotNow])
 
+  // Always the newest one: more albums arriving must not take the listeners
+  // below away and with them the place that is about to be saved (0.8.0).
+  const noteRef = useRef(note)
+  noteRef.current = note
+  /** The timer of a scroll whose place isn't worked out yet. */
+  const scrolling = useRef(0)
+  // Left right after a scroll: where the page stands now, not where it stood
+  // before (until 0.7.5 it was a matter of luck). Runs before the one below.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another page
+  useLayoutEffect(
+    () => () => {
+      if (!scrolling.current) return
+      window.clearTimeout(scrolling.current)
+      scrolling.current = 0
+      noteRef.current()
+    },
+    [entry, routeKey],
+  )
+
   // Leaving the page (or its filter changing under the same grid) saves what
   // is still waiting, for the page it belongs to.
   useLayoutEffect(() => {
     latest.current = { list, columns: gridColumnsSize, routeKey, entry }
     return flushSave
   }, [entry, flushSave, gridColumnsSize, list, routeKey])
-  // Always the newest one: more albums arriving must not take these listeners
-  // away and with them the place that is about to be saved (0.8.0).
-  const noteRef = useRef(note)
-  noteRef.current = note
   useEffect(() => {
     const scroll = scrollDivRef.current
-    let timer = 0
     // A return to the top is saved too (0.7.4). The place is worked out once
     // the scrolling pauses, not on every event.
     const onScroll = () => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => noteRef.current(), 80)
+      window.clearTimeout(scrolling.current)
+      scrolling.current = window.setTimeout(() => {
+        scrolling.current = 0
+        noteRef.current()
+      }, 80)
     }
     // A card opened by click or key: where we are at that moment.
     const onOpen = () => noteRef.current()
@@ -610,7 +627,8 @@ export function GridViewWrapper<T>({
     grid?.addEventListener('click', onOpen, true)
     window.addEventListener('pagehide', flushSave)
     return () => {
-      window.clearTimeout(timer)
+      window.clearTimeout(scrolling.current)
+      scrolling.current = 0
       scroll?.removeEventListener('scroll', onScroll)
       grid?.removeEventListener('focusin', onOpen)
       grid?.removeEventListener('click', onOpen, true)
