@@ -819,8 +819,11 @@ try {
       !between && (await tip()) === target[1].text,
       `${between || 'nothing'}, then ${await tip()}`,
     )
-    await win.mouse.move(700, 9)
-    await win.mouse.move(760, 5)
+    // As a hand does it, in many steps: the tooltip stays while the pointer is
+    // on its way to it, and only another step says that it went elsewhere.
+    await win.mouse.move(700, 9, { steps: 12 })
+    await sleep(60)
+    await win.mouse.move(760, 5, { steps: 4 })
     await sleep(400)
     // It fades; on a busy machine that takes longer than the 400 ms above.
     for (let i = 0; i < 16 && (await tip()); i++) await sleep(100)
