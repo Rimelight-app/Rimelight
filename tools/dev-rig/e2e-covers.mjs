@@ -74,14 +74,28 @@ try {
   await go(win, '/library/genres', 800)
   askedIds.length = 0
   await go(win, '/', 2500)
-  // One that is still in memory shows without asking for it.
+  // One that is still in memory shows without asking for it; so does the cover
+  // of an album that also stands in a row in view (new and often played).
   const cards = await win.evaluate((asked) => {
-    const all = [...document.querySelectorAll('#main-scroll-area [data-testid=card-image]')]
-    const far = all.filter((i) => {
+    const id = (i) => new URL(i.src).searchParams.get('id')
+    const away = (i) => {
       const r = i.getBoundingClientRect()
       return r.left > innerWidth + 150 || r.top > innerHeight + 150
-    })
-    return { all: all.length, far: far.length, loaded: far.filter((i) => i.getAttribute('src') && asked.includes(new URL(i.src).searchParams.get('id'))).length }
+    }
+    const images = [...document.querySelectorAll('#main-scroll-area img')].filter((i) => i.getAttribute('src'))
+    const seen = new Set(images.filter((i) => !away(i)).map(id))
+    const all = [...document.querySelectorAll('#main-scroll-area [data-testid=card-image]')]
+    const far = all.filter(away)
+    const early = far.filter((i) => i.getAttribute('src') && asked.includes(id(i)) && !seen.has(id(i)))
+    return {
+      all: all.length,
+      far: far.length,
+      loaded: early.length,
+      which: early.slice(0, 3).map((i) => {
+        const r = i.getBoundingClientRect()
+        return `${id(i)} at ${Math.round(r.left)}, ${Math.round(r.top)}`
+      }),
+    }
   }, askedIds)
   check('cards that are not in view wait with their covers', cards.far > 5 && cards.loaded === 0, JSON.stringify(cards))
 
