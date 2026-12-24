@@ -1267,7 +1267,16 @@ export class LibraryDb {
       o.lists.forEach((p, i) => {
         let { data, changed, songCount, validUntil } = p
         const body = o.songs[p.id]
-        if (body) {
+        if (!body) {
+          // The list rounds the length in another way than the page.
+          const had = this.one<{ data: string }>(
+            'SELECT data FROM playlist WHERE id = ?',
+            p.id,
+          )
+          const { duration } = JSON.parse(had?.data ?? '{}') as Json
+          if (duration !== undefined)
+            data = JSON.stringify({ ...JSON.parse(data), duration })
+        } else {
           const answer = this.open(body)
           if (!answer.ok) return
           const { entry, ...head } = (answer.data.playlist ?? {}) as Json
@@ -1296,9 +1305,7 @@ export class LibraryDb {
         rows += this.run(
           `INSERT INTO playlist VALUES (?1, ?2, ?3, ?4, ?5, ?6)
            ON CONFLICT (id) DO UPDATE SET pos = ?2, changed = ?3, songCount = ?4, validUntil = ?5, data = ?6
-           WHERE (?7 = 0 AND pos IS NOT ?2) OR CASE WHEN ?8 THEN data IS NOT ?6
-             -- The list rounds the length in another way than the page.
-             ELSE json_remove(data, '$.duration') IS NOT json_remove(?6, '$.duration') END`,
+           WHERE (?7 = 0 AND pos IS NOT ?2) OR data IS NOT ?6`,
           p.id,
           o.only
             ? (this.one<{ pos: number }>(
@@ -1311,7 +1318,6 @@ export class LibraryDb {
           validUntil,
           data,
           o.only ? 1 : 0,
-          body ? 1 : 0,
         )
       })
       if (o.only) return

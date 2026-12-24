@@ -432,6 +432,7 @@ await t("a playlist's length in the list and on its page differ by rounding: tha
   s.playlists.get('p').name = 'Another name'
   await d.event('serverBack')
   assert.equal(d.read().playlists[0].name, 'Another name')
+  assert.equal(d.read().playlists[0].duration, 60791, 'and stays when only the rest is new')
   d.close()
 })
 await t('the picture of a playlist gets its name later, too', async () => {

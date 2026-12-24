@@ -303,12 +303,6 @@ const strip = ({ artistImageUrl: _, coverArt: __, ...x }) => ({
   ...x,
   ...(x.roles ? { roles: [...x.roles].sort() } : {}),
 })
-const pictures = async () =>
-  new Map(
-    ((await ask('getArtists')).artists.index ?? [])
-      .flatMap((i) => i.artist)
-      .map((a) => [a.id, a.coverArt]),
-  )
 const equal = (a, b) => {
   const sort = (o) =>
     Array.isArray(o)
@@ -503,29 +497,50 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
 
 // ---- reading again changes nothing ----
 {
-  // Artists whose picture was found or lost since the first read.
-  const before = new Map(j(db.artists()).map((a) => [a.id, a.coverArt]))
-  const found = async () =>
-    [...(await pictures())].filter(([id, c]) => before.get(id) !== c).length
+  /** Everything stored, by id: as it is, and without the cover's name. */
+  const everything = () => {
+    const out = new Map()
+    for (const x of [
+      ...j(db.songs(1e6, 0)),
+      ...j(
+        db.albums({ type: 'alphabeticalByName', size: 1e6, offset: 0 }).list,
+      ),
+      ...j(db.artists()),
+      ...j(db.playlists()),
+    ]) {
+      const { coverArt: _, ...rest } = x
+      out.set(x.id, [JSON.stringify(x), JSON.stringify(rest)])
+    }
+    return out
+  }
+  // The server goes on finding pictures, also while this runs. So: every row
+  // that was written has another cover, and nothing else is different.
+  const onlyCovers = (before, rows) => {
+    const now = everything()
+    const different = [...now].filter(([id, x]) => before.get(id)?.[0] !== x[0])
+    const more = different.filter(([id, x]) => before.get(id)?.[1] !== x[1])
+    return {
+      ok: now.size === before.size && !more.length && rows === different.length,
+      note: `${rows} rows, ${different.length} covers${more.length ? `, different: ${more[0][1][0].slice(0, 200)}` : ''}`,
+    }
+  }
+  let before = everything()
   const r = await fullRead()
-  const changed = await found()
+  const read = onlyCovers(before, r.rows)
   check(
-    'a second full read changes no row',
-    r.rows <= changed,
-    `${r.rows} rows, ${changed} pictures, ${r.ms} ms`,
+    'a second full read changes nothing but new covers',
+    read.ok,
+    `${read.note}, ${r.ms} ms`,
   )
+  before = everything()
   let rows = 0
   for (const a of pick.slice(0, 20))
     rows += w.putAlbum((await bytes('getAlbum', { id: a.id })).body, []).rows
   for (const a of some.slice(0, 20))
     rows += w.putArtist((await bytes('getArtist', { id: a.id })).body, []).rows
   rows += w.putStarred((await bytes('getStarred2')).body, []).rows
-  const later = await found()
-  check(
-    'looking at 20 albums and 20 artists changes no row',
-    rows <= later,
-    `${rows} rows, ${later} pictures`,
-  )
+  const look = onlyCovers(before, rows)
+  check('looking at 20 albums and 20 artists, too', look.ok, look.note)
   const p = w.playedAlbums(
     (await bytes('getAlbumList2', { type: 'recent', size: 50 })).body,
   )
