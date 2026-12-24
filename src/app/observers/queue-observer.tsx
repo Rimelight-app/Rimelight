@@ -103,8 +103,16 @@ export function QueueObserver() {
         queueSync
           .similarTo(song, exclude)
           .then((songs) => {
-            if (songs.length)
-              usePlayerStore.getState().actions.setLastOnQueue(songs)
+            // The server may take seconds to find them. By then another queue
+            // may play, or the switch is off: they were not meant for that.
+            const { songlist, actions } = usePlayerStore.getState()
+            const wanted =
+              useRimelightSettings.getState().autoDj &&
+              songlist.currentSong?.id === song.id &&
+              songlist.currentSongIndex === songlist.currentList.length - 1
+            if (wanted && songs.length) actions.setLastOnQueue(songs)
+            // Asked for again when this song is the last one once more.
+            if (!wanted && autoDjFor === song.id) autoDjFor = null
           })
           .catch((e) => logger.error('AutoDJ', e))
           .finally(() => autoEdits--)

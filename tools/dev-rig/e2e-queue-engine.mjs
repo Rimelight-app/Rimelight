@@ -2,6 +2,8 @@
 //   html  one song on repeat goes on, two skips load one song, the queue and
 //         its place survive a kill, a big queue comes back, the old server's
 //         queue goes after a switch and stays when it is the same server
+//   similar  songs that "Keep playing similar music" finds late are for the
+//         queue they were asked for, and for no other
 //   mpv   the right song after two very fast skips (D3); mpv that keeps
 //         stopping is not started for ever, says so, and Play starts it (D4)
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-queue-engine.mjs
@@ -9,7 +11,7 @@
 import { execFileSync } from 'node:child_process'
 import http from 'node:http'
 import path from 'node:path'
-import { api, launch, ND, RIG, sleep, startProxy } from './perf/lib.mjs'
+import { api, launch, libraryReady, login, ND, RIG, sleep, startProxy } from './perf/lib.mjs'
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 let failed = 0
@@ -169,6 +171,43 @@ await group('server', async (open) => {
   } finally {
     proxy.stop()
     other.close()
+  }
+})
+
+await group('similar', async (open) => {
+  const proxy = await startProxy(4549)
+  try {
+    // The server asks services on the internet: that can take seconds.
+    const slow = (ms) => proxy.setRules([`getSimilarSongs2:delay=${ms}`, `getSimilarSongs:delay=${ms}`])
+    const s = await open('queue-similar', { fresh: true, login: false })
+    await login(s.win, proxy.url)
+    await libraryReady(s.win)
+    const similar = (on) => s.win.evaluate((on) => window.__cp.settings.getState().set({ autoDj: on }), on)
+    const play = async (songs) => {
+      await act(s, 'setSongList', songs, 0)
+      await act(s, 'setPlayingState', true)
+    }
+    const grows = (id) => until(async () => { const x = await now(s); return x.ids.length > 1 && x.ids[0] === id }, 9000)
+    await similar(true)
+    await slow(1500)
+    await play([long[0]])
+    await sleep(400)
+    await play(long.slice(1, 4))
+    await sleep(5000)
+    let x = await now(s)
+    check('similar songs found late are not added to another queue', x.ids.join() === long.slice(1, 4).map((y) => y.id).join(), `${x.ids.length} songs, 3 were chosen`)
+    await play([long[0]])
+    check('  the same song again: they are asked for again and come', await grows(long[0].id))
+    await play([long[4]])
+    check('and they come late to a queue that is still the same', await grows(long[4].id))
+    await play([long[5]])
+    await sleep(400)
+    await similar(false)
+    await sleep(5000)
+    x = await now(s)
+    check('switched off meanwhile: nothing is added', x.ids.length === 1, `${x.ids.length}`)
+  } finally {
+    proxy.stop()
   }
 })
 

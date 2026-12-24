@@ -42,7 +42,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Visualiser | `e2e` |
 | Sleep timer | `e2e-features`, `e2e-mpv` |
 | Shuffle, repeat | `e2e`, `queue-rules-unit`, `e2e-queue-engine` |
-| Auto DJ ("Keep playing similar music") | `e2e-gapless`, `gapless-unit` |
+| Auto DJ ("Keep playing similar music") | `e2e-gapless`, `gapless-unit`, `e2e-queue-engine` (a slow answer) |
 | Start radio (similar songs) | `radio-unit`, `perf/radio`, `e2e-radio-button` |
 | Shuffle the library | `e2e` |
 | ALAC and M4A | `e2e-m4a`, `e2e-local-alac`, `m4a-unit` |

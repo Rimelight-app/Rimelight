@@ -577,6 +577,10 @@ await test('queue edit in the last 200 ms: the wrong song plays at most one load
 })
 
 await test('"Keep playing similar music": the added songs are queued before the last song ends', async () => {
+  // The server asks services on the internet for these, and remembers the
+  // answer. How long that takes is not what is looked at here.
+  await api('getSimilarSongs2', { id: G1.artistId, count: 40 }).catch(() => {})
+  await api('getSimilarSongs', { id: G1.id, count: 40 }).catch(() => {})
   await win.evaluate(() => window.__cp.settings.getState().set({ autoDj: true }))
   const t0 = await playList([G1])
   const grown = await until(async () => {
