@@ -636,6 +636,13 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 .overflow-x-auto {
   will-change: scroll-position;
 }
+/* Painted as one: else what stands after it (a card's frame) can be painted
+   between its parts, and it has no layer of its own any more. */
+.overflow-auto,
+.overflow-y-auto,
+.overflow-x-auto {
+  isolation: isolate;
+}
 
 /* The scrollbar's thumb (ui/scroll-area.tsx) moves with the scroll position,
    in the compositor. Each scroll area has a name of its own for it. */

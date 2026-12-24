@@ -85,6 +85,12 @@ await win.evaluate((l) => {
     marks: () => document.querySelectorAll('[data-gliding], [data-lit]').length,
     /** The two places of everything in view, read at rest. */
     async learn(tab) {
+      // Once before: a page that is short beside the panel can't be scrolled
+      // as far, and stays where that left it.
+      click(tab)
+      await wait(900)
+      click(tab)
+      await wait(900)
       this.els = things()
       const shut = this.els.map(place)
       const shutEdge = edge()

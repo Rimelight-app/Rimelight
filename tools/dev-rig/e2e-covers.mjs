@@ -72,16 +72,17 @@ try {
 
   // An album with a carousel under it, wider than the window.
   await go(win, '/library/genres', 800)
-  asked.length = 0
+  askedIds.length = 0
   await go(win, '/', 2500)
-  const cards = await win.evaluate(() => {
+  // One that is still in memory shows without asking for it.
+  const cards = await win.evaluate((asked) => {
     const all = [...document.querySelectorAll('#main-scroll-area [data-testid=card-image]')]
     const far = all.filter((i) => {
       const r = i.getBoundingClientRect()
       return r.left > innerWidth + 150 || r.top > innerHeight + 150
     })
-    return { all: all.length, far: far.length, loaded: far.filter((i) => i.getAttribute('src')).length }
-  })
+    return { all: all.length, far: far.length, loaded: far.filter((i) => i.getAttribute('src') && asked.includes(new URL(i.src).searchParams.get('id'))).length }
+  }, askedIds)
   check('cards that are not in view wait with their covers', cards.far > 5 && cards.loaded === 0, JSON.stringify(cards))
 
   await go(win, '/library/albums', 2500)
