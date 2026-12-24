@@ -46,7 +46,7 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         nd.before = { e, _ -> if (e != "ping") never.await(); null }
     }
 
-    /** The header in the page's first frame, the rows in the two after it; nothing is loaded, nothing asked. */
+    /** The header in the page's first frame, two rows more in each one after it; nothing is loaded, nothing asked. */
     @Test fun everyPageIsCompleteInItsFirstFramesWithoutAnyRequest() {
         signIn(); show()
         run { app.appLibrary!!.sync.join() }
@@ -54,24 +54,24 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         val from = nd.log.size
         val back = { seesIcon("Back") }
 
-        fun rows(songs: List<Song>) = Pair({ sees(songs[0].title) && sees(songs[3].title) }, { sees(songs[4].title) })
-        rows(songsOf(album.id)).let { (first, all) -> firstFrame("an album", back, { tap(album.name, now = true) }, { sees("${album.songCount} songs") && seesIcon("Shuffle") }, first, all) }
+        fun rows(songs: List<Song>) = listOf(1, 3, 4).map { last -> { sees(songs[last].title) } }
+        firstFrame("an album", back, { tap(album.name, now = true) }, { sees("${album.songCount} songs") && seesIcon("Shuffle") }, rows(songsOf(album.id)))
         tapIcon("Back")
         libraryTab("Artists")
         val own = nd.songs.count { s -> s.albumArtists.any { it.id == artist.id } }
         val albums = nd.albums.filter { it.artistId == artist.id }.sortedByDescending { it.year ?: 0 }
-        firstFrame("an artist", back, { tap(artist.name, now = true) }, { sees("$own songs") && seesIcon("Shuffle") }, { sees(albums[0].name) && sees(albums[1].name) }, { sees(albums[3].name) })
+        firstFrame("an artist", back, { tap(artist.name, now = true) }, { sees("$own songs") && seesIcon("Shuffle") }, listOf({ sees(albums[0].name) && sees(albums[1].name) }, { sees(albums[3].name) }))
         tapIcon("Back")
         libraryTab("Playlists")
         val list = nd.playlists.single()
-        rows(list.entry).let { (first, all) -> firstFrame("a playlist", back, { tap(list.name, now = true) }, { sees("${list.entry.size} songs") }, first, all) }
+        firstFrame("a playlist", back, { tap(list.name, now = true) }, { sees("${list.entry.size} songs") }, rows(list.entry))
         tapIcon("Back")
         libraryTab("Genres")
         val inGenre = nd.songs.count { s -> s.genres.any { it.name == genre } }
         assertTrue("more than the 300 of 1.7.3 would be nice to see: $inGenre", inGenre > 100)
         val titles = nd.songs.mapTo(HashSet()) { it.title }
         fun shown() = texts().keys.count { it in titles }
-        firstFrame("a genre", back, { tap(genre, now = true) }, { sees("$inGenre songs") }, { shown() >= 4 }, { shown() > 4 })
+        firstFrame("a genre", back, { tap(genre, now = true) }, { sees("$inGenre songs") }, listOf({ shown() >= 2 }, { shown() >= 4 }, { shown() > 4 }))
         tapIcon("Back")
         assertEquals("nothing was asked", emptyList<String>(), asked(from))
     }

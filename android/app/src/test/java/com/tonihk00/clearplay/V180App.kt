@@ -166,9 +166,9 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
 
     /**
      * Lets [tap] open a page and goes on frame by frame until it is there: [there] in the first frame of [page], and
-     * [below] what stands under the header: it begins in the next frame and is complete in the one after it.
+     * one step more of [below], what stands under the header, in each frame after it.
      */
-    protected fun firstFrame(what: String, page: () -> Boolean, tap: () -> Unit, there: () -> Boolean, first: () -> Boolean, below: () -> Boolean) {
+    protected fun firstFrame(what: String, page: () -> Boolean, tap: () -> Unit, there: () -> Boolean, below: List<() -> Boolean>) {
         tap()
         var frames = 0
         while (!page()) {
@@ -176,12 +176,11 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
             ShadowLooper.idleMainLooper(); Thread.sleep(2); tellCompose(); rule.mainClock.advanceTimeByFrame()
         }
         assertTrue("$what has its header in its first frame: ${texts().keys}", there())
-        assertFalse("$what: what is below the header would hold its first frame up", first())
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue("$what has its first rows in the next frame: ${texts().keys}", first())
-        assertFalse("$what: not all rows in one frame", below())
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue("$what is complete two frames after its first: ${texts().keys}", below())
+        below.forEachIndexed { i, step ->
+            assertFalse("$what: step ${i + 1} below the header would hold frame ${i + 1} up", step())
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue("$what has step ${i + 1} in frame ${i + 2}: ${texts().keys}", step())
+        }
         settle()
     }
 

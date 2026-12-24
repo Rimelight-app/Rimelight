@@ -233,24 +233,25 @@ private fun AlbumPlay(albumId: String, plays: Boolean, play: () -> Unit, pill: @
 }
 
 /**
- * How much a page shows below its header. A page that just opened has its header in the first frame, the first rows
- * in the second and all of them in the third: all in one frame would hold it up before it slides in. A page that
- * comes back scrolled ([atTop] false) has everything at once, or it would lose its place.
+ * How much a page shows below its header. A page that just opened has its header in the first frame and then a little
+ * more in each one ([steps]), at last everything: more at once would hold a frame up, and one late frame at the start
+ * makes the whole slide late on a phone whose GPU has nothing to spare. The slide is hardly under way until then. A page
+ * that comes back scrolled ([atTop] false) has everything at once, or it would lose its place.
  */
 @Composable
-private fun belowHeader(atTop: Boolean, first: Int): androidx.compose.runtime.IntState {
+private fun belowHeader(atTop: Boolean, steps: IntArray): androidx.compose.runtime.IntState {
     val shown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(if (atTop) 0 else Int.MAX_VALUE) }
     androidx.compose.runtime.LaunchedEffect(shown) {
         if (shown.intValue == Int.MAX_VALUE) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { shown.intValue = first }
+        for (n in steps) androidx.compose.runtime.withFrameNanos { shown.intValue = n }
         androidx.compose.runtime.withFrameNanos { shown.intValue = Int.MAX_VALUE }
     }
     return shown
 }
 
-/** About half of what a phone shows below a header: rows of songs, tiles of albums. */
-private const val FIRST_ROWS = 4
-private const val FIRST_TILES = 2
+/** Rows of songs, two in a frame, as many as a phone shows below a header; one row of albums, then the others. */
+private val ROWS = intArrayOf(2, 4, 6, 8)
+private val TILES = intArrayOf(2)
 
 private val androidx.compose.foundation.lazy.LazyListState.atTop get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
 
@@ -340,7 +341,7 @@ fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () ->
 fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
     val actions = LocalActions.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val shown = belowHeader(list.atTop, FIRST_ROWS)
+    val shown = belowHeader(list.atTop, ROWS)
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
         item {
             DetailHeader(
@@ -379,7 +380,7 @@ private fun ListScreen(key: String, state: com.tonihk00.clearplay.ui.Load<ListPa
                 val rows = rememberRows(key, p.songs)
                 val songs = pageSongs(p.songs.ids.orEmpty(), p.songs.first.takeIf { p.songs.complete }, max)
                 val list = androidx.compose.foundation.lazy.rememberLazyListState()
-                val shown = belowHeader(list.atTop, FIRST_ROWS)
+                val shown = belowHeader(list.atTop, ROWS)
                 ReadRows(rows, list)
                 LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                     item { DetailHeader(label, p.name, p.coverArt, chips(p), songs, p.owner, queue = queue(p)) }
@@ -405,7 +406,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
                 val songs = pageSongs(page.songIds, page.songs)
                 val albums = androidx.compose.runtime.remember(a) { a.album.sortedByDescending { it.year ?: 0 } }
                 val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                val shown = belowHeader(grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0, FIRST_TILES)
+                val shown = belowHeader(grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0, TILES)
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
