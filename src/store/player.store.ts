@@ -203,10 +203,6 @@ export const usePlayerSonglist = () =>
 
 export const usePlayerCurrentSong = () => useQueueStore((q) => q.currentSong)
 
-/** Whether `id` is the current song: a boolean per row (0.7.4). */
-export const useIsCurrentSongId = (id: string | undefined) =>
-  useQueueStore((q) => id !== undefined && q.currentSong.id === id)
-
 export const usePlayerCurrentSongIndex = () =>
   useQueueStore((q) => q.currentSongIndex)
 
@@ -315,6 +311,16 @@ const useContextVerification = (id: string, type: PlaybackSourceType) => {
   const isPlaying = usePlaybackStore((p) => isActive && p.isPlaying)
   return { isActive, isPlaying }
 }
+
+/** The record of a table that is in the player: the song, or where it is from. */
+export const useActiveRecordId = (kind: string) =>
+  useQueueStore((q) =>
+    kind === 'song'
+      ? q.currentSong.id
+      : q.source?.type === kind
+        ? q.source.id
+        : undefined,
+  )
 
 export const useIsPlaylistPlaying = (playlistId: string) => {
   const { isActive, isPlaying } = useContextVerification(playlistId, 'playlist')

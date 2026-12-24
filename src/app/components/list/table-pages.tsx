@@ -1,4 +1,3 @@
-import { Table } from '@tanstack/react-table'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -15,13 +14,24 @@ import {
 } from '@/app/components/ui/select'
 import { useTranslation } from '@/i18n'
 
-interface DataTablePaginationProps<TData> {
-  table: Table<TData>
+interface TablePagesProps {
+  /** The page shown, from 0. */
+  index: number
+  /** Rows on a page. */
+  size: number
+  pages: number
+  setIndex: (index: number) => void
+  setSize: (size: number) => void
 }
 
-export function DataTablePagination<TData>({
-  table,
-}: DataTablePaginationProps<TData>) {
+/** Below a table that is shown in pages. */
+export function TablePages({
+  index,
+  size,
+  pages,
+  setIndex,
+  setSize,
+}: TablePagesProps) {
   const { t } = useTranslation()
 
   return (
@@ -32,13 +42,11 @@ export function DataTablePagination<TData>({
             {t('table.pagination.rowsPerPage')}
           </p>
           <Select
-            value={`${table.getState().pagination.pageSize}`}
-            onValueChange={(value) => {
-              table.setPageSize(Number(value))
-            }}
+            value={`${size}`}
+            onValueChange={(value) => setSize(Number(value))}
           >
             <SelectTrigger className="h-8 w-[70px]">
-              <SelectValue placeholder={table.getState().pagination.pageSize} />
+              <SelectValue placeholder={size} />
             </SelectTrigger>
             <SelectContent side="top">
               {[10, 20, 30, 40, 50].map((pageSize) => (
@@ -51,16 +59,16 @@ export function DataTablePagination<TData>({
         </div>
         <div className="flex items-center justify-center text-sm font-medium">
           {t('table.pagination.currentPage', {
-            currentPage: table.getState().pagination.pageIndex + 1,
-            totalPages: table.getPageCount(),
+            currentPage: index + 1,
+            totalPages: pages,
           })}
         </div>
         <div className="flex items-center space-x-2">
           <Button
             variant="outline"
             className="hidden h-8 w-8 p-0 lg:flex"
-            onClick={() => table.setPageIndex(0)}
-            disabled={!table.getCanPreviousPage()}
+            onClick={() => setIndex(0)}
+            disabled={index <= 0}
           >
             <span className="sr-only">
               {t('table.pagination.screenReader.firstPage')}
@@ -70,8 +78,8 @@ export function DataTablePagination<TData>({
           <Button
             variant="outline"
             className="h-8 w-8 p-0"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
+            onClick={() => setIndex(index - 1)}
+            disabled={index <= 0}
           >
             <span className="sr-only">
               {t('table.pagination.screenReader.previousPage')}
@@ -81,8 +89,8 @@ export function DataTablePagination<TData>({
           <Button
             variant="outline"
             className="h-8 w-8 p-0"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
+            onClick={() => setIndex(index + 1)}
+            disabled={index >= pages - 1}
           >
             <span className="sr-only">
               {t('table.pagination.screenReader.nextPage')}
@@ -92,8 +100,8 @@ export function DataTablePagination<TData>({
           <Button
             variant="outline"
             className="hidden h-8 w-8 p-0 lg:flex"
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-            disabled={!table.getCanNextPage()}
+            onClick={() => setIndex(pages - 1)}
+            disabled={index >= pages - 1}
           >
             <span className="sr-only">
               {t('table.pagination.screenReader.lastPage')}

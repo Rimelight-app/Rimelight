@@ -4,13 +4,13 @@ import { PlusIcon } from 'lucide-react'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { SongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
+import { Table } from '@/app/components/list/table'
 import ListWrapper from '@/app/components/list-wrapper'
 import { LoadProblem } from '@/app/components/load-problem'
 import { EmptyPlaylistsPage } from '@/app/components/playlist/empty-page'
 import { Button } from '@/app/components/ui/button'
-import { DataTable } from '@/app/components/ui/data-table'
 import { useLookAt } from '@/app/hooks/use-look-at'
-import { playlistsColumns } from '@/app/tables/playlists-columns'
+import { playlistColumns } from '@/app/tables/playlists-columns'
 import { useTranslation } from '@/i18n'
 import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
@@ -34,8 +34,6 @@ export default function PlaylistsPage() {
     queryKey: [queryKeys.playlist.all],
     queryFn: subsonic.playlists.getAll,
   })
-
-  const columns = playlistsColumns()
 
   async function handlePlayPlaylist(playlistId: string) {
     const playlist = await orTell(subsonic.playlists.getOne(playlistId))
@@ -88,16 +86,15 @@ export default function PlaylistsPage() {
 
       {showTable && (
         <ListWrapper>
-          <DataTable
-            columns={columns}
+          <Table
+            kind="playlist"
+            columns={playlistColumns}
             data={playlists}
-            showPagination={true}
-            showSearch={true}
-            searchColumn="name"
-            handlePlaySong={(row) => handlePlayPlaylist(row.original.id)}
-            allowRowSelection={false}
-            dataType="playlist"
-            noRowsMessage={t('options.playlist.notFound')}
+            paged
+            searchIn="name"
+            onPlay={(_, playlist) => handlePlayPlaylist(playlist.id)}
+            selectable={false}
+            emptyText={t('options.playlist.notFound')}
           />
         </ListWrapper>
       )}

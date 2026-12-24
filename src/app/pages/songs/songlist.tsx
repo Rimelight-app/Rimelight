@@ -7,6 +7,7 @@ import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { Table } from '@/app/components/list/table'
 import {
   editPageSearch,
   LoadProblem,
@@ -15,42 +16,26 @@ import {
 import { ClearFilterButton } from '@/app/components/search/clear-filter-button'
 import { ExpandableSearchInput } from '@/app/components/search/expandable-input'
 import { Button } from '@/app/components/ui/button'
-import { DataTableList } from '@/app/components/ui/data-table-list'
 import { useTotalSongs } from '@/app/hooks/use-total-songs'
-import { songsColumns } from '@/app/tables/songs-columns'
+import { LIBRARY_COLUMNS, songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
 import { getArtistAllSongs, songsSearch } from '@/queries/songs'
 import { shuffleLibrary } from '@/service/library-shuffle'
 import { usePlayerActions } from '@/store/player.store'
-import { ColumnFilter } from '@/types/columnFilter'
 import { AlbumsFilters, AlbumsSearchParams } from '@/utils/albumsFilter'
 import { queryKeys } from '@/utils/queryKeys'
 import { SearchParamsHandler } from '@/utils/searchParamsHandler'
 
 const DEFAULT_OFFSET = 100
-const COLUMNS_TO_SHOW: ColumnFilter[] = [
-  'index',
-  'title',
-  'album',
-  'duration',
-  'playCount',
-  'played',
-  'contentType',
-  'select',
-]
 
 export default function SongList() {
   // Liquid Glass (0.7.0): the list scrolls with the page.
   const liquid = useIsLiquid()
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { setSongList } = usePlayerActions()
   const [shuffling, setShuffling] = useState(false)
   const [searchParams] = useSearchParams()
   const { getSearchParam } = new SearchParamsHandler(searchParams)
-  // Columns hold translated headers: rebuilt for a new language only
-  // (0.7.4: every render, scrolling included, built them again).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the headers read the current language
-  const columns = useMemo(() => songsColumns(), [i18n.language])
 
   const filter = getSearchParam<string>(AlbumsSearchParams.MainFilter, '')
   const query = getSearchParam<string>(AlbumsSearchParams.Query, '')
@@ -125,8 +110,6 @@ export default function SongList() {
 
   const songCount = (hasSomeFilter ? songlist.length : songCountData) ?? 0
 
-  const columnsToShow: ColumnFilter[] = COLUMNS_TO_SHOW
-
   const title = filterByArtist
     ? t('songs.list.byArtist', { artist: artistName })
     : t('sidebar.songs')
@@ -187,14 +170,18 @@ export default function SongList() {
             </Button>
           </NothingHere>
         ) : (
-          <DataTableList
-            columns={columns}
+          <Table
+            look="library"
+            columns={songColumns}
+            show={LIBRARY_COLUMNS}
             data={songlist}
-            handlePlaySong={(row) => handlePlaySong(row.index)}
-            columnFilter={columnsToShow}
-            fetchNextPage={fetchNextPage}
+            onPlay={handlePlaySong}
             // After a failure the list asks (Retry), not every scroll.
-            hasNextPage={hasNextPage && !isFetchNextPageError}
+            more={
+              hasNextPage && !isFetchNextPageError
+                ? () => fetchNextPage({ cancelRefetch: false })
+                : undefined
+            }
             viewKey="songs"
             footer={
               isFetchNextPageError ? (

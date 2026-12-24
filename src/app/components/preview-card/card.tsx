@@ -1,7 +1,7 @@
 import { Pause, Play } from 'lucide-react'
 import React, { ComponentPropsWithoutRef } from 'react'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
-import { Link } from 'react-router-dom'
+import { Cover } from '@/app/components/list/cover'
+import { ListLink } from '@/app/components/list/list-link'
 import { Button } from '@/app/components/ui/button'
 import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -27,13 +27,13 @@ interface ImageWrapperProps extends Children {
 function ImageWrapper({ children, link }: ImageWrapperProps) {
   return (
     <div className="group flex-1 aspect-square rounded-2xl bg-white/5 ring-1 ring-white/[0.06] relative overflow-hidden shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] transition-transform duration-300 ease-out hover:-translate-y-0.5">
-      <Link
+      <ListLink
         to={link}
         data-testid="card-image-link"
         className="flex h-full w-full"
       >
         {children}
-      </Link>
+      </ListLink>
     </div>
   )
 }
@@ -45,16 +45,11 @@ interface ImageProps {
 
 function Image({ src, alt }: ImageProps) {
   return (
-    <LazyLoadImage
+    <Cover
       src={src}
       alt={alt}
-      effect="opacity"
-      width="100%"
-      height="100%"
-      // Decoded off the main thread while scrolling (0.7.1).
-      decoding="async"
       className="aspect-square object-cover w-full h-full absolute inset-0 z-0"
-      data-testid="card-image"
+      testId="card-image"
     />
   )
 }
@@ -128,7 +123,7 @@ interface TitleProps {
 function Title({ link, children, className }: TitleProps) {
   return (
     <div className="w-full truncate mt-0.5" data-testid="card-title">
-      <Link
+      <ListLink
         to={link}
         className={cn(
           'max-w-full truncate hover:underline leading-7 text-sm font-semibold',
@@ -137,7 +132,7 @@ function Title({ link, children, className }: TitleProps) {
         data-testid="card-title-link"
       >
         {children}
-      </Link>
+      </ListLink>
     </div>
   )
 }
@@ -173,7 +168,7 @@ function Subtitle({
 
   return (
     <div className="flex w-full truncate -mt-0.5" data-testid="card-subtitle">
-      <Link
+      <ListLink
         to={link}
         data-testid="card-subtitle-link"
         className={cn(
@@ -182,7 +177,7 @@ function Subtitle({
         )}
       >
         {children}
-      </Link>
+      </ListLink>
     </div>
   )
 }

@@ -17,7 +17,7 @@ const WAIT_MS = 3000
  * (0.7.5). Back and Forward put both back before the page is drawn when its
  * content is there already, or as soon as it has grown long enough; the first
  * scroll of the user's own ends the wait. A new page starts at its top. Lists
- * that find their place by record (grid-view-wrapper.tsx, data-table-list.tsx)
+ * that find their place by record (grid-view-wrapper.tsx, list/table.tsx)
  * do it themselves and claim it.
  */
 export function useMainScroll() {

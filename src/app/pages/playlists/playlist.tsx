@@ -4,25 +4,27 @@ import { useParams } from 'react-router-dom'
 import ImageHeader from '@/app/components/album/image-header'
 import { PlaylistFallback } from '@/app/components/fallbacks/playlist-fallbacks'
 import { BadgesData } from '@/app/components/header-info'
+import { Table } from '@/app/components/list/table'
 import ListWrapper from '@/app/components/list-wrapper'
 import { PlaylistButtons } from '@/app/components/playlist/buttons'
 import { RemoveSongFromPlaylistDialog } from '@/app/components/playlist/remove-song-dialog'
 import { PlaylistStickyHeader } from '@/app/components/playlist/sticky-header'
-import { DataTable } from '@/app/components/ui/data-table'
 import { useLookAt } from '@/app/hooks/use-look-at'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
-import { songsColumns } from '@/app/tables/songs-columns'
+import { songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
-import { ColumnFilter } from '@/types/columnFilter'
+import type { ISong } from '@/types/responses/song'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
 import { queryKeys } from '@/utils/queryKeys'
+
+const COLUMNS = ['index', 'title', 'album', 'duration', 'select']
+const NO_SONGS: ISong[] = []
 
 export default function Playlist() {
   const { playlistId } = useParams() as { playlistId: string }
   const { t } = useTranslation()
-  const columns = songsColumns()
   const { setSongList } = usePlayerActions()
   const [searchActive, setSearchActive] = useState(false)
 
@@ -44,14 +46,6 @@ export default function Playlist() {
     return <PageLoadError error={error} onRetry={() => refetch()} />
   }
   if (!playlist) return <ErrorPage status={404} statusText="Not Found" />
-
-  const columnsToShow: ColumnFilter[] = [
-    'index',
-    'title',
-    'album',
-    'duration',
-    'select',
-  ]
 
   const hasSongs = playlist.songCount > 0
   const duration = convertSecondsToHumanRead(playlist.duration)
@@ -96,22 +90,19 @@ export default function Playlist() {
           onToggleSearch={() => setSearchActive((v) => !v)}
         />
 
-        <DataTable
-          columns={columns}
-          data={playlist.entry ?? []}
-          handlePlaySong={(row) => {
-            setSongList(playlist.entry, row.index, false, {
+        <Table
+          columns={songColumns}
+          show={COLUMNS}
+          data={playlist.entry ?? NO_SONGS}
+          onPlay={(place) => {
+            setSongList(playlist.entry, place, false, {
               id: playlist.id,
               name: playlist.name,
               type: 'playlist',
             })
           }}
-          columnFilter={columnsToShow}
-          showSearch={searchActive}
-          searchColumn="title"
-          noRowsMessage={t('playlist.noSongList')}
-          variant="modern"
-          enableVirtualization={true}
+          searchIn={searchActive ? 'title' : undefined}
+          emptyText={t('playlist.noSongList')}
         />
 
         <RemoveSongFromPlaylistDialog />

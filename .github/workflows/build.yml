@@ -166,6 +166,9 @@ jobs:
       - name: Unit checks (album grid keeps its card in place)
         run: node tools/dev-rig/grid-anchor-unit.mjs
 
+      - name: Unit checks (lists - which rows are drawn, order, search, discs)
+        run: node tools/dev-rig/list-rows-unit.mjs
+
       - name: Unit checks (travelling cover - path, corners, turning round)
         run: node tools/dev-rig/cover-flight-unit.mjs
 

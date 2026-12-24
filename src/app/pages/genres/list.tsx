@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { SongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
+import { Table } from '@/app/components/list/table'
 import ListWrapper from '@/app/components/list-wrapper'
 import { LoadProblem } from '@/app/components/load-problem'
-import { DataTable } from '@/app/components/ui/data-table'
-import { genresColumns } from '@/app/tables/genres-columns'
+import { genreColumns } from '@/app/tables/genres-columns'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { subsonic } from '@/service/subsonic'
@@ -15,12 +15,10 @@ import { queryKeys } from '@/utils/queryKeys'
 
 const MemoShadowHeader = memo(ShadowHeader)
 const MemoHeaderTitle = memo(HeaderTitle)
-const MemoDataTable = memo(DataTable) as typeof DataTable
 
 export default function GenresList() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const columns = genresColumns()
 
   const {
     data: genres,
@@ -32,6 +30,14 @@ export default function GenresList() {
     queryKey: [queryKeys.genre.all],
     queryFn: subsonic.genres.get,
   })
+
+  const filteredGenres = useMemo(
+    () =>
+      (genres ?? [])
+        .filter((genre) => genre.albumCount >= 2)
+        .sort((a, b) => b.songCount - a.songCount),
+    [genres],
+  )
 
   if (isLoading) return <SongListFallback />
   if (!genres)
@@ -45,10 +51,6 @@ export default function GenresList() {
       />
     ) : null
 
-  const filteredGenres = genres
-    .filter((genre) => genre.albumCount >= 2)
-    .sort((a, b) => b.songCount - a.songCount)
-
   return (
     <div className="w-full h-full">
       <MemoShadowHeader>
@@ -59,15 +61,13 @@ export default function GenresList() {
       </MemoShadowHeader>
 
       <ListWrapper>
-        <MemoDataTable
-          columns={columns}
+        <Table
+          kind="genre"
+          columns={genreColumns}
           data={filteredGenres}
-          showPagination={true}
-          showSearch={true}
-          searchColumn="value"
-          allowRowSelection={false}
-          dataType="genre"
-          onRowClick={(row) => navigate(ROUTES.GENRE.PAGE(row.original.value))}
+          paged
+          searchIn="value"
+          onOpen={(genre) => navigate(ROUTES.GENRE.PAGE(genre.value))}
         />
       </ListWrapper>
     </div>

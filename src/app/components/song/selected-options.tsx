@@ -1,4 +1,3 @@
-import { Table } from '@tanstack/react-table'
 import { OptionsButtons } from '@/app/components/options/buttons'
 import { DownloadOptionHandler } from '@/app/components/options/download-handler'
 import { MenuRatingRow } from '@/app/components/rating/menu-rating-row'
@@ -14,17 +13,23 @@ import { ISong } from '@/types/responses/song'
 import { AddToPlaylistSubMenu } from './add-to-playlist'
 
 interface SelectedSongsProps {
-  table: Table<ISong>
+  songs: ISong[]
+  /** Their places in the page's list. */
+  places: number[]
+  /** Selects nothing. */
+  clear: () => void
 }
 
-export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
+export function SelectedSongsMenuOptions({
+  songs,
+  places,
+  clear,
+}: SelectedSongsProps) {
   const { t } = useTranslation()
   const songOptions = useOptions()
   const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
 
-  const { rows } = table.getFilteredSelectedRowModel()
-  const isSingleSelected = rows.length === 1
-  const songs = rows.map((row) => row.original)
+  const isSingleSelected = songs.length === 1
   const firstSong = songs[0]
   const radioSeed = {
     kind: 'song' as const,
@@ -34,7 +39,7 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
 
   function reset(action: () => void) {
     action()
-    table.resetRowSelection()
+    clear()
   }
 
   async function handlePlayNext() {
@@ -64,7 +69,7 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
   }
 
   function handleRemoveSongsFromPlaylist() {
-    const songIndexes = rows.map((row) => row.index.toString())
+    const songIndexes = places.map(String)
 
     reset(() => songOptions.removeSongFromPlaylist(songIndexes))
   }
@@ -147,7 +152,7 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
       <MenuRatingRow songs={songs} />
       <ContextMenuSeparator />
       <ContextMenuItem disabled inset>
-        {t('table.menu.selectedCount', { count: rows.length })}
+        {t('table.menu.selectedCount', { count: songs.length })}
       </ContextMenuItem>
     </>
   )

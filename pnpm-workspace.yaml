@@ -16,7 +16,6 @@ allowBuilds:
   esbuild: true
 
 patchedDependencies:
-  '@radix-ui/react-scroll-area@1.2.10': patches/scroll-area.patch
   # No wheel listener on the whole window while a dialog or menu is open: the
   # page behind can't be reached then anyway (docs/performance.md, Scrolling).
   react-remove-scroll@2.7.2: patches/remove-scroll.patch

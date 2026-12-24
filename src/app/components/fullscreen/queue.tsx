@@ -1,5 +1,5 @@
-import { type Range, useVirtualizer } from '@tanstack/react-virtual'
 import {
+  type CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
   useCallback,
@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useRows } from '@/app/components/list/use-rows'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
 import { QUEUE_RESTORED, removeFromQueue } from '@/service/queue-undo'
@@ -16,14 +17,14 @@ import {
   usePlayerSonglist,
   usePlayerStore,
 } from '@/store/player.store'
-import { observeScrollTop, withLead } from '@/utils/scroll-top'
+import type { ISong } from '@/types/responses/song'
 import {
   queueAutoScroll,
   queueAutoScrollSpeed,
   queueAutoScrollStep,
   queueDragPosition,
 } from './queue-drag'
-import { QueueItem } from './queue-item'
+import { GLIDE_MS, QueueItem } from './queue-item'
 
 const ROW = 64
 /** Pixels the pointer must move before a press becomes a drag. */
@@ -40,6 +41,7 @@ export function FullscreenSongQueue() {
   const isPlaying = usePlayerIsPlaying()
 
   const parentRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   const [drag, setDragState] = useState<DragState | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const setDrag = useCallback((next: DragState | null) => {
@@ -70,26 +72,33 @@ export function FullscreenSongQueue() {
     [],
   )
 
-  const virtualizer = useVirtualizer({
+  const drawn = useRows({
+    scroller: getScrollElement,
+    box: boxRef,
     count: currentList.length,
-    getScrollElement,
-    estimateSize: () => ROW,
-    observeElementOffset: observeScrollTop,
-    overscan: 5,
-    // The dragged row is always drawn, also once the list has scrolled far
-    // from where it started (it used to vanish when dragged to the top or
-    // bottom of a long queue).
-    rangeExtractor: useCallback(
-      (range: Range) => {
-        const indexes = withLead(getScrollElement, () => ROW)(range)
-        const from = dragRef.current?.from
-        if (from === undefined || from >= range.count || indexes.includes(from))
-          return indexes
-        return [...indexes, from].sort((a, b) => a - b)
-      },
-      [getScrollElement],
-    ),
+    size: ROW,
+    ahead: 8,
+    behind: 3,
   })
+  const { placed } = drawn
+  /** Puts a row at the top, or with 'nearest' just into view. */
+  const scrollToRow = useCallback(
+    (index: number, where: 'top' | 'nearest') => {
+      const viewport = getScrollElement()
+      if (!viewport || index < 0) return
+      const top = index * ROW
+      const { scrollTop, clientHeight } = viewport
+      const to =
+        where === 'top' || top < scrollTop
+          ? top
+          : Math.max(scrollTop, top + ROW - clientHeight)
+      if (to === scrollTop) return
+      viewport.scrollTop = to
+      // Drawn with this change, not a frame later.
+      placed()
+    },
+    [getScrollElement, placed],
+  )
 
   // Follow the playing song when it changes (not when the queue is
   // reordered around it, which would make the list jump after a drag).
@@ -99,9 +108,8 @@ export function FullscreenSongQueue() {
   const indexRef = useRef(currentSongIndex)
   indexRef.current = currentSongIndex
   useEffect(() => {
-    if (currentKey)
-      virtualizer.scrollToIndex(indexRef.current, { align: 'start' })
-  }, [currentKey, virtualizer])
+    if (currentKey) scrollToRow(indexRef.current, 'top')
+  }, [currentKey, scrollToRow])
 
   const count = currentList.length
 
@@ -360,6 +368,21 @@ export function FullscreenSongQueue() {
     releasePress.current = release
   }
 
+  // For a moment after the queue has changed: the rows glide to their places.
+  const [gliding, setGliding] = useState(false)
+  const lastList = useRef(currentList)
+  if (lastList.current !== currentList) {
+    lastList.current = currentList
+    if (!gliding) setGliding(true)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again for every change
+  useEffect(() => {
+    if (!gliding) return
+    const timer = window.setTimeout(() => setGliding(false), 2 * GLIDE_MS)
+    return () => window.clearTimeout(timer)
+  }, [gliding, currentList, dragging])
+  const elementsRef = useRef<Elements>([])
+
   // The keyboard in the list (0.7.5): one row takes Tab, the arrows move,
   // Enter plays, Delete removes. `focusKey` is that row's entry.
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -376,9 +399,9 @@ export function FullscreenSongQueue() {
       if (!entry?.queueKey) return
       wantFocus.current = true
       setFocusKey(entry.queueKey)
-      virtualizer.scrollToIndex(index)
+      scrollToRow(index, 'nearest')
     },
-    [virtualizer],
+    [scrollToRow],
   )
   // Once the row is drawn (it may have been scrolled to just now).
   useEffect(() => {
@@ -448,31 +471,76 @@ export function FullscreenSongQueue() {
       </div>
     )
 
+  // ---- the rows' elements
+
+  // An entry keeps its element while it is drawn, also at another place: it
+  // glides there. The elements of the entries that scrolled out of view go to
+  // the ones that come in.
+  const from = drag?.from
+  const indexes =
+    from === undefined || from >= count || drawn.rows.includes(from)
+      ? drawn.rows
+      : [...drawn.rows, from]
+  const elements = giveElements(elementsRef.current, indexes, currentList)
+  // Between drags and changes of the queue nothing glides: a row that got
+  // another song would slide there from its old place.
+  const glide = dragging || gliding
+
+  const rowIndex = (e: { target: EventTarget }) =>
+    Number(
+      (e.target as Element).closest<HTMLElement>('[data-row-index]')?.dataset
+        .rowIndex ?? -1,
+    )
+  const onRemoveButton = (e: { target: EventTarget }) =>
+    (e.target as Element).closest('[data-testid=queue-remove]') !== null
+
   return (
     <ScrollArea
       ref={parentRef}
       type="always"
-      className="min-h-full h-full overflow-auto"
+      className="min-h-full h-full"
       thumbClassName="secondary-thumb-bar"
       // Dragging a song must not drag the fullscreen sheet closed.
       data-vaul-no-drag=""
     >
       <div
-        style={{
-          height: `${virtualizer.getTotalSize()}px`,
-          width: '100%',
-          position: 'relative',
-        }}
+        ref={boxRef}
+        style={
+          {
+            height: `${count * ROW}px`,
+            width: '100%',
+            position: 'relative',
+            readingFlow: 'source-order',
+          } as CSSProperties
+        }
         className={drag ? 'select-none cursor-grabbing' : undefined}
         role="list"
         aria-label={t('fullscreen.queue')}
+        onFocus={(e) => setFocusKey(currentList[rowIndex(e)]?.queueKey ?? null)}
+        onKeyDown={(e) => {
+          const index = rowIndex(e)
+          if (index >= 0) onRowKey(e, index)
+        }}
+        onPointerDown={(e) => {
+          const index = rowIndex(e)
+          // A press on Remove is not the start of a drag.
+          if (onRemoveButton(e)) e.stopPropagation()
+          else if (index >= 0) onPointerDown(e, index)
+        }}
+        onClick={(e) => {
+          const index = rowIndex(e)
+          if (index < 0) return
+          if (onRemoveButton(e)) {
+            e.stopPropagation()
+            remove(index)
+          } else if (!suppressClick.current) play(index)
+        }}
       >
-        {virtualizer.getVirtualItems().map((virtualRow) => {
-          const index = virtualRow.index
-          const entry = currentList[index]
-          if (!entry) return null
+        {elements.map((row) => {
+          if (!row) return null
+          const { element, index, fresh } = row
           const isDragged = drag?.from === index
-          let y = virtualRow.start
+          let y = index * ROW
           if (drag && !isDragged) {
             // Make room where the dragged song would land.
             if (drag.from < drag.to && index > drag.from && index <= drag.to) {
@@ -489,41 +557,49 @@ export function FullscreenSongQueue() {
           }
           return (
             <QueueItem
-              key={entry.queueKey ?? `${entry.id}-${index}`}
-              data-row-index={index}
-              data-state={index === currentSongIndex ? 'active' : 'inactive'}
-              data-dragging={isDragged ? '' : undefined}
+              key={element}
+              song={currentList[index]}
               index={index}
-              song={entry}
+              count={count}
+              y={y}
+              // The dragged row follows the pointer exactly; the others (and
+              // the dropped row) glide into place.
+              glide={glide && !isDragged && !fresh}
+              isDragged={isDragged}
+              isCurrent={index === currentSongIndex}
               isPlaying={index === currentSongIndex && isPlaying}
-              role="listitem"
-              aria-current={index === currentSongIndex || undefined}
-              aria-label={`${index + 1}. ${entry.title} – ${entry.artist}`}
-              aria-posinset={index + 1}
-              aria-setsize={count}
-              tabIndex={index === focusIndex ? 0 : -1}
-              onFocus={() => setFocusKey(entry.queueKey ?? null)}
-              onKeyDown={(e) => onRowKey(e, index)}
-              onRemove={() => remove(index)}
-              onPointerDown={(e) => onPointerDown(e, index)}
-              onClick={() => {
-                if (!suppressClick.current) play(index)
-              }}
-              style={{
-                position: 'absolute',
-                top: 0,
-                transform: `translate3d(0, ${y}px, 0)`,
-                zIndex: isDragged ? 10 : undefined,
-                // The dragged row follows the pointer exactly; the others
-                // (and the dropped row) glide into place.
-                transition: isDragged
-                  ? 'none'
-                  : 'transform 150ms cubic-bezier(0.2, 0, 0, 1)',
-              }}
+              hasFocus={index === focusIndex}
             />
           )
         })}
       </div>
     </ScrollArea>
   )
+}
+
+/** Which entry each row element shows, by its number. */
+type Elements = (string | undefined)[]
+
+const entryKey = (song: ISong, index: number) =>
+  song.queueKey ?? `${song.id}-${index}`
+
+function giveElements(shown: Elements, indexes: number[], list: ISong[]) {
+  const wanted = new Map<string, number>()
+  for (const index of indexes)
+    if (list[index]) wanted.set(entryKey(list[index], index), index)
+  const rows: ({ element: number; index: number; fresh: boolean } | null)[] = []
+  shown.forEach((key, element) => {
+    const index = key === undefined ? undefined : wanted.get(key)
+    rows[element] =
+      index === undefined ? null : { element, index, fresh: false }
+    if (index === undefined) shown[element] = undefined
+    else wanted.delete(key as string)
+  })
+  let element = 0
+  for (const [key, index] of wanted) {
+    while (rows[element]) element++
+    rows[element] = { element, index, fresh: true }
+    shown[element] = key
+  }
+  return rows
 }

@@ -1,96 +1,62 @@
-import { memo } from 'react'
-import { ArtistTitle } from '@/app/components/table/artist-title.tsx'
-import { TableLikeButton } from '@/app/components/table/like-button'
-import PlaySongButton from '@/app/components/table/play-button'
-import { DataTableColumnHeader } from '@/app/components/ui/data-table-column-header'
+import { CoverCell, LikeCell, NumberCell } from '@/app/components/list/cells'
+import { ListLink } from '@/app/components/list/list-link'
+import { byNumber, byText, type Column } from '@/app/components/list/records'
 import i18n from '@/i18n'
-import { useAppStore } from '@/store/app.store'
-import { ColumnDefType } from '@/types/react-table/columnDef'
+import { ROUTES } from '@/routes/routesList'
 import { ISimilarArtist } from '@/types/responses/artist'
 
-const MemoArtistTitle = memo(ArtistTitle)
-const MemoPlaySongButton = memo(PlaySongButton)
-const MemoDataTableColumnHeader = memo(
-  DataTableColumnHeader,
-) as typeof DataTableColumnHeader
-const MemoTableLikeButton = memo(TableLikeButton)
-
-export function useArtistsColumns(): ColumnDefType<ISimilarArtist>[] {
-  const hideFavoritesSection = useAppStore().pages.hideFavoritesSection
-
+export function artistsColumns({
+  hideFavorites,
+}: {
+  hideFavorites: boolean
+}): Column<ISimilarArtist>[] {
   return [
     {
       id: 'index',
-      accessorKey: 'index',
-      style: {
-        width: 48,
-        minWidth: '48px',
-      },
-      header: () => {
-        return <div className="w-full text-center">#</div>
-      },
-      cell: ({ row, table }) => {
-        const index = row.index + 1
-        const artist = row.original
-
-        return (
-          <MemoPlaySongButton
-            trackNumber={index}
-            trackId={artist.id}
-            handlePlayButton={() => table.options.meta?.handlePlaySong?.(row)}
-          />
-        )
-      },
+      style: { width: 48, minWidth: '48px' },
+      header: <div className="w-full text-center">#</div>,
+      cell: (_, { index, active, playing }) => (
+        <NumberCell number={index + 1} active={active} playing={playing} />
+      ),
     },
     {
       id: 'name',
-      accessorKey: 'name',
-      enableSorting: true,
-      sortingFn: 'customSortFn',
-      style: {
-        flex: 1,
-        minWidth: 100,
-      },
-      header: ({ column, table }) => (
-        <MemoDataTableColumnHeader column={column} table={table}>
-          {i18n.t('table.columns.name')}
-        </MemoDataTableColumnHeader>
+      style: { flex: 1, minWidth: 100 },
+      header: i18n.t('table.columns.name'),
+      sort: byText((artist) => artist.name),
+      text: (artist) => artist.name,
+      cell: ({ id, name, coverArt }) => (
+        <div className="flex gap-2 items-center min-w-[200px] 2xl:min-w-[350px]">
+          <CoverCell coverArt={coverArt} type="artist" name={name} />
+          <div className="flex flex-col justify-center items-center">
+            <ListLink
+              to={ROUTES.ARTIST.PAGE(id)}
+              className="hover:underline flex w-fit"
+            >
+              <p>{name}</p>
+            </ListLink>
+          </div>
+        </div>
       ),
-      cell: ({ row }) => <MemoArtistTitle artist={row.original} />,
     },
     {
       id: 'albumCount',
-      accessorKey: 'albumCount',
-      enableSorting: true,
-      sortingFn: 'basic',
-      style: {
-        width: '15%',
-        maxWidth: '15%',
-      },
-      header: ({ column, table }) => (
-        <MemoDataTableColumnHeader column={column} table={table}>
-          {i18n.t('table.columns.albumCount')}
-        </MemoDataTableColumnHeader>
-      ),
+      style: { width: '15%', maxWidth: '15%' },
+      header: i18n.t('table.columns.albumCount'),
+      sort: byNumber((artist) => artist.albumCount),
+      cell: (artist) => artist.albumCount,
     },
     {
       id: 'starred',
-      accessorKey: 'starred',
-      header: '',
       style: { width: 48, maxWidth: 48 },
-      cell: ({ row }) => {
-        const { starred, id } = row.original
-
-        if (hideFavoritesSection) return null
-
-        return (
-          <MemoTableLikeButton
+      cell: ({ id, starred }) =>
+        hideFavorites ? null : (
+          <LikeCell
             type="artist"
-            entityId={id}
+            id={id}
             starred={typeof starred === 'string'}
           />
-        )
-      },
+        ),
     },
   ]
 }

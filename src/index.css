@@ -597,6 +597,57 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   will-change: scroll-position;
 }
 
+/* The scrollbar's thumb (ui/scroll-area.tsx) moves with the scroll position,
+   in the compositor. Each scroll area has a name of its own for it. */
+[data-radix-scroll-area-viewport] {
+  scrollbar-width: none;
+  scroll-timeline: --cp-scroll block;
+}
+[data-radix-scroll-area-viewport]::-webkit-scrollbar {
+  display: none;
+}
+.cp-scroll {
+  timeline-scope: --cp-scroll;
+}
+.cp-thumb {
+  height: var(--cp-thumb);
+  animation: cp-thumb linear both;
+}
+/* By itself: in one rule the build writes both as one `animation`, which
+   Chromium doesn't understand. */
+.cp-scroll .cp-thumb {
+  animation-timeline: --cp-scroll;
+}
+@keyframes cp-thumb {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, var(--cp-thumb-way), 0);
+  }
+}
+
+/* A row of a table (list/table.tsx). What happens in it stays in it. */
+.cp-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  height: 56px;
+  contain: layout style;
+}
+
+/* A cover in a list (list/cover.tsx): not there until it has arrived. */
+.cp-cover {
+  opacity: 0;
+}
+.cp-cover[data-cover="there"],
+.cp-cover[data-cover="fade"] {
+  opacity: 1;
+}
+.cp-cover[data-cover="fade"] {
+  transition: opacity 0.3s;
+}
+
 /* Soft scrollbars everywhere */
 ::-webkit-scrollbar {
   width: 10px;

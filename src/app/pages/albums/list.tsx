@@ -33,6 +33,7 @@ export default function AlbumsList() {
     error,
     retry,
     moreFailed,
+    more,
     why,
     query,
   } = useAlbumsListModel()
@@ -100,6 +101,7 @@ export default function AlbumsList() {
           list={albums}
           data-testid="albums-grid"
           type="albums"
+          more={more}
         >
           {(album) => <AlbumGridCard album={album} />}
         </GridViewWrapper>

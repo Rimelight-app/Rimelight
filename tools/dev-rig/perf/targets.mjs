@@ -101,6 +101,16 @@ const wheel = async (s, x, y, px, step = 120, pause = 16) => {
     await sleep(pause)
   }
 }
+/** The browser's work for a long wheel scroll of a page, from its top. */
+const scrollPage = async (s, hash) => {
+  await go(s, '/library/genres', 900)
+  await go(s, hash, 2500)
+  await s.win.evaluate(() => {
+    document.querySelector('#main-scroll-area #scroll-viewport').scrollTop = 0
+  })
+  await sleep(900)
+  return (await traced(s, () => wheel(s, 760, 520, 6000), 900)).work
+}
 const requests = async (s, fn) => {
   // Half a minute after the first read the names of the covers are looked at.
   await s.win.waitForFunction(() => (window.__cp.library?.store.getState().state?.coversLeft ?? 0) < 2, null, { timeout: 60_000 })
@@ -168,21 +178,27 @@ const ROWS = {
     unit: 'ms',
     theme: 'liquid-glass',
     before: (s) => queue(s, data.fault),
-    run: async (s) => {
-      await go(s, '/library/genres', 900)
-      await go(s, '/library/albums', 2500)
-      await s.win.evaluate(() => {
-        document.querySelector('#main-scroll-area #scroll-viewport').scrollTop = 0
-      })
-      await sleep(900)
-      return (await traced(s, () => wheel(s, 760, 520, 6000), 900)).work
-    },
+    run: (s) => scrollPage(s, '/library/albums'),
   },
   'albums-scroll-glass': {
     what: 'The same in Glass',
     unit: 'ms',
     before: (s) => queue(s, data.fault),
-    run: (s) => ROWS['albums-scroll'].run(s),
+    run: (s) => scrollPage(s, '/library/albums'),
+  },
+  'songs-scroll': {
+    what: 'The same in Songs, Liquid Glass',
+    unit: 'ms',
+    theme: 'liquid-glass',
+    before: (s) => queue(s, data.fault),
+    run: (s) => scrollPage(s, '/library/songs'),
+  },
+  'playlist-scroll': {
+    what: 'The same in a playlist of 300 songs, Liquid Glass',
+    unit: 'ms',
+    theme: 'liquid-glass',
+    before: (s) => queue(s, data.fault),
+    run: (s) => scrollPage(s, `/library/playlists/${data.p300.id}`),
   },
   'queue-scroll': {
     what: 'Browser work for scrolling a queue of 300 songs (3 000 px)',

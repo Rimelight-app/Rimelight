@@ -1,20 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { ArtistGridCard } from '@/app/components/artist/artist-grid-card'
 import { ArtistsFallback } from '@/app/components/fallbacks/artists.tsx'
 import { GridViewWrapper } from '@/app/components/grid-view-wrapper'
 import { HeaderTitle } from '@/app/components/header-title'
+import { Table } from '@/app/components/list/table'
 import ListWrapper from '@/app/components/list-wrapper'
 import { LoadProblem } from '@/app/components/load-problem'
 import { MainViewTypeSelector } from '@/app/components/main-grid'
-import { DataTable } from '@/app/components/ui/data-table'
 import { useLookAt } from '@/app/hooks/use-look-at'
 import { useSongList } from '@/app/hooks/use-song-list'
-import { useArtistsColumns } from '@/app/tables/artists-columns'
+import { artistsColumns } from '@/app/tables/artists-columns'
 import { useTranslation } from '@/i18n'
 import { subsonic } from '@/service/subsonic'
-import { useAppArtistsViewType } from '@/store/app.store'
+import { useAppArtistsViewType, useAppStore } from '@/store/app.store'
 import { usePlayerActions } from '@/store/player.store'
 import { ISimilarArtist } from '@/types/responses/artist'
 import { queryKeys } from '@/utils/queryKeys'
@@ -22,7 +22,6 @@ import { queryKeys } from '@/utils/queryKeys'
 const MemoShadowHeader = memo(ShadowHeader)
 const MemoHeaderTitle = memo(HeaderTitle)
 const MemoViewTypeSelector = memo(MainViewTypeSelector)
-const MemoDataTable = memo(DataTable) as typeof DataTable
 const MemoListWrapper = memo(ListWrapper)
 
 export default function ArtistsList() {
@@ -36,7 +35,11 @@ export default function ArtistsList() {
     isGridView,
   } = useAppArtistsViewType()
 
-  const columns = useArtistsColumns()
+  const hideFavorites = useAppStore((s) => s.pages.hideFavoritesSection)
+  const columns = useMemo(
+    () => artistsColumns({ hideFavorites }),
+    [hideFavorites],
+  )
 
   useLookAt('artists')
   const {
@@ -86,15 +89,14 @@ export default function ArtistsList() {
 
       {isTableView && (
         <MemoListWrapper>
-          <MemoDataTable
+          <Table
+            kind="artist"
             columns={columns}
             data={artists}
-            showPagination={true}
-            showSearch={true}
-            searchColumn="name"
-            handlePlaySong={(row) => handlePlayArtistRadio(row.original)}
-            allowRowSelection={false}
-            dataType="artist"
+            paged
+            searchIn="name"
+            onPlay={(_, artist) => handlePlayArtistRadio(artist)}
+            selectable={false}
           />
         </MemoListWrapper>
       )}

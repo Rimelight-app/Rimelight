@@ -10,22 +10,23 @@ import { AlbumFallback } from '@/app/components/fallbacks/album-fallbacks'
 import { PreviewListFallback } from '@/app/components/fallbacks/home-fallbacks'
 import { BadgesData } from '@/app/components/header-info'
 import PreviewList from '@/app/components/home/preview-list'
+import { Table } from '@/app/components/list/table'
 import ListWrapper from '@/app/components/list-wrapper'
-import { DataTable } from '@/app/components/ui/data-table'
 import {
   useGetAlbum,
   useGetArtistAlbums,
   useGetGenreAlbums,
 } from '@/app/hooks/use-album'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
-import { songsColumns } from '@/app/tables/songs-columns'
+import { songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { usePlayerActions } from '@/store/player.store'
-import { ColumnFilter } from '@/types/columnFilter'
 import { Albums } from '@/types/responses/album'
 import { sortRecentAlbums } from '@/utils/album'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
+
+const COLUMNS = ['trackNumber', 'title', 'duration', 'select']
 
 export default function Album() {
   const { albumId } = useParams() as { albumId: string }
@@ -57,8 +58,6 @@ export default function Album() {
   }
   if (!album) return <AlbumFallback />
 
-  const columns = songsColumns()
-
   const albumDuration = album.duration
     ? convertSecondsToHumanRead(album.duration)
     : null
@@ -82,13 +81,6 @@ export default function Album() {
         : null,
       type: 'text',
     },
-  ]
-
-  const columnsToShow: ColumnFilter[] = [
-    'trackNumber',
-    'title',
-    'duration',
-    'select',
   ]
 
   function removeCurrentAlbumFromList(moreAlbums: Albums[], sort = false) {
@@ -145,24 +137,19 @@ export default function Album() {
           onToggleSearch={() => setSearchActive((v) => !v)}
         />
 
-        <DataTable
-          columns={columns}
+        <Table
+          columns={songColumns}
+          show={COLUMNS}
           data={album.song}
-          handlePlaySong={(row) =>
-            setSongList(album.song, row.index, false, {
+          onPlay={(place) =>
+            setSongList(album.song, place, false, {
               id: album.id,
               name: album.name,
               type: 'album',
             })
           }
-          columnFilter={columnsToShow}
-          showDiscNumber={true}
-          showSearch={searchActive}
-          searchColumn="title"
-          variant="modern"
-          // Short albums fit inside the virtualizer's two overscan buffers.
-          // Render those once without subscribing to viewport movement.
-          enableVirtualization={album.song.length > 20}
+          discs
+          searchIn={searchActive ? 'title' : undefined}
         />
 
         {albumComment && <AlbumComment comment={albumComment} />}

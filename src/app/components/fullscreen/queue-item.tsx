@@ -1,43 +1,75 @@
 import clsx from 'clsx'
 import { XIcon } from 'lucide-react'
-import { ComponentPropsWithRef } from 'react'
-import { LazyLoadImage } from 'react-lazy-load-image-component'
+import { type CSSProperties, memo } from 'react'
+import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
-import { ImageLoader } from '@/app/components/image-loader'
-import { useTranslation } from '@/i18n'
+import { Cover } from '@/app/components/list/cover'
+import i18n from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 
-type QueueItemProps = ComponentPropsWithRef<'div'> & {
+/** How long a row takes to its new place. */
+export const GLIDE_MS = 150
+
+interface QueueItemProps {
   song: ISong
   index: number
+  /** Songs in the queue. */
+  count: number
+  /** Its place, pixels from the top of the list. */
+  y: number
+  /** To that place in GLIDE_MS, not at once. */
+  glide: boolean
+  isDragged: boolean
+  isCurrent: boolean
   isPlaying: boolean
-  onRemove: () => void
+  /** The one row that takes the Tab key. */
+  hasFocus: boolean
 }
 
-export function QueueItem({
+/**
+ * One row of the queue; scrolling gives it the next song. The list itself has
+ * the clicks, the keys and the drag (queue.tsx).
+ */
+export const QueueItem = memo(function QueueItem({
   song,
-  isPlaying,
   index,
-  style,
-  onRemove,
-  ...props
+  count,
+  y,
+  glide,
+  isDragged,
+  isCurrent,
+  isPlaying,
+  hasFocus,
 }: QueueItemProps) {
-  const { t } = useTranslation()
   return (
     <div
+      data-row-index={index}
+      data-state={isCurrent ? 'active' : 'inactive'}
+      data-dragging={isDragged ? '' : undefined}
+      role="listitem"
+      aria-current={isCurrent || undefined}
+      aria-label={`${index + 1}. ${song.title} – ${song.artist}`}
+      aria-posinset={index + 1}
+      aria-setsize={count}
+      tabIndex={hasFocus ? 0 : -1}
       className={clsx([
-        'group/row flex items-center outline-none w-[calc(100%-10px)] h-16 text-sm rounded-2xl cursor-pointer',
-        'text-white/85 transition-colors duration-200 hover:bg-white/[0.08]',
+        'group/row absolute top-0 flex items-center outline-none w-[calc(100%-10px)] h-16 text-sm rounded-2xl cursor-pointer',
+        'text-white/85 hover:bg-white/[0.08]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70',
         'data-[state=active]:bg-white/[0.14] data-[state=active]:text-white data-[state=active]:ring-1 data-[state=active]:ring-white/10',
         'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15 data-[dragging]:shadow-[0_12px_32px_-12px_rgb(0_0_0/0.8)]',
       ])}
-      style={{
-        backfaceVisibility: 'visible',
-        ...style,
-      }}
-      {...props}
+      style={
+        {
+          transform: `translateY(${y}px)`,
+          zIndex: isDragged ? 10 : undefined,
+          transition: glide
+            ? `transform ${GLIDE_MS}ms cubic-bezier(0.2, 0, 0, 1)`
+            : 'none',
+          readingOrder: `${index}`,
+        } as CSSProperties
+      }
     >
       <div className="w-[54px] h-full flex items-center justify-center text-center font-medium">
         {isPlaying ? (
@@ -54,16 +86,15 @@ export function QueueItem({
       </div>
       <div className="flex min-w-0 flex-1 items-center">
         <div className="w-10 h-10 bg-white/5 rounded-[10px] overflow-hidden mr-3 shrink-0">
-          <ImageLoader id={song.coverArt} type="song" size={100}>
-            {(src) => (
-              <LazyLoadImage
-                src={src}
-                effect="opacity"
-                className="w-10 h-10 rounded-[10px] object-cover text-transparent"
-                alt={`${song.title} - ${song.artist}`}
-              />
-            )}
-          </ImageLoader>
+          <Cover
+            src={
+              song.coverArt
+                ? getSimpleCoverArtUrl(song.coverArt, 'song', '100')
+                : undefined
+            }
+            className="w-10 h-10 rounded-[10px] object-cover text-transparent"
+            alt={`${song.title} - ${song.artist}`}
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col pr-2">
           <span className="truncate font-semibold" title={song.title}>
@@ -82,23 +113,17 @@ export function QueueItem({
         <button
           type="button"
           tabIndex={-1}
-          aria-label={t('rimelight.queue.remove', { title: song.title })}
-          title={t('rimelight.queue.removeShort')}
+          aria-label={i18n.t('rimelight.queue.remove', { title: song.title })}
+          title={i18n.t('rimelight.queue.removeShort')}
           data-testid="queue-remove"
           className="absolute left-1/2 top-1/2 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white/70 opacity-0 transition-[opacity,background-color,color] duration-150 hover:bg-white/10 hover:text-white group-focus-within/row:opacity-100 group-hover/row:opacity-100"
-          // A press here is not the start of a drag, nor a click on the row.
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            onRemove()
-          }}
         >
           <XIcon className="size-4" strokeWidth={2} aria-hidden />
         </button>
       </div>
     </div>
   )
-}
+})
 
 /**
  * Artist line: every artist on one line, comma-separated, cut with "…" when

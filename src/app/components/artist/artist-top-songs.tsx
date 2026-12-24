@@ -1,12 +1,24 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { DataTable } from '@/app/components/ui/data-table'
-import { songsColumns } from '@/app/tables/songs-columns'
+import { Table } from '@/app/components/list/table'
+import { songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { usePlayerActions } from '@/store/player.store'
-import { ColumnFilter } from '@/types/columnFilter'
 import { IArtist } from '@/types/responses/artist'
 import { ISong } from '@/types/responses/song'
+
+const COLUMNS = [
+  'index',
+  'title',
+  'album',
+  'year',
+  'duration',
+  'playCount',
+  'played',
+  'contentType',
+  'select',
+]
 
 interface TopSongsProps {
   topSongs: ISong[]
@@ -16,21 +28,8 @@ interface TopSongsProps {
 export default function ArtistTopSongs({ topSongs, artist }: TopSongsProps) {
   const { t } = useTranslation()
   const { setSongList } = usePlayerActions()
-  const columns = songsColumns()
-  const topTenSongs = topSongs.length > 10 ? topSongs.slice(0, 10) : topSongs
+  const topTenSongs = useMemo(() => topSongs.slice(0, 10), [topSongs])
   const { id, name } = artist
-
-  const columnsToShow: ColumnFilter[] = [
-    'index',
-    'title',
-    'album',
-    'year',
-    'duration',
-    'playCount',
-    'played',
-    'contentType',
-    'select',
-  ]
 
   return (
     <div className="w-full mb-4">
@@ -50,12 +49,11 @@ export default function ArtistTopSongs({ topSongs, artist }: TopSongsProps) {
         </Link>
       </div>
 
-      <DataTable
-        columns={columns}
+      <Table
+        columns={songColumns}
+        show={COLUMNS}
         data={topTenSongs}
-        handlePlaySong={(row) => setSongList(topTenSongs, row.index)}
-        columnFilter={columnsToShow}
-        variant="modern"
+        onPlay={(place) => setSongList(topTenSongs, place)}
       />
     </div>
   )

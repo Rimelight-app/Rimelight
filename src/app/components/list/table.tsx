@@ -1,0 +1,788 @@
+import clsx from 'clsx'
+import {
+  ChevronDownIcon,
+  ChevronsUpDownIcon,
+  ChevronUpIcon,
+  XIcon,
+} from 'lucide-react'
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  memo,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { isMacOs } from 'react-device-detect'
+import { useHotkeys } from 'react-hotkeys-hook'
+import { useLocation } from 'react-router-dom'
+import { AlbumDiscNumber } from '@/app/components/album/disc-number'
+import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import { PlaylistOptions } from '@/app/components/playlist/options'
+import { SongMenuOptions } from '@/app/components/song/menu-options'
+import { SelectedSongsMenuOptions } from '@/app/components/song/selected-options'
+import { Button } from '@/app/components/ui/button'
+import { Input } from '@/app/components/ui/input'
+import {
+  ScrollArea,
+  scrollAreaViewportSelector,
+} from '@/app/components/ui/scroll-area'
+import { useEntryState } from '@/app/hooks/use-entry-state'
+import { useTranslation } from '@/i18n'
+import {
+  useActiveRecordId,
+  usePlayerActions,
+  usePlayerIsPlaying,
+  usePlayerSongStarred,
+} from '@/store/player.store'
+import type { Playlist } from '@/types/responses/playlist'
+import type { ISong } from '@/types/responses/song'
+import { scrolledTo } from '@/utils/scroll-top'
+import {
+  claimScroll,
+  findSpot,
+  recallEntry,
+  rememberEntry,
+} from '@/utils/view-memory'
+import { QualityTip } from './cells'
+import {
+  type Column,
+  nextSort,
+  type RowInfo,
+  type TableSort,
+  tableOrder,
+  withDiscs,
+} from './records'
+import { type MoreMenu, RowContextMenu, RowMoreMenu } from './row-menus'
+import { TablePages } from './table-pages'
+import { Tips } from './tips'
+import { type Rows, useRows } from './use-rows'
+
+/** What the records are: decides the menus and what "in the player" means. */
+export type TableKind = 'song' | 'artist' | 'playlist' | 'genre'
+
+interface TableProps<T> {
+  columns: Column<T>[]
+  data: T[]
+  /** The columns this page shows; all without it. */
+  show?: string[]
+  kind?: TableKind
+  /** 'library': Songs and Favorites, a page that is one long list. */
+  look?: 'page' | 'library'
+  /** Plays the page's list from a record; its place is the record's in `data`. */
+  onPlay?: (place: number, record: T) => void
+  /** A click opens the record, instead of selecting its row. */
+  onOpen?: (record: T) => void
+  selectable?: boolean
+  /** The column the search box above the table looks in. */
+  searchIn?: string
+  /** Shown in pages of 10 to 50. */
+  paged?: boolean
+  /** A title above every disc of an album. */
+  discs?: boolean
+  emptyText?: string
+  /** After the last row (a page that couldn't be loaded, with Retry). */
+  footer?: ReactNode
+  /** Names this list, so Back returns to the same row (0.7.5). */
+  viewKey?: string
+  /** There is more to load: loads it. */
+  more?: () => void
+}
+
+/** A row's height, and a disc title's. */
+const ROW = 56
+/** Rows kept ready ahead of a scroll, and behind it. */
+const AHEAD = 14
+const BEHIND = 3
+
+const idOf = (record: unknown) => String((record as { id?: string })?.id ?? '')
+
+const placeOf = (target: EventTarget | null) => {
+  const row = (target as Element | null)?.closest?.<HTMLElement>('[data-place]')
+  return row ? Number(row.dataset.place) : -1
+}
+
+/**
+ * The one table of the app (0.8.0): songs, playlists, artists and genres, in a
+ * page or as a page. Its rows are reused while it scrolls (use-rows.ts); the
+ * menus, the tooltips and the clicks belong to the table, not to every row.
+ */
+export function Table<T>({
+  columns,
+  data,
+  show,
+  kind = 'song',
+  look = 'page',
+  onPlay,
+  onOpen,
+  selectable = true,
+  searchIn,
+  paged = false,
+  discs = false,
+  emptyText = 'No results.',
+  footer,
+  viewKey,
+  more: loadMore,
+}: TableProps<T>) {
+  const library = look === 'library'
+  // Liquid Glass (0.7.0): a page that is one list scrolls as a page (its rows
+  // pass under the player bar); in Glass it scrolls inside its own card. The
+  // tables of the other pages always scroll with their page.
+  const liquid = useIsLiquid()
+  const ownScroll = library && !liquid
+
+  const showKey = show?.join()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the names of the columns, not the array they come in
+  const shown = useMemo(
+    () => (show ? columns.filter((c) => show.includes(c.id)) : columns),
+    [columns, showKey],
+  )
+
+  // Order, search and page come back with Back and Forward (0.7.5).
+  const view = `table-${kind}`
+  const [search, setSearch] = useEntryState(`${view}-filter`, '')
+  const [sort, setSort] = useEntryState<TableSort | null>(`${view}-sort`, null)
+  const [page, setPage] = useEntryState(`${view}-page`, { index: 0, size: 10 })
+
+  const order = useMemo(
+    () =>
+      tableOrder(data, columns, {
+        sort: sort ?? undefined,
+        search: searchIn ? { id: searchIn, text: search } : undefined,
+      }),
+    [data, columns, sort, search, searchIn],
+  )
+  const pages = Math.max(1, Math.ceil(order.length / page.size))
+  const pageIndex = Math.min(page.index, pages - 1)
+  const lines = useMemo(() => {
+    const here = paged
+      ? order.slice(pageIndex * page.size, (pageIndex + 1) * page.size)
+      : order
+    return discs
+      ? withDiscs(data as { discNumber?: number }[], here)
+      : here.map((place) => ({ place }))
+  }, [data, discs, order, paged, pageIndex, page.size])
+
+  // ---- where it scrolls
+
+  const box = useRef<HTMLDivElement>(null)
+  // `ownScroll`: another theme, another element that scrolls.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  const scroller = useCallback(
+    () => box.current?.closest<HTMLElement>(scrollAreaViewportSelector) ?? null,
+    [ownScroll],
+  )
+  const drawn = useRows({
+    scroller,
+    box,
+    count: lines.length,
+    size: ROW,
+    ahead: AHEAD,
+    behind: BEHIND,
+    more: loadMore,
+  })
+  useRemembered({ viewKey, data, order, scroller, drawn })
+
+  // ---- the selected rows, by their places in the page's list
+
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
+  const lastSelected = useRef<number | null>(null)
+  const clear = useCallback(() => setSelected(new Set()), [])
+  const inOrder = useMemo(
+    () => (selected.size ? order.filter((i) => selected.has(i)) : []),
+    [order, selected],
+  )
+  const all = order.length > 0 && inOrder.length === order.length
+  useHotkeys('mod+a', () => selectable && setSelected(new Set(order)), {
+    preventDefault: true,
+    enabled: !all,
+  })
+  useHotkeys('esc', clear, {
+    preventDefault: true,
+    enabled: selected.size > 0,
+  })
+
+  const pressRow = (e: MouseEvent, place: number) => {
+    if (onOpen) return onOpen(data[place])
+    if (!selectable) return
+    if (isMacOs ? e.metaKey : e.ctrlKey) {
+      const next = new Set(selected)
+      if (!next.delete(place)) next.add(place)
+      setSelected(next)
+    } else if (e.shiftKey && lastSelected.current !== null) {
+      const from = Math.min(lastSelected.current, place)
+      const to = Math.max(lastSelected.current, place)
+      setSelected(
+        new Set(Array.from({ length: to - from + 1 }, (_, i) => from + i)),
+      )
+      return
+    } else setSelected(new Set([place]))
+    lastSelected.current = place
+  }
+
+  // ---- the menus
+
+  const more = useRef<MoreMenu>(null)
+  const [menuPlace, setMenuPlace] = useState(-1)
+  const songMenu = kind === 'song'
+  const buildMenu =
+    songMenu || kind === 'playlist'
+      ? () => {
+          const record = data[menuPlace]
+          if (!record) return null
+          if (!songMenu)
+            return (
+              <PlaylistOptions
+                variant="context"
+                playlist={record as unknown as Playlist}
+                showPlay
+              />
+            )
+          if (inOrder.length)
+            return (
+              <SelectedSongsMenuOptions
+                songs={inOrder
+                  .toSorted((a, b) => a - b)
+                  .map((i) => data[i] as ISong)}
+                places={inOrder.toSorted((a, b) => a - b)}
+                clear={clear}
+              />
+            )
+          return (
+            <SongMenuOptions
+              variant="context"
+              index={menuPlace}
+              song={record as unknown as ISong}
+            />
+          )
+        }
+      : undefined
+
+  // ---- pointer and keyboard, for all rows at once
+
+  const { togglePlayPause } = usePlayerActions()
+  const play = (place: number) => {
+    if (place >= 0) onPlay?.(place, data[place])
+  }
+  const actOf = (e: { target: EventTarget }) =>
+    (e.target as Element).closest<HTMLElement>('[data-act]')
+  const openMore = (button: HTMLElement) =>
+    more.current?.open(button, placeOf(button))
+
+  const onClick = (e: MouseEvent) => {
+    const place = placeOf(e.target)
+    if (place < 0) return
+    const button = actOf(e)
+    if (!button) return pressRow(e, place)
+    const act = button.dataset.act
+    if (act === 'play') play(place)
+    else if (act === 'toggle') togglePlayPause()
+    // By the keyboard; the pointer opened it when it went down.
+    else if (act === 'more' && !e.detail) openMore(button)
+  }
+  const onContextMenu = (e: MouseEvent) => {
+    const place = placeOf(e.target)
+    if (place < 0 || (e.target as Element).closest('[data-no-menu]')) {
+      // Neither ours nor the browser's.
+      e.preventDefault()
+      return
+    }
+    setMenuPlace(place)
+    if (!selectable) return
+    // Another row than the selected ones: this one instead of them.
+    setSelected(selected.has(place) ? selected : new Set([place]))
+    lastSelected.current = place
+  }
+  const onPointerDown = (e: PointerEvent) => {
+    const button = actOf(e)
+    if (button?.dataset.act !== 'more' || e.button !== 0 || e.ctrlKey) return
+    // The menu takes the focus, not the button.
+    e.preventDefault()
+    openMore(button)
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    const button = actOf(e)
+    if (e.key !== 'ArrowDown' || button?.dataset.act !== 'more') return
+    e.preventDefault()
+    openMore(button)
+  }
+  const tap = useRef(0)
+  const touch = onPlay && {
+    onTouchStart: (e: React.TouchEvent) => {
+      tap.current = e.timeStamp
+    },
+    onTouchMove: () => {
+      tap.current = 0
+    },
+    onTouchCancel: () => {
+      tap.current = 0
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      if (tap.current && e.timeStamp - tap.current < 500)
+        play(placeOf(e.target))
+    },
+  }
+
+  // ---- what is in the player
+
+  const activeId = useActiveRecordId(kind)
+  const playing = usePlayerIsPlaying()
+  const starred = usePlayerSongStarred()
+
+  const line = (index: number) => lines[index] as { place?: number }
+  const isSelected = (index: number) =>
+    selected.has(line(index)?.place ?? Number.NaN)
+
+  const rows = lines.length ? (
+    <RowContextMenu build={buildMenu}>
+      <div
+        ref={box}
+        className="relative w-full"
+        style={
+          {
+            height: lines.length * ROW,
+            readingFlow: 'source-order',
+          } as CSSProperties
+        }
+        onClick={onClick}
+        onDoubleClick={(e) => play(placeOf(e.target))}
+        onContextMenu={onContextMenu}
+        onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+        {...touch}
+      >
+        {drawn.rows.map((index) => {
+          const at = lines[index]
+          const key = index % drawn.pool
+          if ('disc' in at)
+            return <DiscLine key={key} index={index} disc={at.disc} />
+          const record = data[at.place]
+          const active = activeId !== undefined && idOf(record) === activeId
+          const chosen = selected.has(at.place)
+          return (
+            <TableRow
+              key={key}
+              index={index}
+              place={at.place}
+              record={record}
+              columns={shown as Column<unknown>[]}
+              look={look}
+              chosen={chosen}
+              // Neighbours that are selected, too, become one block.
+              top={chosen && !isSelected(index - 1)}
+              bottom={chosen && !isSelected(index + 1)}
+              highlighted={active && kind === 'song'}
+              active={active}
+              playing={active && playing}
+              starred={active && starred}
+              clickable={Boolean(onOpen)}
+            />
+          )
+        })}
+      </div>
+    </RowContextMenu>
+  ) : (
+    <div role="row">
+      <div className="flex h-24 items-center justify-center p-2" role="cell">
+        {emptyText}
+      </div>
+    </div>
+  )
+
+  const extras = lines.length > 0 && (
+    <>
+      <Tips
+        list={box}
+        tipOf={(what, index) => {
+          const place = line(index)?.place
+          return what === 'quality' && place !== undefined ? (
+            <QualityTip song={data[place] as ISong} />
+          ) : null
+        }}
+      />
+      {(songMenu || kind === 'playlist') && (
+        <RowMoreMenu menu={more}>
+          {(place) =>
+            songMenu ? (
+              <SongMenuOptions
+                variant="dropdown"
+                song={data[place] as ISong}
+                index={place}
+              />
+            ) : (
+              <PlaylistMore playlist={data[place] as Playlist} />
+            )
+          }
+        </RowMoreMenu>
+      )}
+    </>
+  )
+
+  const head = (
+    <Titles
+      columns={shown as Column<unknown>[]}
+      look={look}
+      sort={library ? undefined : sort}
+      setSort={(id) => {
+        setSort((now) => nextSort(now ?? undefined, id) ?? null)
+        setPage((now) => ({ ...now, index: 0 }))
+      }}
+    />
+  )
+
+  if (library && liquid)
+    return (
+      <div className="px-8 pb-4">
+        <div
+          className="lg-card lg-table relative w-full cursor-default caption-bottom rounded-[20px] p-2 text-sm"
+          data-testid="data-table"
+          role="table"
+        >
+          <div className="lg-table-head">
+            <div aria-hidden className="lg-table-band" />
+            <div aria-hidden className="lg-table-bg" />
+            {head}
+          </div>
+          {rows}
+          {extras}
+          {footer}
+        </div>
+      </div>
+    )
+
+  if (library)
+    return (
+      <div className="h-full px-8 pb-4">
+        {/* Nothing is cut off here: a list inside a frame that has round
+            corners and cuts can't be scrolled by the compositor alone. */}
+        <div
+          className="relative w-full h-full cursor-default caption-bottom text-sm bg-transparent glass-panel rounded-[20px] p-2"
+          data-testid="data-table"
+          role="table"
+        >
+          {head}
+          <ScrollArea
+            type="always"
+            className="[&_div:last-child]:border-0 h-[calc(100%-41px)]"
+          >
+            {rows}
+            {footer}
+          </ScrollArea>
+          {extras}
+        </div>
+      </div>
+    )
+
+  return (
+    <>
+      {searchIn && (
+        <SearchBox
+          text={search}
+          setText={(text) => {
+            setSearch(text)
+            setPage((now) => ({ ...now, index: 0 }))
+          }}
+        />
+      )}
+      <div className="glass-panel rounded-[20px] p-2">
+        <div
+          className="relative w-full overflow-hidden rounded-md cursor-default caption-bottom text-sm bg-transparent"
+          data-testid="data-table"
+          role="table"
+        >
+          {head}
+          <div className="[&_div:last-child]:border-0">{rows}</div>
+          {extras}
+        </div>
+      </div>
+      {paged && (
+        <TablePages
+          index={pageIndex}
+          size={page.size}
+          pages={pages}
+          setIndex={(index) => setPage((now) => ({ ...now, index }))}
+          setSize={(size) =>
+            // The first row on screen stays on it.
+            setPage((now) => ({
+              size,
+              index: Math.floor((now.index * now.size) / size),
+            }))
+          }
+        />
+      )}
+    </>
+  )
+}
+
+function PlaylistMore({ playlist }: { playlist: Playlist }) {
+  const empty = playlist.songCount === 0
+  return (
+    <PlaylistOptions
+      playlist={playlist}
+      disablePlayNext={empty}
+      disableAddLast={empty}
+      disableDownload={empty}
+    />
+  )
+}
+
+interface TableRowProps extends RowInfo {
+  /** Its line in the table; `place`: its record in the page's list. */
+  place: number
+  record: unknown
+  columns: Column<unknown>[]
+  look: 'page' | 'library'
+  chosen: boolean
+  top: boolean
+  bottom: boolean
+  highlighted: boolean
+  clickable: boolean
+}
+
+/** One row. Scrolling gives it the next record. */
+const TableRow = memo(function TableRow({
+  index,
+  place,
+  record,
+  columns,
+  look,
+  chosen,
+  top,
+  bottom,
+  highlighted,
+  active,
+  playing,
+  starred,
+  clickable,
+}: TableRowProps) {
+  const info = { index: place, active, playing, starred }
+  return (
+    <div
+      role="row"
+      data-test-id="table-row"
+      data-row-index={index}
+      data-place={place}
+      data-state={chosen && 'selected'}
+      className={
+        look === 'library'
+          ? clsx(
+              'cp-row group/tablerow w-[calc(100%-10px)] transition-colors',
+              'data-[state=selected]:bg-foreground/30 hover:bg-foreground/20',
+              highlighted && 'row-active bg-foreground/20',
+            )
+          : clsx(
+              'cp-row group/tablerow w-full transition-colors duration-150',
+              top && 'rounded-t-xl',
+              bottom && 'rounded-b-xl',
+              !chosen && 'rounded-xl',
+              'hover:bg-white/[0.06] data-[state=selected]:bg-white/[0.11]',
+              clickable && 'cursor-pointer',
+              highlighted && 'row-active bg-white/[0.08]',
+            )
+      }
+      style={rowStyle(index)}
+    >
+      {columns.map((column) => (
+        <div
+          key={column.id}
+          className={clsx(
+            'p-2 flex flex-row items-center justify-start',
+            column.className,
+          )}
+          style={column.style}
+          role="cell"
+        >
+          {column.cell(record, info)}
+        </div>
+      ))}
+    </div>
+  )
+})
+
+const rowStyle = (index: number) =>
+  ({ top: index * ROW, readingOrder: `${index}` }) as CSSProperties
+
+const DiscLine = memo(({ index, disc }: { index: number; disc: number }) => {
+  const { t } = useTranslation()
+  return (
+    <AlbumDiscNumber
+      className="cp-row"
+      data-row-index={index}
+      style={rowStyle(index)}
+    >
+      {t('album.table.discNumber', { number: disc })}
+    </AlbumDiscNumber>
+  )
+})
+
+/** The titles of the columns; where the table can be ordered, buttons. */
+const Titles = ({
+  columns,
+  look,
+  sort,
+  setSort,
+}: {
+  columns: Column<unknown>[]
+  look: 'page' | 'library'
+  /** undefined: this table keeps its order. */
+  sort?: TableSort | null
+  setSort: (id: string) => void
+}) => (
+  <div
+    className={clsx(
+      'w-full flex flex-row border-b border-white/[0.06]',
+      look === 'library' ? 'pr-[10px]' : 'mb-1',
+    )}
+    role="row"
+  >
+    {columns.map((column) => {
+      const title =
+        typeof column.header === 'function' ? column.header() : column.header
+      const sorted = sort?.id === column.id ? sort : null
+      const Arrow = !sorted
+        ? ChevronsUpDownIcon
+        : sorted.desc
+          ? ChevronDownIcon
+          : ChevronUpIcon
+      return (
+        <div
+          key={column.id}
+          className={clsx(
+            'p-2 h-10 flex items-center justify-start align-middle text-[12px] font-medium text-white/50',
+            column.className,
+          )}
+          style={column.style}
+          role="columnheader"
+        >
+          {!column.sort || sort === undefined ? (
+            <div className={clsx('contents', column.headerClassName)}>
+              {title}
+            </div>
+          ) : (
+            <div
+              className={clsx(
+                'flex items-center space-x-2',
+                column.headerClassName,
+              )}
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-0 h-8 group hover:bg-transparent transition-all duration-150"
+                onClick={() => setSort(column.id)}
+              >
+                {typeof title === 'string' ? (
+                  <span className="group-hover:underline">{title}</span>
+                ) : (
+                  title
+                )}
+                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 ml-1">
+                  <Arrow className="h-4 w-4" />
+                </div>
+              </Button>
+            </div>
+          )}
+        </div>
+      )
+    })}
+  </div>
+)
+
+function SearchBox({
+  text,
+  setText,
+}: {
+  text: string
+  setText: (text: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center mb-3" data-testid="table-search">
+      <div className="w-72 relative">
+        <Input
+          autoFocus
+          className="glass-chip h-9 rounded-full border-white/10 pl-4 text-[13px] placeholder:text-white/50 focus-visible:ring-1 focus-visible:ring-white/30 focus-visible:ring-offset-0"
+          placeholder={t('sidebar.search')}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoCorrect="false"
+          autoCapitalize="false"
+          spellCheck="false"
+        />
+        {text !== '' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-1.5 top-1.5 w-6 h-6 rounded-full"
+            onClick={() => setText('')}
+          >
+            <XIcon className="w-4 h-4" />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Back to the row this list was left at (0.7.5): the same record at the same
+ * height, or the next one that still exists.
+ */
+function useRemembered<T>({
+  viewKey,
+  data,
+  order,
+  scroller,
+  drawn: { placed, start },
+}: {
+  viewKey?: string
+  data: T[]
+  order: number[]
+  scroller: () => HTMLElement | null
+  drawn: Rows
+}) {
+  const { key: entry, pathname } = useLocation()
+  const done = useRef(false)
+  const latest = useRef({ data, order })
+  latest.current = { data, order }
+  const any = order.length > 0
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the rows are there
+  useLayoutEffect(() => {
+    const el = scroller()
+    if (!viewKey || !any || !el || done.current) return
+    done.current = true
+    const spot = recallEntry(viewKey, entry)
+    if (!spot || spot.top <= 0) return
+    const ids = new Map(order.map((i, at) => [idOf(data[i]), at]))
+    const at = findSpot(spot, (k) => ids.get(k) ?? -1)
+    el.scrollTop = at >= 0 ? start() + at * ROW - spot.offset : spot.top
+    placed()
+    if (el.closest('#main-scroll-area')) claimScroll(pathname)
+  }, [any, scroller])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another element only with another theme
+  useEffect(() => {
+    const el = scroller()
+    if (!viewKey || !el) return
+    const save = () => {
+      if (!done.current) return
+      const { data, order } = latest.current
+      const top = scrolledTo(el)
+      const first = Math.max(0, Math.ceil((top - start()) / ROW))
+      rememberEntry(viewKey, entry, {
+        top,
+        keys: order.slice(first, first + 12).map((i) => idOf(data[i])),
+        offset: start() + first * ROW - top,
+      })
+    }
+    el.addEventListener('scroll', save, { passive: true })
+    return () => el.removeEventListener('scroll', save)
+  }, [entry, viewKey, scroller, any])
+}
