@@ -133,6 +133,39 @@ CI runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
 stalls and timer cleanup), queue auto-scroll speed, frame statistics, trace
 cleaning. No frame-rate thresholds in CI.
 
+## Scrolling (0.8.0)
+
+A list moves in the compositor: its content is painted once and then only
+moved. Chromium says in its trace how it made each frame of a scroll
+(`PipelineReporter`, `frame_reporter.scroll_state`): `SCROLL_COMPOSITOR_THREAD`
+is right; `SCROLL_RASTER` (with a graphics card) and `SCROLL_MAIN_THREAD`
+(without one) mean that every step paints the page again. Until 0.7.5 that was
+so everywhere, and a trace from a ThinkPad (Iris Xe, 60 Hz) showed 50 pictures
+a second in Albums, with the main thread idle most of the time.
+
+What a list needs for it:
+
+- `will-change: scroll-position` (`src/index.css`, for all of them). Without it
+  Chromium keeps the content on the window's layer, for sub-pixel text. These
+  lists never had that: they lie under glass.
+- No ancestor that has round corners *and* cuts off its content.
+- Nothing inside with a background fixed to the window.
+- Nothing drawn over the whole list, also not something you can click through
+  (the rim of a glass piece lies under its content for that reason).
+- No wheel listener that may stop the wheel. `patches/remove-scroll.patch`
+  takes one out that Radix puts on the whole window while a dialog or a menu is
+  open; the page behind can't be reached then anyway.
+
+`e2e-scroll-layers.mjs` opens every place that scrolls, in both themes, and
+looks at the trace. Close to the player bar (in its shadow) Chromium always
+asks the page first where the pointer is; the script keeps away from there.
+
+The other side: the compositor doesn't wait for the page, so a fast scroll can
+reach rows that aren't there yet. `src/utils/scroll-top.ts` draws them further
+ahead the faster it goes. It also reads the scroll position once per event,
+before anything changes; use `scrolledTo(el)` in a scroll listener. Reading
+`scrollTop` after a change makes the browser lay out the page twice per frame.
+
 ## Desktop 0.7.2 — motion and frame measurement
 
 - The overlay scores the most recent 2,048 intervals against the active
