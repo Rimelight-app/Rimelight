@@ -292,10 +292,13 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         appScope.launch { sendWaiting() }
     }
 
+    @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private val downloadParts by lazy { Downloads.Parts(this) }
+
     /** Offline downloads; created on first use (the cache folder is locked to one instance). */
     @get:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     val downloads: Downloads by lazy {
-        Downloads(this, appScope).also { d ->
+        Downloads(this, appScope, downloadParts).also { d ->
             appScope.launch { settings.state.collect { d.setWifiOnly(it.downloadWifiOnly) } }
             appScope.launch { covers.keepThoseOf(d) }
         }
@@ -345,6 +348,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        appScope.launch(Dispatchers.IO) { downloadParts } // the first frame needs them, and they take some milliseconds
         com.tonihk00.clearplay.widget.WidgetTrace.init(filesDir) { com.tonihk00.clearplay.widget.WidgetRepo.placed(this) }
         com.tonihk00.clearplay.widget.WidgetTrace.log("process-start")
         servers = ServerStore(this)

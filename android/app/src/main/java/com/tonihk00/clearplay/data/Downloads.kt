@@ -101,12 +101,17 @@ data class PendingDownloads(val running: List<Song> = emptyList(), val failed: L
  */
 // Uses Media3's DownloadManager (unstable API) inside; callers don't need to opt in.
 @androidx.annotation.OptIn(UnstableApi::class)
-class Downloads(private val context: Context, private val scope: CoroutineScope) {
-    private val db = StandaloneDatabaseProvider(context)
-    val cache = SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), db)
-    private val upstream: DataSource.Factory = OkHttpDataSource.Factory(OkHttpClient.Builder().addInterceptor(OnlyMusic).build())
+class Downloads(private val context: Context, private val scope: CoroutineScope, parts: Parts = Parts(context)) {
+    /** What can be made on any thread: the app does it while it starts, so the first frame doesn't wait for it. */
+    class Parts(context: Context) {
+        val db = StandaloneDatabaseProvider(context)
+        val cache = SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), db)
+        val upstream: DataSource.Factory = OkHttpDataSource.Factory(OkHttpClient.Builder().addInterceptor(OnlyMusic).build())
+    }
 
-    val manager = DownloadManager(context, db, cache, upstream, Executors.newFixedThreadPool(2)).apply {
+    val cache = parts.cache
+
+    val manager = DownloadManager(context, parts.db, cache, parts.upstream, Executors.newFixedThreadPool(2)).apply {
         maxParallelDownloads = 2
     }
 

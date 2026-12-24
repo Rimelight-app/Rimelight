@@ -14,13 +14,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -53,7 +56,10 @@ abstract class LibraryDb : RoomDatabase() {
  * used: another version, damage. Whoever reads gets [Replaced] then and asks somewhere else.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class LibraryStore(private val context: Context, val file: File, private val io: CoroutineDispatcher = Dispatchers.IO) {
+class LibraryStore(
+    private val context: Context, val file: File, private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val giveBack: () -> Unit = { SQLiteDatabase.releaseMemory() },
+) {
     /** The stored library went away while it was being read. */
     class Replaced(cause: Throwable) : Exception("The stored library had to be replaced", cause)
 
@@ -99,6 +105,7 @@ class LibraryStore(private val context: Context, val file: File, private val io:
 
     suspend fun <T> use(block: suspend LibraryDao.() -> T): T {
         val d = open()
+        used.trySend(Unit)
         return try {
             d.dao().block()
         } catch (e: CancellationException) {
@@ -108,8 +115,19 @@ class LibraryStore(private val context: Context, val file: File, private val io:
             if (!isDamage(e)) throw e
             withContext(NonCancellable) { replace(d, e) }
             throw Replaced(e)
+        } finally {
+            used.trySend(Unit)
         }
     }
+
+    private val used = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * SQLite keeps the pages it read, up to 2 MB for each connection: with a big library 6 MB more than the app
+     * needs. They go back once nothing was read for [ms]; the next read takes them from the system's file cache.
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    suspend fun giveBackWhenIdle(ms: Long = 5_000) = used.receiveAsFlow().debounce(ms).collect { withContext(io) { giveBack() } }
 
     /** Every change to one of [tables], from now on; nothing more once this is closed or can't be used. */
     fun changes(vararg tables: String): Flow<Unit> = replaced.flatMapLatest {

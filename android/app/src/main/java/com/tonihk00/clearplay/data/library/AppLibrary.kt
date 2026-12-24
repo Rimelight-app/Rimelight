@@ -84,6 +84,7 @@ class AppLibrary(
 
     init {
         scope.launch { sync.load(); looked.value = true }
+        scope.launch { store.giveBackWhenIdle() }
         for (t in TABLES) scope.launch { store.changes(t).collect { stamps.update { it + (t to (it[t] ?: 0L) + 1) } } }
     }
 
