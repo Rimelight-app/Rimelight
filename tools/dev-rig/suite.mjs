@@ -151,7 +151,8 @@ function run(s, attempt) {
         script: s.f,
         good,
         passed,
-        failed: failed.map((l) => l.trim().slice(0, 240)),
+        // Without a single FAIL it broke off: its last words say why.
+        failed: (failed.length || good ? failed : lines.filter((l) => /Error/.test(l) && !/agent-proxy/.test(l)).slice(-3)).map((l) => l.trim().slice(0, 240)),
         why: late ? `longer than ${s.min ?? 5} minutes` : code ? `exit ${code}` : passed ? '' : 'no PASS line',
         seconds: Math.round((Date.now() - t0) / 1000),
       })

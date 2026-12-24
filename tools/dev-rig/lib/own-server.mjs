@@ -56,15 +56,31 @@ Scanner.WatcherWait = "0"
     await gone
     clearTimeout(timer)
   }
+  /**
+   * A full scan from now on. The server also scans by itself two seconds after
+   * its start, and it answers "ok" to a request that comes during a scan, and
+   * forgets it: so nothing may be running when ours is asked for.
+   */
   const scan = async () => {
-    const before = (await api('getScanStatus')).scanStatus.lastScan
-    await api('startScan', { fullScan: true })
-    for (let i = 0; i < 200; i++) {
-      const s = (await api('getScanStatus')).scanStatus
-      if (!s.scanning && s.lastScan !== before) return s
-      await sleep(150)
+    const status = async () => (await api('getScanStatus')).scanStatus
+    const end = Date.now() + 30_000
+    let last
+    while (Date.now() < end) {
+      const before = await status()
+      if (before.scanning) {
+        await sleep(50)
+        continue
+      }
+      last = await api('startScan', { fullScan: true })
+      for (const t = Date.now(); Date.now() - t < 10_000; await sleep(100)) {
+        const s = await status()
+        last = s
+        if (!s.scanning && s.lastScan !== before.lastScan) return s
+        // Nothing has begun: asked at the wrong moment after all.
+        if (!s.scanning && Date.now() - t > 2000) break
+      }
     }
-    throw new Error('the scan did not end')
+    throw new Error(`the scan did not end: ${JSON.stringify(last)}`)
   }
   /** A song file with these tags, made from another one. */
   const song = (from, to, tags) => {
