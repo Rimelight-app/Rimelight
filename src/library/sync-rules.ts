@@ -88,6 +88,29 @@ export function plan(o: {
 }
 
 /**
+ * The server names its covers some time after a scan, in the background, and
+ * nothing says when it has finished. So they are looked at again: soon after a
+ * full read, and with each check until one finds nothing new. Not one of the
+ * shared cases yet: Android reads the same names.
+ */
+export const COVER_LOOKS = 2
+export const COVERS_SOON_MS = 30_000
+/** A server may scan every minute, and not every scan is read in full. */
+export const COVERS_AGAIN_MS = 3600_000
+
+export const lookAtCovers = (o: {
+  looksLeft: number
+  /** The server has scanned since these looks began. */
+  scannedSince: boolean
+  msSinceLook: number
+}) =>
+  o.looksLeft > 0 ||
+  (o.scannedSince && (o.msSinceLook < 0 || o.msSinceLook >= COVERS_AGAIN_MS))
+
+export const coverLooksLeft = (o: { before: number; found: boolean }) =>
+  Math.max(o.found ? 1 : 0, o.before - 1)
+
+/**
  * An empty page proves nothing (search3 answers "ok" with nothing when the
  * search failed inside the server); two in a row end the reading.
  */

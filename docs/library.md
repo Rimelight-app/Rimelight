@@ -28,6 +28,7 @@ albums by the time they were last played. So there are three ways to look:
 | **Check** | `getScanStatus`, `getStarred2`, `getPlaylists`, `getAlbumList2` (recent), then only the playlists and albums that differ | likes, playlists, listens; and whether a full read is needed |
 | **Full read** | everything, 500 at a time, 4 at once | everything |
 | **Page look** | one, for what the page shows | everything about that album, artist or playlist |
+| **Cover look** | `getAlbumList2`, 500 albums at a time | covers that have another name by now |
 
 ### When
 
@@ -40,11 +41,30 @@ albums by the time they were last played. So there are three ways to look:
 | "Read again" in Settings → Servers | full read |
 | Favorites, Playlists, a playlist, an album, Artists, an artist or Home is opened | the page shows the copy at once; a page look follows, at most every 10 seconds for the same thing |
 | Songs, Albums, Genres, Statistics, search are opened | nothing: 0 requests |
+| 30 seconds after a full read | cover look |
+| A check, while cover looks are left (see "Covers") | cover look, too |
 
 A check becomes a full read when nothing is stored yet, the last scan or the
 server's version is another one, or (without a last scan) once a day. A library
 of more than 5 000 songs whose number of songs stayed the same is read in full
 at most once a day.
+
+### Covers
+
+The name of a cover (`coverArt`) contains a code of the picture, and the window
+keeps a picture with such a name for good. Navidrome works these codes out in
+the background: seconds after a scan for one changed picture, minutes after the
+first scan of a big library. Until then it still sends the old name, or one
+without a code, and nothing says when it has finished. A library read right
+after a scan would therefore show the old picture until the next full read.
+
+So the covers are looked at twice more: 30 seconds after the full read and with
+the next check; and then with every check until one finds nothing new. The same
+two looks follow a scan after which a big library is not read again, at most
+once an hour (a server may scan every minute). Only the names are taken, for
+the album and those of its songs that show the album's cover. Pictures of songs
+(`mf-`) need no such look: the scan itself takes their code away. Playlists are
+read with every check, and artists when their page is opened.
 
 ### What a read may replace
 
@@ -65,6 +85,7 @@ at most once a day.
 | A playlist added, changed or deleted elsewhere | with the next check; at once when Playlists or that playlist is opened. A smart playlist is read again when its time is up |
 | A like changed on the phone | with the next check; at once when Favorites, that album or that playlist is opened |
 | A rating changed on the phone | when the album or playlist is opened, or with the next full read (liked songs: with the next check). Navidrome has no list of ratings |
+| The cover of an album is changed on the server | about half a minute after the read that follows the scan, or with the next check; at once when the album is opened |
 | The server finds a picture of an artist (it does that without a scan) | when Artists or that artist is opened |
 | Listens on the phone (play counts, last played) | with the next check; Home looks when it is opened |
 | The connection is lost during a read | each request is tried twice more; then the read ends and the old copy stays. It starts again when the server answers, or after 30 s, 2 min and 10 min |

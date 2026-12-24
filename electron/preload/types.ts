@@ -272,6 +272,9 @@ export type LibraryOpened = {
     fullReadAt: number
     checkedAt: number
     participations: boolean
+    coversLeft: number
+    coversScan: string | null
+    coversAt: number
   } | null
   songs: number
   /** Bytes on disk. */

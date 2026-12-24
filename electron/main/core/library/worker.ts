@@ -47,6 +47,8 @@ const ALLOWED = {
     'putPlaylists',
     'dropPlaylist',
     'playedAlbums',
+    'putCovers',
+    'coversLooked',
     'putAlbum',
     'putArtist',
     'putArtists',

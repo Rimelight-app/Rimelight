@@ -121,6 +121,10 @@ export interface LibraryState {
   checkedAt: number
   /** An artist's page also lists albums they only perform on. */
   participations: boolean
+  /** Looks at the covers that are left, since which scan, and the last one. */
+  coversLeft: number
+  coversScan: string | null
+  coversAt: number
 }
 
 /** A like or rating made here that a read may not know yet. */
@@ -219,6 +223,18 @@ function split(o: Json) {
     played: text(played),
     data: JSON.stringify(rest),
   }
+}
+
+/** The same with another cover, or none, where the server puts it. */
+function withCover(data: string, cover: string | null, next: string) {
+  const { coverArt: _, ...o } = JSON.parse(data) as Json
+  const out: Json = {}
+  for (const [k, v] of Object.entries(o)) {
+    if (k === next && cover) out.coverArt = cover
+    out[k] = v
+  }
+  if (cover) out.coverArt = cover
+  return JSON.stringify(out)
 }
 
 /** The JSON of a row as the server would send it now. */
@@ -352,6 +368,9 @@ export class LibraryDb {
       fullReadAt: Number(v.fullReadAt),
       checkedAt: Number(v.checkedAt),
       participations: v.participations === 'true',
+      coversLeft: Number(v.coversLeft ?? 0),
+      coversScan: v.coversScan || null,
+      coversAt: Number(v.coversAt ?? 0),
     }
   }
 
@@ -1277,7 +1296,9 @@ export class LibraryDb {
         rows += this.run(
           `INSERT INTO playlist VALUES (?1, ?2, ?3, ?4, ?5, ?6)
            ON CONFLICT (id) DO UPDATE SET pos = ?2, changed = ?3, songCount = ?4, validUntil = ?5, data = ?6
-           WHERE (?7 = 0 AND pos IS NOT ?2) OR data IS NOT ?6`,
+           WHERE (?7 = 0 AND pos IS NOT ?2) OR CASE WHEN ?8 THEN data IS NOT ?6
+             -- The list rounds the length in another way than the page.
+             ELSE json_remove(data, '$.duration') IS NOT json_remove(?6, '$.duration') END`,
           p.id,
           o.only
             ? (this.one<{ pos: number }>(
@@ -1290,6 +1311,7 @@ export class LibraryDb {
           validUntil,
           data,
           o.only ? 1 : 0,
+          body ? 1 : 0,
         )
       })
       if (o.only) return
@@ -1333,6 +1355,49 @@ export class LibraryDb {
       differ.push(String(a.id))
     }
     return { ...answer, differ, more: albums.length > 0 }
+  }
+
+  /**
+   * getAlbumList2: only the names of the covers are taken, for the albums and
+   * for those of their songs that show the album's.
+   */
+  putCovers(body: Uint8Array) {
+    const { data, ...answer } = this.open(body)
+    const albums = list((data.albumList2 as Json | undefined)?.album)
+    let rows = 0
+    this.inOneStep(() => {
+      for (const a of albums) {
+        const id = String(a.id)
+        const cover = text(a.coverArt)
+        const had = this.one<{ data: string; cover: string | null }>(
+          "SELECT data, data ->> 'coverArt' AS cover FROM album WHERE id = ?",
+          id,
+        )
+        if (!had || had.cover === cover) continue
+        rows += this.run(
+          'UPDATE album SET data = ? WHERE id = ?',
+          withCover(had.data, cover, 'songCount'),
+          id,
+        )
+        for (const s of this.all<{ n: number; data: string }>(
+          `SELECT n, data FROM song WHERE albumId = ?
+             AND coalesce(data ->> 'coverArt', 'al-') LIKE 'al-%'`,
+          id,
+        ))
+          rows += this.run(
+            'UPDATE song SET data = ? WHERE n = ?',
+            withCover(s.data, cover, 'size'),
+            s.n,
+          )
+      }
+    })
+    return { ...answer, rows, listed: albums.length }
+  }
+
+  coversLooked(
+    o: Pick<LibraryState, 'coversLeft' | 'coversScan' | 'coversAt'>,
+  ) {
+    this.inOneStep(() => this.putState(o))
   }
 
   /** getAlbum: this album and its songs as the server has them now. */

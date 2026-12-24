@@ -102,6 +102,8 @@ const wheel = async (s, x, y, px, step = 120, pause = 16) => {
   }
 }
 const requests = async (s, fn) => {
+  // Half a minute after the first read the names of the covers are looked at.
+  await s.win.waitForFunction(() => (window.__cp.library?.store.getState().state?.coversLeft ?? 0) < 2, null, { timeout: 60_000 })
   const seen = []
   const on = (e) => {
     const m = e.request.url.match(/\/rest\/(\w+)/)

@@ -56,6 +56,7 @@ export interface SyncDeps {
   log: (text: string) => void
   now?: () => number
   wait?: (ms: number) => Promise<void>
+  later?: (ms: number, work: () => void) => void
 }
 
 /** The server said no: that is an answer, and asking again gives the same. */
@@ -77,8 +78,15 @@ export function createSync(deps: SyncDeps) {
   const now = deps.now ?? Date.now
   const wait =
     deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const later =
+    deps.later ??
+    ((ms: number, work: () => void) => {
+      setTimeout(work, ms)
+    })
   let stopped = false
   let running: Promise<void> | null = null
+  /** Only the covers are being looked at: no reason to leave a check out. */
+  let quiet = false
   let lastCheckAt: number | null = null
   let again = false
   let reload = false
@@ -197,6 +205,52 @@ export function createSync(deps: SyncDeps) {
     return write('putAlbum', body, deps.editsSince(began))
   }
 
+  /**
+   * The names of the albums' covers, and of their songs' (docs/library.md):
+   * a changed picture has another name, but only some time after the scan.
+   */
+  async function covers(lastScan: string | null): Promise<Changes> {
+    let rows = 0
+    for (let offset = 0; ; ) {
+      const { total, body } = await ask('/getAlbumList2', {
+        type: 'alphabeticalByName',
+        size: PAGE,
+        offset,
+      })
+      const page = good('/getAlbumList2', await write('putCovers', body))
+      rows += page.rows
+      offset += page.listed
+      if (!page.listed || offset >= (total ?? 0)) break
+    }
+    const s = deps.state()
+    if (s) {
+      // Looks that are left belong to the scan with which they began.
+      const more = s.coversLeft > 0
+      const looked = {
+        coversLeft: rules.coverLooksLeft({
+          before: more ? s.coversLeft : rules.COVER_LOOKS,
+          found: rows > 0,
+        }),
+        coversScan: more ? s.coversScan : lastScan,
+        coversAt: now(),
+      }
+      await write('coversLooked', looked)
+      deps.setState({ ...s, ...looked })
+    }
+    return { rows, songs: [] }
+  }
+
+  /** Between two checks; if it fails, the next check does it. */
+  async function coversSoon() {
+    try {
+      const changes = await covers(deps.state()?.coversScan ?? null)
+      if (changes.rows) await deps.changed(changes)
+    } catch (error) {
+      if (stopped || error instanceof Stopped) return
+      deps.log(`looking at the covers stopped: ${error}`)
+    }
+  }
+
   // ---- everything ----
 
   async function full(before: ScanStatus): Promise<Outcome> {
@@ -289,6 +343,9 @@ export function createSync(deps: SyncDeps) {
       fullReadAt: now(),
       // Not in use before the playlists are here, too.
       checkedAt: old?.checkedAt ?? 0,
+      coversLeft: rules.COVER_LOOKS,
+      coversScan: before.lastScan,
+      coversAt: now(),
     }
     const changes = good(
       '/getGenres',
@@ -310,6 +367,13 @@ export function createSync(deps: SyncDeps) {
     await deps.changed({
       rows: changes.rows + lists.rows,
       songs: old ? changes.songs : [],
+    })
+    later(rules.COVERS_SOON_MS, () => {
+      const left = deps.state()?.coversLeft
+      if (stopped || running || !deps.serverAnswers()) return
+      if (left !== rules.COVER_LOOKS) return
+      quiet = true
+      begin(coversSoon)
     })
     return 'done'
   }
@@ -377,8 +441,18 @@ export function createSync(deps: SyncDeps) {
     if (plan === 'wait') return 'scanning'
     if (plan === 'full') return full(server)
     const parts = [await likes(), await playlists(), await listens()]
+    if (
+      s &&
+      rules.lookAtCovers({
+        looksLeft: s.coversLeft,
+        scannedSince: server.lastScan !== s.coversScan,
+        msSinceLook: now() - s.coversAt,
+      })
+    )
+      parts.push(await covers(server.lastScan))
     await write('checked', now())
-    if (s) deps.setState({ ...s, checkedAt: now() })
+    const read = deps.state()
+    if (read) deps.setState({ ...read, checkedAt: now() })
     await deps.changed({
       rows: parts.reduce((n, c) => n + c.rows, 0),
       songs: parts.flatMap((c) => c.songs),
@@ -431,6 +505,16 @@ export function createSync(deps: SyncDeps) {
     deps.progress({ kind: 'idle' })
   }
 
+  function begin(work: () => Promise<void>) {
+    running = work().finally(() => {
+      running = null
+      // Asked for while only the covers were looked at.
+      const asked = quiet && again && !stopped
+      quiet = false
+      if (asked) begin(run)
+    })
+  }
+
   function event(event: rules.SyncEvent) {
     if (stopped) return
     // Between two tries after a failure nothing is read: no reason to wait on.
@@ -443,18 +527,16 @@ export function createSync(deps: SyncDeps) {
       event,
       msSinceLastCheck: lastCheckAt === null ? null : now() - lastCheckAt,
       serverAnswers: deps.serverAnswers(),
-      running: running !== null,
+      running: running !== null && !quiet,
     })
     if (decision === 'skip') return
     if (event === 'reload') reload = true
-    if (decision === 'checkAfter') {
+    if (decision === 'checkAfter' || quiet) {
       again = true
       wake?.()
       return
     }
-    running = run().finally(() => {
-      running = null
-    })
+    begin(run)
   }
 
   return {

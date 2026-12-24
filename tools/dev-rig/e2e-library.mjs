@@ -3,6 +3,7 @@
 // pages without requests, changes from elsewhere and from here, no
 // connection, no server, two accounts, two addresses, a damaged file.
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-library.mjs   ONLY=<regex>
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ownServer } from './lib/own-server.mjs'
@@ -47,7 +48,7 @@ const open = async (more = {}) => {
 }
 const library = () => win.evaluate(() => {
   const x = window.__cp.library.store.getState()
-  return { account: x.account, lib: x.lib, songs: x.songs, progress: x.progress.kind, checkedAt: x.state?.checkedAt ?? 0, fullReadAt: x.state?.fullReadAt ?? 0 }
+  return { account: x.account, lib: x.lib, songs: x.songs, progress: x.progress.kind, checkedAt: x.state?.checkedAt ?? 0, fullReadAt: x.state?.fullReadAt ?? 0, coversLeft: x.state?.coversLeft ?? 0 }
 })
 const stored = (ms) => until(async () => { const l = await library(); return l.checkedAt && l.progress === 'idle' && l }, ms)
 const signIn = (url, username = 'admin') =>
@@ -95,6 +96,11 @@ try {
   if (!(await library()).checkedAt) { await signIn(proxy.url); await stored(20_000) }
 
   await group('requests', async () => {
+    // Half a minute after a full read the names of the covers are looked at.
+    await asked()
+    const looked = await until(async () => (await library()).coversLeft < 2, 45_000)
+    const c = await asked()
+    check('the covers are looked at once after the read: 1 request', looked && c.join(' ') === 'getAlbumList2', c.join(' '))
     await sleep(500)
     for (const [name, hash, re] of [
       ['Songs', '/library/songs', /^Songs\s+44/],
@@ -209,6 +215,25 @@ try {
     check('the old one is not', !(await text()).includes(second.title), second.title)
     const l = await library()
     check('the number of songs', l.songs === all0 + 1 - songsOf(tides).length, `${all0} → ${l.songs}`)
+  })
+
+  await group('covers', async () => {
+    // The server gives a changed picture its new name some seconds after the
+    // scan, so a library read right after the scan still has the old one.
+    const named = async () => (await home.api('getAlbum', { id: lanterns.id })).album.coverArt
+    const old = await named()
+    await go('/library/albums')
+    const shown = () => win.evaluate((id) => [...document.querySelectorAll('#main-scroll-area img')].map((i) => /[?&]id=([^&]+)/.exec(i.src)?.[1]).find((x) => x?.startsWith(`al-${id}`)), lanterns.id)
+    check('the cover on screen has the server\'s name', await until(async () => (await shown()) === old), old)
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=640x640', '-frames:v', '1', path.join(home.folder, path.dirname(songsOf(lanterns)[0].path), 'cover.jpg')])
+    await home.scan()
+    await check5()
+    const after = await shown()
+    const now = await until(async () => { const x = await named(); return x !== old && x }, 20_000)
+    check('a changed cover has another name', Boolean(now), `${after === old ? 'the read still had the old one, ' : ''}${now}`)
+    check('and shows in Albums by itself', await until(async () => (await shown()) === now, 45_000), `${await shown()}`)
+    check('  and is a picture', await until(() => win.evaluate((id) => [...document.querySelectorAll('#main-scroll-area img')].some((i) => i.src.includes(id) && i.complete && i.naturalWidth > 0), now), 5000))
+    if (process.env.SHOT) await win.screenshot({ path: process.env.SHOT })
   })
 
   await group('lost', async () => {

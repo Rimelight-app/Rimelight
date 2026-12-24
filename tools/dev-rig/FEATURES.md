@@ -93,7 +93,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
 | Single file downloads | `e2e-features` (it starts); the saved file: **hand** |
 | Song info, cover in large | pictures |
-| Changes from the phone and on the server reach the library on this computer | `e2e-library`, `library-sync-unit` |
+| Changes from the phone and on the server reach the library on this computer, also a changed cover | `e2e-library`, `library-sync-unit`, `library-server` |
 | The library without the server, after a lost connection, damaged | `e2e-library`, `library-sync-unit` |
 | Rescan | `e2e-handoff`, `e2e-local` |
 | Music on this computer | `e2e-local`, `e2e-local-lyrics`, `e2e-local-alac` |

@@ -21,37 +21,109 @@ const SERVER = own?.url ?? process.env.SERVER ?? 'http://127.0.0.1:4533'
 async function difficultServer() {
   const { ownServer } = await import('./lib/own-server.mjs')
   const RIG = process.env.RIG || '/tmp/rimelight-rig'
-  const s = await ownServer({ rig: RIG, dir: path.join(RIG, 'library-compare'), port: 4658 })
-  const from = (await s.api('search3', { query: 'static', songCount: 1 })).searchResult3.song[0].path
+  const s = await ownServer({
+    rig: RIG,
+    dir: path.join(RIG, 'library-compare'),
+    port: 4658,
+  })
+  const from = (await s.api('search3', { query: 'static', songCount: 1 }))
+    .searchResult3.song[0].path
   let n = 0
   const add = (album, album_artist, tracks, more = {}) =>
     tracks.forEach(([title, artist = album_artist, extra = {}], i) =>
-      s.song(from, `Difficult/${++n}.mp3`, { title, artist, album_artist, album, track: String(i + 1), ...more, ...extra }))
-  add('Best of Many', 'Various Artists', [['One', 'Björk'], ['Two', 'AC/DC'], ['Three', 'R.E.M.'], ['Four', 'Beyoncé']], { compilation: '1', date: '2001' })
-  add('Another Mix', 'Various Artists', [['Left', 'Sigur Rós'], ['Right', 'Mira Vale']], { compilation: '1', date: '1998' })
-  add('Neon Nights', 'Mira Vale', [['Alone'], ['Together', 'Guest Star'], ['Together Again', 'Guest Star']], { date: '2020-05-03' })
-  add('Back Then', 'Mira Vale', [['Old Song']], { date: '2015', originaldate: '1979-03-02', TDOR: '1979-03-02' })
-  add('Debut', 'Björk', [['Human Behaviour'], ['Crying']], { date: '1993-07-05' })
+      s.song(from, `Difficult/${++n}.mp3`, {
+        title,
+        artist,
+        album_artist,
+        album,
+        track: String(i + 1),
+        ...more,
+        ...extra,
+      }),
+    )
+  add(
+    'Best of Many',
+    'Various Artists',
+    [
+      ['One', 'Björk'],
+      ['Two', 'AC/DC'],
+      ['Three', 'R.E.M.'],
+      ['Four', 'Beyoncé'],
+    ],
+    { compilation: '1', date: '2001' },
+  )
+  add(
+    'Another Mix',
+    'Various Artists',
+    [
+      ['Left', 'Sigur Rós'],
+      ['Right', 'Mira Vale'],
+    ],
+    { compilation: '1', date: '1998' },
+  )
+  add(
+    'Neon Nights',
+    'Mira Vale',
+    [['Alone'], ['Together', 'Guest Star'], ['Together Again', 'Guest Star']],
+    { date: '2020-05-03' },
+  )
+  add('Back Then', 'Mira Vale', [['Old Song']], {
+    date: '2015',
+    originaldate: '1979-03-02',
+    TDOR: '1979-03-02',
+  })
+  add('Debut', 'Björk', [['Human Behaviour'], ['Crying']], {
+    date: '1993-07-05',
+  })
   add('Bjørk', 'Bjørk', [['Fjørd'], ["Don't Stop"], ['!!!']], { date: '1994' })
   add('High Voltage', 'AC/DC', [['T.N.T.'], ['High Voltage']], { date: '1975' })
   add('Up', 'R.E.M.', [['Airportman']], { date: '1998' })
-  add('Volume 10', 'The Numbers', [['10'], ['2'], ['1']], { track: '1', date: '2010' })
-  add('Volume 2', 'The Numbers', [['a'], ['B'], ['c']], { disc: '2', date: '2010' })
-  add('Straße', 'Œuvre', [['Größe'], ['Cœur']], { genre: 'Chanson', date: '1960' })
+  add('Volume 10', 'The Numbers', [['10'], ['2'], ['1']], {
+    track: '1',
+    date: '2010',
+  })
+  add('Volume 2', 'The Numbers', [['a'], ['B'], ['c']], {
+    disc: '2',
+    date: '2010',
+  })
+  add('Straße', 'Œuvre', [['Größe'], ['Cœur']], {
+    genre: 'Chanson',
+    date: '1960',
+  })
   add('日本の歌', '日本', [['東京の夜'], ['大阪']], { genre: 'J-Pop' })
   add('( )', 'Sigur Rós', [['Untitled #1'], ['Untitled #2']], { genre: 'rock' })
-  add('Rocks', 'Rocky', [['Rock'], ['Rocket'], ['Rock Rock Rock']], { genre: 'Rock' })
+  add('Rocks', 'Rocky', [['Rock'], ['Rocket'], ['Rock Rock Rock']], {
+    genre: 'Rock',
+  })
   await s.scan()
-  const all = (await s.api('search3', { query: '', songCount: 500, albumCount: 500, artistCount: 500 })).searchResult3
+  const all = (
+    await s.api('search3', {
+      query: '',
+      songCount: 500,
+      albumCount: 500,
+      artistCount: 500,
+    })
+  ).searchResult3
   for (const [i, x] of all.song.entries()) {
     if (i % 7 === 0) await s.api('star', { id: x.id })
     if (i % 9 === 0) await s.api('setRating', { id: x.id, rating: 1 + (i % 5) })
-    if (i % 4 === 0) for (let k = 0; k <= i % 3; k++) await s.api('scrobble', { id: x.id, submission: true, time: Date.UTC(2026, i % 12, 1 + (i % 27), 12, k) })
+    if (i % 4 === 0)
+      for (let k = 0; k <= i % 3; k++)
+        await s.api('scrobble', {
+          id: x.id,
+          submission: true,
+          time: Date.UTC(2026, i % 12, 1 + (i % 27), 12, k),
+        })
   }
-  for (const x of all.album.filter((_, i) => i % 4 === 0)) await s.api('star', { albumId: x.id })
-  for (const x of all.artist.filter((_, i) => i % 5 === 0)) await s.api('star', { artistId: x.id })
+  for (const x of all.album.filter((_, i) => i % 4 === 0))
+    await s.api('star', { albumId: x.id })
+  for (const x of all.artist.filter((_, i) => i % 5 === 0))
+    await s.api('star', { artistId: x.id })
   await s.api('setRating', { id: all.album[0].id, rating: 5 })
-  await s.api('createPlaylist', { name: 'Mixed', songId: all.song.filter((_, i) => i % 3 === 0).map((x) => x.id) })
+  await s.api('createPlaylist', {
+    name: 'Mixed',
+    songId: all.song.filter((_, i) => i % 3 === 0).map((x) => x.id),
+  })
   await s.api('createPlaylist', { name: 'Empty' })
   return s
 }
@@ -164,6 +236,50 @@ check(
   first.songs === first.expected,
   `${first.songs} of ${first.expected}`,
 )
+
+/** The look at the covers' names, the way src/library/sync.ts does it. */
+async function coverLook() {
+  let rows = 0
+  let ms = 0
+  for (let at = 0; ; ) {
+    const a = await bytes('getAlbumList2', {
+      type: 'alphabeticalByName',
+      size: PAGE,
+      offset: at,
+    })
+    const t = performance.now()
+    const r = w.putCovers(a.body)
+    ms += performance.now() - t
+    rows += r.rows
+    at += r.listed
+    if (!r.listed || at >= a.total) break
+  }
+  // Playlists have such a name, too; every check reads their list.
+  const { playlists: lists } = w.readPlaylists(
+    (await bytes('getPlaylists')).body,
+  )
+  rows += w.putPlaylists({ lists, songs: {} }).rows
+  return { rows, ms: Math.round(ms) }
+}
+// The server names its covers in the background, for minutes after its first
+// scan. Everything below is compared when it has finished.
+{
+  const t = performance.now()
+  let rows = 0
+  let quiet = 0
+  let look
+  for (let i = 0; i < 120 && quiet < 2; i++) {
+    look = await coverLook()
+    rows += look.rows
+    quiet = look.rows ? 0 : quiet + 1
+    if (quiet < 2) await new Promise((r) => setTimeout(r, 5000))
+  }
+  check(
+    'the server has named its covers, and the library has the names',
+    quiet === 2,
+    `${rows} rows in ${Math.round((performance.now() - t) / 1000)} s; the last look ${look.ms} ms of work`,
+  )
+}
 const db = new LibraryDb(file, 'read')
 const j = JSON.parse
 
@@ -206,6 +322,18 @@ const equal = (a, b) => {
         : o
   return JSON.stringify(sort(a)) === JSON.stringify(sort(b))
 }
+/** The first field that differs, for the message. */
+const where = (a, b, at = '') => {
+  if (equal(a, b)) return ''
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object')
+    return `${at}: ${JSON.stringify(a)?.slice(0, 80)} / ${JSON.stringify(b)?.slice(0, 80)}`
+  const key = [...new Set([...Object.keys(a), ...Object.keys(b)])].find(
+    (k) => !equal(a[k], b[k]),
+  )
+  return where(a[key], b[key], at ? `${at}.${key}` : key)
+}
+const everyField = (mine, theirs) =>
+  check('  and every field', equal(mine, theirs), where(mine, theirs))
 
 // ---- lists ----
 for (const [type, more] of [
@@ -232,7 +360,7 @@ for (const [type, more] of [
     )
     if (mine.count !== theirs.total)
       check(`  the number of them`, false, `${mine.count} / ${theirs.total}`)
-    if (ok && list.length) check('  and every field', equal(j(mine.list), list))
+    if (ok && list.length) everyField(j(mine.list), list)
   }
 const genres = (await ask('getGenres')).genres.genre ?? []
 check('genres', equal(j(db.genres()), genres), `${genres.length}`)
@@ -257,7 +385,7 @@ for (const g of genres.slice(0, 4)) {
     (i) => i.artist,
   )
   if (same('artists', j(db.artists()), theirs))
-    check('  and every field', equal(j(db.artists()).map(strip), theirs.map(strip)))
+    everyField(j(db.artists()).map(strip), theirs.map(strip))
 }
 for (const offset of [0, Math.max(0, first.songs - 300)]) {
   const theirs =
@@ -271,7 +399,7 @@ for (const offset of [0, Math.max(0, first.songs - 300)]) {
       })
     ).searchResult3.song ?? []
   if (same(`songs from ${offset}`, j(db.songs(100, offset)), theirs))
-    check('  and every field', equal(j(db.songs(100, offset)), theirs))
+    everyField(j(db.songs(100, offset)), theirs)
 }
 let status = (await ask('getScanStatus')).scanStatus
 while (status.scanning) status = (await ask('getScanStatus')).scanStatus
@@ -292,7 +420,8 @@ const pick = every.filter(
 let wrong = []
 for (const a of pick) {
   const theirs = (await ask('getAlbum', { id: a.id })).album
-  if (!equal(j(db.album(a.id)), theirs)) wrong.push(a.name)
+  if (!equal(j(db.album(a.id)), theirs))
+    wrong.push(`${a.name} (${where(j(db.album(a.id)), theirs)})`)
 }
 check(
   `album pages, songs in order`,
@@ -306,7 +435,8 @@ const some = people.filter(
 wrong = []
 for (const a of some) {
   const theirs = strip((await ask('getArtist', { id: a.id })).artist)
-  if (!equal(strip(j(db.artist(a.id))), theirs)) wrong.push(a.name)
+  if (!equal(strip(j(db.artist(a.id))), theirs))
+    wrong.push(`${a.name} (${where(strip(j(db.artist(a.id))), theirs)})`)
 }
 check(
   'artist pages, albums in order',
@@ -322,7 +452,11 @@ for (const p of j(db.playlists())) {
     mine.songs.flatMap((s) => j(s)),
     entry,
   )
-  check('  and its own fields', equal(j(mine.head), head))
+  check(
+    '  and its own fields',
+    equal(j(mine.head), head),
+    where(j(mine.head), head),
+  )
 }
 {
   const theirs = (await ask('getStarred2')).starred2

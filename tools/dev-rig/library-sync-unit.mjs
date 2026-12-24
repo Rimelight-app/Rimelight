@@ -54,7 +54,7 @@ function server({ albums = 1200, perAlbum = 3 } = {}) {
   const s = {
     version: '0.64.2 (test)', lastScan: '2026-12-24T00:00:00.123456789Z', scanning: false,
     albums: new Map(), songs: new Map(), playlists: new Map(), starred: new Map(), ratings: new Map(), plays: new Map(),
-    log: [], away: false, fail: () => null,
+    log: [], away: false, fail: () => null, covers: new Map(),
   }
   s.addAlbum = (id, songs = perAlbum) => {
     s.albums.set(id, { id, name: `Album ${id}`, artist: 'Ann', artistId: 'ann', artists: [{ id: 'ann', name: 'Ann' }], genres: [{ name: 'Pop' }], created: '2026-01-01T00:00:00Z' })
@@ -62,8 +62,10 @@ function server({ albums = 1200, perAlbum = 3 } = {}) {
       s.songs.set(`${id}-${i}`, { id: `${id}-${i}`, title: `Song ${id} ${i}`, album: `Album ${id}`, albumId: id, artist: 'Ann', artistId: 'ann', track: i + 1, duration: 100, size: 1, suffix: 'mp3', year: 2000, artists: [{ id: 'ann', name: 'Ann' }] })
   }
   for (let i = 0; i < albums; i++) s.addAlbum(`a${pad(i)}`)
-  const song = (x) => ({ ...x, ...(s.starred.has(x.id) && { starred: s.starred.get(x.id) }), ...(s.ratings.has(x.id) && { userRating: s.ratings.get(x.id) }), ...s.plays.get(x.id) })
-  const album = (x) => ({ ...x, songCount: [...s.songs.values()].filter((y) => y.albumId === x.id).length, ...(s.starred.has(x.id) && { starred: s.starred.get(x.id) }), userRating: 0, ...s.plays.get(x.id) })
+  // Like Navidrome 0.64: the album's cover, unless the song has its own.
+  const cover = (id, own) => { const c = own ?? s.covers.get(id); return c === undefined ? {} : { coverArt: c } }
+  const song = ({ size, ...x }) => ({ ...x, ...cover(x.albumId, x.coverArt), size, ...(s.starred.has(x.id) && { starred: s.starred.get(x.id) }), ...(s.ratings.has(x.id) && { userRating: s.ratings.get(x.id) }), ...s.plays.get(x.id) })
+  const album = (x) => ({ ...x, ...cover(x.id), songCount: [...s.songs.values()].filter((y) => y.albumId === x.id).length, ...(s.starred.has(x.id) && { starred: s.starred.get(x.id) }), userRating: 0, ...s.plays.get(x.id) })
   const counts = new Map()
   const answers = {
     '/getScanStatus': () => ({ scanStatus: { scanning: s.scanning, count: s.songs.size, lastScan: s.lastScan } }),
@@ -102,7 +104,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-sync-'))
 let n = 0
 function desktop(s, { state = null, at = path.join(dir, `${n++}.db`) } = {}) {
   const w = new LibraryDb(at, 'write')
-  const d = { s, state, at, changes: [], progress: [], log: [], edits: [], time: Date.parse('2026-12-24T10:00:00Z'), waits: [], w }
+  const d = { s, state, at, changes: [], progress: [], log: [], edits: [], time: Date.parse('2026-12-24T10:00:00Z'), waits: [], later: [], w }
   d.sync = createSync({
     ask: s.ask,
     write: async (op, ...args) => { d.onWrite?.(op); return w[op](...args) },
@@ -115,8 +117,13 @@ function desktop(s, { state = null, at = path.join(dir, `${n++}.db`) } = {}) {
     log: (x) => d.log.push(x),
     now: () => d.time,
     wait: async (ms) => { d.waits.push(ms); await d.onWait?.(ms) },
+    later: (ms, work) => { d.later.push([ms, work]) },
   })
   d.event = async (e) => { d.sync.event(e); await d.sync.idle() }
+  /** What was put off is due now. */
+  d.soon = async () => { for (const [ms, work] of d.later.splice(0)) { d.time += ms; work(); await d.sync.idle() } }
+  /** The server has long named its covers, and the app has seen it. */
+  d.settle = async () => { await d.soon(); d.time += 5 * 60_000; await d.event('appOpened'); d.time += 5 * 60_000; s.asked(); d.changes.length = 0 }
   d.read = () => { const r = new LibraryDb(at, 'read'); const out = { songs: JSON.parse(r.songs(1e6, 0)), albums: JSON.parse(r.albums({ type: 'alphabeticalByName', size: 1e6, offset: 0 }).list), playlists: JSON.parse(r.playlists()), state: r.state(), list: (id) => null, count: r.songCount() }; out.song = (id) => out.songs.find((x) => x.id === id); const lists = Object.fromEntries(out.playlists.map((p) => [p.id, r.playlist(p.id)?.songs.flatMap((x) => JSON.parse(x)).map((x) => x.id)])); out.list = (id) => lists[id]; r.close(); return out }
   d.close = () => { d.sync.stop(); w.close() }
   return d
@@ -144,9 +151,7 @@ await t('nothing new: one small check, no row is written, no page is told', asyn
   const s = server({ albums: 3 })
   const d = desktop(s)
   await d.event('appOpened')
-  s.asked()
-  d.changes.length = 0
-  d.time += 5 * 60_000
+  await d.settle()
   await d.event('appOpened')
   assert.deepEqual(s.asked(), ['/getScanStatus', '/getStarred2', '/getPlaylists', '/getAlbumList2'])
   assert.deepEqual(d.changes, [{ rows: 0, songs: [] }])
@@ -213,6 +218,7 @@ await t('listens from the phone: only the albums played since are read', async (
   s.plays.set('a0001-0', { playCount: 1, played: '2026-12-01T00:00:00Z' })
   const d = desktop(s)
   await d.event('appOpened')
+  await d.settle()
   for (let i = 10; i < 70; i++) {
     s.plays.set(`a00${i}`, { playCount: 1, played: `2026-12-24T09:${i - 10}:00Z`.replace(/T09:(\d):/, 'T09:0$1:') })
     s.plays.set(`a00${i}-1`, { playCount: 1, played: '2026-12-24T09:00:00Z' })
@@ -285,6 +291,159 @@ await t('a playlist with a song the library does not have yet is not shown from 
   s.lastScan = '2026-12-24T09:59:00Z'
   await d.event('scanFinished')
   assert.deepEqual(d.read().list('p'), ['a0000-0', 'new-0'])
+  d.close()
+})
+
+// ---- the covers (docs/library.md, "Covers") ----
+for (const [name, i, out] of [
+  ['looks are left: look', { looksLeft: 1, scannedSince: false, msSinceLook: 1000 }, true],
+  ['all looks done, no scan since: nothing', { looksLeft: 0, scannedSince: false, msSinceLook: 9e9 }, false],
+  ['a scan since, the last look an hour ago: look', { looksLeft: 0, scannedSince: true, msSinceLook: 3600_000 }, true],
+  ['a scan since, looked a moment ago: a server that scans every minute costs no more', { looksLeft: 0, scannedSince: true, msSinceLook: 3599_999 }, false],
+  ['the clock was set back: look', { looksLeft: 0, scannedSince: true, msSinceLook: -5 }, true],
+])
+  await t(`covers: ${name}`, () => assert.equal(rules.lookAtCovers(i), out))
+await t('covers: looks go on while there is something new, and end when there is not', () => {
+  assert.equal(rules.coverLooksLeft({ before: rules.COVER_LOOKS, found: false }), 1)
+  assert.equal(rules.coverLooksLeft({ before: 1, found: true }), 1)
+  assert.equal(rules.coverLooksLeft({ before: 1, found: false }), 0)
+})
+await t('covers named after the scan: seen half a minute later, and until nothing is new', async () => {
+  const s = server({ albums: 1200 })
+  for (const id of s.albums.keys()) s.covers.set(id, `al-${id}`)
+  s.songs.get('a0002-1').coverArt = 'mf-a0002-1'
+  const d = desktop(s)
+  await d.event('appOpened')
+  assert.deepEqual(d.later.map(([ms]) => ms), [30_000])
+  assert.equal(d.state.coversLeft, 2)
+  // The server has done half of them by then.
+  for (let i = 0; i < 600; i++) s.covers.set(`a${pad(i)}`, `al-a${pad(i)}_1111`)
+  s.covers.delete('a0005')
+  s.asked()
+  d.changes.length = 0
+  await d.soon()
+  assert.deepEqual(s.asked(), ['/getAlbumList2', '/getAlbumList2', '/getAlbumList2'], 'a page of 500 at a time, nothing else')
+  let l = d.read()
+  assert.equal(l.albums[1].coverArt, 'al-a0001_1111')
+  assert.equal(l.song('a0002-0').coverArt, 'al-a0002_1111')
+  assert.equal(l.song('a0002-1').coverArt, 'mf-a0002-1', 'its own picture')
+  assert.ok(!('coverArt' in l.albums[5]) && !('coverArt' in l.song('a0005-0')), 'no picture after all')
+  assert.equal(l.albums[700].coverArt, 'al-a0700')
+  assert.equal(d.changes.length, 1)
+  assert.ok(d.changes[0].rows >= 600 && d.changes[0].songs.length === 0)
+  assert.equal(d.state.coversLeft, 1)
+  // The rest is found by the normal checks, until one finds nothing.
+  for (let i = 600; i < 1200; i++) s.covers.set(`a${pad(i)}`, `al-a${pad(i)}_2222`)
+  const names = () => s.asked().filter((x) => x === '/getAlbumList2').length - 1
+  for (const [after, left, looks] of [['the rest', 1, 3], ['nothing new', 0, 3], ['a quiet check', 0, 0]]) {
+    d.time += 5 * 60_000
+    await d.event('appOpened')
+    assert.equal(d.state.coversLeft, left, after)
+    assert.equal(names(), looks, after)
+  }
+  l = d.read()
+  assert.equal(l.albums[1199].coverArt, 'al-a1199_2222')
+  assert.equal(l.state.coversLeft, 0, 'kept in the file')
+  // As a full read would have it.
+  d.changes.length = 0
+  await d.event('reload')
+  assert.equal(d.changes[0].rows, 0)
+  d.close()
+})
+await t('a cover is changed in a big library: seen without reading everything again', async () => {
+  const s = server({ albums: 600, perAlbum: 10 })
+  for (const id of s.albums.keys()) s.covers.set(id, `al-${id}_1111`)
+  const d = desktop(s)
+  await d.event('appOpened')
+  await d.settle()
+  assert.equal(d.state.coversLeft, 0)
+  d.time += 3600_000
+  // The server has scanned; it names the new picture only after our look.
+  s.lastScan = '2026-12-24T12:00:00Z'
+  await d.event('appOpened')
+  assert.ok(!s.asked().includes('/search3'), 'the songs are not read')
+  assert.equal(d.state.coversLeft, 1)
+  s.covers.set('a0001', 'al-a0001_2222')
+  d.time += 5 * 60_000
+  await d.event('appOpened')
+  assert.equal(d.read().albums[1].coverArt, 'al-a0001_2222')
+  assert.equal(d.read().song('a0001-9').coverArt, 'al-a0001_2222')
+  d.close()
+})
+await t('covers: no answer, or a refusal, changes nothing; the next check looks', async () => {
+  const s = server({ albums: 3 })
+  for (const id of s.albums.keys()) s.covers.set(id, `al-${id}`)
+  const d = desktop(s)
+  await d.event('appOpened')
+  s.covers.set('a0001', 'al-a0001_1111')
+  s.fail = (p) => (p === '/getAlbumList2' ? 'lost' : null)
+  await d.soon()
+  assert.equal(d.state.coversLeft, 2)
+  assert.deepEqual(d.progress.at(-1), { kind: 'idle' }, 'not a reason to say that something failed')
+  s.fail = (p) => (p === '/getAlbumList2' ? { error: { code: 40 } } : null)
+  await d.event('serverBack')
+  assert.equal(d.read().albums[1].coverArt, 'al-a0001')
+  s.fail = () => null
+  await d.event('serverBack')
+  assert.equal(d.read().albums[1].coverArt, 'al-a0001_1111')
+  d.close()
+})
+await t('something happens during that look: the check comes right after it', async () => {
+  const s = server({ albums: 3 })
+  const d = desktop(s)
+  await d.event('appOpened')
+  s.asked()
+  s.fail = (p) => { if (p === '/getAlbumList2') { s.fail = () => null; d.sync.event('serverBack') } return null }
+  await d.soon()
+  assert.deepEqual(s.asked().slice(0, 2), ['/getAlbumList2', '/getScanStatus'])
+  s.lastScan = '2026-12-24T09:59:00Z'
+  await d.event('scanFinished')
+  s.asked()
+  s.fail = (p) => { if (p === '/getAlbumList2') { s.fail = () => null; d.sync.event('appOpened') } return null }
+  await d.soon()
+  assert.deepEqual(s.asked(), ['/getAlbumList2'], 'the window came back a moment after the last check: nothing')
+  d.close()
+})
+await t('the app is closed before that look: the next start does it', async () => {
+  const s = server({ albums: 3 })
+  for (const id of s.albums.keys()) s.covers.set(id, `al-${id}`)
+  const d = desktop(s)
+  await d.event('appOpened')
+  d.close()
+  s.covers.set('a0001', 'al-a0001_1111')
+  const state = d.read().state
+  assert.equal(state.coversLeft, 2)
+  const again = desktop(s, { at: d.at, state })
+  await again.event('appOpened')
+  assert.equal(again.read().albums[1].coverArt, 'al-a0001_1111')
+  again.close()
+})
+await t("a playlist's length in the list and on its page differ by rounding: that is no change", async () => {
+  const s = server({ albums: 3 })
+  s.playlist('p', ['a0000-0'], undefined, { duration: 60791 })
+  const page = s.fail
+  s.fail = (p, q) => (p === '/getPlaylists' ? { playlists: { playlist: [...s.playlists.values()].map(({ entry: _, ...x }) => ({ ...x, duration: 60800 })) } } : page(p, q))
+  const d = desktop(s)
+  await d.event('appOpened')
+  await d.settle()
+  await d.event('serverBack')
+  assert.deepEqual(d.changes, [{ rows: 0, songs: [] }])
+  assert.equal(d.read().playlists[0].duration, 60791, 'as its page says')
+  s.playlists.get('p').name = 'Another name'
+  await d.event('serverBack')
+  assert.equal(d.read().playlists[0].name, 'Another name')
+  d.close()
+})
+await t('the picture of a playlist gets its name later, too', async () => {
+  const s = server({ albums: 3 })
+  s.playlist('p', ['a0000-0'], undefined, { coverArt: 'pl-p' })
+  const d = desktop(s)
+  await d.event('appOpened')
+  s.playlists.get('p').coverArt = 'pl-p_1111'
+  s.asked()
+  await d.event('serverBack')
+  assert.equal(d.read().playlists[0].coverArt, 'pl-p_1111')
+  assert.ok(!s.asked().includes('/getPlaylist'))
   d.close()
 })
 
