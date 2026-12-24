@@ -20,7 +20,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -389,22 +391,22 @@ class AppLibrary(
             )
         }
         val end = q + SearchText.END
-        val found = if (songs == 0) emptyList() else {
-            val first = songsBeginning(q, end, songs)
-            val left = songs - first.size
-            val more = when {
-                left == 0 -> emptyList()
-                songsMatching(match, MANY) < MANY -> songsContaining(match, q, end, left)
-                else -> songsContainingOfMany(match, q, end, left)
+        // Side by side: with 50,000 songs each takes some milliseconds.
+        coroutineScope {
+            val people = async { if (artists == 0) emptyList() else artistsWith(q).map { it.toArtist() } }
+            val named = async { if (albums == 0) emptyList() else albumsMatching(match, q, end, albums).map { it.toAlbum() } }
+            val found = if (songs == 0) emptyList() else {
+                val first = songsBeginning(q, end, songs)
+                val left = songs - first.size
+                val more = when {
+                    left == 0 -> emptyList()
+                    songsMatching(match, MANY) < MANY -> songsContaining(match, q, end, left)
+                    else -> songsContainingOfMany(match, q, end, left)
+                }
+                foundSongs(first + more)
             }
-            foundSongs(first + more)
+            SearchResult(SearchRanking.artists(query, people.await(), found).take(artists), named.await(), found)
         }
-        val people = if (artists == 0) emptyList() else artistsWith(q).map { it.toArtist() }
-        SearchResult(
-            artists = SearchRanking.artists(query, people, found).take(artists),
-            albums = if (albums == 0) emptyList() else albumsMatching(match, q, end, albums).map { it.toAlbum() },
-            songs = found,
-        )
     }
 
     private suspend fun LibraryDao.foundSongs(at: List<Long>): List<Song> {

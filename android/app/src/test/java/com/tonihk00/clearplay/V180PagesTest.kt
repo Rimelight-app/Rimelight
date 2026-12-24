@@ -1,20 +1,29 @@
 package com.tonihk00.clearplay
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.PlaybackSource
 import com.tonihk00.clearplay.data.api.Playlist
+import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.library.SyncRules
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /** 1.8.0 (D3, D4): pages come from the phone, complete at once, and a lost connection leaves them alone. */
 @RunWith(RobolectricTestRunner::class)
@@ -37,29 +46,32 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         nd.before = { e, _ -> if (e != "ping") never.await(); null }
     }
 
-    @Test fun everyPageIsCompleteInItsFirstFrameWithoutAnyRequest() {
+    /** The header in the page's first frame, the rows in the two after it; nothing is loaded, nothing asked. */
+    @Test fun everyPageIsCompleteInItsFirstFramesWithoutAnyRequest() {
         signIn(); show()
         run { app.appLibrary!!.sync.join() }
         silence()
         val from = nd.log.size
         val back = { seesIcon("Back") }
 
-        firstFrame("an album", back, { tap(album.name, now = true) }) { sees(songsOf(album.id)[0].title) && sees(songsOf(album.id)[4].title) && sees("${album.songCount} songs") }
+        fun rows(songs: List<Song>) = Pair({ sees(songs[0].title) && sees(songs[3].title) }, { sees(songs[4].title) })
+        rows(songsOf(album.id)).let { (first, all) -> firstFrame("an album", back, { tap(album.name, now = true) }, { sees("${album.songCount} songs") && seesIcon("Shuffle") }, first, all) }
         tapIcon("Back")
         libraryTab("Artists")
-        firstFrame("an artist", back, { tap(artist.name, now = true) }) {
-            val own = nd.songs.count { s -> s.albumArtists.any { it.id == artist.id } }
-            sees(nd.albums.last { a -> a.artistId == artist.id }.name) && sees("$own songs") && seesIcon("Shuffle")
-        }
+        val own = nd.songs.count { s -> s.albumArtists.any { it.id == artist.id } }
+        val albums = nd.albums.filter { it.artistId == artist.id }.sortedByDescending { it.year ?: 0 }
+        firstFrame("an artist", back, { tap(artist.name, now = true) }, { sees("$own songs") && seesIcon("Shuffle") }, { sees(albums[0].name) && sees(albums[1].name) }, { sees(albums[3].name) })
         tapIcon("Back")
         libraryTab("Playlists")
         val list = nd.playlists.single()
-        firstFrame("a playlist", back, { tap(list.name, now = true) }) { sees(list.entry[0].title) && sees(list.entry[4].title) && sees("${list.entry.size} songs") }
+        rows(list.entry).let { (first, all) -> firstFrame("a playlist", back, { tap(list.name, now = true) }, { sees("${list.entry.size} songs") }, first, all) }
         tapIcon("Back")
         libraryTab("Genres")
         val inGenre = nd.songs.count { s -> s.genres.any { it.name == genre } }
         assertTrue("more than the 300 of 1.7.3 would be nice to see: $inGenre", inGenre > 100)
-        firstFrame("a genre", back, { tap(genre, now = true) }) { sees("$inGenre songs") && places().size > 3 }
+        val titles = nd.songs.mapTo(HashSet()) { it.title }
+        fun shown() = texts().keys.count { it in titles }
+        firstFrame("a genre", back, { tap(genre, now = true) }, { sees("$inGenre songs") }, { shown() >= 4 }, { shown() > 4 })
         tapIcon("Back")
         assertEquals("nothing was asked", emptyList<String>(), asked(from))
     }
@@ -94,6 +106,73 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         field.performTextReplacement("artist 0003")
         await("an artist") { sees("Artist 0003") }
         assertEquals(emptyList<String>(), asked(from))
+    }
+
+    /** A page that was left scrolled, even by a little of its header, is back at that place in its first frame. */
+    @Test fun aPageThatComesBackHasItsPlaceAtOnce() {
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        val album = nd.albums[0]
+        tap(album.name)
+        for (by in listOf(60f, 500f)) {
+            rule.onAllNodes(scrolling).onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+            settle()
+            val before = places().filterKeys { k -> songsOf(album.id).any { it.title == k } }
+            assertTrue("songs on screen: $before", before.size > 2)
+            tap(album.artist!!)
+            assertTrue("the artist's page", sees("ARTIST"))
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            var frames = 0
+            while (!sees("ALBUM")) { assertTrue("back on the album", frames++ < 100); ShadowLooper.idleMainLooper(); tellCompose(); rule.mainClock.advanceTimeByFrame() }
+            assertTrue("its rows in the first frame", before.keys.all(::sees))
+            settle()
+            assertEquals("the same place", before, places().filterKeys { it in before })
+        }
+    }
+
+    /** Asking begins with the letter, not with the frame after it. */
+    @Test fun aLetterIsAskedForAtOnce() {
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        goTo("Search")
+        val field = rule.onNode(hasSetTextAction())
+        field.performTextInput("v")
+        await("one letter") { places().size >= 3 }
+        val old = places()
+        field.performTextReplacement("artist 0003")
+        var frames = 0
+        while (places() == old) {
+            repeat(100) { ShadowLooper.idleMainLooper(); Thread.sleep(3); tellCompose() } // time for the phone, but no frame
+            rule.mainClock.advanceTimeByFrame(); frames++
+            assertTrue("a result", frames < 20)
+        }
+        // Here the store's answer reaches the main thread with a frame, and the next one shows it. Asking only in the
+        // frame after the letter made it three.
+        assertEquals("the frame with the result, counted from the letter", 2, frames)
+    }
+
+    /** The results end at the keyboard: rows nobody sees behind it would make each letter's frame twice as long. */
+    @Test fun noResultsBehindTheKeyboard() {
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        goTo("Search")
+        rule.onNode(hasSetTextAction()).performTextInput("v")
+        await("one letter") { places().size >= 3 }
+        val open = places()
+        val screen = rule.activity.window.decorView.height
+        fun keyboard(height: Int) {
+            rule.runOnUiThread {
+                val v = rule.activity.window.decorView
+                ViewCompat.dispatchApplyWindowInsets(v, WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsetsCompat.Type.ime(), height > 0).build())
+            }
+            settle()
+        }
+        assertTrue("rows down there without a keyboard: $open", open.values.any { it > screen - 500 })
+        keyboard(700)
+        assertEquals("what is above it stays", open.filterValues { it < screen - 800 }, places().filterValues { it < screen - 800 })
+        assertEquals("and nothing is behind it", emptyMap<String, Int>(), places().filterValues { it > screen - 700 })
+        keyboard(0)
+        assertEquals("all back", open, places())
     }
 
     /** The page is read before it opens. Back and a tab tapped in that moment mean what they meant until 1.7.3. */

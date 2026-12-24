@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -233,14 +232,36 @@ private fun AlbumPlay(albumId: String, plays: Boolean, play: () -> Unit, pill: @
     pill(active && now.playing, active || plays) { if (active) actions.togglePlay() else play() }
 }
 
-/** Songs in a quiet glass card, like the desktop track table. */
-private fun LazyListScope.songCard(songs: List<Song>, playingId: String?, actions: UiActions) {
-    itemsIndexed(songs, key = { i, s -> "${s.id}-$i" }) { i, raw -> CardRow(i, songs.size, raw, playingId, actions, number = raw.track ?: (i + 1)) { actions.play(songs, i) } }
+/**
+ * How much a page shows below its header. A page that just opened has its header in the first frame, the first rows
+ * in the second and all of them in the third: all in one frame would hold it up before it slides in. A page that
+ * comes back scrolled ([atTop] false) has everything at once, or it would lose its place.
+ */
+@Composable
+private fun belowHeader(atTop: Boolean, first: Int): androidx.compose.runtime.IntState {
+    val shown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(if (atTop) 0 else Int.MAX_VALUE) }
+    androidx.compose.runtime.LaunchedEffect(shown) {
+        if (shown.intValue == Int.MAX_VALUE) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { shown.intValue = first }
+        androidx.compose.runtime.withFrameNanos { shown.intValue = Int.MAX_VALUE }
+    }
+    return shown
+}
+
+/** About half of what a phone shows below a header: rows of songs, tiles of albums. */
+private const val FIRST_ROWS = 4
+private const val FIRST_TILES = 2
+
+private val androidx.compose.foundation.lazy.LazyListState.atTop get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+
+/** Songs in a quiet glass card, like the desktop track table. The first [shown] of them. */
+private fun LazyListScope.songCard(songs: List<Song>, shown: Int, playingId: String?, actions: UiActions) {
+    items(minOf(songs.size, shown), key = { i -> "${songs[i].id}-$i" }) { i -> songs[i].let { raw -> CardRow(i, songs.size, raw, playingId, actions, number = raw.track ?: (i + 1)) { actions.play(songs, i) } } }
 }
 
 /** The same for a list that may be very long ([SongRows]). */
-private fun LazyListScope.songCard(rows: SongRows, playingId: String?, actions: UiActions, onPlay: (Int) -> Unit) {
-    items(rows.size, key = rows::key) { i -> CardRow(i, rows.size, rows[i], playingId, actions, number = null) { onPlay(i) } }
+private fun LazyListScope.songCard(rows: SongRows, shown: Int, playingId: String?, actions: UiActions, onPlay: (Int) -> Unit) {
+    items(minOf(rows.size, shown), key = rows::key) { i -> CardRow(i, rows.size, rows[i], playingId, actions, number = null) { onPlay(i) } }
 }
 
 @Composable
@@ -318,7 +339,9 @@ fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () ->
 @Composable
 fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
     val actions = LocalActions.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val shown = belowHeader(list.atTop, FIRST_ROWS)
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
         item {
             DetailHeader(
                 "Album", a.name, a.coverArt,
@@ -328,7 +351,7 @@ fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
                 live = androidx.compose.runtime.remember(a) { com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(a) },
             )
         }
-        songCard(a.song, playingId, actions)
+        songCard(a.song, shown.intValue, playingId, actions)
     }
 }
 
@@ -356,10 +379,11 @@ private fun ListScreen(key: String, state: com.tonihk00.clearplay.ui.Load<ListPa
                 val rows = rememberRows(key, p.songs)
                 val songs = pageSongs(p.songs.ids.orEmpty(), p.songs.first.takeIf { p.songs.complete }, max)
                 val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                val shown = belowHeader(list.atTop, FIRST_ROWS)
                 ReadRows(rows, list)
                 LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
                     item { DetailHeader(label, p.name, p.coverArt, chips(p), songs, p.owner, queue = queue(p)) }
-                    songCard(rows, playingId, actions) { i ->
+                    songCard(rows, shown.intValue, playingId, actions) { i ->
                         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { songs.from(i, playable.value).let { (those, at) -> actions.play(those, at, queue = queue(p)) } }
                     }
                 }
@@ -379,9 +403,13 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage(round = true) { com.tonihk00.clearplay.ui.components.WaitingTiles(PaddingValues(horizontal = 12.dp)) } }) { page: ArtistPage ->
                 val a = page.artist
                 val songs = pageSongs(page.songIds, page.songs)
+                val albums = androidx.compose.runtime.remember(a) { a.album.sortedByDescending { it.year ?: 0 } }
+                val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                val shown = belowHeader(grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0, FIRST_TILES)
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
+                    state = grid,
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -394,7 +422,7 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 8.dp)) }
-                    items(a.album.sortedByDescending { it.year ?: 0 }, key = { it.id }) { AlbumCard(it, openFromTile(it)) }
+                    items(minOf(albums.size, shown.intValue), key = { albums[it].id }) { albums[it].let { al -> AlbumCard(al, openFromTile(al)) } }
                 }
             }
         }) {

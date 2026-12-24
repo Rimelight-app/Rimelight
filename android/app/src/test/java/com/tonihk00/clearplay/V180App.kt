@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.AfterClass
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
@@ -163,15 +164,24 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
     protected val scrolling = hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     protected fun scrollTo(index: Int) { rule.onAllNodes(scrolling).onLast().performScrollToIndex(index); settle() }
 
-    /** Lets [tap] open a page and goes on frame by frame until it is there: [there] in the first frame of [page]. */
-    protected fun firstFrame(what: String, page: () -> Boolean, tap: () -> Unit, there: () -> Boolean) {
+    /**
+     * Lets [tap] open a page and goes on frame by frame until it is there: [there] in the first frame of [page], and
+     * [below] what stands under the header: it begins in the next frame and is complete in the one after it.
+     */
+    protected fun firstFrame(what: String, page: () -> Boolean, tap: () -> Unit, there: () -> Boolean, first: () -> Boolean, below: () -> Boolean) {
         tap()
         var frames = 0
         while (!page()) {
             assertTrue("$what opened", frames++ < 400)
             ShadowLooper.idleMainLooper(); Thread.sleep(2); tellCompose(); rule.mainClock.advanceTimeByFrame()
         }
-        assertTrue("$what is complete in its first frame: ${texts().keys}", there())
+        assertTrue("$what has its header in its first frame: ${texts().keys}", there())
+        assertFalse("$what: what is below the header would hold its first frame up", first())
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("$what has its first rows in the next frame: ${texts().keys}", first())
+        assertFalse("$what: not all rows in one frame", below())
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("$what is complete two frames after its first: ${texts().keys}", below())
         settle()
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -46,6 +48,7 @@ import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.SongRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
@@ -68,13 +71,17 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
     var attempt by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
 
-    if (from == AppLibrary.From.Store) LaunchedEffect(query, client) {
-        slow = false; failed = false
-        val q = query.trim()
-        if (q.isEmpty()) { result = null; return@LaunchedEffect }
+    if (from == AppLibrary.From.Store) LaunchedEffect(client) {
         val library = client as AppLibrary
-        library.stamps("song", "album", "artist").conflate().collect {
-            com.tonihk00.clearplay.ui.attempt { library.search(q) }.onSuccess { if (it != result) result = it; cache.map[key(q)] = it }.onFailure { failed = result == null }
+        // The first search takes twice as long as the next ones (the index comes off the disk): done before anybody types.
+        if (query.isBlank()) launch { com.tonihk00.clearplay.ui.attempt { library.search("a") } }
+        // Asked at the letter itself, not in the frame after it.
+        snapshotFlow { query.trim() }.collectLatest { q ->
+            slow = false; failed = false
+            if (q.isEmpty()) { result = null; return@collectLatest }
+            library.stamps("song", "album", "artist").conflate().collect {
+                com.tonihk00.clearplay.ui.attempt { library.search(q) }.onSuccess { if (it != result) result = it; cache.map[key(q)] = it }.onFailure { failed = result == null }
+            }
         }
     } else if (from != AppLibrary.From.Opening) LaunchedEffect(query, client, attempt, from) {
         val q = query.trim()
@@ -141,7 +148,8 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
             return EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
     }
     val r = result!!
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topInset + 12.dp, bottom = bottomPadding + 16.dp)) {
+    // The list ends at the keyboard: with a letter typed every row is new, and those behind it nobody sees.
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topInset + 12.dp, bottom = bottomPadding + 16.dp)) {
         if (r.artists.isNotEmpty()) {
             item { SectionLabel("Artists", Modifier.padding(start = 8.dp, bottom = 6.dp)) }
             items(r.artists.take(4), key = { "ar" + it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }
