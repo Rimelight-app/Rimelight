@@ -23,7 +23,7 @@ measure and investigate a regression.
 | Thing | Owner | Rate |
 |---|---|---|
 | Playback position for the UI | `src/service/playback-clock.ts` (+ pure `playback-clock-rules.ts`) | events from the media element: built-in ≈ 4/s, mpv ≈ 5/s (main process throttles to 200 ms) |
-| Progress bars (player bar, fullscreen) | `src/app/components/ui/live-progress.tsx` | Web Animation on the compositor, one step per device pixel; restarted only when the clock's segment changes |
+| Progress bars (player bar, fullscreen) | `src/app/components/ui/live-progress.tsx` | whole device pixels. Up to 8 a second (nearly every song) a timer, exactly when the next one is reached (`pixelAt`); faster, a Web Animation with one step per pixel. Since 0.8.0: a running animation wakes the compositor for every frame of the screen, also when nothing moves |
 | Time text, store `playerProgress` | player store `setProgress` | once a second; equal values are not set |
 | Synced lyrics | `src/app/components/fullscreen/smooth-lyrics.tsx` | one timeout to the next line's start, rechecked against the clock when it fires, on every clock change and when the page becomes visible |
 | Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design |
@@ -47,10 +47,8 @@ reports through the player store – never the clock's prediction.
   and quit. The store still carries a resume point for older versions,
   updated only at those moments. Persist writes go through `dedupedStorage`
   (skips identical JSON).
-- Tables (`data-table.tsx`) and grids (`grid-view-wrapper.tsx`): stable
-  handlers and columns (`useMemo`), row menus built when opened, components
-  read the store on click (`getState()`) instead of subscribing when they
-  only need a value then.
+- Lists: see "Lists" below. Components read the store on click
+  (`getState()`) instead of subscribing when they only need a value then.
 - Grid column width is a CSS variable `--gw` registered non-inherited
   (`@property --gw { syntax: "*"; inherits: false }`) – an inherited custom
   property restyles the whole subtree when it changes.
@@ -76,8 +74,9 @@ reports through the player store – never the clock's prediction.
 ## Background and visibility
 
 - Animation frames stop when the window is minimized or in the tray; the
-  carousels, overlay, lyrics timers and progress animations need nothing
-  extra. Progress animations are anchored to the time they are made
+  carousels, overlay and lyrics timers need nothing extra. The progress bar's
+  timer is held back then and set right on `visibilitychange`; its animations
+  are anchored to the time they are made
   (`startTime`), so a song change while frames are held back is right when
   they return. Lyrics re-check on `visibilitychange`.
 - Audio, buffering, gapless preparation, playback reporting, scrobbling,
@@ -152,6 +151,9 @@ What a list needs for it:
 - Nothing inside with a background fixed to the window.
 - Nothing drawn over the whole list, also not something you can click through
   (the rim of a glass piece lies under its content for that reason).
+- A row that scrolls sideways is a stacking context (`isolation`): else a
+  positioned element after it can be painted between its parts, and it loses
+  its layer.
 - No wheel listener that may stop the wheel. `patches/remove-scroll.patch`
   takes one out that Radix puts on the whole window while a dialog or a menu is
   open; the page behind can't be reached then anyway.
@@ -165,6 +167,92 @@ reach rows that aren't there yet. `src/utils/scroll-top.ts` draws them further
 ahead the faster it goes. It also reads the scroll position once per event,
 before anything changes; use `scrolledTo(el)` in a scroll listener. Reading
 `scrollTop` after a change makes the browser lay out the page twice per frame.
+
+## Lists (0.8.0)
+
+One system for tables, the queue and the album grid: `components/list/`.
+
+- `rows.ts` (rules, no DOM; `list-rows-unit.mjs`) says which rows are drawn;
+  `use-rows.ts` applies it. A list has a fixed pool of rows: a screen and a
+  few more. Scrolling makes none and throws none away; the row furthest behind
+  gets the next record. The pool is made for the lowest rows a page can have
+  (`least`: cards beside the open panel), or the panel would make it anew.
+- The key is the element's own name (`index % pool`), not the record's, so
+  React moves nothing in the document. `reading-flow: source-order` with a
+  `reading-order` per row keeps the keyboard's and screen readers' order.
+- Rows are plain: one menu, one set of tooltips (`data-tip`) and one set of
+  handlers for the whole table. What a row does is in `data-act`.
+- `scrolled` draws in the scroll event (`flushSync`), so the rows are there in
+  the frame that shows them. The next records are asked for while 3 000 px are
+  left, not after the scroll has paused.
+- The scrollbar's thumb is an animation that runs with the scroll position
+  (`cp-thumb`). `animation-timeline` stands in a rule of its own: the
+  minifier folds it into a shorthand that Chromium doesn't know.
+
+`e2e-lists.mjs` checks what the rows show after every kind of scroll, the
+keyboard, menus, tooltips, selection and the scrollbar.
+
+## Styling the whole page (0.8.0)
+
+A style pass over all of the page's elements costs 20 to 60 ms on a slow
+computer, and it came when something was about to move: three times when the
+fullscreen player opened, once or twice for each menu and dialog, at every new
+song and page. The causes, and what is there instead:
+
+- **An inherited value changed on `<html>` or `<body>`.** The song's colours
+  are set on the few elements that use them (`utils/live-style.ts`). While a
+  dialog or menu is open a pane over the page takes the clicks
+  (`.cp-page-off`, `patches/dismissable-layer.patch`), not
+  `pointer-events: none` on the body.
+- **A selector that can match anything**: `:first-child`, `*` or a bare `div`
+  at its end, after an attribute that changes (`[data-state=open] >
+  :first-child`). Give the element a class.
+- **An element that comes and goes among siblings** with `:last-child` rules
+  on the page: the scrollbar stays in the document and is only hidden.
+
+The page behind the fullscreen player is not drawn (`content-visibility:
+hidden`). `e2e-work.mjs` counts the passes; it needs no fast computer.
+
+## Covers (0.8.0)
+
+- Five sizes, in `utils/cover-size.ts`; the type allows no other.
+- `components/cover.tsx` is the one way to show one that fades in. In a list
+  that rushes past (over 8 px/ms) none is asked for until it slows down; cards
+  of a carousel load when they come into view; the last 240 stay loaded.
+- With a graphics card Chromium frees unpacked covers after about half a
+  minute; without one it keeps up to 1 000. What is measured without one is
+  the worse case.
+
+`e2e-covers.mjs` counts what is asked for.
+
+## The page beside the right-hand panel (0.8.0)
+
+`components/glass/page-glide.ts`. The page takes its new width in one step
+(`data-panel` on its inset) and everything visible glides there from where it
+was drawn, with `translate` and `scale` only, in the panel's time and curve.
+
+- The places are read before and after; nobody has to say how something moves.
+  `data-stretch` is scaled as a whole (covers, bars); a `.cp-frame` is a card
+  whose background is its `::before`, which is stretched by itself.
+- The places before are those that are *drawn*, so a slide that is turned
+  round starts from there. CSS shortens the way back of the panel; the glide
+  gets the same part of its time.
+- `followPage` is for what has a place of its own to keep: the grid holds its
+  first row and draws the rows for the new size before anything is shown, a
+  carousel keeps its slide.
+- What gets narrower is not cut off before it has left (`data-gliding`, in
+  index.css).
+- Nothing may measure itself while it glides: `getBoundingClientRect` gives
+  the drawn place. Lists wait for `rest`.
+
+`e2e-panel-glide.mjs` compares every element with the panel's own progress in
+every frame. `perf/panel-trace.mjs` and `thinkpad-panel-bench.sh` measure.
+
+## Reduced motion
+
+`transition-duration` is 0 s then, not a very short time. The default of
+`transition-property` is `all`, so 0.01 ms made every change of every element
+a transition, drawn one frame late (until 0.7.5).
 
 ## Desktop 0.7.2 — motion and frame measurement
 
@@ -189,10 +277,6 @@ before anything changes; use `scrolledTo(el)` in a scroll listener. Reading
 
 ## Album and side panel scrolling in 0.7.3
 
-The scroll area patch targets Radix 1.2.10. A passive scroll listener moves
-the thumb. Only the scrollbar itself needs a non-passive wheel listener.
-Recheck both behaviors before dropping the patch on a dependency upgrade.
-
 The rail and the settled side panel sit in reserved gutters. They use the
 same SVG filters on a viewport-aligned copy of the window background.
 While the cover fades or the panel slides, keep sampling the live backdrop.
@@ -206,6 +290,9 @@ to each build in turn. Set TARGET_HZ to the verified display rate (default
 trip at 1440 CSS pixels per second. Inspect presentation separately.
 
 ## Desktop 0.7.4 — panel, grid and queue
+
+The page beside the panel moves in another way since 0.8.0 (above); what is
+said here about the page's width in every frame is history.
 
 - **Reversal during a close.** Opening the right-hand panel waits two frames so its content (and in Liquid Glass its lens) is ready before the slide. A reopen while the panel is still sliding out has that content already, so it now reverses in the frame of the click. A reopen with the other tab keeps the preparation frames. Measured with `e2e-panel-close-reversals.mjs` as frames whose rAF callbacks run before `data-shown` returns.
 - **Grid width during the slide.** The grid's `--gw` is `calc((100cqw - fixed) / columns)` on a size container around the grid, so the browser resolves the card width inside its own layout of each frame: cards and page padding change in the same frame with no script. In 0.7.3 a ResizeObserver scheduled the write for the next rAF (one frame behind); an intermediate 0.7.4 build wrote it from the observer callback, which kept the frame in sync but laid the page out twice per frame. Measuring sync needs a read inside the same ResizeObserver broadcast; a read from rAF or a later task can sample the CSS transition at another time and shows a lag in both builds. The React catch-up for the virtualizers runs 150 ms after the width stops changing, in an idle callback (timeout 400 ms).
@@ -222,4 +309,4 @@ trip at 1440 CSS pixels per second. Inspect presentation separately.
 - **The cover.** `fullscreen/sheet-motion.ts` is the only thing that moves the sheet (vaul's CSS slide is off) and starts `cover-flight.ts` in the same task with the same duration and curve (300 ms, `cubic-bezier(0.22, 1, 0.36, 1)`), so the compositor runs both. The picture is laid out once at its fullscreen size and scaled; the corner radius has 25 keyframes because the visible radius isn't linear in the scale. A cover that can't travel stays, and `coverFlight` in the test hook says why. Liquid Glass used to wait up to 250 ms for artwork and two frames for its lenses to go; it now sets off in the frame that has the change. On the rig its first picture comes after 158 instead of 186 to 218 ms when opening and after 229 to 247 (0.7.4: 215 to 241) when closing.
 - **Song changes.** The background's fade is 500 ms (was 1200). In the window it halves the drawing of a song change on the rig (2.5 → 1.2 s of compositor time in the 2 s after a skip, both themes); in the fullscreen player, whose background always moves, it makes no difference.
 - **Counting frames.** Chromium can report one frame twice: the compositor's part on time, the main thread's part in the picture of a later frame. `panel-trace-analysis.mjs` joins them by `frame_sequence` and makes intervals only between different pictures; 0.7.4's tool counted reports, so its numbers can't be compared with these.
-- **Not tried: endpoint layout.** Applying the final width once and moving every card from its old place (section 3B of the plan) was to be tried only if the continuous layout still missed frames on real hardware. The rig can't show that: with software drawing both threads are busy with the window itself. The ThinkPad run decides.
+- **Endpoint layout** (applying the final width once and moving every card from its old place) came in 0.8.0: see above.
