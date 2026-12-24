@@ -83,6 +83,9 @@ export function createTray() {
 
 export function updateTray(title?: string) {
   if (!mainWindow || !tray) return
+  // A refresh may come while the app closes: the icon or the window is gone
+  // by then, and touching them ended in an error message (0.7.5).
+  if (mainWindow.isDestroyed() || tray.isDestroyed()) return
 
   const trayIcon = getTrayIcon()
 

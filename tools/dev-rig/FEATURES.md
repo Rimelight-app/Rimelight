@@ -130,6 +130,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Taskbar progress | `taskbar-unit`; Windows: **hand** |
 | Keep the computer awake | `keep-awake-unit`, `e2e-gapless` |
 | Window place and size | `e2e-window-restore` |
+| Closing the app, also while music plays: no error, the program ends | `e2e-quit` |
 | Own title bar | pictures |
 | Updates | `e2e-frost` (the window); a real update: **hand** |
 | Keyboard shortcuts | `e2e`, `e2e-features` |
