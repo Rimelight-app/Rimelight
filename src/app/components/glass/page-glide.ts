@@ -67,6 +67,8 @@ const isWhole = (el: Element) =>
 /** Beyond the view: rows get shorter, so some from below come into it. */
 const ABOVE = 260
 const BELOW = 520
+/** Half-way, what is in a card hangs out of it: its cover is still larger. */
+const HANGS = 100
 
 function readPlaces(roots: Element[], view: DOMRect) {
   const places: Places = new Map()
@@ -126,8 +128,8 @@ function findMoves(roots: Element[], from: Places, view: DOMRect) {
     const was = place.box
     // Nobody sees it go: out of view at both ends.
     if (
-      Math.min(was.top, is.top) > view.bottom ||
-      Math.max(was.bottom, is.bottom) < view.top
+      Math.min(was.top, is.top) > view.bottom + HANGS ||
+      Math.max(was.bottom, is.bottom) < view.top - HANGS
     )
       return
     if (
