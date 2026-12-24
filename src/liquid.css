@@ -9,10 +9,19 @@
  * as backdrop-filter by useGlass); this file draws the rest of the material.
  */
 
+/* The colour itself, set by backdrop.tsx on the elements that use it and on
+   nothing else (0.8.0). On the root and inherited, every song change styled
+   every element of the page again. */
 @property --lg-cover {
   syntax: "<color>";
-  inherits: true;
+  inherits: false;
   initial-value: rgb(150 120 230);
+}
+
+/* The same for the blurred cover of Normal and Vivid. */
+@property --lg-bg-cover {
+  syntax: "*";
+  inherits: false;
 }
 
 :root.liquid-glass {
@@ -54,8 +63,8 @@
 }
 
 /* A new song's colour: the few layers that use --lg-cover change over
-   500 ms themselves (0.7.1; 1.2 s until 0.7.5). Until 0.7.0 the root did, and as the colour is
-   inherited every element of the page was restyled on every frame of it. */
+   500 ms themselves (0.7.1; 1.2 s until 0.7.5). The same list is in
+   backdrop.tsx. */
 :root.liquid-glass
   :is(
     .lg-backdrop-tint,
@@ -403,39 +412,21 @@
 
 /* The window background as one CSS background, for --lg-window-bg above:
    the same layers as the backdrop (app-backdrop.tsx and .lg-backdrop),
-   fixed to the window. Dim (option D) is the default. */
-:root.liquid-glass {
-  --lg-win-base:
-    linear-gradient(color-mix(in srgb, var(--lg-cover) 11%, transparent) 0 0)
-    fixed,
-    var(--lg-canvas);
-  --lg-window-bg:
-    radial-gradient(
-      70% 48% at 50% -6%,
-      color-mix(in srgb, var(--lg-cover) 34%, transparent),
-      transparent 72%
-    )
-    fixed,
-    radial-gradient(
-      40% 30% at 12% -4%,
-      color-mix(in srgb, var(--lg-cover) 16%, transparent),
-      transparent 70%
-    )
-    fixed,
-    var(--lg-win-base);
-}
-:root.liquid-glass[data-lg-bg="off"] {
+   fixed to the window. On the elements that show it, so that it resolves with
+   their own --lg-cover and --lg-bg-cover and a song change touches nothing
+   else; the table band's colour changes with the backdrop's (above). Off,
+   Normal and Vivid don't use the colour. */
+:root.liquid-glass[data-lg-bg="off"]
+  :is(.lg-table-band, .lg-table-bg, .lg-sample-view) {
   --lg-window-bg: var(--lg-canvas);
 }
-/* The same on the pinned table band, so that it resolves with the band's own
-   --lg-cover, which changes with the backdrop's on a song change (above).
-   Off, Normal and Vivid don't use the colour. */
+/* Dim (option D), the default. */
 :root.liquid-glass:not(
     [data-lg-bg="off"],
     [data-lg-bg="normal"],
     [data-lg-bg="vivid"]
   )
-  :is(.lg-table-band, .lg-table-bg) {
+  :is(.lg-table-band, .lg-table-bg, .lg-sample-view) {
   --lg-win-base:
     linear-gradient(color-mix(in srgb, var(--lg-cover) 11%, transparent) 0 0)
     fixed,
@@ -458,8 +449,14 @@
 
 /* Normal and Vivid: the blurred cover (stretched past the window edges,
    as in the backdrop) under its dark wash, over the base gradients. */
-:root.liquid-glass:is([data-lg-bg="normal"], [data-lg-bg="vivid"]) {
+:root.liquid-glass[data-lg-bg="normal"] {
   --lg-wash: rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.65), rgb(0 0 0 / 0.8);
+}
+:root.liquid-glass[data-lg-bg="vivid"] {
+  --lg-wash: rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.65);
+}
+:root.liquid-glass:is([data-lg-bg="normal"], [data-lg-bg="vivid"])
+  :is(.lg-table-band, .lg-table-bg, .lg-sample-view) {
   --lg-window-bg:
     linear-gradient(to bottom, var(--lg-wash)) fixed,
     var(--lg-bg-cover, none) center / 112vmax 112vmax no-repeat fixed,
@@ -468,9 +465,6 @@
     radial-gradient(90% 70% at 100% 100%, rgb(40 40 60 / 0.4), transparent 60%)
     fixed,
     hsl(240 14% 5%);
-}
-:root.liquid-glass[data-lg-bg="vivid"] {
-  --lg-wash: rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.65);
 }
 
 /* ---------------------------------------------------------------- fullscreen */
@@ -621,9 +615,6 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
   color: var(--lg-hero-text, #121216);
   box-shadow: 0 10px 28px -12px var(--lg-hero, rgb(255 255 255 / 0.45));
 }
-:root.liquid-glass[style*="--lg-hero"] [data-action="primary"] {
-  --lg-hero-text: #fff;
-}
 :root.liquid-glass [data-action="primary"]:hover {
   filter: brightness(1.12);
 }
@@ -696,19 +687,19 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
   pointer-events: none;
   z-index: -1;
 }
-.lg-sample > div,
+.lg-sample-view,
 .lg-sample::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.lg-sample > div {
+.lg-sample-view {
   overflow: hidden;
   filter: var(--lg-gutter-filter);
 }
 /* Match the viewport crop and both edge fades, without fixed backgrounds
    inside a transformed panel. The SVG filter still runs at the lens size. */
-.lg-sample > div::before {
+.lg-sample-view::before {
   content: "";
   position: absolute;
   width: 100vw;
@@ -721,7 +712,7 @@ html.liquid-glass.lg-frosted body .lg-glass.lg-tooltip.cp-frost {
     var(--lg-window-bg);
   background-attachment: scroll;
 }
-.lg-side-panel > .lg-sample > div::before {
+.lg-side-panel > .lg-sample-view::before {
   left: auto;
   right: -12px;
 }

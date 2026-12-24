@@ -1,12 +1,10 @@
 import {
-  STICKY_HEADER_IMAGE_ID,
   StickyHeader,
   StickyHeaderButton,
   StickyHeaderContent,
   StickyHeaderImage,
   StickyHeaderTexts,
 } from '@/app/components/sticky-header'
-import { useAlbumColor } from '@/app/hooks/use-album-color'
 import { useIsPlaylistPlaying, usePlayerActions } from '@/store/player.store'
 import { PlaybackSource } from '@/types/playerContext'
 import { PlaylistWithEntries } from '@/types/responses/playlist'
@@ -16,10 +14,6 @@ interface PlaylistStickyHeaderProps {
 }
 
 export function PlaylistStickyHeader({ playlist }: PlaylistStickyHeaderProps) {
-  const { bgColor, handleLoadImage, handleError } = useAlbumColor(
-    STICKY_HEADER_IMAGE_ID,
-  )
-
   const { isPlaylistActive, isPlaylistPlaying } = useIsPlaylistPlaying(
     playlist.id,
   )
@@ -39,7 +33,7 @@ export function PlaylistStickyHeader({ playlist }: PlaylistStickyHeaderProps) {
   }
 
   return (
-    <StickyHeader key={playlist.id} style={{ backgroundColor: bgColor }}>
+    <StickyHeader key={playlist.id}>
       <StickyHeaderButton
         isPlaying={isPlaylistPlaying}
         onClick={handlePlayButton}
@@ -51,8 +45,6 @@ export function PlaylistStickyHeader({ playlist }: PlaylistStickyHeaderProps) {
           type="album"
           size="700"
           alt={playlist.name}
-          onLoad={handleLoadImage}
-          onError={handleError}
         />
 
         <StickyHeaderTexts title={playlist.name} subtitle={playlist.comment} />

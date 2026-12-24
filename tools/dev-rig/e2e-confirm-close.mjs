@@ -70,6 +70,9 @@ for (const [name, open] of Object.entries(openers)) {
     await sleep(500)
     const pe = await win.evaluate(() => getComputedStyle(document.body).pointerEvents)
     assert(pe !== 'none', 'page left unclickable')
+    // Since 0.8.0 a pane over the page does it (index.css, .cp-page-off).
+    const pane = await win.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.classList.contains('cp-page-off') ?? true)
+    assert(!pane, 'page left unclickable behind the pane')
   })
 }
 

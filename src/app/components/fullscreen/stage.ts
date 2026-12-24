@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 
 /**
- * Liquid Glass (0.7.0): whether the page behind the fullscreen player is
- * hidden. It is hidden only once the sheet has fully slid in, and shown again
- * in the frame in which the sheet starts to slide down (0.7.5; two frames
- * earlier before). Glass keeps its own timing (base.tsx).
+ * Whether the page behind the fullscreen player is hidden: only once the
+ * sheet has fully slid in, and shown again in the frame in which the sheet
+ * starts to slide down (0.7.5). Both themes (0.8.0; Glass hid it 0.6 s after
+ * the press before).
  */
 export const useFullscreenStage = create<{
   behindHidden: boolean

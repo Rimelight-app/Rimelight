@@ -135,7 +135,6 @@ interface IQueueSettings {
 }
 
 interface IColorsSettings {
-  currentSongColor: string | null
   currentSongColorIntensity: number
   bigPlayer: IBigPlayerSettings
   queue: IQueueSettings
@@ -209,7 +208,6 @@ export interface IPlayerActions {
   handleSongEnded: () => void
   getCurrentProgress: () => number
   resetConfig: () => void
-  setCurrentSongColor: (value: string | null) => void
   setCurrentSongIntensity: (value: number) => void
   setUseSongColorOnQueue: (value: boolean) => void
   setUseSongColorOnBigPlayer: (value: boolean) => void

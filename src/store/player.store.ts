@@ -79,10 +79,6 @@ const actions: IPlayerActions = {
   showPanel,
   closeDrawer: () => showPanel(null),
   resetConfig: resetPlayerSettings,
-  setCurrentSongColor: (value) =>
-    setSongColors((colors) => {
-      colors.currentSongColor = value
-    }),
   setCurrentSongIntensity: (value) =>
     setSongColors((colors) => {
       colors.currentSongColorIntensity = value
@@ -274,24 +270,6 @@ export const useLyricsState = () => ({
   lyricsState: usePanelsStore((s) => s.lyricsState),
   toggleLyricsAction: toggleLyricsPanel,
 })
-
-export const useSongColor = () => {
-  const { currentSongColor, currentSongColorIntensity, queue, bigPlayer } =
-    usePlayerSettingsStore((s) => s.colors)
-
-  return {
-    currentSongColor,
-    setCurrentSongColor: actions.setCurrentSongColor,
-    currentSongColorIntensity,
-    setCurrentSongIntensity: actions.setCurrentSongIntensity,
-    useSongColorOnQueue: queue.useSongColor,
-    useSongColorOnBigPlayer: bigPlayer.useSongColor,
-    setUseSongColorOnQueue: actions.setUseSongColorOnQueue,
-    setUseSongColorOnBigPlayer: actions.setUseSongColorOnBigPlayer,
-    bigPlayerBlur: bigPlayer.blur,
-    setBigPlayerBlurValue: actions.setBigPlayerBlurValue,
-  }
-}
 
 export const usePlayerCurrentList = () => useQueueStore((q) => q.currentList)
 

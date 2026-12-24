@@ -602,6 +602,10 @@ export function GridViewWrapper<T>({
     latest.current = { list, columns: gridColumnsSize, routeKey, entry }
     return flushSave
   }, [entry, flushSave, gridColumnsSize, list, routeKey])
+  // Always the newest one: more albums arriving must not take these listeners
+  // away and with them the place that is about to be saved (0.8.0).
+  const noteRef = useRef(note)
+  noteRef.current = note
   useEffect(() => {
     const scroll = scrollDivRef.current
     let timer = 0
@@ -609,10 +613,10 @@ export function GridViewWrapper<T>({
     // the scrolling pauses, not on every event.
     const onScroll = () => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(note, 80)
+      timer = window.setTimeout(() => noteRef.current(), 80)
     }
     // A card opened by click or key: where we are at that moment.
-    const onOpen = () => note()
+    const onOpen = () => noteRef.current()
     const grid = gridRef.current
     scroll?.addEventListener('scroll', onScroll, { passive: true })
     grid?.addEventListener('focusin', onOpen)
@@ -625,7 +629,7 @@ export function GridViewWrapper<T>({
       grid?.removeEventListener('click', onOpen, true)
       window.removeEventListener('pagehide', flushSave)
     }
-  }, [flushSave, note])
+  }, [flushSave])
 
   // The grid's own box is a size container, so 100cqw is the width the
   // cards share: the same width calculateSize() reads, without JavaScript.

@@ -16,8 +16,6 @@ type StickyHeaderProps = ComponentPropsWithoutRef<'div'> & {
   contentClassName?: string
 }
 
-export const STICKY_HEADER_IMAGE_ID = 'sticky-cover-art-image'
-
 /** The bar's opacity at a scroll position: 0 up to 30 px, 1 from 300 px. */
 export function stickyHeaderFade(scrollTop: number) {
   return Math.min(1, Math.max(0, (scrollTop - 30) / 270))
@@ -103,10 +101,6 @@ export function StickyHeader({
   // (it collided with them). The page's own title scrolls away with it.
   if (liquid) return null
 
-  // Rimelight: ignore the cover-colour background some callers pass and
-  // render a floating frosted bar instead.
-  const { backgroundColor: _ignored, ...restStyle } = style ?? {}
-
   return (
     <div className="sticky top-0 z-10 h-0 w-full">
       <div
@@ -117,7 +111,7 @@ export function StickyHeader({
         )}
         ref={barRef}
         // Starts hidden; the effect above writes the fade from then on.
-        style={{ ...restStyle, opacity: 0, pointerEvents: 'none' }}
+        style={{ ...style, opacity: 0, pointerEvents: 'none' }}
         {...props}
       >
         <div className="glass-panel glass-blur rounded-[20px] h-[64px]">
@@ -194,7 +188,10 @@ export function StickyHeaderImage({
               src={src}
               effect="opacity"
               crossOrigin="anonymous"
-              id={STICKY_HEADER_IMAGE_ID}
+              // A server without CORS: the picture is still a picture.
+              onError={(e) => {
+                e.currentTarget.crossOrigin = null
+              }}
               className="w-full h-full object-cover"
             />
           ) : null}

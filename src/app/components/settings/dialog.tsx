@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/dialog'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
@@ -13,6 +13,26 @@ import { useAppSettings } from '@/store/app.store'
 import { SettingsBreadcrumb } from './breadcrumb'
 import { SettingsOptions } from './options'
 import { Pages } from './pages'
+
+/**
+ * The page on the right comes one frame after the window it is in: both in one
+ * piece blocked the app for 40 to 60 ms (0.8.0). The window is only just
+ * fading in then, so it can't be seen.
+ */
+function NextFrame({ children }: { children: ReactNode }) {
+  const [there, setThere] = useState(false)
+  useEffect(() => {
+    let timer = 0
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setThere(true))
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+  }, [])
+  return there ? children : null
+}
 
 /**
  * The page on the right. Switching pages fades the new one in, like a page
@@ -69,7 +89,9 @@ export function SettingsDialog() {
           <main className="flex flex-1 flex-col overflow-hidden">
             <SettingsBreadcrumb />
             <ScrollArea className="overflow-hidden">
-              <SettingsPage />
+              <NextFrame>
+                <SettingsPage />
+              </NextFrame>
             </ScrollArea>
           </main>
         </SidebarProvider>

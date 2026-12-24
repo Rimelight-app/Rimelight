@@ -16,6 +16,13 @@ allowBuilds:
   esbuild: true
 
 patchedDependencies:
+  # While a modal menu or dialog is open, the page behind is switched off by a
+  # pane over it (index.css, .cp-page-off), not by `pointer-events: none` on
+  # <body>: that is inherited, and styled the whole page again on every opening
+  # and every closing.
+  '@radix-ui/react-dismissable-layer@1.2.5': patches/dismissable-layer.patch
   # No wheel listener on the whole window while a dialog or menu is open: the
   # page behind can't be reached then anyway (docs/performance.md, Scrolling).
+  # And nothing on <body> to hide its scrollbar: it has none, and that, too,
+  # styled the whole page again.
   react-remove-scroll@2.7.2: patches/remove-scroll.patch

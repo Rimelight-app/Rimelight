@@ -43,7 +43,10 @@ function App() {
       <SettingsDialog />
       {/* A click shows at once, as in 0.7.5: by itself React Router 7 keeps the
           old page, with its menu, until the new one is ready. */}
-      <RouterProvider router={router} useTransitions={false} />
+      <div className="isolate">
+        <RouterProvider router={router} useTransitions={false} />
+      </div>
+      <div aria-hidden className="cp-page-off" />
       <ToastContainer />
       {isLinux && <Linux />}
     </>

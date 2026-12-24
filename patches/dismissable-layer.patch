@@ -1,0 +1,46 @@
+diff --git a/dist/index.js b/dist/index.js
+index 30139db3701325104c949c5f4d4a63cc9e1deb7d..13a567e07547585ac15912164aa5d54b5c67c9a5 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -173,8 +173,7 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+       if (!node) return;
+       if (disableOutsidePointerEvents) {
+         if (context.layersWithOutsidePointerEventsDisabled.size === 0) {
+-          originalBodyPointerEvents = ownerDocument.body.style.pointerEvents;
+-          ownerDocument.body.style.pointerEvents = "none";
++          ownerDocument.documentElement.setAttribute("data-page-off", "");
+         }
+         context.layersWithOutsidePointerEventsDisabled.add(node);
+       }
+@@ -184,7 +183,7 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+         if (disableOutsidePointerEvents) {
+           context.layersWithOutsidePointerEventsDisabled.delete(node);
+           if (context.layersWithOutsidePointerEventsDisabled.size === 0) {
+-            ownerDocument.body.style.pointerEvents = originalBodyPointerEvents;
++            ownerDocument.documentElement.removeAttribute("data-page-off");
+           }
+         }
+       };
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 89d8f971528135a027d5c526edc47b0e6955c108..609eb031dab2d0751efce2ebc28aba054d84cd08 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -135,8 +135,7 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+       if (!node) return;
+       if (disableOutsidePointerEvents) {
+         if (context.layersWithOutsidePointerEventsDisabled.size === 0) {
+-          originalBodyPointerEvents = ownerDocument.body.style.pointerEvents;
+-          ownerDocument.body.style.pointerEvents = "none";
++          ownerDocument.documentElement.setAttribute("data-page-off", "");
+         }
+         context.layersWithOutsidePointerEventsDisabled.add(node);
+       }
+@@ -146,7 +145,7 @@ var DismissableLayer = /* @__PURE__ */ React.forwardRef(
+         if (disableOutsidePointerEvents) {
+           context.layersWithOutsidePointerEventsDisabled.delete(node);
+           if (context.layersWithOutsidePointerEventsDisabled.size === 0) {
+-            ownerDocument.body.style.pointerEvents = originalBodyPointerEvents;
++            ownerDocument.documentElement.removeAttribute("data-page-off");
+           }
+         }
+       };

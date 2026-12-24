@@ -2,10 +2,7 @@ import clamp from 'lodash/clamp'
 import { subsonic } from '@/service/subsonic'
 import { useSleepTimer } from '@/store/audio-fx.store'
 import { showPanel, usePanelsStore } from '@/store/panels.store'
-import {
-  setSongColors,
-  usePlayerSettingsStore,
-} from '@/store/player-settings.store'
+import { usePlayerSettingsStore } from '@/store/player-settings.store'
 import {
   LoopState,
   type PlaybackError,
@@ -142,9 +139,6 @@ export const clearPlayerState = () =>
     rewind()
     showPanel(null)
     usePanelsStore.setState({ isFullscreen: false })
-    setSongColors((colors) => {
-      colors.currentSongColor = null
-    })
   })
 
 /** Every copy of a song goes. */

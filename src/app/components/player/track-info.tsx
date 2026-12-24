@@ -1,6 +1,5 @@
-import randomCSSHexColor from '@chriscodesthings/random-css-hex-color'
 import { AudioLines, Maximize2 } from 'lucide-react'
-import { useCallback } from 'react'
+import type { SyntheticEvent } from 'react'
 import { Fragment } from 'react/jsx-runtime'
 import { LazyLoadImage } from 'react-lazy-load-image-component'
 import { Link } from 'react-router-dom'
@@ -17,53 +16,20 @@ import { ROUTES } from '@/routes/routesList'
 import { isUsingLocalLibrary } from '@/service/local-library'
 import { isLocalSongId } from '@/service/queue-sync'
 import { useIsMpvSession } from '@/store/bitperfect.store'
-import { usePlayerFullscreen, useSongColor } from '@/store/player.store'
+import { usePlayerFullscreen } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { ISong } from '@/types/responses/song'
 import { getAudioQuality } from '@/utils/audioQuality'
-import { getAverageColor } from '@/utils/getAverageColor'
-import { logger } from '@/utils/logger'
 import { builtinStream } from '@/utils/song-stream-rules'
+
+/** A server without CORS: the picture is still a picture. */
+function withoutCors({ currentTarget }: SyntheticEvent<HTMLImageElement>) {
+  currentTarget.crossOrigin = null
+}
 
 export function TrackInfo({ song }: { song: ISong | undefined }) {
   const { t } = useTranslation()
-  const { setCurrentSongColor, currentSongColor } = useSongColor()
   const { setIsFullscreen } = usePlayerFullscreen()
-
-  const getImageElement = useCallback(() => {
-    return document.getElementById('track-song-image') as HTMLImageElement
-  }, [])
-
-  const getImageColor = useCallback(async () => {
-    const img = getImageElement()
-    if (!img) return
-    const { src } = img
-
-    let color = randomCSSHexColor(true)
-
-    try {
-      color = (await getAverageColor(img)).hex
-      logger.info('[TrackInfo] - Getting Image Average Color', {
-        color,
-      })
-    } catch {
-      logger.error('[TrackInfo] - Unable to get image average color.')
-    }
-
-    // Another song's cover is there by now: this colour is the old one's.
-    if (getImageElement()?.src !== src) return
-
-    if (color !== currentSongColor) {
-      setCurrentSongColor(color)
-    }
-  }, [currentSongColor, setCurrentSongColor, getImageElement])
-
-  function handleError() {
-    const img = getImageElement()
-    if (!img) return
-
-    img.crossOrigin = null
-  }
 
   if (!song) {
     return (
@@ -115,8 +81,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
                 className="aspect-square object-cover w-full h-full bg-skeleton text-transparent"
                 data-testid="track-image"
                 alt={`${song.artist} - ${song.title}`}
-                onLoad={getImageColor}
-                onError={handleError}
+                onError={withoutCors}
               />
             )}
           </ImageLoader>

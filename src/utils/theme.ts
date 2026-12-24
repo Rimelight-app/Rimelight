@@ -1,6 +1,6 @@
 import { isTheme, Theme } from '@/types/themeContext'
 import { isDesktop } from './desktop'
-import { hslToHex, hslToHsla } from './getAverageColor'
+import { hslToHex, hslToHsla } from './hsl'
 
 const DEFAULT_TITLE_BAR_COLOR = '#ff000000'
 const DEFAULT_TITLE_BAR_SYMBOL = '#ffffff'

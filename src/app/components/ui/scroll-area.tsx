@@ -122,7 +122,6 @@ function ScrollBar({
   const thumb = React.useRef<HTMLDivElement>(null)
   const sizes = React.useRef({ most: 0, thumb: 0, way: 0 })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a bar that was just mounted has no sizes yet
   React.useLayoutEffect(() => {
     const el = viewport.current
     if (!el?.firstElementChild) return
@@ -131,7 +130,7 @@ function ScrollBar({
       const view = el.offsetHeight
       setOverflows(view < content)
       const track = bar.current
-      if (!track || !view || !content) return
+      if (!shown || !track || !view || !content) return
       const room = track.clientHeight - 2 * PAD
       const length = Math.max((room * view) / content, MIN_THUMB)
       const way = Math.max(0, room - length)
@@ -173,12 +172,15 @@ function ScrollBar({
     el.scrollTop = at * most
   }
 
-  if (!shown) return null
   return (
     <div
       ref={bar}
       data-orientation="vertical"
-      data-state="visible"
+      data-state={shown ? 'visible' : 'hidden'}
+      // It stays in the document: where a list ends counts in many rules of
+      // the styles, and all of it was styled again whenever the bar came or
+      // went, with every move of the pointer onto the page and off it.
+      style={shown ? undefined : { display: 'none' }}
       className={cn(
         'absolute right-0 top-0 bottom-0 flex touch-none select-none transition-colors z-30',
         'h-full w-2.5 border-l border-l-transparent p-[1px]',
@@ -207,7 +209,6 @@ function ScrollBar({
     >
       <div
         ref={thumb}
-        data-state="visible"
         className={cn(
           'cp-thumb relative flex-1 rounded-full bg-accent transition-colors',
           thumbClassName,

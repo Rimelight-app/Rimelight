@@ -1,8 +1,14 @@
 import { useLayoutEffect } from 'react'
 import { usePaletteStore } from '@/store/palette.store'
+import { liveStyle } from '@/utils/live-style'
+
+/** Gives what changes with the song to everything that uses it in liquid.css. */
+export const setCoverStyle = liveStyle(
+  ':is(.lg-backdrop-tint, .lg-backdrop-glow, .lg-table-band, .lg-table-bg, .lg-sample-view, .lg-login-fields)',
+)
 
 /**
- * The playing cover's main colour as --lg-cover on the root: Liquid Glass's
+ * The playing cover's main colour as --lg-cover: Liquid Glass's
  * window tint and glow use it (liquid.css). It changes smoothly with the song
  * (a registered colour property). Set in every theme (Glass doesn't use it),
  * so switching to Liquid Glass starts with the right colour instead of
@@ -12,7 +18,7 @@ export function useLiquidCoverColor() {
   const [r, g, b] = usePaletteStore((s) => s.palette[0])
 
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty(
+    setCoverStyle(
       '--lg-cover',
       `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`,
     )

@@ -176,7 +176,7 @@ export function NavRail() {
     >
       {liquid && (
         <div aria-hidden className="lg-sample">
-          <div />
+          <div className="lg-sample-view" />
         </div>
       )}
       <div ref={group} className="relative flex flex-col items-center gap-1">

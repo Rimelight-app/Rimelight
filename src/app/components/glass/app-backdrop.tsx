@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import {
   LiquidBackdrop,
+  setCoverStyle,
   useLiquidCoverColor,
 } from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
@@ -92,27 +93,36 @@ export function AppBackdrop() {
     return () => window.clearTimeout(timer)
   }, [layers, showArt])
 
-  // Liquid Glass: the window background as CSS on the root too, so pinned
-  // things (the column titles on Songs and Favorites) can paint exactly the
-  // same background behind them (liquid.css, --lg-window-bg; follow-up 4).
-  const latest = showArt ? layers[layers.length - 1]?.url : undefined
+  // Liquid Glass: the window background as CSS too, so pinned things (the
+  // column titles on Songs and Favorites) can paint exactly the same
+  // background behind them (liquid.css, --lg-window-bg; follow-up 4).
   useLayoutEffect(() => {
     if (!liquid) return
     const root = document.documentElement
-    // While the cover is cross-fading the gutters need the real backdrop.
-    // Once settled, their background is independent of page scrolling.
-    if (mode !== 'off' && cover) root.dataset.lgFading = ''
+    root.dataset.lgBg = mode
+    return () => {
+      delete root.dataset.lgBg
+    }
+  }, [liquid, mode])
+  const latest = showArt ? layers[layers.length - 1]?.url : undefined
+  useLayoutEffect(() => {
+    if (!liquid) return
+    setCoverStyle('--lg-bg-cover', latest ? `url(${latest})` : null)
+    return () => setCoverStyle('--lg-bg-cover', null)
+  }, [liquid, latest])
+  // While the cover is cross-fading the gutters need the real backdrop. Once
+  // settled, their background is independent of page scrolling.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again for every picture
+  useLayoutEffect(() => {
+    if (!liquid || mode === 'off' || !cover) return
+    const root = document.documentElement
+    root.dataset.lgFading = ''
     const settle = window.setTimeout(() => {
       delete root.dataset.lgFading
     }, BACKDROP_FADE_MS + 100)
-    root.dataset.lgBg = mode
-    if (latest) root.style.setProperty('--lg-bg-cover', `url(${latest})`)
-    else root.style.removeProperty('--lg-bg-cover')
     return () => {
       window.clearTimeout(settle)
       delete root.dataset.lgFading
-      delete root.dataset.lgBg
-      root.style.removeProperty('--lg-bg-cover')
     }
   }, [liquid, mode, latest, cover])
 

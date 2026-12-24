@@ -99,7 +99,6 @@ export const usePlayerSettingsStore = createWithEqualityFn<IPlayerSettings>()(
         },
       },
       colors: {
-        currentSongColor: null,
         currentSongColorIntensity: 0.65,
         bigPlayer: {
           useSongColor: false,

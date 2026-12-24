@@ -1,12 +1,10 @@
 import {
-  STICKY_HEADER_IMAGE_ID,
   StickyHeader,
   StickyHeaderButton,
   StickyHeaderContent,
   StickyHeaderImage,
   StickyHeaderTexts,
 } from '@/app/components/sticky-header'
-import { useAlbumColor } from '@/app/hooks/use-album-color'
 import { useSongList } from '@/app/hooks/use-song-list'
 import { useIsArtistPlaying, usePlayerActions } from '@/store/player.store'
 import { IArtist } from '@/types/responses/artist'
@@ -16,9 +14,6 @@ interface ArtistStickyHeaderProps {
 }
 
 export function ArtistStickyHeader({ artist }: ArtistStickyHeaderProps) {
-  const { bgColor, handleLoadImage, handleError } = useAlbumColor(
-    STICKY_HEADER_IMAGE_ID,
-  )
   const { getArtistAllSongs } = useSongList()
 
   const { isArtistActive, isArtistPlaying } = useIsArtistPlaying(artist.id)
@@ -45,7 +40,7 @@ export function ArtistStickyHeader({ artist }: ArtistStickyHeaderProps) {
   }
 
   return (
-    <StickyHeader key={artist.id} style={{ backgroundColor: bgColor }}>
+    <StickyHeader key={artist.id}>
       <StickyHeaderButton
         isPlaying={isArtistPlaying}
         onClick={handlePlayButton}
@@ -57,8 +52,6 @@ export function ArtistStickyHeader({ artist }: ArtistStickyHeaderProps) {
           type="artist"
           size="700"
           alt={artist.name}
-          onLoad={handleLoadImage}
-          onError={handleError}
         />
 
         <StickyHeaderTexts title={artist.name} />

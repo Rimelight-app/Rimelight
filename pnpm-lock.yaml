@@ -11,15 +11,13 @@ overrides:
   minimatch@10: 10.1.1
 
 patchedDependencies:
-  react-remove-scroll@2.7.2: 01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323
+  '@radix-ui/react-dismissable-layer@1.2.5': af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff
+  react-remove-scroll@2.7.2: 72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada
 
 importers:
 
   .:
     dependencies:
-      '@chriscodesthings/random-css-hex-color':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@45.8.2(supports-color@8.1.1))
@@ -104,9 +102,6 @@ importers:
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0(react@19.3.1)
-      fast-average-color:
-        specifier: ^9.6.0
-        version: 9.6.0
       hls.js:
         specifier: ^1.7.5
         version: 1.7.5
@@ -419,37 +414,6 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
-
-  '@chriscodesthings/basic-color-types@1.0.1':
-    resolution: {integrity: sha512-drI62QJqJ0PPUYR0H0Gth9sHs6BN9xPn5Gfsn7aFCgmBJNz65crccMSaV4W5dlCvjq4dE/K8//sDgDTcrR8wnw==}
-
-  '@chriscodesthings/compress-css-hex-color@1.1.2':
-    resolution: {integrity: sha512-hiRyWv1NAPZoU9cPFGrT/MndgsmC3igI+E+7/KbelREcnzkcjcQdHMRBlBLR8k+TCjguP0XojGwjv+xDa4YH0Q==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/random-css-hex-color@1.1.0':
-    resolution: {integrity: sha512-HVGogf8hbNIj90JE9mRoNIJUnwHq9qyMVwe6ojgAfKSjK3ZmobtI2dXVRyyysMbn9+EOoQQlAMYZDZSJj1CGGw==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/random-in-range@1.0.0':
-    resolution: {integrity: sha512-qyjlHU8OfxVu/vsXClB5cfWmjjKKsWSk+sIYTWO2GcI2TWS20XiMIdL9Mo9DSpfIoaPTON1Y7IDcI4JMcY6Z5g==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/random-rgb-color@1.0.1':
-    resolution: {integrity: sha512-EQYgA0BmiarRd0gsHOdLYYgvEe/I22MbJ/V8P8n6l8MJnZpI2gRcILo9Fq/Tno1s0LcypJx7dHh1o12mRh07BQ==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/rgb-color-is-dark@2.1.2':
-    resolution: {integrity: sha512-iw+AD1CiXe+FAdQIZX2cWkERLNyRhbYU/gk86Hn7SZsqcds48XfF75EfQQ8CYeZEoTblW8Ce+M9dYY3bvcCifg==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/rgb-color-yiq-value@2.1.2':
-    resolution: {integrity: sha512-POb7Ll8PMSelBQaLcIHi1EMOQKISMaJoDnhpmf9cfLqWlhGvfA0uFWms8g1p3DcTiFwRKmeJX7tcNvsJ+mim9g==}
-    engines: {node: '>=18.0.0'}
-
-  '@chriscodesthings/rgba-color-to-css-hex@1.1.4':
-    resolution: {integrity: sha512-kgQ9lq1l7AHMoMown1lrjMe44KiNqF+EuoFcJ4hyEAorGRO/n0i+2hBaqlcUq03hH6mDAK7SuBl40Li+bx6btg==}
-    engines: {node: '>=18.0.0'}
 
   '@cypress/request@4.0.1':
     resolution: {integrity: sha512-y20e+e6dFYkOUUJLVUZTsJRuTiXZaUQ32WD+R/ux/HBybbTx4ge7cNINcua0pU8+SNkKuRbOF12mBmzuzM8n5w==}
@@ -2423,10 +2387,6 @@ packages:
   fake-indexeddb@6.2.9:
     resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
     engines: {node: '>=18'}
-
-  fast-average-color@9.6.0:
-    resolution: {integrity: sha512-ysLmWrUZb0E7WJ0ikJaXrbo0qEHBS3R6zT8aYlSknpiIzd8hJ+O1Gv3Gi4VNl1pO8YZGREC3vjWK7uqk/49ZuA==}
-    engines: {node: '>= 12'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -4508,39 +4468,6 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@chriscodesthings/basic-color-types@1.0.1': {}
-
-  '@chriscodesthings/compress-css-hex-color@1.1.2':
-    dependencies:
-      '@chriscodesthings/basic-color-types': 1.0.1
-
-  '@chriscodesthings/random-css-hex-color@1.1.0':
-    dependencies:
-      '@chriscodesthings/random-rgb-color': 1.0.1
-      '@chriscodesthings/rgba-color-to-css-hex': 1.1.4
-
-  '@chriscodesthings/random-in-range@1.0.0': {}
-
-  '@chriscodesthings/random-rgb-color@1.0.1':
-    dependencies:
-      '@chriscodesthings/basic-color-types': 1.0.1
-      '@chriscodesthings/random-in-range': 1.0.0
-      '@chriscodesthings/rgb-color-is-dark': 2.1.2
-
-  '@chriscodesthings/rgb-color-is-dark@2.1.2':
-    dependencies:
-      '@chriscodesthings/basic-color-types': 1.0.1
-      '@chriscodesthings/rgb-color-yiq-value': 2.1.2
-
-  '@chriscodesthings/rgb-color-yiq-value@2.1.2':
-    dependencies:
-      '@chriscodesthings/basic-color-types': 1.0.1
-
-  '@chriscodesthings/rgba-color-to-css-hex@1.1.4':
-    dependencies:
-      '@chriscodesthings/basic-color-types': 1.0.1
-      '@chriscodesthings/compress-css-hex-color': 1.1.2
-
   '@cypress/request@4.0.1':
     dependencies:
       aws-sign2: 0.7.0
@@ -4988,7 +4915,7 @@ snapshots:
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
-      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-dismissable-layer': 1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-focus-guards': 1.2.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.4)(react@19.3.1)
@@ -5001,7 +4928,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5012,7 +4939,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@radix-ui/react-dismissable-layer@1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@radix-ui/react-dismissable-layer@1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-primitive': 2.2.4(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5079,7 +5006,7 @@ snapshots:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-direction': 1.2.2(@types/react@19.3.4)(react@19.3.1)
-      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-dismissable-layer': 1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-focus-guards': 1.2.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.4)(react@19.3.1)
@@ -5093,7 +5020,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5102,7 +5029,7 @@ snapshots:
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
-      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-dismissable-layer': 1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-focus-guards': 1.2.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.4)(react@19.3.1)
@@ -5116,7 +5043,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5192,7 +5119,7 @@ snapshots:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-direction': 1.2.2(@types/react@19.3.4)(react@19.3.1)
-      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-dismissable-layer': 1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-focus-guards': 1.2.2(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.4)(react@19.3.1)
@@ -5208,7 +5135,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5269,7 +5196,7 @@ snapshots:
     dependencies:
       '@radix-ui/react-compose-refs': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-context': 1.3.2(@types/react@19.3.4)(react@19.3.1)
-      '@radix-ui/react-dismissable-layer': 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-dismissable-layer': 1.2.5(patch_hash=af910aec8ca88d0c417c2f78a76fa5e91aa9dac2fb7d54c3719abfe53311afff)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-focus-scope': 1.3.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-id': 1.1.7(@types/react@19.3.4)(react@19.3.1)
       '@radix-ui/react-popper': 1.5.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6420,8 +6347,6 @@ snapshots:
   extsprintf@1.3.0: {}
 
   fake-indexeddb@6.2.9: {}
-
-  fast-average-color@9.6.0: {}
 
   fast-deep-equal@3.1.3: {}
 
@@ -7739,7 +7664,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-remove-scroll@2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1):
+  react-remove-scroll@2.7.2(patch_hash=72cea83d7a6f98208efa8330fada27754f0f2ecd901c43be2a5bcb5f5eb4eada)(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-remove-scroll-bar: 2.3.9(@types/react@19.3.4)(react@19.3.1)

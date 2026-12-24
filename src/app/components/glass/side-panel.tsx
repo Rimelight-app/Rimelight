@@ -212,7 +212,7 @@ export function SidePanel() {
     >
       {liquid && (
         <div aria-hidden className="lg-sample">
-          <div />
+          <div className="lg-sample-view" />
         </div>
       )}
       <div className="flex items-center justify-between p-2.5 pb-1">

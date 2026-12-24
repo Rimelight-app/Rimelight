@@ -678,14 +678,26 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   background-color: rgb(255 255 255 / 0.14);
 }
 
-/* While the fullscreen player covers the window, stop drawing the app
-   underneath it (the fullscreen view is portalled outside this element). */
+/* While the fullscreen player covers the window, the app underneath is left
+   alone: not drawn, not laid out, its animations stand still (the fullscreen
+   view is outside this element). Only this element changes for it: hiding it
+   with `visibility` and pausing every animation by a rule for `*` styled the
+   whole page again, three times when it opened (0.8.0). */
 .cp-behind-fullscreen {
-  visibility: hidden;
-  transition: visibility 0s linear 0.6s;
+  content-visibility: hidden;
 }
-.cp-behind-fullscreen * {
-  animation-play-state: paused !important;
+
+/* A pane over the page, under everything that opens above it: shown while a
+   modal menu or dialog is open, so nothing behind it can be pressed or
+   pointed at (patches/dismissable-layer.patch says when). */
+.cp-page-off {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+[data-page-off] .cp-page-off {
+  display: block;
 }
 
 /* Vertical equalizer sliders */

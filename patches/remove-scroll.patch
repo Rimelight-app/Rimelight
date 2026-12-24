@@ -1,7 +1,15 @@
 diff --git a/dist/es2015/SideEffect.js b/dist/es2015/SideEffect.js
+index 68552f3da275fc1d7c0c596ddaa37eec52cedc72..9a8fd728359e2126a268b8b1b4f656460568bdd2 100644
 --- a/dist/es2015/SideEffect.js
 +++ b/dist/es2015/SideEffect.js
-@@ -136,14 +136,8 @@
+@@ -1,6 +1,5 @@
+ import { __spreadArray } from "tslib";
+ import * as React from 'react';
+-import { RemoveScrollBar } from 'react-remove-scroll-bar';
+ import { styleSingleton } from 'react-style-singleton';
+ import { nonPassive } from './aggresiveCapture';
+ import { handleScroll, locationCouldBeScrolled } from './handleScroll';
+@@ -136,20 +135,14 @@ export function RemoveScrollSideCar(props) {
              onWheelCapture: scrollWheel,
              onTouchMoveCapture: scrollTouchMove,
          });
@@ -16,10 +24,24 @@ diff --git a/dist/es2015/SideEffect.js b/dist/es2015/SideEffect.js
          };
      }, []);
      var removeScrollBar = props.removeScrollBar, inert = props.inert;
+     return (React.createElement(React.Fragment, null,
+         inert ? React.createElement(Style, { styles: generateStyle(id) }) : null,
+-        removeScrollBar ? React.createElement(RemoveScrollBar, { noRelative: props.noRelative, gapMode: props.gapMode }) : null));
++        null));
+ }
+ function getOutermostShadowParent(node) {
+     var shadowParent = null;
 diff --git a/dist/es2019/SideEffect.js b/dist/es2019/SideEffect.js
+index c0a72030fac42b58916982460517f5e0f57a26c6..85868bf6670bc85a65c18c56006227c2fbf00083 100644
 --- a/dist/es2019/SideEffect.js
 +++ b/dist/es2019/SideEffect.js
-@@ -134,14 +134,8 @@
+@@ -1,5 +1,4 @@
+ import * as React from 'react';
+-import { RemoveScrollBar } from 'react-remove-scroll-bar';
+ import { styleSingleton } from 'react-style-singleton';
+ import { nonPassive } from './aggresiveCapture';
+ import { handleScroll, locationCouldBeScrolled } from './handleScroll';
+@@ -134,20 +133,14 @@ export function RemoveScrollSideCar(props) {
              onWheelCapture: scrollWheel,
              onTouchMoveCapture: scrollTouchMove,
          });
@@ -34,10 +56,18 @@ diff --git a/dist/es2019/SideEffect.js b/dist/es2019/SideEffect.js
          };
      }, []);
      const { removeScrollBar, inert } = props;
+     return (React.createElement(React.Fragment, null,
+         inert ? React.createElement(Style, { styles: generateStyle(id) }) : null,
+-        removeScrollBar ? React.createElement(RemoveScrollBar, { noRelative: props.noRelative, gapMode: props.gapMode }) : null));
++        null));
+ }
+ function getOutermostShadowParent(node) {
+     let shadowParent = null;
 diff --git a/dist/es5/SideEffect.js b/dist/es5/SideEffect.js
+index a6d45ed0182b8507b75e18665ca4bf768cf40cd3..57d47d83fa52561ccb0c9a76542380517b26eeb0 100644
 --- a/dist/es5/SideEffect.js
 +++ b/dist/es5/SideEffect.js
-@@ -141,14 +141,8 @@
+@@ -141,20 +141,14 @@ function RemoveScrollSideCar(props) {
              onWheelCapture: scrollWheel,
              onTouchMoveCapture: scrollTouchMove,
          });
@@ -52,3 +82,10 @@ diff --git a/dist/es5/SideEffect.js b/dist/es5/SideEffect.js
          };
      }, []);
      var removeScrollBar = props.removeScrollBar, inert = props.inert;
+     return (React.createElement(React.Fragment, null,
+         inert ? React.createElement(Style, { styles: generateStyle(id) }) : null,
+-        removeScrollBar ? React.createElement(react_remove_scroll_bar_1.RemoveScrollBar, { noRelative: props.noRelative, gapMode: props.gapMode }) : null));
++        null));
+ }
+ exports.RemoveScrollSideCar = RemoveScrollSideCar;
+ function getOutermostShadowParent(node) {

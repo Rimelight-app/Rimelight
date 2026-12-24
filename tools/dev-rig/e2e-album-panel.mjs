@@ -29,7 +29,7 @@ try {
       )
       await wait(() => {
         const sample = document.querySelector(
-          'aside[data-settled] .lg-sample > div',
+          'aside[data-settled] .lg-sample > .lg-sample-view',
         )
         return (
           sample?.offsetWidth &&
@@ -82,7 +82,10 @@ try {
   ).searchResult3.song.filter((song) => song.artist === 'Perf Rig')
   const background = () =>
     win.evaluate(() =>
-      document.documentElement.style.getPropertyValue('--lg-bg-cover'),
+      // On the elements that show it, since 0.8.0 (liquid/backdrop.tsx).
+      getComputedStyle(
+        document.querySelector('.lg-sample-view'),
+      ).getPropertyValue('--lg-bg-cover'),
     )
   for (const [i, backdrop] of ['off', 'dim'].entries()) {
     await win.evaluate(
@@ -99,7 +102,7 @@ try {
       i ? 'vivid' : 'normal',
     )
     await wait(() =>
-      document.documentElement.style
+      getComputedStyle(document.querySelector('.lg-sample-view'))
         .getPropertyValue('--lg-bg-cover')
         .includes('data:image'),
     )
