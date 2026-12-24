@@ -102,3 +102,12 @@ read with every check, and artists when their page is opened.
 
 Pages work as in 0.7.5: they ask the server. Settings → Servers says how far
 the read is. When it is done, open pages change over without moving.
+
+### What it costs in memory
+
+- Answers go through the program as bytes, not as objects. Every station (the
+  database's thread, the main process, the bridge to the window) hands the
+  memory of a text on or gives it back at once (`bytes.ts`); left to the
+  garbage collector it stayed for minutes.
+- The thread that writes ends 10 seconds after its last work. Reading has a
+  thread of its own that stays.
