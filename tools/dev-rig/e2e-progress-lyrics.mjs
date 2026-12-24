@@ -11,7 +11,7 @@
 //   ENGINES=html,mpv ONLY=progress,lyrics
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { api, findAlbum, launch, RIG, sleep } from './perf/lib.mjs'
+import { api, findAlbum, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
 
 const ENGINES = (process.env.ENGINES || 'html,mpv').split(',')
 const ONLY = process.env.ONLY?.split(',')
@@ -116,8 +116,18 @@ for (const engine of ENGINES) {
       ms,
     )
 
-  if (!ONLY || ONLY.includes('progress')) {
+  // Twice (0.8.0): a bar that runs, more than 8 pixels a second, is moved by
+  // an animation; a slower one, as on nearly every song, by a timer. Here the
+  // songs last a minute, so the window's width decides.
+  for (const [width, by] of [[1440, 'animation'], [1000, 'timer']]) {
+    if (ONLY && !ONLY.includes('progress')) break
+    const E = `[${engine}, ${by}]`
+    await setWindowSize(s.app, [width, 900])
     await play(perf, 0)
+    await t(`${E} progress: the bar is moved by ${by === 'timer' ? 'a timer; the compositor sleeps' : 'an animation'}`, async () => {
+      const n = await win.evaluate(() => document.querySelector('[data-testid="player-progress-slider"]').getAnimations({ subtree: true }).length)
+      assert.equal(n > 0, by === 'animation', `${n} animations`)
+    })
     await t(
       `${E} progress: glides while playing (pixel by pixel, never back, never a jump)`,
       async () => {
@@ -157,10 +167,12 @@ for (const engine of ENGINES) {
         console.log(
           `       bar ${at.toFixed(2)} s, element ${m.time.toFixed(2)} s, text ${m.text}`,
         )
-        assert.ok(
-          Math.abs(at - m.time) < (engine === 'mpv' ? 0.35 : 0.15),
-          `${at} vs ${m.time}`,
-        )
+        // It moves in whole pixels, so it may be one behind: that much time,
+        // and what passes between the two questions (0.15 s in all with the
+        // wide bar, 0.35 with mpv, as ever).
+        const px = await win.evaluate(() => document.querySelector('[data-testid="player-progress-slider"] [data-testid="live-progress-fill"]').offsetWidth * devicePixelRatio)
+        const limit = (engine === 'mpv' ? 0.285 : 0.085) + m.duration / px
+        assert.ok(Math.abs(at - m.time) < limit, `${at} vs ${m.time}, limit ${limit.toFixed(3)}`)
         const [mm, ss] = m.text.split(':').map(Number)
         assert.ok(Math.abs(mm * 60 + ss - at) <= 1.05, `${m.text} vs ${at}`)
       },
@@ -285,6 +297,7 @@ for (const engine of ENGINES) {
       },
     )
   }
+  await setWindowSize(s.app, [1440, 900])
 
   if (!ONLY || ONLY.includes('lyrics')) {
     // Line n of the Perf songs' .lrc is at 1.0 + (n - 1) × 2.5 s.

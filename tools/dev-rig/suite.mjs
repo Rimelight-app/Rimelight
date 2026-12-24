@@ -92,7 +92,7 @@ export const SCRIPTS = [
   { f: 'e2e-perf-display.mjs', rig: 'big', min: 3 },
   { f: 'e2e-perf-info.mjs', rig: 'big', min: 4 },
   { f: 'e2e-player-snapshot.mjs', rig: 'big', min: 3 },
-  { f: 'e2e-progress-lyrics.mjs', rig: 'big', min: 10 },
+  { f: 'e2e-progress-lyrics.mjs', rig: 'big', min: 12 },
   { f: 'e2e-queue-autoscroll.mjs', rig: 'big', min: 4 },
   { f: 'e2e-queue-cancel.mjs', rig: 'big', min: 4 },
   { f: 'e2e-queue-drag.mjs', rig: 'big', min: 4 },
