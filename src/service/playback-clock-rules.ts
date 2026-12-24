@@ -204,6 +204,50 @@ export function progressKeyframes(
   return toFrames(points, clamp)
 }
 
+type ProgressFrames = NonNullable<ReturnType<typeof progressKeyframes>>
+
+/** How many whole pixels a bar of `px` pixels moves between two frames. */
+export const pixelSteps = (from: number, to: number, px: number) =>
+  Math.round(Math.abs(to - from) * px)
+
+/** Pixels per second at the fastest. */
+export const pixelSpeed = ({ frames, ms }: ProgressFrames, px: number) =>
+  Math.max(
+    0,
+    ...frames.slice(1).map(([offset, f], i) => {
+      const [before, from] = frames[i]
+      const seconds = ((offset - before) * ms) / 1000
+      return seconds > 0 ? (Math.abs(f - from) * px) / seconds : 0
+    }),
+  )
+
+/**
+ * Where a bar that moves in whole pixels is after `at` ms, and in how many ms
+ * it moves next (null: never again). The same places at the same moments as
+ * CSS `steps(n, jump-end)` with one step per pixel between two frames.
+ */
+export function pixelAt(
+  { frames, ms }: ProgressFrames,
+  px: number,
+  at: number,
+): { fraction: number; next: number | null } {
+  for (let i = 1; i < frames.length; i++) {
+    const [start, from] = frames[i - 1]
+    const [end, to] = frames[i]
+    if (at >= end * ms) continue
+    const steps = pixelSteps(from, to, px)
+    const length = (end - start) * ms
+    if (!steps) return { fraction: from, next: end * ms - at }
+    // A hair more: a timer that comes exactly on the step has reached it.
+    const done = Math.floor(((at - start * ms) / length) * steps + 1e-6)
+    return {
+      fraction: from + (done / steps) * (to - from),
+      next: start * ms + ((done + 1) / steps) * length - at,
+    }
+  }
+  return { fraction: frames[frames.length - 1][1], next: null }
+}
+
 function toFrames(points: [number, number][], clamp: (x: number) => number) {
   const ms = points[points.length - 1][0]
   return {

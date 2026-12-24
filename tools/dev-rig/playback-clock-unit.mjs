@@ -15,6 +15,8 @@ const {
   nextSegment,
   positionAt,
   timeToReach,
+  pixelAt,
+  pixelSpeed,
   progressKeyframes,
   STOPPED,
   DEADBAND_S,
@@ -249,6 +251,38 @@ t('progress keyframes: paused or unknown duration', () => {
   const p = run([[0, 30, false, 1, true]])
   assert.equal(progressKeyframes(p, 120, 0).ms, 0)
   assert.equal(progressKeyframes(p, 0, 0), null)
+})
+t('a bar moved by a timer: every pixel once, at the moment it is reached', () => {
+  const s0 = run([[0, 30, true, 1, true]])
+  // With a correction: two parts at different speeds.
+  const s = nextSegment(s0, { now: 1000, time: 31.5, playing: true, rate: 1 })
+  const k = progressKeyframes(s, 120, 1000)
+  const px = 700
+  near(pixelSpeed(k, px), ((s.rate + Math.max(0, s.adjust)) / 120) * px, 0.2)
+  let at = 0
+  let last = pixelAt(k, px, 0).fraction
+  near(last, k.frames[0][1], 1e-9)
+  let moves = 0
+  for (let i = 0; i < 2000; i++) {
+    const { next } = pixelAt(k, px, at)
+    if (next === null) break
+    assert.ok(next > 0, 'it always goes on')
+    // Nothing moves before that.
+    assert.equal(pixelAt(k, px, at + next * 0.9).fraction, pixelAt(k, px, at).fraction)
+    at += next
+    const { fraction } = pixelAt(k, px, at)
+    const by = (fraction - last) * px
+    assert.ok(by > -1e-6 && by < 1.1, `${by} px`)
+    if (by > 1e-6) moves++
+    // Never ahead of the song, never more than a pixel behind it.
+    const song = positionAt(s, 1000 + at) / 120
+    assert.ok(song - fraction > -0.6 / px && song - fraction < 1.6 / px, `${(song - fraction) * px} px`)
+    last = fraction
+  }
+  near(at, k.ms, 0.01)
+  assert.equal(last, 1)
+  assert.ok(Math.abs(moves - (1 - k.frames[0][1]) * px) <= 2, `${moves} moves`)
+  assert.deepEqual(pixelAt(k, px, k.ms + 5000), { fraction: 1, next: null })
 })
 
 // followMedia with a stand-in media element and a fake clock and timers.

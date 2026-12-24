@@ -1,14 +1,18 @@
 import { memo, useLayoutEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { playbackClock } from '@/service/playback-clock'
-import { progressKeyframes } from '@/service/playback-clock-rules'
+import {
+  pixelAt,
+  pixelSpeed,
+  pixelSteps,
+  progressKeyframes,
+} from '@/service/playback-clock-rules'
 
 /**
- * The progress bars' moving parts (0.7.1): the fill and the thumb glide at
- * the screen's refresh rate, on the compositor (one Web Animation per part
- * to the end of the song, restarted only when the playback clock changes:
- * seek, pause, play, rate, song change, a correction). Until 0.7.0 the bar
- * moved in whole-second jumps.
+ * The progress bars' moving parts (0.7.1): the fill and the thumb go with the
+ * playback clock by themselves, from one change of it (seek, pause, play,
+ * rate, song change, a correction) to the next. Until 0.7.0 the bar moved in
+ * whole-second jumps.
  *
  * They are drawn over the Radix slider, which still does dragging, the hover
  * time tooltip and the accessible value; its own fill and thumb are shown
@@ -17,29 +21,39 @@ import { progressKeyframes } from '@/service/playback-clock-rules'
 
 type Variant = 'default' | 'secondary'
 
+/** Up to this many pixels per second a timer moves the bar. */
+const TIMER_PX_PER_S = 8
+
 /**
  * Moves `ref`'s element with the clock: `frame(fraction)` → transform.
  *
- * The motion advances in whole device pixels (a `steps()` easing per
- * keyframe, one step per pixel of travel), so a frame is produced only when
- * the bar really moves: at the refresh rate while it crosses pixels, and not
- * at all in between. On a normal song a bar crawls a few pixels a second,
- * so a sub-pixel glide would re-draw the bar — and in Liquid Glass the
- * whole bent glass under it — every frame for no visible change.
+ * The motion advances in whole device pixels, so a frame is produced only when
+ * the bar really moves: a sub-pixel glide would re-draw the bar, and in Liquid
+ * Glass the whole bent glass under it, every frame for no visible change.
+ *
+ * On a normal song that is a few times per second, and a timer does it
+ * (0.8.0). An animation with a step per pixel looks the same, but as long as
+ * one runs the compositor wakes up for every frame of the screen, 60 or 200
+ * times a second, to find that nothing has moved: half of all that the app did
+ * while it played. Short songs, whose bar runs, still get the animation.
  */
 function useClockMotion(
   ref: React.RefObject<HTMLElement | null>,
   duration: number,
   frame: (fraction: number) => string,
+  /** Not while it can't be seen. */
+  active = true,
 ) {
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || !active) return
     let anim: Animation | null = null
+    let timer = 0
     let width = 0
     const apply = () => {
       const now = performance.now()
       const k = progressKeyframes(playbackClock.segment(), duration, now)
+      window.clearTimeout(timer)
       anim?.cancel()
       anim = null
       if (!k) {
@@ -49,10 +63,19 @@ function useClockMotion(
       el.style.transform = frame(k.frames[0][1])
       if (k.ms <= 0 || !width) return
       const px = width
+      if (pixelSpeed(k, px) <= TIMER_PX_PER_S) {
+        const move = () => {
+          const { fraction, next } = pixelAt(k, px, performance.now() - now)
+          el.style.transform = frame(fraction)
+          if (next !== null) timer = window.setTimeout(move, next)
+        }
+        move()
+        return
+      }
       anim = el.animate(
         k.frames.map(([offset, f], i) => {
           const next = k.frames[i + 1]
-          const steps = next ? Math.round(Math.abs(next[1] - f) * px) : 0
+          const steps = next ? pixelSteps(f, next[1], px) : 0
           return {
             offset,
             transform: frame(f),
@@ -81,13 +104,20 @@ function useClockMotion(
     } catch {
       ro.observe(el)
     }
+    // Timers are held back while the window can't be seen.
+    const seen = () => {
+      if (document.visibilityState === 'visible') apply()
+    }
+    document.addEventListener('visibilitychange', seen)
     const off = playbackClock.subscribe(apply)
     return () => {
       off()
+      document.removeEventListener('visibilitychange', seen)
       ro.disconnect()
+      window.clearTimeout(timer)
       anim?.cancel()
     }
-  }, [ref, duration, frame])
+  }, [ref, duration, frame, active])
 }
 
 const fillFrame = (f: number) => `translateX(${((f - 1) * 100).toFixed(4)}%)`
@@ -119,7 +149,8 @@ export const LiveFill = memo(function LiveFill({
       aria-hidden
       data-testid="live-progress-fill"
       className={cn(
-        'pointer-events-none absolute inset-y-0 left-0 w-full select-none transition-[border-radius]',
+        // A layer of its own: moving it paints nothing.
+        'pointer-events-none absolute inset-y-0 left-0 w-full select-none transition-[border-radius] will-change-transform',
         variant === 'default' && 'bg-primary',
         variant === 'secondary' && 'bg-secondary-foreground',
         square ? 'rounded-none' : 'rounded',
@@ -149,7 +180,7 @@ export const LiveThumb = memo(function LiveThumb({
   thumbClassName?: string
 }) {
   const ref = useRef<HTMLSpanElement>(null)
-  useClockMotion(ref, duration, thumbFrame)
+  useClockMotion(ref, duration, thumbFrame, visible)
   return (
     <span
       aria-hidden
@@ -161,7 +192,7 @@ export const LiveThumb = memo(function LiveThumb({
     >
       <span
         ref={ref}
-        className="absolute inset-0 flex items-center"
+        className="absolute inset-0 flex items-center will-change-transform"
         style={{ transform: thumbFrame(0) }}
       >
         <span
