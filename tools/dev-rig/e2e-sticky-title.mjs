@@ -68,6 +68,10 @@ try {
       )
     }
   }
+  // The cover makes the row (part B of 0.8.0 lost 3 px of it).
+  const rows = await win.evaluate(() => [...document.querySelectorAll('[data-test-id=table-row]')].slice(0, 8).map((r) => r.offsetHeight))
+  check('every row of the table is 56 px high', rows.length > 3 && rows.every((h) => h === 56), rows.join(' '))
+
   // Height reads during 40 scroll steps with stable geometry.
   const reads = await win.evaluate(async () => {
     const vp = document.querySelector('#main-scroll-area [data-radix-scroll-area-viewport]')
