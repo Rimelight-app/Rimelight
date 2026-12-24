@@ -19,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -121,12 +122,19 @@ class V167NeutralBarsTest {
         val app = ClearPlayApp.instance
         ClearPlayApp::class.java.getDeclaredField("session").apply { isAccessible = true }
             .set(app, MutableStateFlow<Session>(Session.Active(FakeServer.client)))
+        // The library comes from the session, but whether it was built before or after the line above depended on
+        // the app's start: then Settings had no "Reload library" row, now and then. It gets the one of this login.
+        val ofLogin = ClearPlayApp::class.java.getDeclaredMethod("libraryOf", com.tonihk00.clearplay.data.api.SubsonicClient::class.java)
+            .apply { isAccessible = true }.invoke(app, FakeServer.client) as com.tonihk00.clearplay.data.api.MusicLibrary
+        ClearPlayApp::class.java.getDeclaredField("library\$delegate").apply { isAccessible = true }
+            .set(app, lazyOf(MutableStateFlow<com.tonihk00.clearplay.data.api.MusicLibrary?>(ofLogin)))
         rule.setContent { ClearPlayTheme(reduceMotion = true) { AppRoot() } }
         rule.mainClock.advanceTimeBy(3_000); rule.waitForIdle()
         val tabs = rule.onAllNodesWithText("Settings")
         val lowest = tabs.fetchSemanticsNodes().withIndex().maxBy { it.value.boundsInRoot.top }.index
         tabs[lowest].performClick()
         rule.mainClock.advanceTimeBy(1_500); rule.waitForIdle()
+        rule.onNodeWithText("Reload library").assertExists()
         rule.onRoot().captureRoboImage("build/screens/v167-bars-tab.png")
         val library = rule.onAllNodesWithText("Library").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }
         val img = rule.onRoot().captureToImage().asAndroidBitmap()
