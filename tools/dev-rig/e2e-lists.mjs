@@ -131,6 +131,9 @@ try {
   // ----------------------------------------------------- height, place
   // As in 0.7.5. Genres have no cover and are 4 px lower.
   await group('height', async () => {
+    const liked = (await api('getStarred2')).starred2?.song ?? []
+    const mine = liked.length < 2 ? songs300.slice(0, 2) : []
+    for (const x of mine) await api('star', { id: x.id })
     const pages = [
       ['songs', '/library/songs', 56],
       ['playlists', '/library/playlists', 56],
@@ -158,6 +161,7 @@ try {
         got.join(', '),
       )
     }
+    for (const x of mine) await api('unstar', { id: x.id })
   })
   await group('place', async () => {
     const at = () =>
