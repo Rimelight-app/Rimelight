@@ -84,7 +84,7 @@ export function SongInfoDialog() {
   return (
     <Dialog open={modalOpen} onOpenChange={handleModalChange}>
       <DialogContent
-        className="max-w-[620px] p-0 gap-0 overflow-hidden"
+        className="max-w-[620px] p-0 gap-0"
         aria-describedby={undefined}
       >
         <DialogHeader className="border-b p-6">

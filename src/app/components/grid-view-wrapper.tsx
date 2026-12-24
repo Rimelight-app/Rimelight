@@ -21,6 +21,7 @@ import {
   getGridSpot,
   saveGridSpot,
 } from '@/utils/gridTools'
+import { observeScrollTop, withLead } from '@/utils/scroll-top'
 import { getMainScrollElement } from '@/utils/scrollPageToTop'
 import {
   claimScroll,
@@ -93,6 +94,8 @@ function observeAllColumns(
   cb({ width: 1e7, height: 1 })
   return () => undefined
 }
+
+const noOffset = () => undefined
 
 const px = (n: number) => `${n}px`
 
@@ -500,13 +503,27 @@ export function GridViewWrapper<T>({
     overscan: 5,
   })
 
+  const rowHeight = useRef(1)
+  rowHeight.current = grid.virtualItemHeight
+  const rangeExtractor = useMemo(
+    () =>
+      withLead(
+        () => scrollDivRef.current,
+        () => rowHeight.current,
+      ),
+    [],
+  )
   const rowVirtualizer = useVirtualizer({
     ...grid.rowVirtualizer,
     observeElementRect: observeHeightOnly,
+    observeElementOffset: observeScrollTop,
+    rangeExtractor,
   })
   const columnVirtualizer = useVirtualizer({
     ...grid.columnVirtualizer,
     observeElementRect: observeAllColumns,
+    // All columns are always there, and nothing scrolls sideways.
+    observeElementOffset: noOffset,
   })
   virtualRef.current = rowVirtualizer
   const layout = { padding, gap, titleHeight }

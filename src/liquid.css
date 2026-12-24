@@ -116,6 +116,9 @@
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
+  /* Under the content: it covers the whole piece, and a list below something
+     can't be scrolled by the compositor alone. */
+  z-index: -1;
   background: linear-gradient(
     135deg,
     rgb(255 255 255 / calc(0.55 * var(--lg-rim))) 0%,
@@ -356,8 +359,8 @@
   left: 0;
   right: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
-  background: var(--lg-window-bg);
   opacity: 0;
   transition: opacity 120ms linear;
 }
@@ -368,7 +371,29 @@
 :root.liquid-glass .lg-table-bg {
   top: 0;
   bottom: 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+/* The picture lies where the window has it. Not with a background fixed to
+   the window: one of those makes Chromium paint the page again at every step
+   of a scroll. They only show while pinned, so their place is known. */
+:root.liquid-glass :is(.lg-table-band, .lg-table-bg)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(-1 * (var(--content-inset-left) + 2rem));
+  width: 100vw;
+  height: 100vh;
+  background: var(--lg-window-bg);
+  background-attachment: scroll;
+}
+:root.liquid-glass .lg-table-bg::before {
+  top: calc(-1 * var(--lg-sticky-top));
+}
+:root.liquid-glass .lg-table-bg::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: rgb(255 255 255 / 0.07);
 }
 @container scroll-state(stuck: top) {
   :root.liquid-glass :is(.lg-table-band, .lg-table-bg) {

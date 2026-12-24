@@ -1,0 +1,54 @@
+diff --git a/dist/es2015/SideEffect.js b/dist/es2015/SideEffect.js
+--- a/dist/es2015/SideEffect.js
++++ b/dist/es2015/SideEffect.js
+@@ -136,14 +136,8 @@
+             onWheelCapture: scrollWheel,
+             onTouchMoveCapture: scrollTouchMove,
+         });
+-        document.addEventListener('wheel', shouldPrevent, nonPassive);
+-        document.addEventListener('touchmove', shouldPrevent, nonPassive);
+-        document.addEventListener('touchstart', scrollTouchStart, nonPassive);
+         return function () {
+             lockStack = lockStack.filter(function (inst) { return inst !== Style; });
+-            document.removeEventListener('wheel', shouldPrevent, nonPassive);
+-            document.removeEventListener('touchmove', shouldPrevent, nonPassive);
+-            document.removeEventListener('touchstart', scrollTouchStart, nonPassive);
+         };
+     }, []);
+     var removeScrollBar = props.removeScrollBar, inert = props.inert;
+diff --git a/dist/es2019/SideEffect.js b/dist/es2019/SideEffect.js
+--- a/dist/es2019/SideEffect.js
++++ b/dist/es2019/SideEffect.js
+@@ -134,14 +134,8 @@
+             onWheelCapture: scrollWheel,
+             onTouchMoveCapture: scrollTouchMove,
+         });
+-        document.addEventListener('wheel', shouldPrevent, nonPassive);
+-        document.addEventListener('touchmove', shouldPrevent, nonPassive);
+-        document.addEventListener('touchstart', scrollTouchStart, nonPassive);
+         return () => {
+             lockStack = lockStack.filter((inst) => inst !== Style);
+-            document.removeEventListener('wheel', shouldPrevent, nonPassive);
+-            document.removeEventListener('touchmove', shouldPrevent, nonPassive);
+-            document.removeEventListener('touchstart', scrollTouchStart, nonPassive);
+         };
+     }, []);
+     const { removeScrollBar, inert } = props;
+diff --git a/dist/es5/SideEffect.js b/dist/es5/SideEffect.js
+--- a/dist/es5/SideEffect.js
++++ b/dist/es5/SideEffect.js
+@@ -141,14 +141,8 @@
+             onWheelCapture: scrollWheel,
+             onTouchMoveCapture: scrollTouchMove,
+         });
+-        document.addEventListener('wheel', shouldPrevent, aggresiveCapture_1.nonPassive);
+-        document.addEventListener('touchmove', shouldPrevent, aggresiveCapture_1.nonPassive);
+-        document.addEventListener('touchstart', scrollTouchStart, aggresiveCapture_1.nonPassive);
+         return function () {
+             lockStack = lockStack.filter(function (inst) { return inst !== Style; });
+-            document.removeEventListener('wheel', shouldPrevent, aggresiveCapture_1.nonPassive);
+-            document.removeEventListener('touchmove', shouldPrevent, aggresiveCapture_1.nonPassive);
+-            document.removeEventListener('touchstart', scrollTouchStart, aggresiveCapture_1.nonPassive);
+         };
+     }, []);
+     var removeScrollBar = props.removeScrollBar, inert = props.inert;

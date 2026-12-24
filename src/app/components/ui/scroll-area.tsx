@@ -12,6 +12,13 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<
   thumbClassName?: string
 }
 
+/**
+ * A list that scrolls. Put it into no frame that has round corners *and* cuts
+ * off its content (`rounded-… overflow-hidden`): Chromium then asks the page
+ * where the pointer is before every scroll, instead of moving the list by
+ * itself. A round frame without the cut is fine. e2e-scroll-layers.mjs checks
+ * every place; more in docs/performance.md, "Scrolling".
+ */
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps

@@ -583,6 +583,20 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   background-color: rgb(0 0 0 / 0.18);
 }
 
+/* Everything that scrolls does it on a layer of its own (0.8.0): its content
+   is painted once and then only moved. Without this Chromium paints it again
+   at every step, to keep sub-pixel text, which these lists never had: they lie
+   under glass. On a laptop's graphics chip about every fifth picture came
+   late. e2e-scroll-layers.mjs looks at every place; docs/performance.md,
+   "Scrolling", has what else sends a scroll back to the main thread. */
+[data-radix-scroll-area-viewport],
+[data-radix-select-viewport],
+.overflow-auto,
+.overflow-y-auto,
+.overflow-x-auto {
+  will-change: scroll-position;
+}
+
 /* Soft scrollbars everywhere */
 ::-webkit-scrollbar {
   width: 10px;

@@ -13,7 +13,8 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      'flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground',
+      // Doesn't cut off what is in it: see the note in ui/scroll-area.tsx.
+      'flex h-full w-full flex-col rounded-md bg-popover text-popover-foreground',
       className,
     )}
     {...props}
@@ -26,7 +27,7 @@ const CommandDialog = ({ children, ...props }: DialogProps) => {
     <Dialog {...props}>
       <DialogTitle className="sr-only">Search Dialog</DialogTitle>
       <DialogContent
-        className="overflow-hidden p-0 shadow-lg bg-transparent"
+        className="p-0 shadow-lg bg-transparent"
         aria-describedby={undefined}
       >
         {children}

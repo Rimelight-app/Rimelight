@@ -74,7 +74,8 @@ export function AddToPlaylistSubMenu({
             </ContextMenuItem>
           )}
         </div>
-        <ScrollArea className="h-[300px]" type="always">
+        {/* Ends above the round corners: nothing cuts it off there. */}
+        <ScrollArea className="h-[296px] mb-1" type="always">
           <CommandList className="max-h-fit max-w-[298px]">
             <CommandEmpty className="p-1">
               {error && !playlists ? (

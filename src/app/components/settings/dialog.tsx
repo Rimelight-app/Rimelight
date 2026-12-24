@@ -50,7 +50,7 @@ export function SettingsDialog() {
       <DialogContent
         ref={glassRef}
         className={cn(
-          'cp-settings-dialog overflow-hidden p-0 h-[500px] max-h-[600px] max-w-3xl 2xl:h-[600px] 2xl:max-h-[700px] 2xl:max-w-4xl',
+          'cp-settings-dialog p-0 h-[500px] max-h-[600px] max-w-3xl 2xl:h-[600px] 2xl:max-h-[700px] 2xl:max-w-4xl',
           glassClasses && `${glassClasses} lg-settings`,
         )}
         overlayClassName="cp-settings-overlay"

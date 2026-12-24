@@ -35,6 +35,7 @@ import { ColumnDefType } from '@/types/react-table/columnDef'
 import { ISong } from '@/types/responses/song'
 import { MouseButton } from '@/utils/browser'
 import { computeMultiSelectedRows } from '@/utils/dataTable'
+import { observeScrollTop, scrolledTo, withLead } from '@/utils/scroll-top'
 import {
   claimScroll,
   findSpot,
@@ -176,7 +177,7 @@ export function DataTableList<TData, TValue>({
   const listRef = useRef<HTMLDivElement>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
 
-  const getScrollElement = () => {
+  const getScrollElement = useCallback(() => {
     if (pageScroll)
       return document.querySelector<HTMLElement>(
         `#main-scroll-area ${scrollAreaViewportSelector}`,
@@ -184,7 +185,7 @@ export function DataTableList<TData, TValue>({
     if (!parentRef.current) return null
 
     return parentRef.current.querySelector(scrollAreaViewportSelector)
-  }
+  }, [pageScroll])
 
   // Where the rows start inside the page: the virtualizer counts from there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured from the DOM
@@ -208,12 +209,18 @@ export function DataTableList<TData, TValue>({
 
   const estimateSize = useCallback(() => ROW, [])
 
+  const rangeExtractor = useMemo(
+    () => withLead(getScrollElement, () => ROW),
+    [getScrollElement],
+  )
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement,
     estimateSize,
     overscan: pageScroll ? 8 : 5,
     scrollMargin: pageScroll ? scrollMargin : 0,
+    observeElementOffset: observeScrollTop,
+    rangeExtractor,
   })
 
   // Back to the row this list was left at (0.7.5): the same record at the
@@ -248,7 +255,7 @@ export function DataTableList<TData, TValue>({
     if (!viewKey || !scroller) return
     const save = () => {
       if (!placed.current) return
-      const top = scroller.scrollTop
+      const top = scrolledTo(scroller)
       const from = pageScroll ? marginRef.current : 0
       const first = Math.max(0, Math.ceil((top - from) / ROW))
       rememberEntry(viewKey, entry, {
@@ -513,8 +520,10 @@ export function DataTableList<TData, TValue>({
   return (
     <div className={clsx('h-full', pageType !== 'queue' && 'px-8 pb-4')}>
       <div
+        // Nothing is cut off here: a list inside a frame that has round corners
+        // and cuts can't be scrolled by the compositor alone.
         className={clsx(
-          'relative w-full h-full overflow-hidden cursor-default caption-bottom text-sm bg-transparent',
+          'relative w-full h-full cursor-default caption-bottom text-sm bg-transparent',
           pageType !== 'queue' && 'glass-panel rounded-[20px] p-2',
         )}
         data-testid="data-table"

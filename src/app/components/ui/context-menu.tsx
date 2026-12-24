@@ -51,16 +51,22 @@ const ContextMenuSubContent = React.forwardRef<
     () => mergeRefs(ref, glassRef),
     [ref, glassRef],
   )
+  // Outside the menu it belongs to: that one blurs what is behind it and has
+  // round corners that cut, which cut the whole submenu off (0.7.5: "Add to
+  // playlist" opened, but couldn't be seen).
   return (
-    <ContextMenuPrimitive.SubContent
-      ref={mergedRef}
-      className={cn(
-        'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md cp-surface',
-        className,
-        glassCls && `${glassCls} lg-menu`,
-      )}
-      {...props}
-    />
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.SubContent
+        ref={mergedRef}
+        className={cn(
+          // Not cut off: "Add to playlist" has a list in it (ui/scroll-area.tsx).
+          'z-50 min-w-[8rem] rounded-md border bg-popover p-1 text-popover-foreground shadow-md cp-surface',
+          className,
+          glassCls && `${glassCls} lg-menu`,
+        )}
+        {...props}
+      />
+    </ContextMenuPrimitive.Portal>
   )
 })
 

@@ -79,7 +79,8 @@ export function AlbumsFilterByGenre() {
       <PopoverContent className="w-[220px] p-0" align="end">
         <Command>
           <CommandInput placeholder={t('album.list.genre.search')} />
-          <ScrollArea className="h-[300px]" type="always">
+          {/* Ends above the round corners: nothing cuts it off there. */}
+          <ScrollArea className="h-[296px] mb-1" type="always">
             <CommandList className="max-h-fit">
               <CommandEmpty>
                 <div className="px-2">{t('album.list.genre.notFound')}</div>

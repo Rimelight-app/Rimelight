@@ -12,6 +12,7 @@ overrides:
 
 patchedDependencies:
   '@radix-ui/react-scroll-area@1.2.10': b321c8a599a79cfba12a54470f7e61744081529564c9e65536415bef42e04471
+  react-remove-scroll@2.7.2: 01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323
 
 importers:
 
@@ -5184,7 +5185,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5282,7 +5283,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5305,7 +5306,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -5433,7 +5434,7 @@ snapshots:
       '@radix-ui/utils': 0.0.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-remove-scroll: 2.7.2(@types/react@19.3.4)(react@19.3.1)
+      react-remove-scroll: 2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -8021,7 +8022,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-remove-scroll@2.7.2(@types/react@19.3.4)(react@19.3.1):
+  react-remove-scroll@2.7.2(patch_hash=01b89a0afa193bd1b5f5bf434e321e2d4578bc069acbaf2793d02e5ad6274323)(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-remove-scroll-bar: 2.3.9(@types/react@19.3.4)(react@19.3.1)

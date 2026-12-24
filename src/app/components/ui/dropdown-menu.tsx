@@ -56,7 +56,8 @@ const DropdownMenuSubContent = React.forwardRef<
     <DropdownMenuPrimitive.SubContent
       ref={mergedRef}
       className={cn(
-        'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg cp-surface',
+        // Not cut off: "Add to playlist" has a list in it (ui/scroll-area.tsx).
+        'z-50 min-w-[8rem] rounded-md border bg-popover p-1 text-popover-foreground shadow-lg cp-surface',
         className,
         glassCls && `${glassCls} lg-menu`,
       )}

@@ -43,6 +43,7 @@ import { Playlist } from '@/types/responses/playlist'
 import { ISong } from '@/types/responses/song'
 import { MouseButton } from '@/utils/browser'
 import { computeMultiSelectedRows } from '@/utils/dataTable'
+import { observeScrollTop, withLead } from '@/utils/scroll-top'
 import { AlbumDiscNumber } from '../album/disc-number'
 import { RowHandlers, TABLE_ROW_SIZES, TableRow } from './data-table-row'
 
@@ -271,6 +272,10 @@ export function DataTable<TData, TValue>({
         ? 'virtual'
         : 'all'
 
+  const rangeExtractor = useMemo(
+    () => withLead(() => scrollElement ?? null, () => TABLE_ROW_SIZES.DEFAULT),
+    [scrollElement],
+  )
   const virtualizer = useVirtualizer({
     count: enableVirtualization ? rows.length : 0,
     getScrollElement: () => scrollElement ?? null,
@@ -285,6 +290,8 @@ export function DataTable<TData, TValue>({
       return TABLE_ROW_SIZES.DEFAULT
     },
     overscan: 10,
+    observeElementOffset: observeScrollTop,
+    rangeExtractor,
   })
 
   const virtualRows = virtualizer.getVirtualItems()

@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import { scrolledTo } from '@/utils/scroll-top'
 import { getMainScrollElement, scrollPageToTop } from '@/utils/scrollPageToTop'
 import {
   recallEntry,
@@ -79,23 +80,24 @@ export function useMainScroll() {
       offset: 0,
       focus: back?.focus,
     }
-    const save = () => {
+    const save = (top: number) => {
       if (restoring) return
-      spot.top = el.scrollTop
+      spot.top = top
       rememberEntry(VIEW, key, { ...spot })
     }
+    const scrolled = () => save(scrolledTo(el))
     const focused = (e: Event) => {
       const link = (e.target as HTMLElement).closest?.('a[href]')
       const href = link?.getAttribute('href')
       if (!href) return
       spot.focus = `a[href="${CSS.escape(href)}"]`
-      save()
+      save(el.scrollTop)
     }
-    el.addEventListener('scroll', save, { passive: true })
+    el.addEventListener('scroll', scrolled, { passive: true })
     el.addEventListener('focusin', focused)
     el.addEventListener('click', focused, true)
     return () => {
-      el.removeEventListener('scroll', save)
+      el.removeEventListener('scroll', scrolled)
       el.removeEventListener('focusin', focused)
       el.removeEventListener('click', focused, true)
       for (const off of cleanups) off()

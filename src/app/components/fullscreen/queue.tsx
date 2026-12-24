@@ -1,4 +1,4 @@
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import { type Range, useVirtualizer } from '@tanstack/react-virtual'
 import {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
@@ -16,6 +16,7 @@ import {
   usePlayerSonglist,
   usePlayerStore,
 } from '@/store/player.store'
+import { observeScrollTop, withLead } from '@/utils/scroll-top'
 import {
   queueAutoScroll,
   queueAutoScrollSpeed,
@@ -73,19 +74,20 @@ export function FullscreenSongQueue() {
     count: currentList.length,
     getScrollElement,
     estimateSize: () => ROW,
+    observeElementOffset: observeScrollTop,
     overscan: 5,
     // The dragged row is always drawn, also once the list has scrolled far
     // from where it started (it used to vanish when dragged to the top or
     // bottom of a long queue).
     rangeExtractor: useCallback(
-      (range: Parameters<typeof defaultRangeExtractor>[0]) => {
-        const indexes = defaultRangeExtractor(range)
+      (range: Range) => {
+        const indexes = withLead(getScrollElement, () => ROW)(range)
         const from = dragRef.current?.from
         if (from === undefined || from >= range.count || indexes.includes(from))
           return indexes
         return [...indexes, from].sort((a, b) => a - b)
       },
-      [],
+      [getScrollElement],
     ),
   })
 
