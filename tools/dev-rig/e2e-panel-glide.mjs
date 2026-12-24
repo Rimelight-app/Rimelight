@@ -68,7 +68,7 @@ await win.evaluate((l) => {
   }
   const place = (e) => {
     const r = e.getBoundingClientRect()
-    return { x: r.left, y: r.top, w: r.width }
+    return { x: r.left, y: r.top, w: r.width, h: r.height }
   }
   /** How far the panel is on its way in: 0 closed, 1 open. */
   const far = () => {
@@ -176,19 +176,24 @@ await win.evaluate((l) => {
       await Promise.resolve()
       await new Promise((r) => queueMicrotask(r))
       const view = area().getBoundingClientRect()
-      const jump = Math.max(
-        ...this.els.map((e, i) => {
-          const is = place(e)
-          // Below the window's edge before and after: nobody sees it.
-          if (!this.keep[i] || this.cut[i] || Math.min(is.y, was[i].y) > view.bottom) return 0
-          return Math.max(Math.abs(is.x - was[i].x), Math.abs(is.y - was[i].y))
-        }),
-      )
+      let jump = 0
+      let who = ''
+      this.els.forEach((e, i) => {
+        const is = place(e)
+        if (!this.keep[i] || this.cut[i]) return
+        // Out of view before and after: nobody sees it.
+        if (Math.min(is.y, was[i].y) > view.bottom || Math.max(is.y + is.h, was[i].y + was[i].h) < view.top) return
+        const d = Math.max(Math.abs(is.x - was[i].x), Math.abs(is.y - was[i].y))
+        if (d > jump) {
+          jump = d
+          who = `${e.dataset.testid ?? e.getAttribute('role') ?? e.tagName} from ${was[i].x.toFixed(0)}, ${was[i].y.toFixed(0)} to ${is.x.toFixed(0)}, ${is.y.toFixed(0)}`
+        }
+      })
       const time = (x) => x.effect.getComputedTiming().duration
       const own = panel().getAnimations().filter((x) => x.transitionProperty === 'transform').map(time)[0]
       const page = area().getAnimations({ subtree: true }).filter((x) => !x.timeline?.source && !x.transitionProperty).map(time)[0]
       await wait(700)
-      return { p, before, jump, own, page, end: this.off(far()), left: slides().length, marks: this.marks() }
+      return { p, before, jump, who, own, page, end: this.off(far()), left: slides().length, marks: this.marks() }
     },
   }
 }, songs)
@@ -254,7 +259,7 @@ try {
           check(
             `${theme}, ${name}: turned round at ${at * 100} % of the way ${dir}`,
             r.before.most <= 1.5 && r.jump <= 0.6 && Math.abs(r.own - r.page) <= 2 && r.end.most <= 0.6 && !r.left && !r.marks,
-            `no jump: ${px(r.jump)}; ${r.page?.toFixed(0)} ms like the panel's ${r.own?.toFixed(0)}; ${px(r.end.most)} off at the end${r.end.most > 0.6 ? `: ${r.end.who}` : ''}`,
+            `no jump: ${px(r.jump)}${r.jump > 0.6 ? ` ${r.who}` : ''}; ${r.page?.toFixed(0)} ms like the panel's ${r.own?.toFixed(0)}; ${px(r.end.most)} off at the end${r.end.most > 0.6 ? `: ${r.end.who}` : ''}`,
           )
           if (dir === 'out') {
             await win.evaluate((t) => window.__glide.click(t), tab)
