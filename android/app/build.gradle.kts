@@ -82,7 +82,10 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.maxHeapSize = "1g" // all tests share one JVM; Gradle's 512 MB no longer held them
+            }
         }
     }
 
