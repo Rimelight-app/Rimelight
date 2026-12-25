@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rimelight, a calm music player for Navidrome</title>
-<meta name="description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
+<meta name="description" content="Rimelight is a free, open-source music player for Navidrome, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
 <link rel="canonical" href="https://rimelight-app.github.io/Rimelight/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rimelight">
 <meta property="og:title" content="Rimelight, a calm music player for Navidrome">
-<meta property="og:description" content="Rimelight is a free, open-source music player for Navidrome and other OpenSubsonic servers, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
+<meta property="og:description" content="Rimelight is a free, open-source music player for Navidrome, on Linux, Windows and Android. Synced lyrics, bit-perfect playback, and two looks: Glass and Liquid Glass.">
 <meta property="og:url" content="https://rimelight-app.github.io/Rimelight/">
 <meta property="og:image" content="https://rimelight-app.github.io/Rimelight/assets/img/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -59,10 +59,11 @@
 <p style="max-width: 470px">Start an album on the computer, leave the house, and carry on from the same second on your phone. It works in both directions, through your own server.</p>
 </div>
 <div style="position: relative; margin-top: 64px; padding-bottom: 7%">
-<img class="p" src="assets/img/continue-pc.jpg" srcset="assets/img/continue-pc-1200.jpg 1200w, assets/img/continue-pc.jpg 1900w" sizes="(max-width: 1168px) 84vw, 941px" width="1900" height="1029" loading="lazy" decoding="async" alt="Rimelight on the computer in Liquid Glass. CENTERSTAGE is paused, and Continue on other devices is turned on in Settings" style="width: 84%">
+<img class="p" src="assets/img/continue-pc.jpg" srcset="assets/img/continue-pc-1200.jpg 1200w, assets/img/continue-pc.jpg 1920w" sizes="(max-width: 1168px) 84vw, 941px" width="1920" height="1080" loading="lazy" decoding="async" alt="Rimelight on the computer in Liquid Glass, with Settings, Player and Audio open at the Queue section. This is where you turn on Continue on other devices" style="width: 84%">
 <img class="ph" src="assets/img/ph-cont-lg.jpg" srcset="assets/img/ph-cont-lg-480.jpg 480w, assets/img/ph-cont-lg.jpg 900w" sizes="(max-width: 1168px) 32vw, 358px" width="900" height="1324" loading="lazy" decoding="async" alt="Rimelight on the phone a minute later. A pill says Paused on Rimelight desktop, CENTERSTAGE, 1 min ago, with a Continue button" style="position: absolute; right: 0; bottom: 0; width: 32%; border-radius: clamp(12px, 2.2vw, 26px)">
 </div>
-<ol class="o" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 56px; margin-top: 72px">
+<p class="m" style="margin-top: 24px; max-width: 800px">On the computer: this is where you turn it on. On the phone: a minute after pausing on the computer.</p>
+<ol class="o" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 56px; margin-top: 56px">
 <li><h3>Turn it on, once</h3><p class="s" style="margin-top: 10px; font-size: 16px">On the computer: <b>Settings → Player &amp; Audio → Queue</b>. On the phone: <b>Settings → Player</b>. Switch on <b>Continue on other devices</b>.</p></li>
 <li><h3>Listen as usual</h3><p class="s" style="margin-top: 10px; font-size: 16px">Rimelight saves your queue and your place to your server whenever the song changes or you pause.</p></li>
 <li><h3>Press Continue</h3><p class="s" style="margin-top: 10px; font-size: 16px">Open the other device and a small pill offers the song. Press it, and the music picks up where you were.</p></li>
@@ -72,38 +73,40 @@
 
 <section class="w" id="new" style="padding-top: 168px">
 <div class="k2" style="align-items: end">
-<h2>It keeps<br>your place.</h2>
-<p style="max-width: 470px">New in version 0.7.5. Whatever you open, close or click by mistake, the page, the lyrics and the song stay where you were.</p>
+<h2>Your library,<br>already here.</h2>
+<p style="max-width: 470px">New in version 0.8.0 for the computer. Rimelight reads your library once and keeps a copy of its lists. After that, it only asks your server what has changed.</p>
 </div>
 <ul style="list-style: none; margin: 64px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 44px 56px">
-<li><h3>Undo in the queue</h3><p class="s" style="margin-top: 10px; font-size: 16px">Point at a song and click the cross to remove it. If that was a mistake, <b>Undo</b> puts it back exactly where it was.</p></li>
-<li><h3>Lyrics you can read ahead</h3><p class="s" style="margin-top: 10px; font-size: 16px">Scroll through the words while the song plays. <b>Follow lyrics</b> takes you back to the current line.</p></li>
-<li><h3>One drag, one move</h3><p class="s" style="margin-top: 10px; font-size: 16px">The music plays on while you drag along the progress bar, and moves once, when you let go.</p></li>
-<li><h3>Back means back</h3><p class="s" style="margin-top: 10px; font-size: 16px">Return to the same album, at the same height on the page, with the same filter and search.</p></li>
-<li><h3>Nothing jumps</h3><p class="s" style="margin-top: 10px; font-size: 16px">Open the queue or the lyrics, and the album you were looking at stays in front of you.</p></li>
-<li><h3>A cover that travels</h3><p class="s" style="margin-top: 10px; font-size: 16px">The small cover in the player bar grows into the fullscreen player, and shrinks back when you close it.</p></li>
+<li><h3>Pages that don’t wait</h3><p class="s" style="margin-top: 10px; font-size: 16px">Albums, Songs, Search and Statistics open from the copy on your computer. New music and likes from your phone follow a moment later.</p></li>
+<li><h3>Scrolling on its own</h3><p class="s" style="margin-top: 10px; font-size: 16px">Lists and album grids keep moving, even while the page is busy loading something else.</p></li>
+<li><h3>Very long queues</h3><p class="s" style="margin-top: 10px; font-size: 16px">Ten thousand songs in the queue used to stop the window at every new song. Not any more.</p></li>
+<li><h3>It says when the server is away</h3><p class="s" style="margin-top: 10px; font-size: 16px">No page looks empty because your server didn’t answer. It tells you, and loads by itself when the server is back.</p></li>
+<li><h3>Every play counts</h3><p class="s" style="margin-top: 10px; font-size: 16px">Plays wait for as long as the server is away, and are sent when it answers.</p></li>
+<li><h3>Your sign-in, locked away</h3><p class="s" style="margin-top: 10px; font-size: 16px">It’s kept in your system’s safe storage: your user account on Windows, your keyring on Linux.</p></li>
 </ul>
-<p style="margin-top: 48px"><a class="l" href="https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5">Everything in 0.7.5</a></p>
+<p class="m" style="margin-top: 48px; max-width: 800px"><b>Before you update:</b> Rimelight on the computer now works with Navidrome only and is in English only. Podcasts and internet radio are gone. If you need one of these, stay on version 0.7.5.</p>
+<p style="margin-top: 20px"><a class="l" href="https://github.com/Rimelight-app/Rimelight/releases/tag/v0.8.0">Everything in 0.8.0</a></p>
 </section>
 
 <section class="w" id="speed" style="padding-top: 168px">
 <div class="k2" style="align-items: end">
 <h2>Less work,<br>smoother motion.</h2>
-<p style="max-width: 470px">Versions 0.7.1 to 0.7.4 were about one thing: giving your computer less to do, so everything that moves stays smooth. The same tests, before and after:</p>
+<p style="max-width: 470px">The less your computer has to do, the smoother everything moves. The same tests on the same laptop, one version after the other:</p>
 </div>
 <table class="t big" style="margin-top: 64px">
-<thead><tr><th scope="col" style="width: 52%">Test</th><th scope="col" style="width: 17%">Before</th><th scope="col" style="width: 16%">Now</th><th scope="col" style="width: 15%">Change</th></tr></thead>
+<thead><tr><th scope="col" style="width: 52%">Test</th><th scope="col" style="width: 17%">0.7.5</th><th scope="col" style="width: 16%">0.8.0</th><th scope="col" style="width: 15%">Change</th></tr></thead>
 <tbody>
-<tr><th scope="row">Scroll a 10 000-song playlist</th><td class="o">24.8 s</td><td>2.9 s</td><td>−88 %</td></tr>
-<tr><th scope="row">Scroll the album grid</th><td class="o">17.4 s</td><td>4.3 s</td><td>−76 %</td></tr>
-<tr><th scope="row">Change between five songs</th><td class="o">2.4 s</td><td>0.8 s</td><td>−66 %</td></tr>
-<tr><th scope="row">Open and close the side panel</th><td class="o">10.7 s</td><td>4.9 s</td><td>−54 %</td></tr>
-<tr><th scope="row">Pauses over 50 ms while scrolling that playlist</th><td class="o">44</td><td>7</td><td>−84 %</td></tr>
-<tr><th scope="row">Writes to disk in 30 seconds of playing</th><td class="o">148</td><td>8</td><td>−95 %</td></tr>
-<tr><th scope="row">Wait before a closing side panel turns round</th><td class="o">2 frames</td><td>None</td><td>Instant</td></tr>
+<tr><th scope="row">Next song with 10 000 songs in the queue</th><td class="o">91 ms</td><td>5 ms</td><td>−95 %</td></tr>
+<tr><th scope="row">Open a playlist with 10 000 songs</th><td class="o">83 ms</td><td>26 ms</td><td>−69 %</td></tr>
+<tr><th scope="row">Open Settings</th><td class="o">59 ms</td><td>14 ms</td><td>−76 %</td></tr>
+<tr><th scope="row">Open the fullscreen player</th><td class="o">123 ms</td><td>15 ms</td><td>−88 %</td></tr>
+<tr><th scope="row">Scroll through the album grid</th><td class="o">724 ms</td><td>327 ms</td><td>−55 %</td></tr>
+<tr><th scope="row">Scroll through all songs</th><td class="o">1 199 ms</td><td>734 ms</td><td>−39 %</td></tr>
+<tr><th scope="row">Processor while music plays</th><td class="o">5.2 %</td><td>3.7 %</td><td>−29 %</td></tr>
+<tr><th scope="row">Memory while browsing</th><td class="o">506 MB</td><td>465 MB</td><td>−8 %</td></tr>
 </tbody>
 </table>
-<p class="m" style="margin-top: 22px; max-width: 800px">Seconds are the time the app’s main thread was busy, in Liquid Glass at 150 % scale. Pauses were counted in Glass at 100 % scale. Version 0.7.0 against 0.7.1 on the same slow test computer, with two CPU cores and no graphics card; the last row is 0.7.3 against 0.7.4. <a class="l" href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">All measurements</a></p>
+<p class="m" style="margin-top: 22px; max-width: 800px">A ThinkPad with Intel Iris Xe graphics on Linux, with a library of 50 000 songs. The first three rows are the longest pause of the window, the next three the work for the whole movement. Scrolling, fullscreen, processor and memory in Liquid Glass, the others in Glass. Measured with the last test builds before the release. <a class="l" href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">All measurements</a></p>
 </section>
 
 <section class="w" id="inside" style="padding-top: 168px">
@@ -111,7 +114,7 @@
 <figure style="margin: 64px 0 0"><img class="p" src="assets/img/lyrics.jpg" srcset="assets/img/lyrics-1200.jpg 1200w, assets/img/lyrics.jpg 2240w" sizes="(max-width: 1168px) calc(100vw - 48px), 1120px" width="2240" height="1213" loading="lazy" decoding="async" alt="The fullscreen player: a large cover and controls on the left, synced lyrics on the right with the current line large and bright">
 <figcaption class="k2" style="margin-top: 32px; align-items: start"><h3>Lyrics that glide with the song</h3><p class="s" style="max-width: 470px">Synced lyrics from your own files, fullscreen or in a panel beside any page. Click a line to jump to it, or scroll ahead and read.</p></figcaption></figure>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 72px 48px; margin-top: 112px">
-<figure style="margin: 0"><img class="p" src="assets/img/eq-lg.jpg" srcset="assets/img/eq-lg-700.jpg 700w, assets/img/eq-lg.jpg 1500w" sizes="(max-width: 960px) calc(100vw - 48px), 520px" width="1500" height="988" loading="lazy" decoding="async" alt="Settings, Player and Audio, in Liquid Glass: the audio engine, the output device and the 10-band equalizer"><figcaption style="margin-top: 28px"><h3>Sound you can shape, or leave alone</h3><p class="s" style="margin-top: 10px">A 10-band equalizer with presets, or the bit-perfect engine that sends every song to your DAC unchanged.</p></figcaption></figure>
+<figure style="margin: 0"><img class="p" src="assets/img/eq-lg.jpg" srcset="assets/img/eq-lg-700.jpg 700w, assets/img/eq-lg.jpg 1114w" sizes="(max-width: 960px) calc(100vw - 48px), 520px" width="1114" height="734" loading="lazy" decoding="async" alt="Settings, Player and Audio, in Liquid Glass: the audio engine, the output device and the 10-band equalizer"><figcaption style="margin-top: 28px"><h3>Sound you can shape, or leave alone</h3><p class="s" style="margin-top: 10px">A 10-band equalizer with presets, or the bit-perfect engine that sends every song to your DAC unchanged.</p></figcaption></figure>
 <figure style="margin: 0"><img class="p" src="assets/img/stats-pc.jpg" srcset="assets/img/stats-pc-700.jpg 700w, assets/img/stats-pc.jpg 1105w" sizes="(max-width: 960px) calc(100vw - 48px), 520px" width="1105" height="728" loading="lazy" decoding="async" alt="The Statistics page: hours listened, total plays, top artists and top genres" style="aspect-ratio: 1500 / 988; object-fit: cover; object-position: 0 0"><figcaption style="margin-top: 28px"><h3>See how you really listen</h3><p class="s" style="margin-top: 10px">Hours, plays, top artists, genres and decades, worked out from the play counts on your own server.</p></figcaption></figure>
 </div>
 </section>
@@ -143,7 +146,7 @@
 <footer class="ft" style="border-top: 1px solid rgba(236,240,241,.13); padding: 72px 0 64px">
 <div class="w">
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 40px 48px">
-<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome and other OpenSubsonic servers.</p><p class="m" style="margin-top: 12px">Desktop 0.7.5<br>Android 1.7.3</p></div>
+<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome.</p><p class="m" style="margin-top: 12px">Desktop 0.8.0<br>Android 1.7.3</p></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Pages</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="index.html">Home</a></li><li><a href="features.html">Features</a></li><li><a href="continue.html">Continue</a></li><li><a href="android.html">Android</a></li><li><a href="install.html">Install</a></li><li><a href="about.html">About</a></li><li><a href="help.html">Help</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Project</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight">Source code</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Legal</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="about.html#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a></li></ul></div>

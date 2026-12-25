@@ -38,13 +38,15 @@
 <main id="main">
 <section class="w" id="faq">
 <h2 style="margin-bottom: 44px">Questions</h2>
-<details open=""><summary>Which servers does it work with?</summary><p>Navidrome, and other servers that use the Subsonic or OpenSubsonic API. It’s tested with Navidrome 0.64. Others, such as Gonic, should work for the basics; a few features need extensions that Navidrome has.</p></details>
+<details open=""><summary>Which servers does it work with?</summary><p>On the computer: Navidrome, tested with version 0.64. Up to version 0.7.5 it also signed in to other Subsonic servers. The phone app still does, but it’s tested with Navidrome only.</p></details>
 <details><summary>Do I need a server?</summary><p>No. Choose “Use music on this computer” and add your folders, or use the phone’s own music on Android. Artist biographies, similar artists and Start radio do need a server.</p></details>
 <details><summary>Is it free?</summary><p>Yes. There are no ads, no account and no paid version. The code is on GitHub under the MIT licence.</p></details>
 <details><summary>Which theme should I use?</summary><p>Glass is lighter on your computer and is the one you start with. Liquid Glass asks more of the graphics card. If it feels slow, go back to Glass; switching takes a second and the music keeps playing.</p></details>
 <details><summary>Which music formats does it play?</summary><p>MP3, FLAC, Ogg, Opus, AAC, M4A, ALAC and WAV. On Linux, ALAC needs mpv installed.</p></details>
 <details><summary>Is there a version for Mac or iPhone?</summary><p>Not yet. Rimelight runs on Linux, Windows and Android.</p></details>
-<details><summary>Can I use it in my language?</summary><p>The menus come in many languages; choose yours in Settings → Language. The parts that are new in Rimelight are in English for now.</p></details>
+<details><summary>Can I use it in my language?</summary><p>Rimelight is in English, on the computer and on the phone.</p></details>
+<details><summary>Can it play podcasts or internet radio?</summary><p>No. The computer app could, up to version 0.7.5. Start radio is something else, and it’s still there: it plays music from your own library that goes with a song, an album or an artist.</p></details>
+<details><summary>Can I go back to an older version?</summary><p>Yes. Install the older file from GitHub over the newer one. Going from 0.8.0 back to 0.7.5, you sign in once more; your settings stay.</p></details>
 </section>
 <section class="w" id="keys" style="padding-top: 136px"><div class="k2" style="align-items: start">
 <div><h2>Keyboard shortcuts</h2><p class="s" style="margin-top: 20px; max-width: 420px">Press <kbd>Ctrl</kbd> <kbd>/</kbd> in the app to see this list there.</p></div>
@@ -89,7 +91,9 @@
 <tr><th scope="row">Start radio plays random songs</th><td>Navidrome has no similar-song data. Add a Last.fm API key to it.</td></tr>
 <tr><th scope="row">The streaming limit does nothing</th><td>Turn on transcoding in Navidrome. It needs ffmpeg.</td></tr>
 <tr><th scope="row">Plays don’t reach ListenBrainz</th><td>Link it in Navidrome: your user, then Personal. Recent plays are listed in Settings → Player &amp; Audio → Scrobbling.</td></tr>
-<tr><th scope="row">mpv can’t be used on Linux</th><td>Install it with sudo dnf install mpv or sudo apt install mpv, then restart Rimelight.</td></tr>
+<tr><th scope="row">Linux asks for a password at the start</th><td>That is your desktop’s keyring, where Rimelight keeps your sign-in. Type the password of your computer account. If you cancel, you sign in to your server by hand.</td></tr>
+<tr><th scope="row">New music doesn’t show up</th><td>Rimelight looks for changes when you open a page and every five minutes. To check at once, use Settings → Servers → Rescan library.</td></tr>
+<tr><th scope="row">mpv can’t be used on Linux</th><td>Install it with sudo dnf install mpv, sudo apt install mpv or sudo pacman -S mpv, then restart Rimelight.</td></tr>
 <tr><th scope="row">It feels slow</th><td>Use Glass, or turn on Settings → Appearance → Reduce visual effects.</td></tr>
 <tr><th scope="row">Android Auto doesn’t show Rimelight</th><td>Turn on Unknown sources in Android Auto’s developer settings, then reconnect the car.</td></tr>
 </tbody>
@@ -107,7 +111,7 @@
 <footer class="ft" style="border-top: 1px solid rgba(236,240,241,.13); padding: 72px 0 64px">
 <div class="w">
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 40px 48px">
-<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome and other OpenSubsonic servers.</p><p class="m" style="margin-top: 12px">Desktop 0.7.5<br>Android 1.7.3</p></div>
+<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome.</p><p class="m" style="margin-top: 12px">Desktop 0.8.0<br>Android 1.7.3</p></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Pages</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="index.html">Home</a></li><li><a href="features.html">Features</a></li><li><a href="continue.html">Continue</a></li><li><a href="android.html">Android</a></li><li><a href="install.html">Install</a></li><li><a href="about.html">About</a></li><li><a href="help.html">Help</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Project</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight">Source code</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Legal</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="about.html#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a></li></ul></div>
