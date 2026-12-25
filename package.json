@@ -2,7 +2,7 @@
   "name": "rimelight",
   "private": true,
   "version": "0.8.0",
-  "description": "A frosted-glass desktop player for Navidrome (OpenSubsonic) servers.",
+  "description": "A frosted-glass desktop player for Navidrome.",
   "author": {
     "name": "tonihk00"
   },

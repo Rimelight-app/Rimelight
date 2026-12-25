@@ -545,12 +545,16 @@ await test('songs page: shuffle library plays random songs', async () => {
   expect(s.playing, 'not playing')
 })
 
+// The page's own button, not the one in the pinned title bar, which is there
+// but can't be seen or reached before the page is scrolled.
+const albumPlay = () =>
+  win.getByRole('button', { name: /^(Play all|Pause)$/ }).and(win.locator('button:not([inert] *)')).first()
 await test('album page: play, shuffle and add-to-queue buttons', async () => {
   await go('/library/albums')
   await win.getByText('Paper Lanterns', { exact: true }).first().click()
   await sleep(1200)
   const albumSongs = (await allSongs()).filter((x) => x.album === 'Paper Lanterns')
-  const play = win.getByRole('button', { name: /^(Play all|Pause)$/ }).first()
+  const play = albumPlay()
   await play.click()
   await sleep(800)
   let s = await state()
@@ -569,7 +573,7 @@ await test('album page: play, shuffle and add-to-queue buttons', async () => {
   await sleep(1200)
   const cold = (await allSongs()).filter((x) => x.album === 'Cold Harbour')
   const before = await state()
-  await win.getByRole('button', { name: /^(Play all|Pause)$/ }).first().locator('xpath=following::button[2]').click()
+  await albumPlay().locator('xpath=following::button[2]').click()
   await sleep(600)
   const after = await state()
   eq(after.ids.slice(-cold.length).sort(), cold.map((x) => x.id).sort(), 'album appended')
@@ -672,7 +676,7 @@ await test('pill: album menu Play next counts the songs', async () => {
   await win.getByRole('menuitem', { name: /play next/i }).first().click()
   eq(await until(pill, 1500), `${n} songs play next`, 'pill text')
   await sleep(2400)
-  await win.getByRole('button', { name: /^(Play all|Pause)$/ }).first().locator('xpath=following::button[2]').click()
+  await albumPlay().locator('xpath=following::button[2]').click()
   eq(await until(pill, 1500), `${n} songs added to queue`, 'album add-to-queue button')
   await sleep(2400)
 })

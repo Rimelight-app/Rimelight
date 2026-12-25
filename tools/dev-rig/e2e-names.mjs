@@ -156,6 +156,45 @@ try {
   await win.locator('[data-testid=table-search] input').fill('Fault')
   await sleep(400)
   has(await look('album, search'), 'textbox "Search"', 'button "Clear"')
+  // Glass, a long album: the pinned title bar is there only when it is seen
+  const theme = await win.evaluate(() => {
+    const st = window.__cp.theme.getState()
+    const was = st.theme
+    st.setTheme('glass')
+    return was
+  })
+  await go(`/library/albums/${(await findAlbum('Big Album')).id}`)
+  // What a screen reader gets of the pinned Play button: nothing, or its name
+  const pinned = async () => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#main-scroll-area .sticky .glass-panel button' })
+    const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+    return nodes[0].ignored ? 'not there' : nodes[0].name?.value
+  }
+  const top = await pinned()
+  await win.evaluate(() => {
+    document.querySelector('#main-scroll-area [data-radix-scroll-area-viewport]').scrollTop = 2000
+  })
+  await sleep(700)
+  const down = await pinned()
+  await look('long album, scrolled')
+  check('long album: the pinned Play button exists only while it is seen', top === 'not there' && down === 'Play', `at the top: ${top}, scrolled: ${down}`)
+  await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), theme)
+  // Without covers a card has nothing but its own name
+  await win.route(/\/rest\/getCoverArt/, (route) => route.fulfill({ status: 404, body: '', headers: { 'access-control-allow-origin': '*' } }))
+  await win.reload()
+  await win.waitForFunction(() => window.__cp && document.querySelector('[data-testid=player-queue-button]'), null, { timeout: 20000 })
+  await sleep(1500)
+  await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+  for (const [name, hash] of [
+    ['Home', '/'],
+    ['Albums', '/library/albums'],
+    ['artist', `/library/artists/${artist}`],
+  ]) {
+    await go(hash)
+    await look(`${name} without covers`)
+  }
+  await win.unroute(/\/rest\/getCoverArt/)
   // Settings with everything that a switch opens
   const settings = (page) =>
     win.evaluate((p) => {

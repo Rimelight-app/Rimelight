@@ -16,7 +16,7 @@ describe('PreviewCard Component', () => {
       cy.mount(
         <Wrapper>
           <PreviewCard.Root>
-            <PreviewCard.ImageWrapper link="/test">
+            <PreviewCard.ImageWrapper link="/test" name="Test">
               <ImageLoader id={album.coverArt} type="album">
                 {(src) => (
                   <PreviewCard.Image
@@ -45,7 +45,7 @@ describe('PreviewCard Component', () => {
       cy.mount(
         <Wrapper>
           <PreviewCard.Root>
-            <PreviewCard.ImageWrapper link="/test">
+            <PreviewCard.ImageWrapper link="/test" name="Test">
               <ImageLoader id={album.coverArt} type="album">
                 {(src) => (
                   <PreviewCard.Image
@@ -74,7 +74,7 @@ describe('PreviewCard Component', () => {
       cy.mount(
         <Wrapper>
           <PreviewCard.Root>
-            <PreviewCard.ImageWrapper link="/test">
+            <PreviewCard.ImageWrapper link="/test" name="Test">
               <ImageLoader id={album.coverArt} type="album">
                 {(src) => (
                   <PreviewCard.Image

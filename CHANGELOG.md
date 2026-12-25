@@ -2,6 +2,95 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.8.0] - DATE
+
+Rimelight 0.8.0 is rebuilt underneath. It looks the same, but it keeps your library on your computer, gives the processor and the graphics card much less to do, and tells you when the server doesn't answer. To get there, a few things from the time before Rimelight had to go. Please read the next section first.
+
+### Before you update: what is no longer there
+
+- **Navidrome only.** Gonic, Airsonic and other Subsonic servers don't work any more. If you're signed in to one, Rimelight says so, keeps your sign-in and changes nothing.
+- **English only.** The other languages are gone. They never covered the parts that are new in Rimelight.
+- **No podcasts and no internet radio.** Your stations and podcasts stay on your server. *Start radio* and *Keep playing similar music* are something else, and they stay.
+
+If you need one of these, stay on [0.7.5](https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5) and choose *Remind Me Later* when it offers this version.
+
+Everything else comes along: servers, settings, queue, position and sign-in. If you go back to 0.7.5 later, you sign in once more; the address and your name are still filled in.
+
+### Your library, on this computer
+
+- **Pages open without waiting for the server.** Rimelight reads your library once in the background, keeps it in a small file on your computer, and from then on asks only for what changed. Albums, Songs, Playlists, Search and Statistics read that file first. With 50 000 songs, the Songs page used to send 24 requests and Statistics 104. Now both send none.
+- You can use the app while it reads. 50 000 songs took 10 seconds on the test computer, next to the server. The file needs about 2 MB for every 1 000 songs, and it goes when you remove the server.
+- Likes, playlists and plays from your phone show up when you open the page, when you come back to the window, and every five minutes.
+- The same server under two addresses, at home and through Tailscale, shares one library.
+- Settings → Servers shows how far it is, and lets you read everything again.
+
+### Smoother, with less work
+
+- **Scrolling never waits for the app.** Lists, album grids, the queue and Settings now move on their own, also while a page is still loading something.
+- **Long lists are one system now.** Tables, grids and the queue reuse their rows and cards instead of building new ones all the time.
+- **No more freeze with a very long queue.** With 10 000 songs in the queue, every song change used to stop the window for a moment.
+- **The Queue and Lyrics panel** asks the page for its new layout once, not for every picture. The motion is the same.
+- Fullscreen, Settings, menus and hovering over covers no longer make the whole page redraw. Covers load in the size they are shown in, and only when they are in sight.
+- Playing music needs about 30 % less processor time.
+
+### Queue and playback
+
+- **Two very quick skips end at the right song.** With the bit-perfect engine the sound could stay one song behind what the window showed.
+- **Songs found late go to the right queue.** *Keep playing similar music* could add its songs to a queue you had started in the meantime.
+- With gapless playback off, one song on *repeat all* no longer stops at its end.
+- If mpv keeps failing, Rimelight stops restarting it after three tries in five minutes and says so.
+- The line under the player no longer shows the last song's sample rate, or "Not playing", for a moment after a skip.
+- After you switch to another server, the old server's queue no longer stays behind, unable to play.
+
+### When the server is away
+
+- **"No answer" never looks like "empty".** Every page, search, the lyrics and the playlist menu now say that the server didn't answer, offer Retry, and load by themselves when it is back.
+- Hearts, stars and playlist changes no longer claim success when the server didn't take them.
+- **No listen is lost.** Plays wait for as long as the server is away, and go to the account that listened. They used to be dropped after about 50 minutes.
+
+### Your sign-in
+
+- **Kept in your system's safe storage.** On Windows that is your user account's protection, on Linux your keyring (GNOME Keyring, for example). The old copy is taken out only after the new one has been read back. If the keyring is locked, your desktop may ask for its password when Rimelight starts. Without a keyring the sign-in stays where it was, and Settings → Servers says so.
+- Rimelight never saves your password. What it keeps is the token Navidrome accepts instead of it.
+
+### Fixed
+
+- Closing the app in the moment a song starts could end in an error window, with the app still running behind it.
+- *Add to playlist* in a song's right-click menu opened a list nobody could see.
+- On some Linux desktops with Wayland and no graphics driver, the app ran without ever showing its window.
+- In Liquid Glass, rows showed through the pinned column titles in Songs and Favorites.
+- A performance recording could contain your server's address. It is always hidden now.
+- Albums keeps its place even when you leave the page right after scrolling.
+
+### For keyboard and screen reader
+
+- Every button, switch, slider, menu and field has a name now, also in Settings, in dialogs and on the sign-in page. In 0.7.5 about 35 controls in Settings alone had none.
+
+### By the numbers
+
+On a ThinkPad with Intel Iris Xe graphics (Linux, 60 Hz), 0.7.5 and 0.8.0 one after the other, with a library of 50 000 songs. The 0.8.0 numbers come from its last test builds before the release.
+
+| What was measured | 0.7.5 | 0.8.0 |
+|---|---|---|
+| Longest pause at a song change, 10 000 songs in the queue | 91 ms | 5 ms |
+| The same with 300 songs in the queue | 29 ms | 7 ms |
+| Longest pause when a playlist with 10 000 songs opens | 83 ms | 26 ms |
+| Longest pause when Settings opens | 59 ms | 14 ms |
+| Work for one long scroll through Albums, Liquid Glass | 724 ms | 327 ms |
+| Work for one long scroll through Songs | 1 199 ms | 734 ms |
+| Work to restyle the page when the fullscreen player opens | 123 ms | 15 ms |
+| Times the page is laid out while the side panel slides | 10 | 1 |
+| Processor while playing, Glass | 4.7 % | 3.3 % |
+| Processor while playing, Liquid Glass | 5.2 % | 3.7 % |
+| Memory while browsing | 506 MB | 465 MB |
+
+Memory is the one goal this version missed: it was meant to fall by about 30 %, and it fell by 8 %.
+
+### Under the hood
+
+- Electron 45.8.2, React 19, Vite 8 and TypeScript 7. About 29 000 lines of old code are gone.
+- 67 test programs with about 1 750 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
+
 ## [0.7.5] - 2026-12-23
 
 Rimelight 0.7.5 is about staying where you are. The album you were looking at stays put while the Queue or Lyrics panel opens, Back returns to it, a song removed by mistake comes back with one click, and a drag along the progress bar moves the music once, when you let go. The fullscreen player now opens out of the cover in the player bar, as it does on Android.

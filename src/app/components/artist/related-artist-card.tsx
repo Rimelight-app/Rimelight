@@ -38,7 +38,10 @@ export function RelatedArtistCard({ artist }: RelatedArtistCardProps) {
 
   return (
     <PreviewCard.Root>
-      <PreviewCard.ImageWrapper link={ROUTES.ARTIST.PAGE(artist.id)}>
+      <PreviewCard.ImageWrapper
+        link={ROUTES.ARTIST.PAGE(artist.id)}
+        name={artist.name}
+      >
         <ImageLoader id={artist.coverArt} type="artist">
           {(src) => <PreviewCard.Image src={src} alt={artist.name} />}
         </ImageLoader>

@@ -72,7 +72,8 @@ export function StickyHeader({
       if (opacity !== shown) {
         shown = opacity
         bar.style.opacity = String(opacity)
-        bar.style.pointerEvents = opacity === 0 ? 'none' : ''
+        // Not there for the keyboard and screen readers while it can't be seen.
+        bar.inert = opacity === 0
       }
       if (contentOpacity !== shownContent) {
         shownContent = contentOpacity
@@ -113,7 +114,8 @@ export function StickyHeader({
         )}
         ref={barRef}
         // Starts hidden; the effect above writes the fade from then on.
-        style={{ ...style, opacity: 0, pointerEvents: 'none' }}
+        style={{ ...style, opacity: 0 }}
+        inert
         {...props}
       >
         <div className="glass-panel cp-frame glass-blur rounded-[20px] h-[64px]">

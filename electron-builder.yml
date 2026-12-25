@@ -53,14 +53,14 @@ linux:
         - x64
   maintainer: tonihk00
   category: AudioVideo
-  synopsis: 'A frosted-glass desktop player for Navidrome (OpenSubsonic) servers.'
-  description: 'Rimelight is a minimal desktop music player for self-hosted Navidrome and OpenSubsonic servers.'
+  synopsis: 'A frosted-glass desktop player for Navidrome.'
+  description: 'Rimelight is a calm desktop music player for your own Navidrome server.'
   executableName: rimelight
   desktop:
     entry:
       Name: Rimelight
       StartupWMClass: Rimelight
-      Keywords: music;player;navidrome;subsonic;
+      Keywords: music;player;navidrome;
 
 # Up to 0.6.1 the package was called clearplay. Installing rimelight
 # replaces it instead of installing a second copy next to it.

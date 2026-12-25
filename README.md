@@ -6,10 +6,10 @@
 
 **A calm, frosted-glass music player for your [Navidrome](https://www.navidrome.org/) server, on your computer and your phone.**
 
-Linux · Windows · Android · works with any OpenSubsonic server
+Linux · Windows · Android
 
 [![Latest release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?style=flat-square&label=desktop&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/latest)
-[![Android release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?filter=android-v*&style=flat-square&label=android&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.6.2)
+[![Android release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?filter=android-v*&style=flat-square&label=android&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3)
 [![Build](https://img.shields.io/github/actions/workflow/status/Rimelight-app/Rimelight/build.yml?style=flat-square&label=build)](https://github.com/Rimelight-app/Rimelight/actions)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-0b0b0e?style=flat-square)](LICENSE.txt)
 
@@ -22,7 +22,7 @@ Linux · Windows · Android · works with any OpenSubsonic server
 
 </div>
 
-Rimelight is a music player for Navidrome and other Subsonic / OpenSubsonic servers, for Windows, Linux and Android, with a frosted-glass interface, synced lyrics and bit-perfect playback. Start a song on one device and continue it on the other at the same second.
+Rimelight is a music player for Navidrome, on Windows, Linux and Android, with a frosted-glass interface, synced lyrics and bit-perfect playback. Start a song on one device and continue it on the other at the same second.
 
 ## Why Rimelight
 
@@ -31,6 +31,7 @@ You host your own music. Your player should feel as good as the streaming apps, 
 - **Looks like your music.** The current cover, softly blurred, tints the whole window. Panels are frosted glass with rounded corners, the type is Inter, and the motion is slow and quiet.
 - **Lyrics that glide.** Time-synced lyrics from your own files, with the current line large and bright and the rest gently fading. They are available full screen or in a side panel on any page.
 - **Built for a home server.** Save your home and Tailscale addresses and switch with one click, or let Rimelight pick the fastest one at start. Cap the streaming bitrate when you're away.
+- **Your library is already there.** Rimelight keeps a copy of your library's names, lists and likes on the computer, so pages, search and statistics open without waiting for the server. It checks for changes in the background.
 - **Knows your listening.** A Now Playing page with the album, the artist and their discography, plus statistics: hours listened, top artists, genres, songs and decades.
 - **Continue on other devices.** Tap Continue on one device and it picks up the other's song at the same second, through your server, whether the other device is playing or paused. Works between Rimelight on the computer and Rimelight for Android. Apps that read Navidrome's saved queue, such as Symfonium, work too, from the position they last saved.
 - **On your phone too.** Rimelight for Android has the same look, synced lyrics and statistics, plus offline downloads and bit-perfect output to a USB DAC.
@@ -59,7 +60,7 @@ You host your own music. Your player should feel as good as the streaming apps, 
 | <img src="docs/screenshots/android-album.jpg" alt="Android album page" width="170"> | <img src="docs/screenshots/android-now-playing.jpg" alt="Android now playing" width="170"> | <img src="docs/screenshots/android-lyrics.jpg" alt="Android synced lyrics" width="170"> | <img src="docs/screenshots/android-stats.jpg" alt="Android statistics" width="170"> | <img src="docs/screenshots/android-settings.jpg" alt="Android settings" width="170"> |
 | **Album** | **Now playing** | **Lyrics** | **Statistics** | **Settings** |
 
-**Rimelight for Android** is the same frosted-glass player on your phone. Get the APK from [the Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.6.2) (1.6.2), or install it with F-Droid (below). It works in Android Auto too. It was called ClearPlay for Android up to 1.6.0; 1.6.1 installs over it and keeps your login, queue, downloads and settings.
+**Rimelight for Android** is the same frosted-glass player on your phone. Get the APK from [the Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3) (1.7.3), or install it with F-Droid (below). It works in Android Auto too. It was called ClearPlay for Android up to 1.6.0; 1.6.1 installs over it and keeps your login, queue, downloads and settings.
 
 #### Install with F-Droid
 
@@ -93,7 +94,7 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 - Time-synced lyrics from your server (`.lrc` files or embedded); LRCLIB lookup is optional
 - Audio quality in the player bar: format, bit depth, sample rate, bitrate, plus a Hi-Res badge
 - 10-band equalizer with presets and preamp, output device selection, mono, playback speed
-- Optional bit-perfect engine (mpv): each song goes to your DAC unchanged, at its own sample rate and bit depth, with exclusive access to the device. Rimelight reads what the device supports, converts only what it can't play, uses its hardware volume, starts quiet on a new device, and shows the song's path ("Bit-perfect · 96 kHz · 24-bit") in Settings and, if you like, the player bar. Linux needs mpv installed (`sudo dnf install mpv`); the Windows installer includes it
+- Optional bit-perfect engine (mpv): each song goes to your DAC unchanged, at its own sample rate and bit depth, with exclusive access to the device. Rimelight reads what the device supports, converts only what it can't play, uses its hardware volume, starts quiet on a new device, and shows the song's path ("Bit-perfect · 96 kHz · 24-bit") in Settings and, if you like, the player bar. Linux needs mpv from your package manager (`sudo dnf install mpv`, `sudo apt install mpv`, `sudo pacman -S mpv`); the Windows installer includes it
 - Sleep timer (minutes or end of song), ReplayGain
 - Keep playing similar music when the queue runs out (uses Navidrome's Last.fm data, or the same genre)
 - Start radio from a song, an album or an artist (right-click, the "…" menu or `Ctrl+K`): a new queue of similar music that keeps going
@@ -106,14 +107,17 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 - Folders are rescanned at start; only new or changed files are read
 
 **Your server**
-- Several saved servers (home, Tailscale, a friend's) with latency check and one-click switching
+- Works with Navidrome, tested with 0.64
+- A copy of the library on this computer: read once in the background (50 000 songs took 10 seconds on our test computer), then only what changed. About 2 MB for every 1 000 songs; it goes when you remove the server
+- Several saved servers (home, Tailscale, a friend's) with latency check and one-click switching; your home and Tailscale addresses share one library
+- Your sign-in is kept in the system's safe storage (Windows user account, Linux keyring). Without a keyring it stays in the app's own folder, and Settings → Servers says so. Your password is never saved, only the token made from it
 - Optional: connect to the fastest server automatically at start
 - Streaming-quality cap (Original, 320 to 96 kbps; Opus, MP3 or AAC) for mobile data
-- Scrobbling with an offline queue and an activity log
-- Continue on other devices (Settings → Queue): your queue and position are saved to the server, and a pill offers to continue what another device is playing or left paused, at the live second with Rimelight for Android; also save the queue as a playlist
-- Navidrome's Now Playing shows when you pause (on servers with the OpenSubsonic `playbackReport` extension, such as Navidrome 0.64)
+- Scrobbling with an activity log; plays wait for as long as the server is away
+- Continue on other devices (Settings → Player & Audio → Queue): your queue and position are saved to the server, and a pill offers to continue what another device is playing or left paused, at the live second with Rimelight for Android; also save the queue as a playlist
+- Navidrome's Now Playing shows when you pause (Navidrome 0.64 or newer)
 - Who's listening now on the server; library and listening statistics
-- If the server is off when Rimelight starts, it opens anyway and reconnects by itself; a page that fails to load says why and offers Retry
+- If the server is off when Rimelight starts, it opens anyway and reconnects by itself; a page that fails to load says why, offers Retry and loads by itself when the server is back
 
 **Desktop**
 - System media controls: MPRIS on Linux; media keys and SMTC on Windows (not yet confirmed on Windows)
@@ -144,7 +148,7 @@ Get the latest build from **[Releases](https://github.com/Rimelight-app/Rimeligh
 | Debian, Ubuntu, Mint | `Rimelight-*.deb` | `sudo apt install ./Rimelight-*.deb` |
 | Fedora, RHEL, openSUSE | `Rimelight-*.rpm` | `sudo dnf install ./Rimelight-*.rpm` |
 | Windows 10/11 | `Rimelight-*-win-x64.exe` | run the installer* |
-| Android 8 or newer | `Rimelight-*.apk` from the [Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.6.2) | open it on the phone and allow installs from your browser or file manager |
+| Android 8 or newer | `Rimelight-*.apk` from the [Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3) | open it on the phone and allow installs from your browser or file manager |
 
 <sub>*The Windows installer isn't code-signed, so SmartScreen may warn on first run: More info → Run anyway.</sub>
 
@@ -158,24 +162,28 @@ On first start, enter your server address (for example `http://192.168.1.10:4533
 - **ListenBrainz / Last.fm:** link them in Navidrome (your user → Personal). Rimelight reports plays to Navidrome, which forwards them.
 - **Similar songs and Start radio:** best with a Last.fm API key in Navidrome; without it you get songs of the same genre.
 - **Bitrate cap:** needs transcoding (ffmpeg) enabled in Navidrome.
-- **Music on this computer:** the built-in engine plays what Chromium can decode (MP3, FLAC, Ogg/Opus, AAC/M4A, WAV). ALAC `.m4a` plays with both engines: for the built-in engine, mpv converts it to FLAC once and keeps it in a cache (up to 1 GB), so on Linux it needs mpv (`sudo dnf install mpv`). The bitrate cap doesn't apply (there's no transcoding). Artist bios, similar-artist data and Start radio need a server.
+- **Music on this computer:** the built-in engine plays what Chromium can decode (MP3, FLAC, Ogg/Opus, AAC/M4A, WAV). ALAC `.m4a` plays with both engines: for the built-in engine, mpv converts it to FLAC once and keeps it in a cache (up to 1 GB), so on Linux it needs mpv. The bitrate cap doesn't apply (there's no transcoding). Artist bios, similar-artist data and Start radio need a server.
 - **Hi-res:** Rimelight shows your files' real quality. The built-in engine plays through Chromium's audio, which mixes at the system rate. The bit-perfect engine (Settings → Player & Audio → Audio engine) plays each song unchanged, with exclusive access to the device.
 
 ## Is Rimelight for you?
 
-For you if you have Navidrome or another OpenSubsonic server (or just music folders on your computer or phone), use Windows, Linux or Android, and want a player that looks good.
+For you if you have a Navidrome server (or just music folders on your computer or phone), use Windows, Linux or Android, and want a player that looks good.
 
-Not (yet): macOS, iPhone, gapless playback with the desktop's bit-perfect engine, a code-signed Windows installer.
+Not (yet): macOS, iPhone, other languages than English, gapless playback with the desktop's bit-perfect engine, a code-signed Windows installer.
 
 ## FAQ
 
-**Does it work with Navidrome, Gonic or other servers?** It speaks the Subsonic / OpenSubsonic API and is tested with Navidrome 0.64. Other servers should work for the basics; a few features use OpenSubsonic extensions that Navidrome has.
+**Which servers does it work with?** Rimelight on the computer works with Navidrome only, and is tested with version 0.64. The last version that also signed in to other Subsonic servers is [0.7.5](https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5).
+
+**Is it in my language?** Rimelight is in English.
+
+**Does it play podcasts or internet radio?** No. "Start radio" is something else: a queue of music from your own library that sounds like the song you started from.
 
 **Does it show synced lyrics?** Yes, from `.lrc` files or lyrics embedded in your files, served by your server (or read from the files with "Music on this computer"). LRCLIB lookup is optional.
 
 **Is playback bit-perfect?** With the optional mpv engine, yes: each song reaches your DAC unchanged, at its own rate and bit depth. The default engine mixes at the system rate.
 
-**Can I continue on my phone?** Yes, with Rimelight for Android or another app that reads Navidrome's saved queue, such as Symfonium. Turn on Continue on other devices (computer: Settings → Queue; phone: Settings → Player). The other device then shows a pill with Continue, and the song picks up at the same second, also while the first device is still playing. It works both ways. One device can't pause the other. With other apps, Continue starts from the position they last saved.
+**Can I continue on my phone?** Yes, with Rimelight for Android or another app that reads Navidrome's saved queue, such as Symfonium. Turn on Continue on other devices (computer: Settings → Player & Audio → Queue; phone: Settings → Player). The other device then shows a pill with Continue, and the song picks up at the same second, also while the first device is still playing. It works both ways. One device can't pause the other. With other apps, Continue starts from the position they last saved.
 
 **Is there an Android app?** Yes, Rimelight for Android, for Android 8 and newer. Install the APK from this repository's releases; each new APK installs over the last one.
 
@@ -196,7 +204,7 @@ pnpm electron:build && pnpm build:linux   # AppImage, deb, rpm (rpm needs rpmbui
 pnpm build:win                            # Windows installer (best on Windows or CI)
 ```
 
-How the desktop app keeps motion smooth, and how to measure it: [docs/performance.md](docs/performance.md).
+How the desktop app keeps motion smooth, and how to measure it: [docs/performance.md](docs/performance.md). How the library copy works: [docs/library.md](docs/library.md). Colours, sizes and motion: [docs/design.md](docs/design.md). What every feature is checked by: [tools/dev-rig/FEATURES.md](tools/dev-rig/FEATURES.md).
 
 Every push builds Linux and Windows packages in GitHub Actions. Bumping `version` in `package.json` publishes a release automatically.
 

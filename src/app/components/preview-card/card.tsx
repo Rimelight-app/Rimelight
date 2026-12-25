@@ -22,9 +22,11 @@ function Root({ className, children, ...props }: RootProps) {
 
 interface ImageWrapperProps extends Children {
   link: string
+  /** For screen readers, also when there is no cover to name it. */
+  name: string
 }
 
-function ImageWrapper({ children, link }: ImageWrapperProps) {
+function ImageWrapper({ children, link, name }: ImageWrapperProps) {
   return (
     <div
       data-stretch
@@ -33,6 +35,7 @@ function ImageWrapper({ children, link }: ImageWrapperProps) {
       <ListLink
         to={link}
         data-testid="card-image-link"
+        aria-label={name}
         className="flex h-full w-full"
       >
         {children}
