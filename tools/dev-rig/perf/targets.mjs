@@ -18,6 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, cpuByType, findAlbum, findPlaylist, launch, libraryReady, median, processMetrics, repo, RIG, sleep } from './lib.mjs'
+import { plain } from './plain.mjs'
 import { rendererMain } from './trace-frames.mjs'
 
 const arg = (k, d) => {
@@ -57,6 +58,38 @@ async function traced(s, act, ms) {
   await s.cdp.send('Tracing.end')
   await done
   s.cdp.off('Tracing.dataCollected', on)
+  return summedUp(events)
+}
+/**
+ * The same in an app without a test tool (plain.mjs). The main process records
+ * it, and nothing else of the developer tools is switched on for the window.
+ */
+async function tracedAlone(s, act, ms) {
+  await s.main(`const d = page.debugger
+    if (!d.isAttached()) d.attach()
+    globalThis.traced = { events: [] }
+    d.removeAllListeners('message')
+    d.on('message', (e, method, params) => {
+      if (method === 'Tracing.dataCollected') globalThis.traced.events.push(...params.value)
+      if (method === 'Tracing.tracingComplete') globalThis.traced.done()
+    })
+    await d.sendCommand('Tracing.start', { categories: ${JSON.stringify(CATS)}, transferMode: 'ReportEvents' })`)
+  await sleep(150)
+  await s.page("console.timeStamp('targets-start')")
+  await s.page(act)
+  await sleep(ms)
+  const file = path.join(RIG, 'targets-trace.json')
+  await s.main(`const end = new Promise((r) => { globalThis.traced.done = r })
+    await page.debugger.sendCommand('Tracing.end')
+    await end
+    page.debugger.detach()
+    process.getBuiltinModule('fs').writeFileSync(${JSON.stringify(file)}, JSON.stringify(globalThis.traced.events))
+    globalThis.traced = null`)
+  const events = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.rmSync(file)
+  return summedUp(events)
+}
+function summedUp(events) {
   const main = rendererMain(events)
   const mine = events.filter((e) => e.pid === main.pid && e.tid === main.tid)
   const from = mine.find((e) => e.name === 'TimeStamp' && /targets-start/.test(JSON.stringify(e.args)))?.ts ?? 0
@@ -238,10 +271,17 @@ const ROWS = {
   'playlist-10000': {
     what: 'Longest block when a playlist of 10 000 songs opens',
     unit: 'ms',
-    before: (s) => queue(s, data.fault),
+    // Nothing attached to the window: the test tool's copy of the 5 MB answer
+    // costs about 45 ms by itself, as much as the app (docs/performance.md).
+    alone: true,
+    before: async (s) => {
+      await s.page(`const a = window.__cp.player.getState().actions; a.setSongList(${JSON.stringify(data.fault)}, 0); a.setPlayingState(false)`)
+      await sleep(2500)
+    },
     run: async (s) => {
-      await go(s, '/library/genres', 1200)
-      return (await traced(s, () => go(s, `/library/playlists/${data.p10k.id}`, 0), 3500)).block
+      await s.page("window.location.hash = '/library/genres'")
+      await sleep(1200)
+      return (await tracedAlone(s, `window.location.hash = '/library/playlists/${data.p10k.id}'`, 3500)).block
     },
   },
   'skip-300': {
@@ -383,22 +423,37 @@ const put = (which, id, v) => {
   values[id][which] ??= []
   values[id][which].push(v)
 }
+/** Signs in and lets the library be read, then starts again with no test tool. */
+async function startAlone(app, userData) {
+  const s = await launch({ appDir: app, userData, size: [1440, 900] })
+  await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+  await libraryReady(s.win)
+  await s.win.evaluate(() => window.__cp.theme.getState().setTheme('glass'))
+  await sleep(1500)
+  await s.close()
+  const alone = await plain(app, userData)
+  await alone.main('const w = BrowserWindow.fromWebContents(page); if (!w.isVisible()) w.show(); w.setSize(1440, 900)')
+  await alone.page('window.__cp.app.getState().update.setOpenDialog(false)')
+  // The start is over: covers, the check of the library.
+  await sleep(6000)
+  return alone
+}
 /** One start of one build, with everything that can share it. */
 async function session(which, app, ids) {
   const electron = path.join(app, 'node_modules/electron/dist/electron')
   if (fs.existsSync(electron)) process.env.ELECTRON_BIN = electron
   for (const id of ids) {
     const row = ROWS[id]
-    const s = await launch({
-      appDir: app,
-      userData: path.join(RIG, `userdata-targets-${which}${row.fresh ? '-fresh' : ''}`),
-      fresh: Boolean(row.fresh),
-      size: [1440, 900],
-    })
+    const userData = path.join(RIG, `userdata-targets-${which}${row.fresh ? '-fresh' : ''}`)
+    const s = row.alone
+      ? await startAlone(app, userData)
+      : await launch({ appDir: app, userData, fresh: Boolean(row.fresh), size: [1440, 900] })
     try {
-      await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
-      if (!row.fresh) await libraryReady(s.win)
-      await theme(s, row.theme ?? 'glass')
+      if (!row.alone) {
+        await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
+        if (!row.fresh) await libraryReady(s.win)
+        await theme(s, row.theme ?? 'glass')
+      }
       if (row.before) await row.before(s)
       const times = row.once ? 1 : N
       for (let i = 0; i < times; i++) put(which, id, await row.run(s))
