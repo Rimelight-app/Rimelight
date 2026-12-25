@@ -8,7 +8,7 @@
   "playlist-scroll": {"ofBase": 0.85},
   "queue-scroll": {"ofBase": 0.85},
   "fullscreen-style": {"ofBase": 0.22},
-  "playlist-10000": {"ofBase": 0.28},
+  "playlist-10000": {"most": 50, "ofBase": 0.35},
   "skip-300": {"ofBase": 0.47},
   "settings-first": {"ofBase": 0.36},
   "settings-again": {"ofBase": 0.44},

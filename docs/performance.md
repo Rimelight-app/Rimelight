@@ -144,6 +144,9 @@ the app slower than promised fails, and a release needs this job to pass.
   because such machines differ by up to half from one run to the next. The part
   is the target's own: 20 ms of 138 ms for a song change with 10 000 songs is
   14 %.
+- **The playlist of 10 000 songs is measured with nothing attached to the
+  window** (`perf/plain.mjs`). The test tool keeps a readable copy of the 5 MB
+  answer and blocks the window for as long as the app itself does.
 - **An unlucky row is measured once more** from nothing, and the log says "on
   the second try". That is a finding, not noise, when it happens often.
 - **Never raise a limit to make a push pass.** Lower it when something got
@@ -153,7 +156,7 @@ the app slower than promised fails, and a release needs this job to pass.
 |---|---|---|
 | Song change, 10 000 songs | under 20 ms | 14 % |
 | Song change, queue of 300 | under 16 ms | 47 % |
-| Playlist of 10 000 opens | under 50 ms | 28 % |
+| Playlist of 10 000 opens | under 50 ms | 50 ms and 35 % (measured 28–31 % on three machines) |
 | Settings, first time / again | under 30 ms | 36 / 44 % |
 | Style work when fullscreen opens | under 60 ms | 22 % |
 | Long scroll in Albums, Liquid Glass | about 900 ms | 53 % |

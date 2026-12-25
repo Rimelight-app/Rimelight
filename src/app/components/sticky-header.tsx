@@ -72,6 +72,7 @@ export function StickyHeader({
       if (opacity !== shown) {
         shown = opacity
         bar.style.opacity = String(opacity)
+        bar.style.pointerEvents = opacity === 0 ? 'none' : ''
         // Not there for the keyboard and screen readers while it can't be seen.
         bar.inert = opacity === 0
       }
@@ -114,7 +115,7 @@ export function StickyHeader({
         )}
         ref={barRef}
         // Starts hidden; the effect above writes the fade from then on.
-        style={{ ...style, opacity: 0 }}
+        style={{ ...style, opacity: 0, pointerEvents: 'none' }}
         inert
         {...props}
       >

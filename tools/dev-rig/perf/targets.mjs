@@ -39,7 +39,8 @@ const CHECK = process.argv.includes('--check')
  * What the check on GitHub allows (limits.json; why these numbers:
  * docs/performance.md, "Limits"). `most`: a fixed limit, for what can be
  * counted. `ofBase`: at most this part of 0.7.5's median in the same run, for
- * times, memory and CPU. A row without a limit is only reported.
+ * times, memory and CPU. With both, both count. A row without a limit is only
+ * reported.
  */
 export const LIMITS = JSON.parse(fs.readFileSync(new URL('./limits.json', import.meta.url), 'utf8'))
 
@@ -479,7 +480,7 @@ async function measure(id) {
   // take their n numbers in one start, twice, in turned order.
   const rounds = ROWS[id].once ? Math.max(1, Math.min(N, ROWS[id].runs ?? 3)) : BUILDS.length > 1 ? 2 : 1
   // What is counted has a fixed limit: the last version isn't needed for it.
-  const builds = CHECK && LIMITS[id]?.most !== undefined ? BUILDS.filter(([which]) => which === 'new') : BUILDS
+  const builds = CHECK && LIMITS[id] && LIMITS[id].ofBase === undefined ? BUILDS.filter(([which]) => which === 'new') : BUILDS
   for (let r = 0; r < rounds; r++) {
     const order = r % 2 ? [...builds].reverse() : builds
     for (const [which, app] of order) await session(which, app, [id])
@@ -507,13 +508,18 @@ function judge(id) {
   const now = values[id]?.new ?? []
   const base = values[id]?.base ?? []
   const r = (x) => Math.round(x * 10) / 10
-  if (limit.most !== undefined)
-    return { ok: now.length > 0 && median(now) <= limit.most, text: `${r(median(now))} ${ROWS[id].unit}, allowed ${limit.most}` }
-  const allowed = median(base) * limit.ofBase
-  return {
-    ok: now.length > 0 && base.length > 0 && median(now) <= allowed,
-    text: `${r(median(now))} ${ROWS[id].unit}, allowed ${r(allowed)} (${Math.round(limit.ofBase * 100)} % of 0.7.5's ${r(median(base))})`,
+  let ok = now.length > 0
+  const allowed = []
+  if (limit.most !== undefined) {
+    ok &&= median(now) <= limit.most
+    allowed.push(`${limit.most}`)
   }
+  if (limit.ofBase !== undefined) {
+    const part = median(base) * limit.ofBase
+    ok &&= base.length > 0 && median(now) <= part
+    allowed.push(`${r(part)} (${Math.round(limit.ofBase * 100)} % of 0.7.5's ${r(median(base))})`)
+  }
+  return { ok, text: `${r(median(now))} ${ROWS[id].unit}, allowed ${allowed.join(' and ')}` }
 }
 let failed = 0
 if (CHECK)

@@ -9,10 +9,10 @@
 // The rules alone: sign-ins-unit.mjs.
 // Usage (from tools/dev-rig, either library): perf/xrun.sh node e2e-safe-storage.mjs
 // Needs gnome-keyring, dbus-x11 and xdotool.
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { canHaveKeyring, endKeyring, keyring, SECRET, showQuestions } from './lib/keyring.mjs'
 import { launch, ND, RIG, sleep } from './perf/lib.mjs'
 
 let failed = 0
@@ -20,30 +20,11 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
   if (!ok) failed++
 }
-if (spawnSync('which', ['gnome-keyring-daemon']).status || spawnSync('which', ['xdotool']).status) {
+if (!canHaveKeyring() || spawnSync('which', ['xdotool']).status) {
   console.log('FAIL  gnome-keyring-daemon and xdotool are needed')
   process.exit(1)
 }
 
-// ---------------------------------------------------------------- a keyring
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-keyring-'))
-const SECRET = 'keyring-password'
-let daemon = null
-/** `open`: unlocked with its password, or locked until somebody types it. */
-async function keyring(open) {
-  daemon?.kill()
-  await sleep(400)
-  daemon = spawn('gnome-keyring-daemon', ['--foreground', '--replace', '--components=secrets', ...(open ? ['--unlock'] : [])], {
-    env: { ...process.env, HOME: home, XDG_DATA_HOME: path.join(home, 'data'), XDG_RUNTIME_DIR: home },
-    stdio: ['pipe', 'ignore', 'ignore'],
-  })
-  daemon.stdin.end(open ? SECRET : '')
-  await sleep(1200)
-}
-// The window that asks for the password is started by the session bus. Until it
-// knows the screen, a keyring can ask nobody: like a computer without one.
-const showQuestions = () =>
-  execFileSync('dbus-update-activation-environment', ['DISPLAY', ...(process.env.XAUTHORITY ? ['XAUTHORITY'] : [])], { stdio: 'ignore' })
 const question = () => {
   const r = spawnSync('xdotool', ['search', '--name', 'Unlock Login Keyring'], { encoding: 'utf8' })
   return r.stdout.trim().split('\n').filter(Boolean).pop()
@@ -262,7 +243,6 @@ try {
   console.log(`FAIL  stopped: ${e.stack}`)
   await s?.close()
 } finally {
-  daemon?.kill()
-  fs.rmSync(home, { recursive: true, force: true })
+  endKeyring()
 }
 process.exit(failed ? 1 : 0)
