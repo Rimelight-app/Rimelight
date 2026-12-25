@@ -266,7 +266,7 @@ jobs:
         include:
           - { part: blocks, rows: 'skip-10000,skip-300,playlist-10000,settings-first,settings-again,fullscreen-style' }
           - { part: scrolling, rows: 'albums-scroll,albums-scroll-glass,songs-scroll,playlist-scroll,queue-scroll' }
-          - { part: requests and memory, rows: 'songs-requests,stats-requests,panel-layouts,memory,cpu-glass,cpu-liquid' }
+          - { part: 'requests, memory, 0.7.5 profiles', rows: 'songs-requests,stats-requests,panel-layouts,memory,cpu-glass,cpu-liquid', profiles: true }
     name: speed (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -301,6 +301,16 @@ jobs:
       - name: Measure and compare
         working-directory: tools/dev-rig
         run: perf/xrun.sh node perf/targets.mjs --app ../.. --base ../../last --only ${{ matrix.rows }} --n 5 --check
+      # Both versions are here: real profiles of 0.7.5 open in this one, first
+      # without a keyring, then with one, and in 0.7.5 again.
+      - name: Profiles of 0.7.5
+        if: matrix.profiles && !cancelled()
+        working-directory: tools/dev-rig
+        run: |
+          export OLD=$(readlink -f ../../last) NEW=$(readlink -f ../..)
+          perf/xrun.sh node e2e-old-profiles.mjs
+          sudo apt-get install -y gnome-keyring
+          KEYRING=1 perf/xrun.sh node e2e-old-profiles.mjs
 
   release:
     # Publishes a GitHub release for the version in package.json, once per

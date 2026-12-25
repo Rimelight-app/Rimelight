@@ -4,7 +4,7 @@ The harness behind the 0.6.1 release (rebuilt from the 0.6.1 audit report).
 Each script starts the **built** app (`pnpm electron:build`) against the rig's
 Navidrome, clicks through it like a user, and prints what it measured. Results
 are also written to `$RIG/perf-results/` as JSON. They're slow (minutes), so
-they aren't in CI.
+most of them aren't in CI; `targets.mjs --check` is (job `speed`).
 
 `make_big_library.py` and `fault-proxy.mjs` also work on their own, without
 Electron or the rest of this folder. Rimelight for Android uses them from an

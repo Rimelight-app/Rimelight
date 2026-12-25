@@ -110,6 +110,7 @@ copy `out/ package.json resources build` to a folder and point
 | `perf/background.mjs` | CPU per process in visible/minimized/tray, playing/paused; restore check |
 | `perf/soak.mjs` | long session: heap after GC, DOM nodes, listeners, lens cache, memory per process |
 | `perf/startup.mjs` | start-up times |
+| `perf/targets.mjs` | the rows of the table in "Limits", 0.7.5 and one or two other builds in turn in one run (`--app --base --before --only --n --out`); `--check` applies the limits |
 | `perf/memory.mjs` | memory by process after much browsing, with no test tool attached to the window |
 | `perf/laptop-test.sh` | on a real computer, in the desktop session: `prepare`, `measure` (pictures per second, traces, targets), `probe` (which part of Liquid Glass costs pictures; memory), `pack` |
 | `perf/look-shots.mjs`, `perf/pixel-diff.mjs` | screenshots and pixel comparison for "same look" |
@@ -156,7 +157,7 @@ the app slower than promised fails, and a release needs this job to pass.
 |---|---|---|
 | Song change, 10 000 songs | under 20 ms | 14 % |
 | Song change, queue of 300 | under 16 ms | 47 % |
-| Playlist of 10 000 opens | under 50 ms | 50 ms and 35 % (measured 28–31 % on three machines) |
+| Playlist of 10 000 opens | under 50 ms | 50 ms and 35 % (measured: 23–31 %) |
 | Settings, first time / again | under 30 ms | 36 / 44 % |
 | Style work when fullscreen opens | under 60 ms | 22 % |
 | Long scroll in Albums, Liquid Glass | about 900 ms | 53 % |

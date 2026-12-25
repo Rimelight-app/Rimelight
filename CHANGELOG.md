@@ -4,17 +4,17 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.8.0] - DATE
 
-Rimelight 0.8.0 is rebuilt underneath. It looks the same, but it keeps your library on your computer, gives the processor and the graphics card much less to do, and tells you when the server doesn't answer. To get there, a few things from the time before Rimelight had to go. Please read the next section first.
+Large parts of Rimelight are new underneath in 0.8.0. It looks the same, but it keeps your library on your computer, gives the processor and the graphics card much less to do, and tells you when the server doesn't answer. To get there, a few things from the time before Rimelight had to go. Please read the next section first.
 
 ### Before you update: what is no longer there
 
 - **Navidrome only.** Gonic, Airsonic and other Subsonic servers don't work any more. If you're signed in to one, Rimelight says so, keeps your sign-in and changes nothing.
 - **English only.** The other languages are gone. They never covered the parts that are new in Rimelight.
-- **No podcasts and no internet radio.** Your stations and podcasts stay on your server. *Start radio* and *Keep playing similar music* are something else, and they stay.
+- **No podcasts and no internet radio.** Nothing is deleted on your server. *Start radio* and *Keep playing similar music* are something else, and they stay.
 
 If you need one of these, stay on [0.7.5](https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5) and choose *Remind Me Later* when it offers this version.
 
-Everything else comes along: servers, settings, queue, position and sign-in. If you go back to 0.7.5 later, you sign in once more; the address and your name are still filled in.
+Everything else comes along: servers, settings, queue, position and sign-in. If you go back to 0.7.5 later, you may have to sign in once more; the address and your name are still filled in.
 
 ### Your library, on this computer
 
@@ -26,7 +26,7 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 
 ### Smoother, with less work
 
-- **Scrolling never waits for the app.** Lists, album grids, the queue and Settings now move on their own, also while a page is still loading something.
+- **Scrolling no longer waits for the app.** Lists, album grids, the queue and Settings now move on their own, also while a page is still loading something.
 - **Long lists are one system now.** Tables, grids and the queue reuse their rows and cards instead of building new ones all the time.
 - **No more freeze with a very long queue.** With 10 000 songs in the queue, every song change used to stop the window for a moment.
 - **The Queue and Lyrics panel** asks the page for its new layout once, not for every picture. The motion is the same.
@@ -46,7 +46,7 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 
 - **"No answer" never looks like "empty".** Every page, search, the lyrics and the playlist menu now say that the server didn't answer, offer Retry, and load by themselves when it is back.
 - Hearts, stars and playlist changes no longer claim success when the server didn't take them.
-- **No listen is lost.** Plays wait for as long as the server is away, and go to the account that listened. They used to be dropped after about 50 minutes.
+- **Plays are no longer lost.** They wait for as long as the server is away, and go to the account that listened. They used to be dropped after about 50 minutes.
 
 ### Your sign-in
 
@@ -65,6 +65,7 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### For keyboard and screen reader
 
 - Every button, switch, slider, menu and field has a name now, also in Settings, in dialogs and on the sign-in page. In 0.7.5 about 35 controls in Settings alone had none.
+- The title bar that appears when you scroll an album can no longer be reached with Tab while it is invisible.
 
 ### By the numbers
 
@@ -89,7 +90,7 @@ Memory is the one goal this version missed: it was meant to fall by about 30 %, 
 ### Under the hood
 
 - Electron 45.8.2, React 19, Vite 8 and TypeScript 7. About 29 000 lines of old code are gone.
-- 67 test programs with about 1 750 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
+- 68 test programs with about 1 800 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
 
 ## [0.7.5] - 2026-12-23
 

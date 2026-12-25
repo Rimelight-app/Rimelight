@@ -237,6 +237,8 @@ try {
       if (ONLY && !ONLY.some((o) => name.startsWith(o))) continue
       await go(win, '/library/genres', 500)
       await go(win, hash, name === 'statistics' ? 6000 : 2600)
+      // The server may still be asking other services about an artist.
+      await win.waitForFunction(() => !document.querySelector('#main-scroll-area .animate-pulse'), null, { timeout: 15_000 }).catch(() => console.log(`....  ${name} is still loading`))
       if (scroll)
         await win.evaluate(async (y) => {
           const v = document.querySelector('#main-scroll-area #scroll-viewport')

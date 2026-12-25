@@ -25,7 +25,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Now playing | `e2e`, pictures |
 | Statistics | `stats-unit`, `perf/requests`, pictures |
 | Sign-in, sign-out | `e2e-local`, `e2e-address-fields`, `e2e-account-scope` |
-| Sign-ins in the system's safe storage (0.8.0): the move from 0.7.5, no keyring, a locked one, switching, signing out | `e2e-safe-storage`, `sign-ins-unit`; Windows: **hand** |
+| Sign-ins in the system's safe storage (0.8.0): the move from 0.7.5, no keyring, a locked one, switching, signing out | `e2e-safe-storage`, `sign-ins-unit`, `e2e-old-profiles` with `KEYRING=1` (real 0.7.5 profiles, and back to 0.7.5; job `speed`); Windows: **hand** |
 | No answer: every page says so, Retry, back by itself | `e2e-no-answer` |
 | Error pages | `playback-errors-unit`, `perf/break`, pictures |
 
