@@ -173,3 +173,12 @@ Traces hold server addresses. They are not kept unless `RAW=<dir>` is set.
 Scripts that expect the small library only (`e2e.mjs`, `e2e-local.mjs`,
 `e2e-lyrics-refresh.mjs`, `e2e-mpv.mjs`) need a rig made by `setup.sh` alone;
 with the big library added they fail on the counts.
+
+## A new build on a real computer (0.8.0)
+
+`perf/laptop-test.sh prepare`, then `perf/laptop-test.sh measure`: builds the
+last release and this checkout, reads the big test library into a server of its
+own, and measures both in your desktop session: pictures per second while
+scrolling and while the Queue slides (`laptop-frames.mjs`), four traces by the
+app's own recorder, and the table of targets (`targets.mjs`). Everything stays
+in one folder; profiles, music and servers of your own are never touched.
