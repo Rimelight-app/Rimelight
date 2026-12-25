@@ -6,7 +6,9 @@
 // 2 ms each time, on every refresh of the screen.
 //
 //   list      a real press on the button; what runs then, by kind
-//   restyled  how often the page is restyled 60 to 200 ms after the start
+//   restyled  how often the page is restyled from 60 ms after the start until
+//             50 ms before the end. (Chromium itself wakes the page for every
+//             picture in the last 40 ms of any animation.)
 //
 // Where things are meanwhile: e2e-panel-glide.mjs.
 // Usage: SIZE=1720x1000 node e2e-panel-idle.mjs [ONLY=albums,home] [THEMES=glass]
@@ -46,9 +48,9 @@ await win.evaluate((l) => {
 /**
  * What runs while it slides, the button pressed by a real pointer (its own
  * answer to the press runs at the same time): everything the compositor can't
- * run alone. Then, only the slide itself: how often the page was restyled
- * between 60 and 200 ms after it began, in the quietest of three (a cover that
- * arrives in the queue wakes the page, too).
+ * run alone. Then, only the slide itself: how often the page was restyled on
+ * the way, in the quietest of three (a cover that arrives in the queue wakes
+ * the page, too).
  */
 async function idle(tab) {
   await win.locator(`[data-testid=player-${tab}-button]`).hover()
@@ -94,7 +96,7 @@ async function restyled(tab) {
   s.cdp.on('Tracing.dataCollected', on)
   await s.cdp.send('Tracing.start', { categories: 'devtools.timeline', transferMode: 'ReportEvents' })
   await sleep(200)
-  await win.evaluate(async (t) => {
+  const lasts = await win.evaluate(async (t) => {
     const g = window.__idle
     g.click(t)
     // No waiting for frames in here: that would wake the page by itself.
@@ -103,14 +105,16 @@ async function restyled(tab) {
       look()
     })
     console.timeStamp('slide')
+    const ms = Math.min(...g.slides().map((a) => a.effect.getComputedTiming().duration))
     await g.wait(700)
+    return ms
   }, tab)
   const done = new Promise((r) => s.cdp.once('Tracing.tracingComplete', r))
   await s.cdp.send('Tracing.end')
   await done
   s.cdp.off('Tracing.dataCollected', on)
   const t0 = events.find((e) => e.name === 'TimeStamp' && /slide/.test(JSON.stringify(e.args)))
-  return events.filter((e) => e.name === 'UpdateLayoutTree' && e.pid === t0.pid && e.tid === t0.tid && e.ts > t0.ts + 60_000 && e.ts < t0.ts + 200_000).length
+  return events.filter((e) => e.name === 'UpdateLayoutTree' && e.pid === t0.pid && e.tid === t0.tid && e.ts > t0.ts + 60_000 && e.ts < t0.ts + (lasts - 50) * 1000).length
 }
 
 const PAGES = {
@@ -142,7 +146,7 @@ try {
       const tab = name === 'home' || name === 'songs' ? 'lyrics' : 'queue'
       for (const dir of ['in', 'out']) {
         const w = await idle(tab)
-        check(`${theme}, ${name}, ${tab} ${dir}: the window has nothing to do`, !w.busy.length && w.styles <= 3, `restyled ${w.styles} times${w.busy.length ? `; not for the compositor: ${w.busy.slice(0, 4).join(' | ')}` : ''}`)
+        check(`${theme}, ${name}, ${tab} ${dir}: the window has nothing to do`, !w.busy.length && w.styles <= 1, `restyled ${w.styles} times${w.busy.length ? `; not for the compositor: ${w.busy.slice(0, 4).join(' | ')}` : ''}`)
       }
     }
   }
