@@ -1098,7 +1098,11 @@
       "pause": "Pause",
       "more": "More options",
       "favorite": "Favorite",
-      "volume": "Volume"
+      "volume": "Volume",
+      "clear": "Clear",
+      "lower": "Lower",
+      "raise": "Raise",
+      "address": "Server address"
     },
     "problem": {
       "noAnswer": "{{server}} doesn't answer. Check that it's running and that you're connected.",

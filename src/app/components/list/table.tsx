@@ -718,6 +718,7 @@ function SearchBox({
           autoFocus
           className="glass-chip h-9 rounded-full border-white/10 pl-4 text-[13px] placeholder:text-white/50 focus-visible:ring-1 focus-visible:ring-white/30 focus-visible:ring-offset-0"
           placeholder={t('sidebar.search')}
+          aria-label={t('sidebar.miniSearch')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           autoCorrect="false"
@@ -730,6 +731,7 @@ function SearchBox({
             size="icon"
             className="absolute right-1.5 top-1.5 w-6 h-6 rounded-full"
             onClick={() => setText('')}
+            aria-label={t('rimelight.names.clear')}
           >
             <XIcon className="w-4 h-4" />
           </Button>

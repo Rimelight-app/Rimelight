@@ -1,5 +1,6 @@
 import { InfoIcon } from 'lucide-react'
-import { ComponentPropsWithoutRef, ReactNode } from 'react'
+import { ComponentPropsWithoutRef, ReactNode, useContext, useId } from 'react'
+import { RowLabel } from '@/app/components/ui/row-label'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { cn } from '@/lib/utils'
 
@@ -50,6 +51,7 @@ export function Content({ children, className, ...props }: SectionComponent) {
   )
 }
 
+/** One setting: its title names the control in it (ui/row-label.ts). */
 export function ContentItem({
   children,
   className,
@@ -63,7 +65,7 @@ export function ContentItem({
       )}
       {...props}
     >
-      {children}
+      <RowLabel.Provider value={useId()}>{children}</RowLabel.Provider>
     </div>
   )
 }
@@ -79,7 +81,10 @@ export function ContentItemTitle({
 }: ContentItemTitleProps) {
   return (
     <div className="flex flex-1 items-center gap-1">
-      <span className={cn('text-sm leading-snug text-foreground', className)}>
+      <span
+        id={useContext(RowLabel)}
+        className={cn('text-sm leading-snug text-foreground', className)}
+      >
         {children}
       </span>
       {info && (

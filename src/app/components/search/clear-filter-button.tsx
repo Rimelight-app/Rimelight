@@ -19,6 +19,7 @@ export function ClearFilterButton() {
         size="icon"
         className="w-9 h-9"
         onClick={handleClearFilter}
+        aria-label={t('songs.list.filter.clear')}
       >
         <FilterX className="w-4 h-4 text-muted-foreground" />
       </Button>

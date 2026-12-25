@@ -70,6 +70,7 @@ export function ReplayGainConfig() {
           </ContentItemTitle>
           <ContentItemForm>
             <Switch
+              aria-label={t('settings.audio.replayGain.group')}
               checked={replayGainEnabled && !mpv}
               onCheckedChange={(checked) => setReplayGainEnabled(checked)}
               disabled={replayGainError || mpv}

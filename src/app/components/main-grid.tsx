@@ -42,7 +42,12 @@ export function MainViewTypeSelector({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="size-9">
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-9"
+          aria-label={t('generic.viewMode.label')}
+        >
           <Settings2 className="size-4" />
         </Button>
       </DropdownMenuTrigger>

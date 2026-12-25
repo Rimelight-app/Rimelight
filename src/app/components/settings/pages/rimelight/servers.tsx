@@ -189,12 +189,14 @@ function AddServer({
       <input
         className={input}
         placeholder={t('rimelight.servers.name')}
+        aria-label={t('rimelight.servers.name')}
         value={form.name}
         onChange={(e) => setForm({ ...form, name: e.target.value })}
       />
       <input
         className={input}
         placeholder="http://100.x.y.z:4533"
+        aria-label={t('rimelight.names.address')}
         required
         value={form.url}
         onChange={(e) => setForm({ ...form, url: e.target.value })}
@@ -202,6 +204,7 @@ function AddServer({
       <input
         className={input}
         placeholder={t('login.form.username')}
+        aria-label={t('login.form.username')}
         required
         autoComplete="username"
         value={form.username}
@@ -210,6 +213,7 @@ function AddServer({
       <input
         className={input}
         placeholder={t('login.form.password')}
+        aria-label={t('login.form.password')}
         required
         type="password"
         autoComplete="current-password"

@@ -45,7 +45,10 @@ export function TablePages({
             value={`${size}`}
             onValueChange={(value) => setSize(Number(value))}
           >
-            <SelectTrigger className="h-8 w-[70px]">
+            <SelectTrigger
+              className="h-8 w-[70px]"
+              aria-label={t('table.pagination.rowsPerPage')}
+            >
               <SelectValue placeholder={size} />
             </SelectTrigger>
             <SelectContent side="top">

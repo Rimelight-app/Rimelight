@@ -130,6 +130,7 @@ function Hero() {
       <button
         type="button"
         onClick={() => setIsFullscreen(true)}
+        aria-label={t('fullscreen.switchButton')}
         className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] ring-1 ring-white/10 2xl:size-[260px]"
       >
         <img

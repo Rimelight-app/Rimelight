@@ -186,6 +186,7 @@ export default function SearchPage() {
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder={t('rimelight.search.placeholder')}
+              aria-label={t('rimelight.search.placeholder')}
               spellCheck={false}
               autoCorrect="off"
               onKeyDown={onKey}
@@ -199,7 +200,7 @@ export default function SearchPage() {
                   inputRef.current?.focus()
                 }}
                 className="flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-                aria-label={t('rimelight.close')}
+                aria-label={t('rimelight.names.clear')}
               >
                 <X className="size-4" />
               </button>
@@ -216,6 +217,7 @@ export default function SearchPage() {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder={t('rimelight.search.placeholder')}
+            aria-label={t('rimelight.search.placeholder')}
             spellCheck={false}
             autoCorrect="off"
             onKeyDown={onKey}
@@ -229,7 +231,7 @@ export default function SearchPage() {
                 inputRef.current?.focus()
               }}
               className="flex size-8 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-              aria-label={t('rimelight.close')}
+              aria-label={t('rimelight.names.clear')}
             >
               <X className="size-4" />
             </button>

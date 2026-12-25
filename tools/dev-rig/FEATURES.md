@@ -131,6 +131,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Keep the computer awake | `keep-awake-unit`, `e2e-gapless` |
 | The window appears, also without a graphics chip on Wayland | `show-window-unit` |
 | Window place and size | `e2e-window-restore` |
+| Every colour, curve and time stands in one file; text stays readable on frosted surfaces | `design-unit`, `frost-unit`, `menus-unit` |
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
@@ -150,7 +151,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Privacy switches | `e2e-address-fields`, `e2e-live-covers` |
 | Performance info, overlay, trace | `e2e-perf-info`, `e2e-perf-display`, `frame-stats-unit`, `trace-scrub-unit` |
 | About with debug info | `e2e-about`, `about-unit` |
-| Names for screen readers | `e2e-names` |
+| Every control has a name for screen readers: pages, panels, fullscreen, menus, pop-overs, dialogs, Settings with everything a switch opens, sign-in; one main area per page | `e2e-names` |
 | A profile of the last release still works | `profile-compat`, `e2e-packaged` |
 
 ## In the code of 0.7.5, but not in the app

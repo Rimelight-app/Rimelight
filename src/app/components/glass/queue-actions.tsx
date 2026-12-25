@@ -58,6 +58,7 @@ export function QueueActions() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t('rimelight.queue.playlistName')}
+          aria-label={t('rimelight.queue.playlistName')}
           className="h-8 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.05] px-3 text-[12px] outline-none placeholder:text-white/35 focus:border-white/30"
         />
         <button

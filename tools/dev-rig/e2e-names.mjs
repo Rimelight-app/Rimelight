@@ -1,11 +1,10 @@
 // Every control has a name (0.8.0). Asks Chromium itself, through the tree it
 // gives to screen readers, on every page, in the panels, the fullscreen
-// player, the menus and Settings, in both themes. What had no name in 0.7.5
-// (finding M7) is listed in KNOWN: nothing may be added to it, and part G
-// empties it.
+// player, the menus, the dialogs, Settings and the sign-in page, in both
+// themes. 0.7.5 had about 70 controls without a name (finding M7); the list of
+// them, names-known.json, is empty since 0.8.0 and stays empty.
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-names.mjs
-//   LIST=1 prints every control without a name; WRITE=1 writes names-known.json
-//   anew (only to make it shorter).
+//   QUICK=1 leaves out the pages; LIST=1 prints every control without a name; LIST=all every control's name
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './perf/lib.mjs'
@@ -13,7 +12,6 @@ import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './perf/lib.mjs
 /** "where|role" → how many are allowed to have no name. */
 const FILE = new URL('./names-known.json', import.meta.url)
 const KNOWN = JSON.parse(fs.readFileSync(FILE, 'utf8'))
-const found = {}
 const ROLES = new Set(['button', 'link', 'slider', 'combobox', 'textbox', 'searchbox', 'checkbox', 'switch', 'radio', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'spinbutton', 'PopUpButton', 'dialog'])
 const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-names'), fresh: true })
 const { win, cdp } = s
@@ -27,28 +25,46 @@ await cdp.send('DOM.enable')
 const unnamed = async () => {
   const { nodes } = await cdp.send('Accessibility.getFullAXTree')
   const out = []
+  const names = []
   for (const n of nodes) {
-    if (n.ignored || !ROLES.has(n.role?.value) || n.name?.value?.trim()) continue
+    if (n.ignored || !ROLES.has(n.role?.value)) continue
+    if (n.name?.value?.trim()) {
+      names.push(`${n.role.value} "${n.name.value.trim()}"`)
+      continue
+    }
     let html = ''
     try {
       html = (await cdp.send('DOM.getOuterHTML', { backendNodeId: n.backendDOMNodeId })).outerHTML
     } catch {}
-    out.push({ role: n.role.value, html: html.slice(0, 160) })
+    out.push({ role: n.role.value, html: html.slice(0, 400) })
   }
-  return { controls: nodes.filter((n) => !n.ignored && ROLES.has(n.role?.value)).length, out }
+  return { names, controls: nodes.filter((n) => !n.ignored && ROLES.has(n.role?.value)).length, out }
 }
 const go = async (hash, ms = 2200) => {
   await win.evaluate((h) => (window.location.hash = h), hash)
   await sleep(ms)
 }
-const look = async (where) => {
-  const { controls, out } = await unnamed()
+const look = async (where, least = 4) => {
+  const { controls, out, names } = await unnamed()
+  if (process.env.LIST === 'all') console.log(`   ${where}: ${names.join(', ')}`)
+  return { ...(await judge(where, controls, out, least)), where, names }
+}
+/** These names are there (the start of each is enough). */
+const has = ({ where, names }, ...wanted) => {
+  const missing = wanted.filter((w) => !names.some((n) => n.startsWith(w)))
+  check(`${where}: ${wanted.length > 1 ? 'names' : 'name'} as shown beside it`, !missing.length, missing.length ? `missing ${missing.join(', ')} in ${names.join(', ').slice(0, 600)}` : wanted.join(', '))
+}
+const pressEscape = async () => {
+  await win.keyboard.press('Escape')
+  await sleep(500)
+}
+const judge = async (where, controls, out, least) => {
   const by = {}
   for (const o of out) by[o.role] = (by[o.role] ?? 0) + 1
-  for (const [role, n] of Object.entries(by)) found[`${where}|${role}`] = n
   if (process.env.LIST) for (const o of out) console.log(`   ${where}: ${o.role} ${o.html}`)
   const more = Object.entries(by).filter(([role, n]) => n > (KNOWN[`${where}|${role}`] ?? 0))
-  check(`${where}: every control has a name`, controls > 3 && !more.length, more.length ? `${more.map(([r, n]) => `${n} ${r} (known: ${KNOWN[`${where}|${r}`] ?? 0})`).join(', ')}: ${out.find((o) => o.role === more[0][0]).html}` : `${controls} controls${out.length ? `, ${out.length} known without` : ''}`)
+  check(`${where}: every control has a name`, controls >= least && !more.length, more.length ? `${more.map(([r, n]) => `${n} ${r} (known: ${KNOWN[`${where}|${r}`] ?? 0})`).join(', ')}: ${out.find((o) => o.role === more[0][0]).html}` : `${controls} controls${out.length ? `, ${out.length} known without` : ''}`)
+  return { controls }
 }
 try {
   await win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
@@ -61,7 +77,7 @@ try {
     a.setSongList(list, 0)
     a.setPlayingState(false)
   }, songs)
-  for (const theme of ['glass', 'liquid-glass']) {
+  for (const theme of process.env.QUICK ? [] : ['glass', 'liquid-glass']) {
     await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), theme)
     const tag = theme === 'glass' ? '' : 'Liquid Glass, '
     for (const [name, hash] of [
@@ -111,11 +127,79 @@ try {
   await win.locator('[data-test-id="table-row"]').nth(1).click({ button: 'right' })
   await sleep(700)
   await look('song menu')
-  await win.keyboard.press('Escape')
-  await sleep(300)
+  // 0.8.0: everything else that opens
+  await win.getByRole('menuitem', { name: /info/i }).first().click()
+  await sleep(1200)
+  await look('song info', 1)
+  await pressEscape()
   await win.keyboard.press('Control+k')
   await sleep(900)
   await look('command menu')
+  await pressEscape()
+  await win.locator('[data-testid=player-volume-popover-button]').click()
+  await sleep(600)
+  has(await look('volume'), 'slider "Volume"')
+  await pressEscape()
+  await go('/library/playlists')
+  await win.locator('#main-scroll-area button').filter({ has: win.locator('svg.lucide-plus') }).first().click()
+  await sleep(900)
+  has(await look('new playlist'), 'textbox "Name', 'textbox "Comment"', 'switch "Public"')
+  await pressEscape()
+  await go('/library/albums?filter=byGenre')
+  await win.locator('#main-scroll-area button[role=combobox]').first().click()
+  await sleep(700)
+  await look('genre list')
+  await pressEscape()
+  await go(`/library/albums/${album.id}`)
+  await win.getByRole('button', { name: 'Search in album' }).click()
+  await sleep(400)
+  await win.locator('[data-testid=table-search] input').fill('Fault')
+  await sleep(400)
+  has(await look('album, search'), 'textbox "Search"', 'button "Clear"')
+  // Settings with everything that a switch opens
+  const settings = (page) =>
+    win.evaluate((p) => {
+      const st = window.__cp.app.getState().settings
+      st.setCurrentPage(p)
+      st.setOpenDialog(true)
+    }, page)
+  const turnOn = async (names) => {
+    for (const name of names) {
+      const el = win.getByRole('switch', { name, exact: true })
+      if ((await el.getAttribute('aria-checked')) !== 'true') await el.click()
+      await sleep(400)
+    }
+  }
+  await settings('audio')
+  await sleep(1000)
+  await turnOn(['ReplayGain'])
+  has(await look('Settings, audio, ReplayGain on'), 'combobox "Audio engine"', 'button "PreAmp (dB) Lower"', 'textbox "PreAmp (dB)"')
+  await settings('privacy')
+  await sleep(1000)
+  await turnOn(['Enable Animated Covers', 'Use a custom URL'])
+  await look('Settings, privacy, own addresses')
+  await settings('servers')
+  await sleep(1000)
+  await win.getByRole('button', { name: /Add server/ }).click()
+  await sleep(500)
+  has(await look('Settings, a new server'), 'textbox "Server address"')
+  await win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))
+  await sleep(700)
+  // One main area on every page (0.7.5 had two)
+  for (const hash of ['/', '/library/albums', '/stats', '/now-playing']) {
+    await go(hash, 1200)
+    const n = await win.evaluate(() => document.querySelectorAll('main, [role=main]').length)
+    check(`${hash}: one main area`, n === 1, String(n))
+  }
+  // Signed out
+  await win.locator('header button[aria-haspopup="menu"]').last().click()
+  await sleep(600)
+  await win.getByRole('menuitem', { name: /log ?out/i }).first().click()
+  await sleep(800)
+  await win.getByRole('button', { name: /^Continue$/ }).last().click()
+  await win.locator('#username').waitFor({ timeout: 15_000 })
+  await sleep(800)
+  has(await look('sign-in'), 'textbox "URL', 'textbox "Username', 'textbox "Password')
   check('no page errors', s.errors.length === 0, s.errors.join(' | ').slice(0, 300))
 } catch (e) {
   failed++
@@ -123,5 +207,4 @@ try {
 } finally {
   await s.close()
 }
-if (process.env.WRITE) fs.writeFileSync(FILE, `${JSON.stringify(found, null, 1)}\n`)
 process.exit(failed ? 1 : 0)

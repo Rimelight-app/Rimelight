@@ -4,6 +4,7 @@ import * as React from 'react'
 
 import { mergeRefs, useGlassNode } from '@/app/components/liquid/use-glass'
 import { cn } from '@/lib/utils'
+import { useRowName } from './row-label'
 
 const Select = SelectPrimitive.Root
 
@@ -22,6 +23,7 @@ const SelectTrigger = React.forwardRef<
       className,
     )}
     {...props}
+    {...useRowName(props)}
   >
     {children}
     <SelectPrimitive.Icon asChild>

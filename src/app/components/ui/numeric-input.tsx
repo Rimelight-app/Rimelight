@@ -1,7 +1,10 @@
 import { Minus, Plus } from 'lucide-react'
+import { useContext, useId } from 'react'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Input } from './input'
+import { RowLabel } from './row-label'
 
 interface NumericInputProps {
   value: number
@@ -20,6 +23,11 @@ export function NumericInput({
   step = 1,
   className = '',
 }: NumericInputProps) {
+  const { t } = useTranslation()
+  // "Preamp Lower": the setting's name, then the button's own.
+  const row = useContext(RowLabel) ?? ''
+  const id = useId()
+
   const handleDecrement = () => {
     const newValue = value - step
     if (min === undefined || newValue >= min) {
@@ -45,6 +53,9 @@ export function NumericInput({
         variant="outline"
         className="rounded-none rounded-l-md flex aspect-square px-2 h-[inherit] items-center justify-center"
         onClick={handleDecrement}
+        id={`${id}-lower`}
+        aria-label={t('rimelight.names.lower')}
+        aria-labelledby={`${row} ${id}-lower`}
       >
         <Minus size={16} strokeWidth={2} aria-hidden="true" />
       </Button>
@@ -57,6 +68,9 @@ export function NumericInput({
         variant="outline"
         className="rounded-none rounded-r-md flex aspect-square px-2 h-[inherit] items-center justify-center"
         onClick={handleIncrement}
+        id={`${id}-raise`}
+        aria-label={t('rimelight.names.raise')}
+        aria-labelledby={`${row} ${id}-raise`}
       >
         <Plus size={16} strokeWidth={2} aria-hidden="true" />
       </Button>

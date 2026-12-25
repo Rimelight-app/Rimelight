@@ -87,6 +87,7 @@ export function HeaderItem({ song }: { song: ISong }) {
                       variant="default"
                       onClick={handlePlayButton}
                       data-testid={dataTestId}
+                      aria-label={`${t(`rimelight.names.${isAlbumPlaying ? 'pause' : 'play'}`)}: ${song.title}`}
                     >
                       {isAlbumPlaying ? (
                         <Pause className="size-4 fill-current" />

@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useLayoutEffect, useRef } from 'react'
 import { Cover } from '@/app/components/cover'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
+import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
 import { CoverArt } from '@/types/coverArtType'
 import { COVER_SIZE } from '@/utils/cover-size'
@@ -145,6 +146,7 @@ export function StickyHeaderButton({
   return (
     <Actions.Button
       buttonStyle="primary"
+      aria-label={i18n.t(`rimelight.names.${isPlaying ? 'pause' : 'play'}`)}
       onClick={onClick}
       className="w-10 h-10 min-w-10 min-h-10 shrink-0 p-3 m-0"
     >

@@ -31,7 +31,9 @@ type SliderProps = React.ComponentPropsWithoutRef<
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
   SliderProps
->(({ className, tooltipValue, variant = 'default', live, ...props }, ref) => {
+>(({ className, tooltipValue, variant = 'default', live, ...rest }, ref) => {
+  // The handle is what a screen reader finds, not the bar.
+  const { 'aria-label': name, ...props } = rest
   const glide = live && !live.seeking
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -93,6 +95,7 @@ const Slider = React.forwardRef<
             variant === 'secondary' &&
               'bg-secondary-foreground border-secondary-foreground',
           )}
+          aria-label={name}
           onKeyDown={(e) => e.preventDefault()}
         />
       </SliderTooltip>

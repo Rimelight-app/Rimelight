@@ -103,6 +103,7 @@ export function VolumeSlider({
   className,
   ...props
 }: VolumeSliderProps) {
+  const { t } = useTranslation()
   const { volume, setVolume, handleVolumeWheel } = usePlayerVolume()
   const { min, max, step } = useVolumeSettings()
   const fixed = useVolumeFixed()
@@ -123,6 +124,7 @@ export function VolumeSlider({
       )}
       data-testid="player-volume-slider"
       tooltipValue={volume.toString()}
+      aria-label={t('rimelight.names.volume')}
       {...props}
       value={[volume]}
       min={min}

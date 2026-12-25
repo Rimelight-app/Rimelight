@@ -69,6 +69,7 @@ export function AlbumsFilterByGenre() {
           variant="outline"
           size="sm"
           role="combobox"
+          aria-label={t('album.list.filter.genre')}
           aria-expanded={open}
           className="w-[220px] justify-between"
         >

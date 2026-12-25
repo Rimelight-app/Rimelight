@@ -2,6 +2,7 @@ import * as SwitchPrimitives from '@radix-ui/react-switch'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
+import { useRowName } from './row-label'
 
 const Switch = React.forwardRef<
   React.ElementRef<typeof SwitchPrimitives.Root>,
@@ -13,6 +14,7 @@ const Switch = React.forwardRef<
       className,
     )}
     {...props}
+    {...useRowName(props)}
     ref={ref}
   >
     <SwitchPrimitives.Thumb
