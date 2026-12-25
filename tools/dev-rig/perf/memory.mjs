@@ -155,9 +155,12 @@ for (let run = 0; run < Number(process.env.RUNS ?? 1); run++)
       await note('after the start')
       const seen = []
       let on = true
+      let hidden = 0
       const watch = (async () => {
         while (on) {
           seen.push(await memory(s))
+          // A window on another workspace isn't drawn and needs less.
+          if ((await s.page('let n = 0; let go = true; const f = () => { n++; if (go) requestAnimationFrame(f) }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 400)); go = false; return n').catch(() => 0)) < 4) hidden++
           await sleep(2000)
         }
       })()
@@ -170,6 +173,7 @@ for (let run = 0; run < Number(process.env.RUNS ?? 1); run++)
           await go('/library/songs', 1500); await wheel(20000); await go('/', 2500)`)
       on = false
       await watch
+      if (hidden > 2) console.log(`WARNING  ${name}, ${kind}: the window wasn't drawn ${hidden} of ${seen.length} times. These rows don't count.`)
       const by = seen.sort((a, b) => a.all - b.all)
       await note('while browsing, median', by[by.length >> 1])
       await note('while browsing, highest', by.at(-1))

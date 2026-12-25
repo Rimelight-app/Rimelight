@@ -83,14 +83,18 @@ prepare() {
 }
 
 space_back=""
+to_space() { # Hyprland's own way since 0.55, then the one before
+  hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = \"$1\" }))" 2>/dev/null | grep -qx ok \
+    || hyprctl dispatch workspace "$1" 2>/dev/null | grep -qx ok
+}
 own_space() { # Hyprland: an empty workspace, so the window gets the whole screen
   [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null || return 0
   space_back="$(hyprctl activeworkspace -j 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' 2>/dev/null || true)"
-  hyprctl dispatch workspace empty >/dev/null 2>&1 || echo "WARNING  no empty workspace: switch to one yourself now." >&2
+  to_space empty || echo "WARNING  no empty workspace: switch to one yourself now." >&2
   trap space_home EXIT
 }
 space_home() {
-  [ -z "$space_back" ] || hyprctl dispatch workspace "$space_back" >/dev/null 2>&1 || true
+  [ -z "$space_back" ] || to_space "$space_back" || true
   space_back=""
 }
 
