@@ -10,7 +10,7 @@
 #   laptop-test.sh probe     the short one (about 25 minutes): which part of
 #                            Liquid Glass costs pictures, and the memory
 #   laptop-test.sh pack      puts everything in $WORK/results into one small file
-#                            in the Downloads folder
+#                            in the Downloads folder (pack probe: only those)
 #   laptop-test.sh stop      stops the test server
 #
 # Everything is in $WORK (default ~/rimelight-laptop-test; about 5 GB); delete
@@ -156,7 +156,7 @@ measure() {
 pack() {
   local to
   to="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")/rimelight-laptop-results.zip"
-  python3 - "$OUT" "$to" <<'PY'
+  python3 - "$OUT${1:+/$1}" "$to" <<'PY'
 import os, sys, zipfile
 src, to = sys.argv[1:]
 with zipfile.ZipFile(to, 'w', zipfile.ZIP_LZMA) as z:
@@ -179,7 +179,7 @@ case "${1:-}" in
     fi
     "$1"
     ;;
-  pack) pack ;;
+  pack) pack "${2:-}" ;;
   stop) stop_server ;;
   *) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0"; exit 2 ;;
 esac

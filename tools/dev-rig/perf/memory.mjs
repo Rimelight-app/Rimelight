@@ -10,7 +10,10 @@
 // with a profile that was signed in before:
 //   first    the library is read in this run (0.7.5 has none: the same)
 //   again    it is there already
-// PSS by process, MB: shared pages are divided between the processes.
+// PSS by process, MB: shared pages are divided between the processes. "While
+// browsing" is the median and the highest of one look every 2 s; a single look
+// says little, because the script engine tidies up when it likes (0.7.5: 563
+// and 797 at the same place in two runs).
 //
 // Usage: BUILDS="0.7.5=<folder> new=<folder>" node perf/memory.mjs
 //   THEME, RUNS (default 1), KINDS="first again", OUT=<file.json>, ARGS (for Electron)
@@ -31,14 +34,18 @@ export async function plain(dir, userData) {
     ['--inspect=0', dir, '--no-sandbox', '--disable-gpu-sandbox', `--user-data-dir=${userData}`, ...(process.env.ARGS ?? '').split(' ').filter(Boolean)],
     { cwd: dir, env: { ...process.env, RIMELIGHT_E2E: '1' }, stdio: ['ignore', 'ignore', 'pipe'] },
   )
+  let text = ''
+  let how = ''
+  child.once('exit', (code, signal) => {
+    how = ` (${signal ?? code}): ${text.slice(-600)}`
+  })
   const address = await new Promise((done, fail) => {
-    let text = ''
     child.stderr.on('data', (d) => {
       text += d
       const m = text.match(/ws:\/\/\S+/)
       if (m) done(m[0])
     })
-    child.once('exit', () => fail(new Error(`the app ended: ${text.slice(-300)}`)))
+    child.once('exit', () => fail(new Error(`the app ended${how}`)))
   })
   const ws = new WebSocket(address)
   await new Promise((r, no) => {
@@ -51,6 +58,11 @@ export async function plain(dir, userData) {
     const m = JSON.parse(data)
     waiting.get(m.id)?.(m)
     waiting.delete(m.id)
+  }
+  ws.onclose = async () => {
+    await sleep(500)
+    for (const tell of waiting.values()) tell({ error: { message: `the app is gone${how}` } })
+    waiting.clear()
   }
   const main = (code) =>
     new Promise((done, fail) => {
@@ -76,10 +88,12 @@ export async function plain(dir, userData) {
     close: async () => {
       const end = new Promise((r) => child.once('exit', r))
       const late = setTimeout(() => child.kill('SIGKILL'), 15_000)
-      main('app.quit()').catch(() => {})
+      // Node waits with its end until the inspector has gone.
+      main('setTimeout(() => app.quit(), 300)').catch(() => {})
+      setTimeout(() => ws.close(), 150)
       await end
       clearTimeout(late)
-      ws.close()
+      if (child.signalCode) console.log('WARNING  the app did not quit by itself and was ended')
     },
   }
 }
@@ -131,14 +145,22 @@ for (let run = 0; run < Number(process.env.RUNS ?? 1); run++)
           if (!x || x.account === null || x.progress.kind === 'failed' || (x.state?.checkedAt > 0 && x.progress.kind === 'idle')) return
           await new Promise((r) => setTimeout(r, 100))
         }`)
-      const note = async (when) => {
-        const m = await memory(s)
+      const note = async (when, m) => {
+        m ??= await memory(s)
         report.push({ build: name, library: kind, when, ...m })
         console.log(`| ${name} | ${kind} | ${when} | ${m.all} | ${m.Tab} | ${m.Browser} | ${m.GPU} | ${m.all - m.Tab - m.Browser - m.GPU} |`)
         if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(report, null, 1))
       }
       await sleep(10_000)
       await note('after the start')
+      const seen = []
+      let on = true
+      const watch = (async () => {
+        while (on) {
+          seen.push(await memory(s))
+          await sleep(2000)
+        }
+      })()
       for (let round = 0; round < 2; round++)
         await s.page(`${WHEEL}
           const go = async (hash, ms) => { location.hash = hash; await wait(ms) }
@@ -146,8 +168,11 @@ for (let run = 0; run < Number(process.env.RUNS ?? 1); run++)
           for (const id of ${JSON.stringify(some.slice(0, 40).map((a) => a.id))}) await go('/library/albums/' + id, 700)
           for (const id of ${JSON.stringify(artists)}) await go('/library/artists/' + id, 700)
           await go('/library/songs', 1500); await wheel(20000); await go('/', 2500)`)
-      await sleep(4000)
-      await note('after browsing')
+      on = false
+      await watch
+      const by = seen.sort((a, b) => a.all - b.all)
+      await note('while browsing, median', by[by.length >> 1])
+      await note('while browsing, highest', by.at(-1))
       await sleep(60_000)
       await note('a minute later')
       await s.close()
