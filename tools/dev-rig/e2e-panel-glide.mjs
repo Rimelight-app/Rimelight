@@ -16,6 +16,10 @@
 //           places it has at rest; also after fast clicks
 //   quiet   Queue <-> Lyrics moves nothing on the page; with reduced motion
 //           everything is in place at once
+//   idle    while it slides the window has nothing to do: every animation is
+//           one the compositor can run alone. A single one that it can't (a
+//           colour, an icon that is an SVG, inline text) wakes the window for
+//           every picture, and that recalculates all the others, too
 //   resize  the window changing during the slide, also to another number of
 //           columns
 //
@@ -204,6 +208,76 @@ await win.evaluate((l) => {
   }
 }, songs)
 
+/**
+ * What runs while it slides, the button pressed by a real pointer (its own
+ * answer to the press runs at the same time): everything the compositor can't
+ * run alone. Then, only the slide itself: how often the page was restyled
+ * between 60 and 200 ms after it began, in the quietest of three (a cover that
+ * arrives in the queue wakes the page, too).
+ */
+async function idle(tab) {
+  await win.locator(`[data-testid=player-${tab}-button]`).hover()
+  await win.mouse.down()
+  await sleep(70)
+  await win.mouse.up()
+  const busy = await win.evaluate(async () => {
+    const g = window.__glide
+    for (let i = 0; i < 60 && !g.slides().length; i++) await g.frame()
+    const can = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity'])
+    const out = new Set()
+    for (let i = 0; i < 6; i++) {
+      for (const a of document.getAnimations()) {
+        const el = a.effect?.target
+        if (!el || a.playState !== 'running' || a.timeline?.source) continue
+        // A property that isn't drawn anywhere (the queue's covers fading in
+        // out of view) needs no picture either.
+        const props = a.effect.getKeyframes().flatMap((k) => Object.keys(k)).filter((k) => !/^(offset|computedOffset|easing|composite)$/.test(k))
+        const bad = props.find((p) => !can.has(p))
+        const own = !a.effect.pseudoElement
+        const why = bad ?? (own && el instanceof SVGElement ? 'an SVG' : own && getComputedStyle(el).display === 'inline' ? 'inline' : '')
+        if (why) out.add(`${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className).slice(0, 40)}: ${why}`)
+      }
+      await g.frame()
+    }
+    return [...out]
+  })
+  await win.mouse.move(5, 895)
+  await sleep(700)
+  let styles = Number.POSITIVE_INFINITY
+  for (let i = 0; i < 3; i++) {
+    // There and back again, so this slide goes the way the first one did.
+    await win.evaluate((t) => window.__glide.click(t), tab)
+    await sleep(800)
+    styles = Math.min(styles, await restyled(tab))
+  }
+  return { styles, busy }
+}
+
+async function restyled(tab) {
+  const events = []
+  const on = (e) => events.push(...e.value)
+  s.cdp.on('Tracing.dataCollected', on)
+  await s.cdp.send('Tracing.start', { categories: 'devtools.timeline', transferMode: 'ReportEvents' })
+  await sleep(200)
+  await win.evaluate(async (t) => {
+    const g = window.__glide
+    g.click(t)
+    // No waiting for frames in here: that would wake the page by itself.
+    await new Promise((done) => {
+      const look = () => (g.slides().length ? done() : setTimeout(look, 4))
+      look()
+    })
+    console.timeStamp('slide')
+    await g.wait(700)
+  }, tab)
+  const done = new Promise((r) => s.cdp.once('Tracing.tracingComplete', r))
+  await s.cdp.send('Tracing.end')
+  await done
+  s.cdp.off('Tracing.dataCollected', on)
+  const t0 = events.find((e) => e.name === 'TimeStamp' && /slide/.test(JSON.stringify(e.args)))
+  return events.filter((e) => e.name === 'UpdateLayoutTree' && e.pid === t0.pid && e.tid === t0.tid && e.ts > t0.ts + 60_000 && e.ts < t0.ts + 200_000).length
+}
+
 const PAGES = {
   albums: ['/library/albums'],
   'albums, scrolled': ['/library/albums', 6300],
@@ -252,6 +326,13 @@ try {
         const label = `${theme}, ${name}, ${tab} ${dir}`
         check(`${label}: everything goes with the panel`, r.frames >= 1 && r.worst.most <= 1.5 && n >= 4, `${n} things, ${r.frames} frames, at most ${px(r.worst.most)} off${r.worst.most > 1.5 ? ` at ${r.worst.p?.toFixed(2)}: ${r.worst.who}` : ''}`)
         check(`${label}: laid out once, nothing made anew, nothing left`, r.sizes <= 2 && !r.gone && !r.left && !r.marks, `${r.sizes - 1} new widths, ${r.gone} gone, ${r.left} still moving, ${r.marks} marks`)
+        if (!scroll) {
+          // There and back again, so the next direction starts as this one did.
+          await win.evaluate((t) => window.__glide.click(t), tab)
+          await sleep(700)
+          const w = await idle(tab)
+          check(`${label}: the window has nothing to do meanwhile`, !w.busy.length && w.styles <= 3, `restyled ${w.styles} times${w.busy.length ? `; not for the compositor: ${w.busy.slice(0, 4).join(' | ')}` : ''}`)
+        }
         if (r.gap !== null) check(`${label}: no cover under the panel`, r.gap >= 40, `${r.gap.toFixed(0)} px between`)
       }
       if (scroll && !name.startsWith('albums')) continue

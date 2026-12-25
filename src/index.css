@@ -849,23 +849,61 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 /* Pressing (0.7.5): the icon gives way a little, the button itself stays as
    large as it was, so its edge is where it was when the pointer comes up.
    Down in 90 ms, back in 150. Text is never scaled. */
-:is(.cp-player-bar, .cp-fullscreen-drawer) button svg {
+/* An SVG can't be moved by the compositor alone. The buttons that open the
+   right-hand panel have their icon in a .cp-press, which can: the page would
+   be kept awake during the slide (0.8.0). */
+:is(.cp-player-bar, .cp-fullscreen-drawer) button :is(svg, .cp-press) {
   transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
 }
-:is(.cp-player-bar, .cp-fullscreen-drawer) button:not(:disabled):active svg {
+:is(.cp-player-bar, .cp-fullscreen-drawer)
+  button:not(:disabled):active
+  :is(svg, .cp-press) {
   transform: scale(0.95);
   transition-duration: 90ms;
 }
+.cp-press {
+  display: flex;
+}
+/* Their background, too: a colour that fades is painted by the page for every
+   picture, a layer that gets clearer isn't. White in the same strengths and
+   the same time as every other button's here. */
+.cp-player-bar button.cp-face {
+  isolation: isolate;
+  background-color: transparent;
+}
+.cp-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgb(255 255 255);
+  opacity: 0;
+  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.cp-face:hover::before {
+  opacity: 0.09;
+}
+.cp-face:not(:disabled):active::before {
+  opacity: 0.16;
+}
+:is(.cp-player-bar, .cp-fullscreen-drawer) button .cp-press svg {
+  transform: none !important;
+  transition: none;
+}
 :is(.cp-player-bar, .cp-fullscreen-drawer)
-  button:not(:disabled, .bg-primary, .bg-white):active {
+  button:not(:disabled, .bg-primary, .bg-white, .cp-face):active {
   background-color: rgb(255 255 255 / 0.16);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.cp-player-bar, .cp-fullscreen-drawer) button:active svg {
+  :is(.cp-player-bar, .cp-fullscreen-drawer) button:active :is(svg, .cp-press) {
     transform: none !important;
   }
 }
-.reduce-effects :is(.cp-player-bar, .cp-fullscreen-drawer) button:active svg {
+.reduce-effects
+  :is(.cp-player-bar, .cp-fullscreen-drawer)
+  button:active
+  :is(svg, .cp-press) {
   transform: none !important;
 }
 

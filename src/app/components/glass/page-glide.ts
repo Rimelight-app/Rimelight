@@ -106,9 +106,74 @@ const padded = (el: Element) =>
   el.classList.contains('cp-page-in') ||
   el.hasAttribute('data-radix-scroll-area-viewport')
 
+/** Inline text takes neither place nor scale from an animation, but one that
+ * is started on it all the same wakes the page for every picture. */
+const isInline = (el: Element) =>
+  /^(a|span|b|strong|em|time)$/i.test(el.tagName) &&
+  getComputedStyle(el).display === 'inline'
+
+/** Has nothing of its own to draw or to cut: only a box around others. */
+function isPlain(el: Element) {
+  const s = getComputedStyle(el)
+  return (
+    /, 0\)$|transparent/.test(s.backgroundColor) &&
+    s.backgroundImage === 'none' &&
+    s.boxShadow === 'none' &&
+    s.borderWidth === '0px' &&
+    s.overflow === 'visible' &&
+    s.opacity === '1' &&
+    !/fixed|sticky/.test(s.position)
+  )
+}
+
 /** What has to move, from the places before and now. Reads only. */
 function findMoves(roots: Element[], from: Places, view: DOMRect) {
   const moves: Move[] = []
+  // Cards are all alike: asked once for each kind.
+  const plain = new Map<string, boolean>()
+  /**
+   * Whether it's cheaper to move what is in it than to move it and correct
+   * what is in it: a card's cover and its texts, two moves instead of three.
+   * `x`, `y` as in look(); `dx`, `dy`: how far away it starts itself.
+   */
+  const passesOn = (
+    el: Element,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+  ) => {
+    // A table's cells: one move either way.
+    if (el.childElementCount > 3 || el.hasAttribute('role')) return false
+    let own = 0
+    let corrected = 0
+    for (let c = el.firstChild; c; c = c.nextSibling) {
+      if (!(c instanceof Element)) {
+        if (c.nodeType === Node.TEXT_NODE && c.nodeValue?.trim()) return false
+        continue
+      }
+      const is = c.getBoundingClientRect()
+      if (!is.width && !is.height) continue
+      const was = from.get(c)?.box
+      // One that wasn't there would stay behind, and so would inline text.
+      if (!was || isInline(c)) return false
+      const stretched =
+        c.hasAttribute('data-stretch') &&
+        (differs(was.width, is.width) || differs(was.height, is.height))
+      const cx = was.left - is.left
+      const cy = was.top - is.top
+      if (stretched || differs(cx, x) || differs(cy, y)) own++
+      if (stretched || differs(cx, dx) || differs(cy, dy)) corrected++
+    }
+    if (own > corrected + 1 || !own) return false
+    const kind = el.className
+    let is = plain.get(kind)
+    if (is === undefined) {
+      is = isPlain(el)
+      plain.set(kind, is)
+    }
+    return is
+  }
   /** `x`, `y`: how far away what it lies in starts. `cut`: the right edge of
    * the carousel it is in, before and now. */
   const look = (
@@ -159,8 +224,19 @@ function findMoves(roots: Element[], from: Places, view: DOMRect) {
       // away. What is in it moves by itself.
       dx = x
       dy = y
-    } else if (differs(dx, x) || differs(dy, y))
+    } else if (differs(dx, x) || differs(dy, y)) {
+      if (
+        sized &&
+        !isWhole(el) &&
+        !el.classList.contains('cp-frame') &&
+        !el.classList.contains('cp-row') &&
+        !el.classList.contains('cp-carousel-view') &&
+        passesOn(el, x, y, dx, dy)
+      )
+        return inside(x, y)
+      if (isInline(el)) return
       moves.push({ el, x: dx - x, y: dy - y })
+    }
     if (isWhole(el) || (!sized && !padded(el))) return
     const isRow = el.classList.contains('cp-row')
     const colour = isRow ? getComputedStyle(el).backgroundColor : ''

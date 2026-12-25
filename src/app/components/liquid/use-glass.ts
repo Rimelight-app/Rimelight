@@ -54,6 +54,9 @@ function attachLens(
   variant: GlassVariant,
 ) {
   const lens = createLens(thickness, variant)
+  // The still picture under a settled piece (liquid.css). Set there and not on
+  // the piece: everything in the panel would inherit it and be styled again.
+  const sample = node.querySelector<HTMLElement>(':scope > .lg-sample')
   const apply = () => {
     const w = node.offsetWidth
     const h = node.offsetHeight
@@ -62,8 +65,7 @@ function attachLens(
     if (!node.style.backdropFilter) {
       const url = `url(#${lens.id})`
       node.style.backdropFilter = url
-      if (node.classList.contains('lg-gutter'))
-        node.style.setProperty('--lg-gutter-filter', url)
+      sample?.style.setProperty('--lg-gutter-filter', url)
     }
   }
   apply()
@@ -82,7 +84,7 @@ function attachLens(
     cancelAnimationFrame(raf)
     ro.disconnect()
     node.style.backdropFilter = ''
-    node.style.removeProperty('--lg-gutter-filter')
+    sample?.style.removeProperty('--lg-gutter-filter')
     delete node.dataset.lens
     lens.remove()
   }

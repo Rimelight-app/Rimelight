@@ -76,7 +76,9 @@ export function SidePanel() {
       if (back) back.focus({ preventScroll: true })
       else focused?.blur()
     }
-    // Sliding out or closed: nothing in it can be reached.
+    // Sliding out or closed: nothing in it can be reached, by the pointer
+    // either. (No pointer-events for that: every element in the panel would
+    // inherit the change, in the very frame the slide begins.)
     panel.inert = !openTab
     // Right after this commit, still before anything is drawn: the page's
     // lists follow at once (page-glide.ts), which React can't do in here.
@@ -154,7 +156,10 @@ export function SidePanel() {
         aria-pressed={active}
         data-testid={`side-panel-${id}`}
         className={clsx(
-          'relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors',
+          'relative inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium',
+          // Not on the way in or out: a colour that changes keeps the whole
+          // page awake during the slide (0.8.0).
+          phase === 'open' && 'transition-colors',
           liquid &&
             'lg-press outline-none focus-visible:ring-2 focus-visible:ring-white/70',
           active
@@ -201,16 +206,12 @@ export function SidePanel() {
         liquid
           ? clsx(
               'transition-transform',
-              slidIn
-                ? 'translate-x-0'
-                : 'pointer-events-none translate-x-[calc(100%+24px)]',
+              slidIn ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]',
               hidden && 'invisible',
             )
           : clsx(
               'transition-[opacity,transform]',
-              slidIn
-                ? 'translate-x-0 opacity-100'
-                : 'pointer-events-none translate-x-6 opacity-0',
+              slidIn ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0',
             ),
       )}
     >

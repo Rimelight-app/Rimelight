@@ -41,7 +41,7 @@ export function PlayerQueueButton({ disabled }: PlayerSongListButtonProps) {
           <Button
             variant="ghost"
             className={clsx(
-              'rounded-full w-10 h-10 p-2 text-secondary-foreground relative',
+              'cp-face rounded-full w-10 h-10 p-2 text-secondary-foreground relative',
               isActive && 'player-button-active',
             )}
             disabled={disabled}
@@ -54,9 +54,11 @@ export function PlayerQueueButton({ disabled }: PlayerSongListButtonProps) {
               setOpenPopover(!openPopover)
             }}
           >
-            <ListVideo
-              className={clsx('w-4 h-4', isActive && 'text-primary')}
-            />
+            <span className="cp-press">
+              <ListVideo
+                className={clsx('w-4 h-4', isActive && 'text-primary')}
+              />
+            </span>
           </Button>
         </SimpleTooltip>
       </div>

@@ -26,7 +26,7 @@ export function PlayerLyricsButton({ disabled }: PlayerLyricsButtonProps) {
         variant="ghost"
         size="icon"
         className={clsx(
-          'rounded-full w-10 h-10 p-2 text-secondary-foreground relative',
+          'cp-face rounded-full w-10 h-10 p-2 text-secondary-foreground relative',
           isActive && 'player-button-active',
         )}
         onClick={handleClick}
@@ -35,7 +35,11 @@ export function PlayerLyricsButton({ disabled }: PlayerLyricsButtonProps) {
         aria-pressed={isActive}
         data-testid="player-lyrics-button"
       >
-        <MicVocalIcon className={clsx('w-4 h-4', isActive && 'text-primary')} />
+        <span className="cp-press">
+          <MicVocalIcon
+            className={clsx('w-4 h-4', isActive && 'text-primary')}
+          />
+        </span>
       </Button>
     </SimpleTooltip>
   )
