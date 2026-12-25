@@ -8,6 +8,7 @@ import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
 import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
 import { motionReduced } from '@/app/hooks/use-reduced-motion'
+import { times } from '@/design/tokens'
 import i18n from '@/i18n'
 import { queryClient } from '@/lib/queryClient'
 import { cn } from '@/lib/utils'
@@ -347,7 +348,6 @@ export const MoreCell = memo(() => (
 ))
 
 /** How long the heart takes to pop (index.css, cp-heart-pop). */
-const POP_MS = 240
 
 /** What a press on the heart changed, until the list itself says so. */
 type Pressed = { id: string; from: boolean; to: boolean; pop: boolean }
@@ -391,7 +391,7 @@ export const LikeCell = memo(function LikeCell({
     if (pop)
       window.setTimeout(() => {
         if (turn === press.current) setPressed((p) => p && { ...p, pop: false })
-      }, POP_MS)
+      }, times.pop)
   }
 
   return (

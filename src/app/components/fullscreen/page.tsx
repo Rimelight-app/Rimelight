@@ -360,7 +360,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
         <div className="mx-auto flex w-full max-w-[min(540px,45vh)] flex-col gap-5">
           <div
             ref={setFullCover}
-            className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-white/10"
+            className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 ring-1 ring-white/10"
             data-testid="fullscreen-cover"
           >
             <ImageLoader id={song.coverArt} type="song" size={COVER_SIZE.full}>

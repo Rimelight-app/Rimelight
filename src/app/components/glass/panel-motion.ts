@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { times } from '@/design/tokens'
 import {
   CLOSED,
   type PanelEvent,
@@ -26,8 +27,8 @@ export const panelEvent = (event: PanelEvent) => {
 }
 
 /** The panel's way in and out; the page beside it takes the same. */
-export const OPEN_MS = 260
-export const CLOSE_MS = 200
+export const OPEN_MS = times.panelOpen
+export const CLOSE_MS = times.panelClose
 
 /** Its content is in the page and, in Liquid Glass, so is its lens. */
 export const panelReady = (panel: HTMLElement | null) =>

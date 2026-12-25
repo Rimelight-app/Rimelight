@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { visualizer } from '@/design/tokens'
 import { audioEngine } from '@/playback/audio-output'
 import { usePlayerIsPlaying } from '@/store/player.store'
 
@@ -125,15 +126,15 @@ export function Visualizer() {
       const floor = height - 2
       const usable = height - 14
       const fill = ctx.createLinearGradient(0, height - usable, 0, floor)
-      fill.addColorStop(0, 'rgba(255,255,255,0.92)')
-      fill.addColorStop(1, 'rgba(255,255,255,0.28)')
+      fill.addColorStop(0, visualizer.top)
+      fill.addColorStop(1, visualizer.foot)
       ctx.fillStyle = fill
       for (let i = 0; i < BARS; i++) {
         const h = Math.max(2, levels[i] * usable)
         const x = i * slot + (slot - bar) / 2
         roundedTop(ctx, x, floor - h, bar, h, Math.min(bar / 2, 3))
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'
+      ctx.fillStyle = visualizer.peak
       for (let i = 0; i < BARS; i++) {
         if (peaks[i] < 0.02) continue
         const x = i * slot + slot / 2

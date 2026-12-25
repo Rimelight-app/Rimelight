@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { flushSync } from 'react-dom'
+import { curve } from '@/design/tokens'
 import { CLOSE_MS, OPEN_MS, usePanelMotion } from './panel-motion'
 import { glide } from './running-glide'
 
@@ -17,9 +18,6 @@ import { glide } from './running-glide'
  *   data-stretch   is scaled as a whole: covers, bars
  *   .cp-frame      a card on the page; its background is a layer of its own
  */
-
-/** As in index.css, --cp-settle: the panel's own curve. */
-const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 /** What has a place of its own to keep when the page's width jumps. */
 export interface PageFollower {
@@ -286,7 +284,7 @@ function start(move: Move, ms: number) {
   if (lit) lend(el as HTMLElement, lit)
   const time: KeyframeAnimationOptions = {
     duration: ms,
-    easing: SETTLE,
+    easing: curve('settle'),
     fill: 'backwards',
   }
   if (hidden) return el.animate({ opacity: [0, 0] }, time)

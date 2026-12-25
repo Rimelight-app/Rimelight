@@ -57,7 +57,7 @@ function Button({
       className={cn(
         'relative rounded-full transition-[background-color,color,transform] duration-200 ease-out active:scale-95',
         isPrimary
-          ? 'h-10 gap-2 px-5 mr-1 bg-white/90 text-[#121216] hover:bg-white text-sm font-semibold shadow-[0_10px_28px_-12px_rgb(255_255_255/0.45)]'
+          ? 'h-10 gap-2 px-5 mr-1 bg-white/90 text-ink hover:bg-white text-sm font-semibold'
           : 'glass-chip size-10 p-0 text-white/80 hover:text-white hover:bg-white/[0.14]',
         className,
         isActive && 'text-white bg-white/[0.2] action-button-active',

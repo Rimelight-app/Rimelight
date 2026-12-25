@@ -322,7 +322,7 @@ export default function SearchPage() {
               <button
                 type="button"
                 onClick={() => playFrom(0)}
-                className="inline-flex h-8 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-semibold text-[#121216] hover:bg-white"
+                className="inline-flex h-8 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-semibold text-ink hover:bg-white"
               >
                 <Play className="size-3.5 fill-current" />
                 {t('rimelight.playAll')}
@@ -362,7 +362,7 @@ export default function SearchPage() {
                     alt=""
                     loading="lazy"
                     data-stretch
-                    className="aspect-square w-full rounded-2xl object-cover shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                    className="aspect-square w-full rounded-2xl object-cover ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                   />
                   <p className="mt-2 truncate text-[13px] font-medium">
                     {album.name}

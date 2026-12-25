@@ -145,6 +145,9 @@ jobs:
       - name: Unit checks (queue drag past the top and bottom)
         run: node tools/dev-rig/queue-drag-unit.mjs
 
+      - name: Unit checks (one place for colours, sizes and movement)
+        run: node tools/dev-rig/design-unit.mjs
+
       - name: Unit checks (frosted pop-ups, tooltips, pop-overs, update window)
         run: node tools/dev-rig/frost-unit.mjs
 

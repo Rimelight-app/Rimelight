@@ -1,15 +1,12 @@
+import { titleBar } from '@/design/tokens'
 import { isTheme, Theme } from '@/types/themeContext'
 import { isDesktop } from './desktop'
 import { hslToHex, hslToHsla } from './hsl'
 
-const DEFAULT_TITLE_BAR_COLOR = '#ff000000'
-const DEFAULT_TITLE_BAR_SYMBOL = '#ffffff'
-
 export function setDesktopTitleBarColors(transparent = false) {
   if (!isDesktop()) return
 
-  let color = DEFAULT_TITLE_BAR_COLOR
-  let symbol = DEFAULT_TITLE_BAR_SYMBOL
+  let { color, symbolColor: symbol } = titleBar
 
   const root = window.document.documentElement
   const styles = getComputedStyle(root)

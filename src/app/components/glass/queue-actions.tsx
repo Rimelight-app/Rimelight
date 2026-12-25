@@ -63,7 +63,7 @@ export function QueueActions() {
         <button
           type="submit"
           disabled={busy}
-          className="h-8 rounded-full bg-white/90 px-3 text-[12px] font-semibold text-[#121216]"
+          className="h-8 rounded-full bg-white/90 px-3 text-[12px] font-semibold text-ink"
         >
           {t('rimelight.servers.save')}
         </button>

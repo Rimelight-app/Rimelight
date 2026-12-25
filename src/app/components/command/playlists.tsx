@@ -67,7 +67,7 @@ function PlaylistItem({ playlist }: { playlist: Playlist }) {
           <Cover
             src={src}
             alt={playlist.name}
-            className="bg-accent w-12 min-w-12 h-12 aspect-square rounded shadow-custom-5 text-transparent"
+            className="bg-accent w-12 min-w-12 h-12 aspect-square rounded shadow-cover-list text-transparent"
           />
         )}
       </ImageLoader>

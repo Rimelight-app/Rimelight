@@ -1,145 +1,58 @@
-@tailwind base;
-
-@layer base {
-  :root {
-    --radius: 0.5rem;
-  }
-
-  /* Dark base tokens under Glass and Liquid Glass (the root carries .dark
-     for Tailwind's dark: variants; .glass below overrides every token). The
-     other themes inherited from Aonsoku were removed in 0.7.0. */
-  .dark {
-    --background: 224 71.4% 8.1%;
-    --background-foreground: 222 47% 11%;
-    --foreground: 210 20% 95%;
-    --card: 224 71.4% 8.1%;
-    --card-foreground: 210 20% 95%;
-    --popover: 224 71.4% 8.1%;
-    --popover-foreground: 210 20% 95%;
-    --primary: 160 84% 39%;
-    --primary-foreground: 210 20% 95%;
-    --secondary: 215 27.9% 19.9%;
-    --secondary-foreground: 210 20% 95%;
-    --muted: 215 27.9% 14.9%;
-    --muted-foreground: 217.9 10.6% 64.9%;
-    --accent: 215 27.9% 19.9%;
-    --accent-foreground: 210 20% 95%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 20% 95%;
-    --border: 215 27.9% 19.9%;
-    --input: 215 27.9% 19.9%;
-    --ring: 160 84% 39%;
-  }
+/*
+ * What Glass changes in general: the page, dialogs, menus and switches. Its
+ * colours are in design/tokens.ts. Liquid Glass starts from it (liquid.css).
+ */
+.glass {
+  color-scheme: dark;
 }
 
-/*
- * Rimelight "glass" theme.
- * Every colour token can carry its own alpha (--<token>-a), so surfaces and
- * text can stay translucent over the blurred cover backdrop.
- * Defined after .dark on purpose: the root carries both classes.
- */
-@layer base {
-  .glass {
-    --radius: 1rem;
+.glass body {
+  background: var(--page);
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.006em;
+}
 
-    --background: 240 14% 5%;
-    --background-a: 0;
-    --background-foreground: 240 12% 8%;
-    --background-foreground-a: 0;
+/* Dialogs and sheets still need a solid-ish surface to stay readable. The
+   cover viewer (yarl) is a dialog too, with its own dark background. */
+.glass [role="dialog"]:where(:not(.yarl__root)),
+.glass [role="alertdialog"],
+.glass [role="menu"],
+.glass [role="listbox"],
+.glass [data-radix-popper-content-wrapper] > * {
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+.glass [role="dialog"]:where(:not(.yarl__root)),
+.glass [role="alertdialog"] {
+  background-color: var(--dialog-fill);
+}
+/* Menus (right-click, "…" dropdowns, their submenus, select lists) are
+   frosted: a light neutral tint over the live blur, so the page and the
+   cover's colour show through (a coloured tint would tint them all one
+   colour). More saturation than dialogs keeps the cover colour alive.
+   cmdk lists (Ctrl+K, add to playlist) are listboxes too, but they sit
+   inside a surface that is already frosted: leave those alone. */
+.glass [role="menu"],
+.glass [role="listbox"]:not([cmdk-list]) {
+  background-color: var(--menu-fill);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  border-color: var(--menu-stroke);
+  box-shadow: var(--menu-shadow);
+}
+/* Without live blur, a light tint is hard to read: fall back to solid-ish. */
+.reduce-effects.glass [role="menu"],
+.reduce-effects.glass [role="listbox"]:not([cmdk-list]) {
+  background-color: var(--menu-fill-solid);
+}
+/* The fullscreen player, once it has slid in: its opaque backdrop hides
+   the blur, which still cost a full-window filter on every frame. Kept
+   while the sheet moves (its edge shows the page). See fullscreen/page.tsx. */
+.glass
+  [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
+  backdrop-filter: none;
+}
 
-    --foreground: 0 0% 100%;
-    --card: 0 0% 100%;
-    --card-a: 0.05;
-    --card-foreground: 0 0% 100%;
-    --popover: 240 12% 9%;
-    --popover-a: 0.86;
-    --popover-foreground: 0 0% 100%;
-
-    --primary: 0 0% 96%;
-    --primary-foreground: 240 12% 8%;
-    --secondary: 0 0% 100%;
-    --secondary-a: 0.1;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 100%;
-    --muted-a: 0.06;
-    --muted-foreground: 0 0% 100%;
-    --muted-foreground-a: 0.58;
-    --accent: 0 0% 100%;
-    --accent-a: 0.09;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 0 0% 100%;
-    --border-a: 0.08;
-    --input: 0 0% 100%;
-    --input-a: 0.12;
-    --ring: 0 0% 100%;
-    --ring-a: 0.35;
-
-    /* Text opacity scale and glass surfaces */
-    --text-strong: rgb(255 255 255 / 0.96);
-    --text-soft: rgb(255 255 255 / 0.72);
-    --text-faint: rgb(255 255 255 / 0.48);
-    --glass-fill: rgb(255 255 255 / 0.055);
-    --glass-fill-strong: rgb(255 255 255 / 0.09);
-    --glass-stroke: rgb(255 255 255 / 0.09);
-    --glass-blur: 28px;
-    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-
-    color-scheme: dark;
-  }
-
-  .glass body {
-    background: hsl(240 14% 5%);
-    font-feature-settings: "cv11", "ss01";
-    letter-spacing: -0.006em;
-  }
-
-  /* Dialogs and sheets still need a solid-ish surface to stay readable. The
-     cover viewer (yarl) is a dialog too, with its own dark background. */
-  .glass [role="dialog"]:where(:not(.yarl__root)),
-  .glass [role="alertdialog"],
-  .glass [role="menu"],
-  .glass [role="listbox"],
-  .glass [data-radix-popper-content-wrapper] > * {
-    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-  }
-  .glass [role="dialog"]:where(:not(.yarl__root)),
-  .glass [role="alertdialog"] {
-    background-color: hsl(240 12% 9% / 0.88);
-  }
-  /* Menus (right-click, "…" dropdowns, their submenus, select lists) are
-     frosted: a light neutral tint over the live blur, so the page and the
-     cover's colour show through (a coloured tint would tint them all one
-     colour). More saturation than dialogs keeps the cover colour alive.
-     cmdk lists (Ctrl+K, add to playlist) are listboxes too, but they sit
-     inside a surface that is already frosted: leave those alone. */
-  .glass [role="menu"],
-  .glass [role="listbox"]:not([cmdk-list]) {
-    background-color: rgb(0 0 0 / 0.35);
-    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    border-color: rgb(255 255 255 / 0.12);
-    box-shadow:
-      0 20px 50px -12px rgb(0 0 0 / 0.55),
-      inset 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-  /* Without live blur, a light tint is hard to read: fall back to solid-ish. */
-  .reduce-effects.glass [role="menu"],
-  .reduce-effects.glass [role="listbox"]:not([cmdk-list]) {
-    background-color: rgb(20 20 20 / 0.94);
-  }
-  /* The fullscreen player, once it has slid in: its opaque backdrop hides
-     the blur, which still cost a full-window filter on every frame. Kept
-     while the sheet moves (its edge shows the page). See fullscreen/page.tsx. */
-  .glass
-    [role="dialog"].cp-fullscreen-drawer[data-cp-settled]:not(.vaul-dragging) {
-    backdrop-filter: none;
-  }
-
-  /* Thumbs that used the page background would vanish on glass. */
-  .glass [role="switch"] > span,
-  .glass [role="slider"] {
-    background-color: rgb(255 255 255);
-  }
+/* Thumbs that used the page background would vanish on glass. */
+.glass [role="switch"] > span,
+.glass [role="slider"] {
+  background-color: var(--control-thumb);
 }

@@ -1,3 +1,4 @@
+import { black } from '@/design/tokens'
 import { FALLBACK_PALETTE, type RGB } from '@/store/palette.store'
 
 /** Loads a cover with CORS so pixels can be read. */
@@ -67,7 +68,7 @@ export function blurredCoverUrl(
   const ctx = dark ? canvas?.getContext('2d') : null
   if (canvas && ctx) {
     ctx.filter = 'none'
-    ctx.fillStyle = `rgb(0 0 0 / ${dark})`
+    ctx.fillStyle = black(dark)
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
   return canvas?.toDataURL('image/png') ?? img.src

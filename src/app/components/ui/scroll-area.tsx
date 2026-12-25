@@ -1,5 +1,6 @@
 import * as React from 'react'
 
+import { times } from '@/design/tokens'
 import { cn } from '@/lib/utils'
 
 export const scrollAreaViewportSelector = '[data-radix-scroll-area-viewport]'
@@ -10,9 +11,6 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<'div'> & {
   scrollBarClassName?: string
   thumbClassName?: string
 }
-
-/** The bar stays this long after the pointer has left. */
-const HIDE_MS = 600
 
 /**
  * A list that scrolls, with our own scrollbar. Put it into no frame that has
@@ -50,7 +48,7 @@ const ScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
         setWanted(true)
       }
       const leave = () => {
-        timer = window.setTimeout(() => setWanted(false), HIDE_MS)
+        timer = window.setTimeout(() => setWanted(false), times.scrollbarStays)
       }
       el.addEventListener('pointerenter', enter)
       el.addEventListener('pointerleave', leave)

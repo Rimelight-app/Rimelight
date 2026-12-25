@@ -61,7 +61,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
       >
         <div
           ref={setBarCover}
-          className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] relative"
+          className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden relative"
         >
           <div
             data-cover-hover
@@ -142,7 +142,7 @@ function TrackQuality({ song }: { song: ISong }) {
         className={cn(
           'rounded-full px-1.5 py-[3px] text-[10px] font-semibold tracking-wide',
           hiRes
-            ? 'bg-white/90 text-[#121216]'
+            ? 'bg-white/90 text-ink'
             : lossless
               ? 'bg-white/[0.16] text-white/90'
               : 'bg-white/[0.08] text-white/70',

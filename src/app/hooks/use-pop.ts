@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { times } from '@/design/tokens'
 import { motionReduced } from './use-reduced-motion'
 
 /** Only the item that started a successful request gets feedback. */
@@ -22,7 +23,7 @@ export function usePop(id?: string) {
     if (!ok || token !== generation.current) return false
     if (adding && !motionReduced()) {
       setPopping(true)
-      timer.current = window.setTimeout(() => setPopping(false), 240)
+      timer.current = window.setTimeout(() => setPopping(false), times.pop)
     }
     return true
   }

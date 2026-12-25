@@ -8,6 +8,7 @@ import '@fontsource-variable/inter'
 import '@/themes.css'
 import '@/index.css'
 import '@/liquid.css'
+import '@/theme-tiles.css'
 
 import '@/i18n'
 

@@ -1,3 +1,4 @@
+import { coverEdge, times } from '@/design/tokens'
 import { usePlayerStore } from '@/store/player.store'
 import { useThemeStore } from '@/store/theme.store'
 import { logger } from '@/utils/logger'
@@ -155,7 +156,7 @@ class Layer {
       boxShadow: getComputedStyle(full).boxShadow,
       opacity: '0',
     })
-    this.edge = div({ ...FILL, boxShadow: '0 0 0 1px rgb(255 255 255 / 0.1)' })
+    this.edge = div({ ...FILL, boxShadow: coverEdge })
     this.shadow.style.borderRadius = `${ends.full.radius}px`
     const mover = (size: number, ...children: Node[]) =>
       div(
@@ -199,7 +200,7 @@ class Layer {
         })
         c.append(s)
         s.animate([{ opacity: shade }, { opacity: 0 }], {
-          duration: 120,
+          duration: times.coverShade,
           fill: 'forwards',
         })
       }

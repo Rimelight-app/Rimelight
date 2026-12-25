@@ -130,7 +130,7 @@ function Hero() {
       <button
         type="button"
         onClick={() => setIsFullscreen(true)}
-        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] shadow-[0_28px_60px_-24px_rgb(0_0_0/0.75)] ring-1 ring-white/10 2xl:size-[260px]"
+        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] ring-1 ring-white/10 2xl:size-[260px]"
       >
         <img
           key={song.id}
@@ -195,7 +195,7 @@ function Hero() {
               {song.genre}
             </Link>
           )}
-          <span className={cn(chip, q.hiRes && 'bg-white/90 text-[#121216]')}>
+          <span className={cn(chip, q.hiRes && 'bg-white/90 text-ink')}>
             {q.hiRes ? `${q.format} · HI-RES` : q.format}
           </span>
           {q.details.map((d) => (
@@ -512,7 +512,7 @@ function ServerListeners() {
                 <p className="truncate text-[13px] font-medium">{e.title}</p>
                 <p className="truncate text-[12px] text-white/50">{e.artist}</p>
               </div>
-              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-white/90 px-2.5 text-[11px] font-semibold text-[#121216]">
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-white/90 px-2.5 text-[11px] font-semibold text-ink">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 {e.username}
               </span>

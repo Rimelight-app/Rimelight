@@ -5,10 +5,8 @@ import {
   useLiquidCoverColor,
 } from '@/app/components/liquid/backdrop'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
-import {
-  BACKDROP_FADE_MS,
-  useCoverPicture,
-} from '@/app/hooks/use-cover-picture'
+import { useCoverPicture } from '@/app/hooks/use-cover-picture'
+import { plainBackdrop, times, washOf } from '@/design/tokens'
 import { cn } from '@/lib/utils'
 import { FALLBACK_PALETTE, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
@@ -17,10 +15,6 @@ import { blurredCoverUrl, extractPalette } from '@/utils/coverImage'
 
 /** `url` null: no picture, the plain background comes back. */
 type Layer = { url: string | null; id: number }
-
-/** The background without a picture. */
-const PLAIN =
-  'radial-gradient(120% 80% at 20% 0%, rgb(70 70 90 / 0.35), transparent 60%), radial-gradient(90% 70% at 100% 100%, rgb(40 40 60 / 0.4), transparent 60%), hsl(240 14% 5%)'
 
 /**
  * How bright a cover may be behind the text in the Normal background (0.7.5,
@@ -89,7 +83,7 @@ export function AppBackdrop() {
     if (!showArt) return
     const timer = window.setTimeout(() => {
       for (const layer of layers) faded.add(layer)
-    }, BACKDROP_FADE_MS + 100)
+    }, times.backdrop + 100)
     return () => window.clearTimeout(timer)
   }, [layers, showArt])
 
@@ -119,7 +113,7 @@ export function AppBackdrop() {
     root.dataset.lgFading = ''
     const settle = window.setTimeout(() => {
       delete root.dataset.lgFading
-    }, BACKDROP_FADE_MS + 100)
+    }, times.backdrop + 100)
     return () => {
       window.clearTimeout(settle)
       delete root.dataset.lgFading
@@ -137,21 +131,15 @@ export function AppBackdrop() {
     return <LiquidBackdrop plain={mode === 'off'} />
 
   const wash = liquid
-    ? mode === 'vivid'
-      ? 'absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/65'
-      : 'absolute inset-0 bg-gradient-to-b from-black/55 via-black/65 to-black/80'
-    : mode === 'vivid'
-      ? 'absolute inset-0 bg-gradient-to-b from-black/15 via-black/25 to-black/50'
-      : mode === 'dim'
-        ? 'absolute inset-0 bg-gradient-to-b from-black/55 via-black/65 to-black/80'
-        : 'absolute inset-0 bg-gradient-to-b from-black/35 via-black/45 to-black/65'
+    ? washOf.liquid[mode === 'vivid' ? 'vivid' : 'normal']
+    : washOf.glass[mode === 'off' ? 'normal' : mode]
 
   return (
     <div
       aria-hidden
-      className="fixed inset-0 -z-10 overflow-hidden bg-[hsl(240_14%_5%)] pointer-events-none"
+      className="fixed inset-0 -z-10 overflow-hidden bg-page pointer-events-none"
     >
-      <div className="absolute inset-0" style={{ background: PLAIN }} />
+      <div className="absolute inset-0" style={{ background: plainBackdrop }} />
 
       {mode !== 'off' &&
         layers.map((layer) => (
@@ -167,12 +155,12 @@ export function AppBackdrop() {
             style={
               layer.url
                 ? { backgroundImage: `url(${layer.url})` }
-                : { background: PLAIN }
+                : { background: plainBackdrop }
             }
           />
         ))}
 
-      <div className={wash} />
+      <div className="absolute inset-0" style={{ background: wash }} />
     </div>
   )
 }

@@ -95,7 +95,7 @@ function ServerRow({
       <span
         className={cn(
           'flex size-8 shrink-0 items-center justify-center rounded-full',
-          active ? 'bg-white text-[#121216]' : 'bg-white/[0.08] text-white/60',
+          active ? 'bg-white text-ink' : 'bg-white/[0.08] text-white/60',
         )}
       >
         {active ? <Check className="size-4" /> : <Wifi className="size-4" />}
@@ -115,7 +115,7 @@ function ServerRow({
         )}
       </button>
       {active ? (
-        <span className="inline-flex h-8 items-center rounded-full bg-white px-3 text-[12px] font-semibold text-[#121216]">
+        <span className="inline-flex h-8 items-center rounded-full bg-white px-3 text-[12px] font-semibold text-ink">
           {t('rimelight.servers.active')}
         </span>
       ) : (
@@ -220,7 +220,7 @@ function AddServer({
         <button
           type="submit"
           disabled={checking}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-[#121216] hover:bg-white disabled:opacity-60"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-ink hover:bg-white disabled:opacity-60"
         >
           {checking && <Loader2 className="size-3.5 animate-spin" />}
           {t('rimelight.servers.save')}

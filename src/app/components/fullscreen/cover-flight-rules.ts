@@ -8,15 +8,16 @@
  * Rimelight for Android 1.7.2's (AppRoot.kt, Theme.kt, BackMotion.kt).
  */
 
+import { curve, curves, times } from '../../../design/tokens.ts'
+
 /** The whole trip, either way. */
-export const TRAVEL_MS = 300
-/** cubic-bezier(0.22, 1, 0.36, 1): fast away, soft landing. */
-export const TRAVEL_CURVE = [0.22, 1, 0.36, 1] as const
-export const FADE_IN_MS = 200
-export const FADE_OUT_MS = 250
+export const TRAVEL_MS = times.sheet
+export const TRAVEL_EASING = curve('settle')
+export const FADE_IN_MS = times.sheetFadeIn
+export const FADE_OUT_MS = times.sheetFadeOut
 /** Compose's default for both fades. */
-export const FADE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
-export const TRAVEL_EASING = `cubic-bezier(${TRAVEL_CURVE.join(', ')})`
+export const FADE_EASING = curve('both')
+const TRAVEL_CURVE = curves.settle
 /** The big cover's shadow arrives over the last 3 % of the way. */
 export const LAND = 0.97
 
@@ -52,7 +53,7 @@ export function boxOf(r: Rect, radius: number): Box {
 /** The curve's value for an elapsed fraction (a CSS cubic-bezier). */
 export function ease(
   t: number,
-  [x1, y1, x2, y2] = TRAVEL_CURVE as readonly number[],
+  [x1, y1, x2, y2]: readonly number[] = TRAVEL_CURVE,
 ) {
   const x = clamp01(t)
   if (x === 0 || x === 1) return x
@@ -73,7 +74,7 @@ export const progressAt = (ms: number, from: 0 | 1 | number, to: 0 | 1) =>
   mix(from, to, ease(ms / tripMs(from, to)))
 
 /** A turned-round trip takes the part of the time its distance is. */
-export const tripMs = (from: number, to: 0 | 1, full = TRAVEL_MS) =>
+export const tripMs = (from: number, to: 0 | 1, full: number = TRAVEL_MS) =>
   full * Math.abs(to - from)
 
 export function poseAt(bar: Box, full: Box, p: number) {

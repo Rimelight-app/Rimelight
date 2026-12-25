@@ -130,7 +130,7 @@ export function FullscreenControls() {
 }
 
 export const buttonsStyle = {
-  main: 'size-[76px] shrink-0 rounded-full bg-white text-[#121216] hover:bg-white shadow-[0_14px_36px_-12px_rgb(0_0_0/0.6)] transition-shadow hover:shadow-[0_14px_40px_-10px_rgb(0_0_0/0.75)]',
+  main: 'size-[76px] shrink-0 rounded-full bg-white text-ink hover:bg-white transition-shadow',
   mainIcon: 'size-7 fill-current',
   secondary:
     'relative size-[52px] shrink-0 rounded-full text-white/75 hover:text-white data-[state=active]:text-white hover:bg-white/10 transition-[color,background-color] duration-200',

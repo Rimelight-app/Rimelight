@@ -10,6 +10,7 @@
  * the size changes.
  */
 
+import { lenses } from '../../../design/tokens.ts'
 import {
   drawDisplacement,
   type MapRequest,
@@ -18,69 +19,8 @@ import {
   mapsToDrop,
 } from './lens-map'
 
-export type GlassThickness = 'tip' | 'thin' | 'bar' | 'thick'
-export type GlassVariant = 'regular' | 'clear'
-
-interface LensSpec {
-  /** Width of the bending zone along the rim (px). */
-  bezel: number
-  /** How far content at the very rim is pulled from (px). */
-  strength: number
-  /** Blur before bending (px, standard deviation). */
-  blur: number
-  /** Rainbow split: red bends this much more, blue this much less. */
-  split: number
-  saturate: number
-  /** Dims what is behind (1 = not at all). Clear glass keeps the page sharp,
-   * so it darkens it instead, for 4.5:1 text over bright covers. */
-  dim?: number
-}
-
-// Starting values from Hristo's prototype (bend zone 14–26 px, strength
-// 26–62 px, split ±10–12 %, blur 1–2 px on bars, ~8 px on panels), tuned by
-// eye: a little more blur on pieces that carry text, so what passes under
-// them doesn't compete with their labels.
-const SPECS: Record<GlassThickness, Record<GlassVariant, LensSpec>> = {
-  // Tooltips (follow-up 3): a small capsule of clear glass, the player bar's
-  // material at a tooltip's size, dimmed like the bar for 4.5:1 text.
-  tip: {
-    regular: { bezel: 12, strength: 24, blur: 2, split: 0.1, saturate: 1.5 },
-    clear: {
-      bezel: 12,
-      strength: 24,
-      blur: 0,
-      split: 0.1,
-      saturate: 1.25,
-      dim: 0.62,
-    },
-  },
-  thin: {
-    regular: { bezel: 14, strength: 28, blur: 2.4, split: 0.1, saturate: 1.5 },
-    clear: { bezel: 14, strength: 26, blur: 0, split: 0.1, saturate: 1.2 },
-  },
-  bar: {
-    regular: { bezel: 18, strength: 44, blur: 3.5, split: 0.11, saturate: 1.6 },
-    clear: {
-      bezel: 18,
-      strength: 36,
-      blur: 0,
-      split: 0.11,
-      saturate: 1.25,
-      dim: 0.62,
-    },
-  },
-  thick: {
-    regular: { bezel: 26, strength: 62, blur: 8, split: 0.12, saturate: 1.7 },
-    clear: {
-      bezel: 24,
-      strength: 52,
-      blur: 0.6,
-      split: 0.12,
-      saturate: 1.3,
-      dim: 0.58,
-    },
-  },
-}
+export type GlassThickness = keyof typeof lenses
+export type GlassVariant = keyof (typeof lenses)['bar']
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 let defs: SVGDefsElement | null = null
@@ -344,7 +284,7 @@ export function createLens(
   thickness: GlassThickness,
   variant: GlassVariant,
 ): Lens {
-  const spec = SPECS[thickness][variant]
+  const spec = lenses[thickness][variant]
   const id = `lg-lens-${++seq}`
   const filter = el('filter', {
     id,

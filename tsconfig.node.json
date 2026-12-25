@@ -25,6 +25,7 @@
   ],
   "exclude": ["src/**/*"],
   "files": [
+    "src/design/tokens.ts",
     "src/manual-chunks.ts",
     "src/utils/libraryStats.ts",
     "src/utils/m4a.ts",

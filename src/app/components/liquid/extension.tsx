@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
+import { palette as colours } from '@/design/tokens'
 import { CoverArt } from '@/types/coverArtType'
 import { COVER_SIZE } from '@/utils/cover-size'
 import { extractPalette, loadCover } from '@/utils/coverImage'
@@ -76,7 +77,7 @@ export function useHeroTint(id?: string, type: CoverArt = 'album') {
   useEffect(() => {
     if (!hero) return
     setHero('--lg-hero', hero.color)
-    setHero('--lg-hero-text', '#fff')
+    setHero('--lg-hero-text', colours.white)
     return () => {
       setHero('--lg-hero', null)
       setHero('--lg-hero-text', null)

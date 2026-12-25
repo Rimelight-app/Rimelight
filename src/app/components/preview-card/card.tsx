@@ -28,7 +28,7 @@ function ImageWrapper({ children, link }: ImageWrapperProps) {
   return (
     <div
       data-stretch
-      className="group flex-1 aspect-square rounded-2xl bg-white/5 ring-1 ring-white/[0.06] relative overflow-hidden shadow-[0_16px_36px_-18px_rgb(0_0_0/0.7)] transition-transform duration-300 ease-out hover:-translate-y-0.5"
+      className="group flex-1 aspect-square rounded-2xl bg-white/5 ring-1 ring-white/[0.06] relative overflow-hidden transition-transform duration-300 ease-out hover:-translate-y-0.5"
     >
       <ListLink
         to={link}
@@ -68,7 +68,7 @@ function CardButton({ onClick, dataTestId, label, children }: CardButtonProps) {
   return (
     <div className="cp-card-shade w-full h-full flex items-end justify-end p-3 rounded-2xl absolute inset-0 z-10">
       <Button
-        className="opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-[opacity,transform] duration-300 rounded-full size-11 z-20 bg-white/95 text-[#121216] hover:bg-white shadow-[0_10px_24px_-8px_rgb(0_0_0/0.6)]"
+        className="opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-[opacity,transform] duration-300 rounded-full size-11 z-20 bg-white/95 text-ink hover:bg-white"
         variant="default"
         onClick={(e) => {
           e.stopPropagation()

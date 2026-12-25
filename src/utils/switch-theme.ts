@@ -3,8 +3,6 @@ import { motionReduced, watchMotion } from '@/app/hooks/use-reduced-motion'
 import { useThemeStore } from '@/store/theme.store'
 import { Theme } from '@/types/themeContext'
 
-/** How long the old look takes to fade into the new one (liquid.css). */
-export const THEME_FADE_MS = 240
 let pending: ReturnType<typeof document.startViewTransition> | undefined
 
 /**

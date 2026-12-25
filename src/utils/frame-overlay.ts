@@ -1,3 +1,4 @@
+import { overlay } from '@/design/tokens'
 import i18n from '@/i18n'
 import { isMpvSession } from '@/store/bitperfect.store'
 import { useEffectsStore } from '@/store/effects.store'
@@ -134,8 +135,8 @@ function button(label: string, onClick: () => void, testId: string) {
   Object.assign(b.style, {
     pointerEvents: 'auto',
     font: 'inherit',
-    color: '#fff',
-    background: 'rgb(255 255 255 / 0.14)',
+    color: overlay.text,
+    background: overlay.button,
     border: '0',
     borderRadius: '5px',
     padding: '1px 6px',
@@ -158,8 +159,8 @@ function show() {
     zIndex: '2147483647',
     pointerEvents: 'none',
     font: '600 11px/1.35 ui-monospace, monospace',
-    color: '#fff',
-    background: 'rgb(0 0 0 / 0.78)',
+    color: overlay.text,
+    background: overlay.fill,
     padding: '4px 7px',
     borderRadius: '7px',
     maxWidth: '460px',

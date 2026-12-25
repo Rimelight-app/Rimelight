@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { playbackClock } from '@/service/playback-clock'
 import { positionAt, timeToReach } from '@/service/playback-clock-rules'
@@ -182,7 +183,7 @@ export function SmoothLyrics({
 
   /** Back to the current line, in one motion from where the column is. */
   const follow = useRef<(ms?: number) => void>(() => {})
-  follow.current = (ms = 320) => {
+  follow.current = (ms = times.lyricsFollow) => {
     window.clearTimeout(pause.current)
     if (heldRef.current === null) return
     if (ms) setTravel(ms)
@@ -227,7 +228,7 @@ export function SmoothLyrics({
     const to = clampHeld(from - px)
     heldRef.current = to
     // A wheel's notch glides; a touchpad's small steps are the motion.
-    setGlide(Math.abs(px) < 40 ? 0 : 140)
+    setGlide(Math.abs(px) < 40 ? 0 : times.lyricsWheel)
     setHeld(to)
   }
 
@@ -251,7 +252,7 @@ export function SmoothLyrics({
           className="absolute inset-x-2 top-0 will-change-transform"
           style={{
             transform: `translate3d(0, ${held ?? offset}px, 0)`,
-            transition: `transform ${held === null ? travel : glide}ms var(--cp-settle)`,
+            transition: `transform ${held === null ? travel : glide}ms var(--ease-settle)`,
           }}
         >
           <LyricLines
@@ -326,7 +327,7 @@ const LyricLines = memo(function LyricLines({
               'text-white',
             )}
             style={{
-              transitionTimingFunction: 'var(--cp-settle)',
+              transitionTimingFunction: 'var(--ease-settle)',
               transitionDuration: `${emphasis}ms`,
               transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
               // Only transform + opacity change: both stay on the compositor.

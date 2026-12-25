@@ -1,19 +1,12 @@
-// Frosted menus (src/themes.css). Up to 0.6.9 this also checked the 72%
+// Frosted menus (src/themes.css, with the values of src/design/tokens.ts). Up to 0.6.9 this also checked the 72%
 // frosted menus of the 24 themes inherited from Aonsoku; 0.7.0 removed those
 // themes, so it checks Glass's own menus (which Liquid Glass starts from) and
 // that nothing is left of the old per-theme rule.
 // Usage: node tools/dev-rig/menus-unit.mjs
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { read, sets, styles } from './lib/styles.mjs'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.resolve(here, '../..')
-// Windows checks files out with CRLF line endings.
-const read = (p) =>
-  fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n')
-const css = read('src/themes.css')
+const css = styles('src/themes.css')
 const themeTs = read('src/types/themeContext.ts')
 
 let passed = 0
@@ -59,18 +52,17 @@ const BLACK = [0, 0, 0]
 const themes = [...themeTs.matchAll(/=\s*'([a-z-]+)'/g)]
   .map((m) => m[1])
   .filter((x) => x !== 'dark')
-const vars = {}
-for (const m of css.matchAll(/^ {2}\.([a-z-]+) \{\n([\s\S]*?)\n {2}\}/gm)) {
-  const v = {}
-  for (const d of m[2].matchAll(/--([a-z-]+):\s*([^;]+);/g))
-    v[d[1]] = d[2].trim()
-  vars[m[1]] = v
+// Glass's colours, from src/design/tokens.ts (0.8.0).
+const vars = {
+  glass: Object.fromEntries(
+    Object.entries(sets['.glass']).map(([name, value]) => [name.slice(2), value]),
+  ),
 }
 
 t('the themes are Glass and Liquid Glass (0.7.0)', () =>
   assert.deepEqual(themes, ['glass', 'liquid-glass']),
 )
-t('Glass has its menu colours in themes.css', () => {
+t('Glass has its menu colours', () => {
   assert.ok(vars.glass?.popover, 'no --popover')
   assert.ok(vars.glass?.['popover-foreground'], 'no --popover-foreground')
 })
@@ -94,7 +86,7 @@ const glassMenu = css.match(
 t('Glass menus: frosted, neutral 35% tint, blur and 180% saturation', () => {
   assert.ok(glassMenu, 'no glass menu rule')
   assert.match(glassMenu[1], /background-color:\s*rgb\(0 0 0 \/ 0\.35\)/)
-  assert.match(glassMenu[1], /backdrop-filter:\s*blur\(var\(--glass-blur\)\) saturate\(180%\)/)
+  assert.match(glassMenu[1], /backdrop-filter:\s*blur\(28px\) saturate\(180%\)/)
 })
 t('Glass menus with Reduce effects: 94%', () =>
   assert.match(

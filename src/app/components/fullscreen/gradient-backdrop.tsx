@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
-import {
-  BACKDROP_FADE_MS,
-  useCoverPicture,
-} from '@/app/hooks/use-cover-picture'
+import { useCoverPicture } from '@/app/hooks/use-cover-picture'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
+import { times } from '@/design/tokens'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
 import { usePlayerCurrentSong } from '@/store/player.store'
 import { blurredCoverCanvas, glareOf, rgb } from '@/utils/coverImage'
@@ -114,7 +112,7 @@ export function GradientBackdrop() {
       if (!canvas || !ctx) return
       if (still && layers.current.length) {
         const latest = layers.current[layers.current.length - 1]
-        latest.since = now - BACKDROP_FADE_MS
+        latest.since = now - times.backdrop
         if (layers.current.length > 1) layers.current = [latest]
       }
       const t = still ? 0 : (now - start) / 1000
@@ -131,7 +129,7 @@ export function GradientBackdrop() {
       const list = layers.current
       if (
         list.length > 1 &&
-        (still || now - list[list.length - 1].since > BACKDROP_FADE_MS)
+        (still || now - list[list.length - 1].since > times.backdrop)
       ) {
         layers.current = list.slice(-1)
       }
@@ -206,7 +204,7 @@ function paint(
   // Two oversized copies of the cover turning in opposite directions.
   let dark = 0
   for (const layer of layers) {
-    const fade = Math.min(1, (now - layer.since) / BACKDROP_FADE_MS)
+    const fade = Math.min(1, (now - layer.since) / times.backdrop)
     const eased = 1 - (1 - fade) ** 3
     dark += (layer.dark - dark) * eased
     if (!layer.cover) {
@@ -265,7 +263,7 @@ function paint(
   )
   if (dark > 0) {
     ctx.globalAlpha = dark
-    ctx.fillStyle = '#000'
+    ctx.fillStyle = 'black'
     ctx.fillRect(0, 0, w, h)
   }
   ctx.globalAlpha = 1
@@ -304,7 +302,7 @@ function blob(
   const g = ctx.createRadialGradient(x, y, 0, x, y, radius)
   g.addColorStop(0, color)
   g.addColorStop(0.62, color.replace(/[\d.]+\)$/, '0)'))
-  g.addColorStop(1, 'rgba(0,0,0,0)')
+  g.addColorStop(1, 'transparent')
   ctx.fillStyle = g
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
 }

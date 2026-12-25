@@ -4,13 +4,14 @@ import { type CSSProperties, memo } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { Cover } from '@/app/components/cover'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
+import { curve, times } from '@/design/tokens'
 import i18n from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 import { COVER_SIZE } from '@/utils/cover-size'
 
 /** How long a row takes to its new place. */
-export const GLIDE_MS = 150
+export const GLIDE_MS = times.rowGlide
 
 interface QueueItemProps {
   song: ISong
@@ -59,14 +60,14 @@ export const QueueItem = memo(function QueueItem({
         'text-white/85 hover:bg-white/[0.08]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70',
         'data-[state=active]:bg-white/[0.14] data-[state=active]:text-white data-[state=active]:ring-1 data-[state=active]:ring-white/10',
-        'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15 data-[dragging]:shadow-[0_12px_32px_-12px_rgb(0_0_0/0.8)]',
+        'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15',
       ])}
       style={
         {
           transform: `translateY(${y}px)`,
           zIndex: isDragged ? 10 : undefined,
           transition: glide
-            ? `transform ${GLIDE_MS}ms cubic-bezier(0.2, 0, 0, 1)`
+            ? `transform ${GLIDE_MS}ms ${curve('press')}`
             : 'none',
           readingOrder: `${index}`,
         } as CSSProperties

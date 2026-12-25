@@ -181,7 +181,7 @@ export function SidePanel() {
       aria-hidden={!open}
       style={{
         transitionDuration: `${slidIn ? OPEN_MS : CLOSE_MS}ms`,
-        transitionTimingFunction: 'var(--cp-settle)',
+        transitionTimingFunction: 'var(--ease-settle)',
       }}
       data-shown={slidIn || undefined}
       // The live lens stays until the panel and the page have moved apart;

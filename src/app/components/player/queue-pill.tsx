@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
+import { times } from '@/design/tokens'
 import i18n, { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { serverName, useConnectionStore } from '@/service/connection'
@@ -68,7 +69,6 @@ function usePillGlass(): [(node: HTMLElement | null) => void, string] {
 }
 
 const VISIBLE_MS = 1800
-const FADE_MS = 200
 
 export function QueuePill() {
   const { t } = useTranslation()
@@ -88,7 +88,7 @@ export function QueuePill() {
     const clear = window.setTimeout(() => {
       setShown(null)
       usePillStore.setState({ pill: null })
-    }, visibleMs + FADE_MS)
+    }, visibleMs + times.pill)
     return () => {
       cancelAnimationFrame(raf)
       window.clearTimeout(hide)
@@ -119,7 +119,7 @@ export function QueuePill() {
           className={cn(
             surface,
             'flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
-            'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
+            'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
             visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
           )}
         >
@@ -139,7 +139,7 @@ export function QueuePill() {
 }
 
 const pillButton =
-  'h-7 shrink-0 rounded-full bg-white/90 px-3 text-[12px] font-semibold text-[#121216] transition-colors hover:bg-white disabled:opacity-60'
+  'h-7 shrink-0 rounded-full bg-white/90 px-3 text-[12px] font-semibold text-ink transition-colors hover:bg-white disabled:opacity-60'
 const closeButton =
   'flex size-7 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white'
 
@@ -192,7 +192,6 @@ function HandoffPill() {
   const chip = cn(
     surface,
     'pointer-events-auto flex max-w-[min(640px,calc(100vw-32px))] items-center gap-3 rounded-full py-1.5 pl-1.5 pr-1.5 text-[13px] font-medium text-white/90',
-    'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
   )
 
   if (current) {
@@ -314,7 +313,6 @@ function UndoPill() {
       className={cn(
         surface,
         'cp-undo pointer-events-auto flex max-w-[min(520px,calc(100vw-32px))] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-[13px] font-medium text-white/90',
-        'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
       )}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
@@ -369,7 +367,6 @@ function OfflinePill() {
       className={cn(
         surface,
         'flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
-        'shadow-[0_10px_30px_-10px_rgb(0_0_0/0.6)]',
       )}
     >
       <WifiOff className="size-4 text-white/70" strokeWidth={2} />

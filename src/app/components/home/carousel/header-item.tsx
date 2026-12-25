@@ -70,7 +70,7 @@ export function HeaderItem({ song }: { song: ISong }) {
                 }
               >
                 <div
-                  className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden shadow-[0_20px_40px_-20px_rgb(0_0_0/0.7)]"
+                  className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden"
                   data-testid="header-image-container"
                 >
                   <Cover
@@ -83,7 +83,7 @@ export function HeaderItem({ song }: { song: ISong }) {
                   />
                   <div className="w-full h-full flex items-center justify-center rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 absolute inset-0 z-10">
                     <Button
-                      className="transition-none rounded-full size-12 bg-white/90 text-[#121216] hover:bg-white"
+                      className="transition-none rounded-full size-12 bg-white/90 text-ink hover:bg-white"
                       variant="default"
                       onClick={handlePlayButton}
                       data-testid={dataTestId}

@@ -139,7 +139,7 @@ export function About() {
               target="_blank"
               rel="noreferrer"
               data-testid="about-github"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-[#121216] hover:bg-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-ink hover:bg-white"
             >
               <img src={githubIcon} alt="" className="size-3.5 invert" />
               {t('about.github')}
@@ -149,7 +149,7 @@ export function About() {
               target="_blank"
               rel="noreferrer"
               data-testid="about-website"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-[#121216] hover:bg-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/90 px-4 text-[12px] font-semibold text-ink hover:bg-white"
             >
               <Globe
                 className="size-3.5"

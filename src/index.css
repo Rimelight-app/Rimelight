@@ -29,23 +29,6 @@
     font-family: "Inter Variable", "Noto Sans HK", "Noto Sans SC", sans-serif;
   }
   :root {
-    --header-height: 44px;
-    --player-height: 100px;
-    --rail-width: 56px;
-    --side-panel-width: 360px;
-    --content-inset-left: calc(var(--rail-width) + 24px);
-    --content-height: calc(100vh - var(--header-height) - var(--player-height));
-
-    --shadow-header-height: 80px;
-    --shadow-header-distance: calc(var(--shadow-header-height) + 1.5rem);
-
-    --empty-content-height: calc(
-      100vh -
-      var(--header-height) -
-      var(--shadow-header-height) -
-      var(--player-height)
-    );
-
     --toastify-toast-top: calc(var(--header-height) + 0.25rem);
     --toastify-toast-container-height: calc(
       var(--shadow-header-height) -
@@ -92,49 +75,13 @@ button {
  * The doubled class and html/body beat ".glass [role=dialog]" and the
  * components' own utility colours.
  */
-:root {
-  --frost-fill: rgb(18 18 24 / 0.6);
-  --frost-fill-solid: rgb(18 18 24 / 0.94);
-  --frost-error-fill: rgb(110 26 34 / 0.72);
-  --frost-error-fill-solid: rgb(96 16 24 / 0.95);
-  --frost-stroke: rgb(255 255 255 / 0.1);
-  --frost-error-stroke: rgb(255 130 130 / 0.3);
-  --frost-text: rgb(255 255 255 / 0.95);
-}
 html body .cp-frost.cp-frost {
   background-color: var(--frost-fill);
   backdrop-filter: blur(var(--glass-blur, 28px)) saturate(150%);
   border: 1px solid var(--frost-stroke);
-  box-shadow:
-    0 10px 30px -10px rgb(0 0 0 / 0.6),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: var(--frost-shadow);
   color: var(--frost-text);
   color-scheme: dark;
-
-  --foreground: 0 0% 100%;
-  --foreground-a: 1;
-  --popover-foreground: 0 0% 100%;
-  --popover-foreground-a: 1;
-  --card: 0 0% 100%;
-  --card-a: 0.05;
-  --card-foreground: 0 0% 100%;
-  --card-foreground-a: 1;
-  --secondary: 0 0% 100%;
-  --secondary-a: 0.1;
-  --secondary-foreground: 0 0% 100%;
-  --secondary-foreground-a: 1;
-  --muted: 0 0% 100%;
-  --muted-a: 0.06;
-  --muted-foreground: 0 0% 100%;
-  --muted-foreground-a: 0.78;
-  --accent: 0 0% 100%;
-  --accent-a: 0.1;
-  --accent-foreground: 0 0% 100%;
-  --accent-foreground-a: 1;
-  --border: 0 0% 100%;
-  --border-a: 0.1;
-  --input: 0 0% 100%;
-  --input-a: 0.14;
 }
 html body .cp-frost.cp-frost-error {
   background-color: var(--frost-error-fill);
@@ -155,15 +102,11 @@ html.reduce-effects body .cp-frost.cp-frost-error {
    text has a soft shadow, so it reads over the app's pages and covers; over a
    pure white cover it is weaker (about 2.7:1, by choice).
    Reduce effects has no blur, so it keeps the solid-ish fill above. */
-:root {
-  --frost-clear-fill: rgb(18 18 24 / 0.24);
-  --frost-clear-dim: 0.78;
-}
 html body .cp-frost.cp-frost-clear {
   background-color: var(--frost-clear-fill);
   backdrop-filter: blur(var(--glass-blur, 28px)) saturate(180%)
     brightness(var(--frost-clear-dim));
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  text-shadow: var(--frost-clear-halo);
 }
 html.reduce-effects body .cp-frost.cp-frost-clear {
   background-color: var(--frost-fill-solid);
@@ -185,7 +128,7 @@ html.reduce-effects body .cp-frost.cp-frost-clear {
   width: 18px;
 }
 .cp-frost-error .Toastify__toast-icon svg {
-  fill: rgb(255 175 175);
+  fill: var(--frost-error-mark);
 }
 /* The time / download bar: a thin line inside the pill, not its edge. */
 .cp-toast .Toastify__progress-bar--wrp {
@@ -205,7 +148,7 @@ html.reduce-effects body .cp-frost.cp-frost-clear {
   opacity: 0.12;
 }
 .cp-frost-error .Toastify__progress-bar {
-  background: rgb(255 175 175);
+  background: var(--frost-error-mark);
 }
 
 #root {
@@ -414,19 +357,22 @@ svg#bars .eq-bar {
 }
 
 svg#bars .eq-bar--1 {
-  animation: eq-1 0.6s infinite 0s;
+  animation: eq-1 var(--time-playing-bars) infinite 0s;
 }
 
 svg#bars .eq-bar--2 {
-  animation: eq-2 0.6s infinite 0.07s;
+  animation: eq-2 var(--time-playing-bars) infinite
+    var(--time-playing-bars-step);
 }
 
 svg#bars .eq-bar--3 {
-  animation: eq-3 0.6s infinite 0.14s;
+  animation: eq-3 var(--time-playing-bars) infinite
+    calc(2 * var(--time-playing-bars-step));
 }
 
 svg#bars .eq-bar--4 {
-  animation: eq-4 0.6s infinite 0.07s;
+  animation: eq-4 var(--time-playing-bars) infinite
+    var(--time-playing-bars-step);
 }
 
 @keyframes eq-1 {
@@ -514,9 +460,7 @@ div[data-test-id="table-row"]:hover {
   .cp-frame::before {
     background: var(--glass-fill);
     border: 1px solid var(--glass-stroke);
-    box-shadow:
-      0 10px 40px -12px rgb(0 0 0 / 0.45),
-      inset 0 1px 0 rgb(255 255 255 / 0.05);
+    box-shadow: var(--panel-shadow);
   }
   /* A .glass-panel that gets wider and narrower with the page (0.8.0): what
      it looks like is a layer behind its content, which can be stretched by
@@ -543,7 +487,7 @@ div[data-test-id="table-row"]:hover {
   }
   .glass-blur {
     backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    background: rgb(20 20 28 / 0.35);
+    background: var(--bar-fill);
   }
   /* Songs in Glass: only its line and shadow. */
   .cp-frame.cp-frame-empty::before {
@@ -555,12 +499,7 @@ div[data-test-id="table-row"]:hover {
   }
   .cp-frame.glass-blur::before {
     backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    background: rgb(20 20 28 / 0.35);
-  }
-  .reduce-effects .glass-panel,
-  .reduce-effects .glass-chip {
-    backdrop-filter: none;
-    background: rgb(20 20 26 / 0.82);
+    background: var(--bar-fill);
   }
 }
 
@@ -586,13 +525,13 @@ div[data-test-id="table-row"]:hover {
 }
 .reduce-effects .glass-panel:not(.cp-frame),
 .reduce-effects .cp-frame::before {
-  background: rgb(18 18 24 / 0.78);
+  background: var(--panel-fill-solid);
 }
 .reduce-effects .cp-frame {
   background: none;
 }
 .reduce-effects .glass-chip {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--chip-fill-solid);
 }
 
 /* Settings: a frosted sheet over the app (its cards are .glass-panel), with
@@ -602,25 +541,23 @@ div[data-test-id="table-row"]:hover {
    other themes both are the theme's own window over the same overlay. */
 .glass [role="dialog"].cp-settings-dialog,
 .glass [role="alertdialog"].cp-update-dialog {
-  background-color: hsl(240 12% 9% / 0.62);
+  background-color: var(--window-fill);
   border-color: var(--glass-stroke);
-  box-shadow:
-    0 30px 80px -20px rgb(0 0 0 / 0.6),
-    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: var(--window-shadow);
 }
 .glass .cp-settings-overlay,
 .glass .cp-update-overlay {
-  background-color: rgb(0 0 0 / 0.4);
+  background-color: var(--window-dim);
 }
 .reduce-effects.glass [role="dialog"].cp-settings-dialog,
 .reduce-effects.glass [role="alertdialog"].cp-update-dialog {
-  background-color: hsl(240 12% 9% / 0.92);
+  background-color: var(--window-fill-solid);
 }
 /* The update window over Settings: Settings' own dimming already darkens the
    page, so add only a little more (every theme), and the page behind looks
    about as it does behind Settings alone. */
 html body:has(.cp-settings-overlay) .cp-update-overlay {
-  background-color: rgb(0 0 0 / 0.18);
+  background-color: var(--window-dim-more);
 }
 
 /* Everything that scrolls does it on a layer of its own (0.8.0): its content
@@ -691,7 +628,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   opacity: 1;
 }
 .cp-cover[data-cover="fade"] {
-  transition: opacity 0.3s;
+  transition: opacity var(--time-cover-fade);
 }
 
 /* A card's shade under the pointer: there at once, as it always was. */
@@ -700,7 +637,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background-image: linear-gradient(to top, rgb(0 0 0 / 0.45), transparent);
+  background-image: var(--card-shade);
   opacity: 0;
 }
 .group:hover .cp-card-shade::before {
@@ -762,28 +699,28 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
   border: 3px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(255 255 255 / 0.24);
+  background-color: var(--scrollbar-thumb-over);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::selection {
-  background: rgb(255 255 255 / 0.22);
+  background: var(--selection-fill);
 }
 
 /* Switches on glass: dark thumb on a light track when on, light thumb on a
    faint track when off. */
 .glass [role="switch"][data-state="checked"] > span {
-  background-color: rgb(18 18 22);
+  background-color: var(--switch-thumb-on);
 }
 .glass [role="switch"][data-state="unchecked"] {
-  background-color: rgb(255 255 255 / 0.14);
+  background-color: var(--switch-track-off);
 }
 
 /* While the fullscreen player covers the window, the app underneath is left
@@ -814,7 +751,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   direction: rtl;
   height: 140px;
   width: 22px;
-  accent-color: rgb(244 244 245);
+  accent-color: var(--slider-accent);
   cursor: pointer;
 }
 
@@ -835,7 +772,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 .cp-star-pop,
 .cp-heart-pop {
-  animation: cp-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cp-pop var(--time-pop) var(--ease-settle) both;
   transform-origin: center;
 }
 
@@ -843,23 +780,23 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 .cp-player-bar button {
   transition-property:
     color, background-color, border-color, opacity, transform;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  transition-duration: var(--time-release);
+  transition-timing-function: var(--ease-press);
 }
 /* Pressing (0.7.5): the icon gives way a little, the button itself stays as
    large as it was, so its edge is where it was when the pointer comes up.
-   Down in 90 ms, back in 150. Text is never scaled. */
+   Down in --time-press, back in --time-release. Text is never scaled. */
 /* An SVG can't be moved by the compositor alone. The buttons that open the
    right-hand panel have their icon in a .cp-press, which can: the page would
    be kept awake during the slide (0.8.0). */
 :is(.cp-player-bar, .cp-fullscreen-drawer) button :is(svg, .cp-press) {
-  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--time-release) var(--ease-press);
 }
 :is(.cp-player-bar, .cp-fullscreen-drawer)
   button:not(:disabled):active
   :is(svg, .cp-press) {
   transform: scale(0.95);
-  transition-duration: 90ms;
+  transition-duration: var(--time-press);
 }
 .cp-press {
   display: flex;
@@ -877,15 +814,15 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: rgb(255 255 255);
+  background: var(--face-fill);
   opacity: 0;
-  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--time-release) var(--ease-press);
 }
 .cp-face:hover::before {
-  opacity: 0.09;
+  opacity: var(--face-over);
 }
 .cp-face:not(:disabled):active::before {
-  opacity: 0.16;
+  opacity: var(--face-press);
 }
 :is(.cp-player-bar, .cp-fullscreen-drawer) button .cp-press svg {
   transform: none !important;
@@ -893,7 +830,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 :is(.cp-player-bar, .cp-fullscreen-drawer)
   button:not(:disabled, .bg-primary, .bg-white, .cp-face):active {
-  background-color: rgb(255 255 255 / 0.16);
+  background-color: var(--press-fill);
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.cp-player-bar, .cp-fullscreen-drawer) button:active :is(svg, .cp-press) {
@@ -921,7 +858,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   }
 }
 .cp-page-in {
-  animation: cp-page-in 160ms cubic-bezier(0, 0, 0.2, 1) backwards;
+  animation: cp-page-in var(--time-page) var(--ease-out) backwards;
 }
 
 /* Honour the system "reduce motion" setting everywhere, not only for the
@@ -941,7 +878,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 
 /* Play/pause morph (PlayPauseIcon): quick, standard easing. */
 .cp-playpause path {
-  transition: d 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: d var(--time-play-pause) var(--ease-press);
 }
 
 /* Star ratings make way when there is not enough room: in the player bar
@@ -965,18 +902,13 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
    so quick page loads don't flash a skeleton. */
 .cp-delayed-fallback {
   opacity: 0;
-  animation: cp-fallback-in 200ms ease-out 150ms forwards;
+  animation: cp-fallback-in var(--time-placeholder) ease-out
+    var(--time-placeholder-wait) forwards;
 }
 
 @keyframes cp-fallback-in {
   to {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cp-delayed-fallback {
-    animation-duration: 1ms;
   }
 }
 
@@ -990,14 +922,8 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   inherits: false;
 }
 
-:root {
-  --cp-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --cp-settle: cubic-bezier(0.22, 1, 0.36, 1);
-  --cp-exit: cubic-bezier(0.4, 0, 1, 1);
-}
-
 .cp-selection {
-  transition: transform 170ms var(--cp-settle);
+  transition: transform var(--time-marker) var(--ease-settle);
 }
 nav .cp-selection {
   transition: none;
@@ -1014,16 +940,16 @@ nav .cp-selection {
 .cp-tab-left,
 .cp-tab-right,
 .cp-settings-in {
-  animation: cp-arrive 150ms var(--cp-enter) backwards;
+  animation: cp-arrive var(--time-tab) var(--ease-enter) backwards;
 }
 .cp-settings-in {
-  animation-duration: 140ms;
+  animation-duration: var(--time-settings);
 }
 .cp-surface {
   --cp-shift: 4px;
   --cp-scale: 0.98;
   transform-origin: var(--radix-popper-transform-origin, center);
-  animation: cp-arrive 160ms var(--cp-enter) backwards;
+  animation: cp-arrive var(--time-menu-in) var(--ease-enter) backwards;
 }
 .cp-surface[data-side="top"] {
   --cp-y: var(--cp-shift);
@@ -1038,15 +964,15 @@ nav .cp-selection {
   --cp-x: var(--cp-shift);
 }
 .cp-surface[data-state="closed"] {
-  animation: cp-leave 105ms var(--cp-exit) both;
+  animation: cp-leave var(--time-menu-out) var(--ease-exit) both;
 }
 .cp-surface.cp-tip {
   --cp-shift: 2px;
   --cp-scale: 1;
-  animation-duration: 100ms;
+  animation-duration: var(--time-tip-in);
 }
 .cp-surface.cp-tip[data-state="closed"] {
-  animation-duration: 75ms;
+  animation-duration: var(--time-tip-out);
 }
 @keyframes cp-arrive {
   from {
@@ -1062,7 +988,7 @@ nav .cp-selection {
   }
 }
 .cp-cover-in {
-  animation: cp-page-in 220ms var(--cp-enter) backwards;
+  animation: cp-page-in var(--time-cover-in) var(--ease-enter) backwards;
 }
 /* The fullscreen sheet and its cover are moved by sheet-motion.ts and
    cover-flight.ts (0.7.5): one timeline, so vaul's own slide is off. */
@@ -1078,11 +1004,12 @@ nav .cp-selection {
 .cp-progress:has([role="slider"]:focus-visible)
   [data-testid="live-progress-thumb"] {
   opacity: 1;
-  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.45);
+  box-shadow: var(--progress-ring);
 }
 /* The search icon breathes only when a search takes long enough to notice. */
 .cp-searching {
-  animation: cp-searching 1.6s ease-in-out 250ms infinite;
+  animation: cp-searching var(--time-searching) ease-in-out
+    var(--time-searching-wait) infinite;
 }
 @keyframes cp-searching {
   50% {

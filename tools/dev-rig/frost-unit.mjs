@@ -14,13 +14,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { read, root, sets, setText, styles } from './lib/styles.mjs'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.resolve(here, '../..')
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n')
-const index = read('src/index.css')
-const themesCss = read('src/themes.css')
+const index = styles('src/index.css')
+const themesCss = styles('src/themes.css')
 const themeTs = read('src/types/themeContext.ts')
 
 let passed = 0
@@ -76,22 +73,19 @@ const val = (blk, name) => {
   const m = blk.match(new RegExp(`--${name}:\\s*([^;]+);`))
   return m ? m[1].trim() : null
 }
-const rootBlk = block(':root {\n  --frost-fill')
+// The values: src/design/tokens.ts (0.8.0).
+const rootBlk = setText(':root')
 const lightSel = index.match(/:root:is\(([^)]*)\)\s*\{\n\s*--frost-fill/)
 const lightThemes = lightSel ? lightSel[1].split(',').map((s) => s.trim().replace(/^\./, '')) : []
 const lightBlk = lightSel ? index.slice(lightSel.index, index.indexOf('}', lightSel.index)) : ''
 const frostBlk = block('html body .cp-frost.cp-frost {')
 const text = rgb(val(rootBlk, 'frost-text'))
-const mutedA = Number(val(frostBlk, 'muted-foreground-a'))
+const mutedA = Number(sets['html body .cp-frost.cp-frost']['--muted-foreground-a'])
 
 const themes = [...themeTs.matchAll(/=\s*'([a-z-]+)'/g)]
   .map((m) => m[1])
   .filter((x) => x !== 'dark')
-const bgOf = {}
-for (const m of themesCss.matchAll(/^ {2}\.([a-z-]+) \{\n([\s\S]*?)\n {2}\}/gm)) {
-  const b = m[2].match(/--background:\s*([^;]+);/)
-  if (b) bgOf[m[1]] = hsl(b[1])
-}
+const bgOf = { glass: hsl(sets['.glass']['--background']) }
 // Liquid Glass (0.7.0) uses Glass's colours (the root carries both classes).
 bgOf['liquid-glass'] = bgOf.glass
 
@@ -207,7 +201,7 @@ t('no menu rules left for removed themes (0.7.0)', () => {
 
 // Clear frost (tooltips, pop-overs, hover cards): thin fill over a blur that
 // also darkens the page (brightness). Worst case: a white page behind it.
-const clearRoot = index.match(/:root \{\n\s*--frost-clear-fill:[^}]*\}/)[0]
+const clearRoot = rootBlk
 const clearLightM = index.match(/:root:is\(([^)]*)\)\s*\{\n\s*--frost-clear-fill[^}]*\}/)
 const clearLight = clearLightM ? clearLightM[1].split(',').map((x) => x.trim().replace(/^\./, '')) : []
 const cval = (blk, n) => blk.match(new RegExp(`--${n}:\\s*([^;]+);`))[1].trim()
@@ -216,8 +210,8 @@ t('clear frost: tooltip and pop-over use it; the top pop-ups do not', () => {
   for (const p of ['src/app/components/ui/tooltip.tsx', 'src/app/components/ui/popover.tsx'])
     assert.match(comp(p), /'cp-frost cp-frost-clear /, p)
   assert.doesNotMatch(comp('src/utils/toastColors.ts'), /cp-frost-clear/)
-  assert.match(block('html body .cp-frost.cp-frost-clear {'), /brightness\(var\(--frost-clear-dim\)\)/)
-  assert.match(block('html.reduce-effects body .cp-frost.cp-frost-clear {'), /var\(--frost-fill-solid\)[\s\S]*backdrop-filter:\s*none/)
+  assert.match(block('html body .cp-frost.cp-frost-clear {'), /brightness\(0\.78\)/)
+  assert.match(block('html.reduce-effects body .cp-frost.cp-frost-clear {'), /rgb\(18 18 24 \/ 0\.94\)[\s\S]*backdrop-filter:\s*none/)
 })
 for (const theme of themes) {
   const blk = clearLight.includes(theme) && clearLightM ? clearLightM[0] : clearRoot

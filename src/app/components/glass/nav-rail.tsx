@@ -14,6 +14,7 @@ import CommandMenu from '@/app/components/command/command-menu'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
+import { curve, times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
@@ -128,23 +129,21 @@ export function NavRail() {
         : [
             {
               transform: from.toString(),
-              easing: adjacent
-                ? 'cubic-bezier(.2,.8,.2,1)'
-                : 'cubic-bezier(.22,1,.36,1)',
+              easing: adjacent ? curve('enter') : curve('settle'),
             },
             ...(adjacent
               ? [
                   {
                     transform: `translateY(${from.m42 + (y - from.m42) * 0.65}px) scaleY(1.06)`,
                     offset: 0.4,
-                    easing: 'cubic-bezier(.22,1,.36,1)',
+                    easing: curve('settle'),
                   },
                 ]
               : []),
             { transform: target },
           ]
       motion.current = fill.animate(frames, {
-        duration: crosses ? 120 : 210,
+        duration: crosses ? times.markerRailFar : times.markerRail,
         easing: crosses ? 'ease-out' : 'linear',
       })
     }

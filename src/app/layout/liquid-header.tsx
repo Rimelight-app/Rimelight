@@ -61,7 +61,7 @@ export function LiquidHeader() {
       <div className="flex items-center">
         {isMacOS && !isFullscreen && <div className="w-[70px]" />}
         <div className="mr-3 flex w-[calc(var(--rail-width)+12px)] justify-center pl-3">
-          <RimelightLogo className="size-[26px] drop-shadow-[0_2px_8px_rgb(0_0_0/0.45)]" />
+          <RimelightLogo className="size-[26px] drop-shadow-logo-liquid" />
         </div>
         <NavCapsule />
       </div>

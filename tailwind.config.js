@@ -1,14 +1,52 @@
-/** @type {import('tailwindcss').Config} */
-module.exports = {
+import tailwindAnimate from 'tailwindcss-animate'
+import extendedShadows from 'tailwind-extended-shadows'
+import { customProperties } from './src/design/css.ts'
+import {
+  curve,
+  dropShadows,
+  palette,
+  shadows,
+  steps,
+  textShadows,
+  times,
+} from './src/design/tokens.ts'
+
+/**
+ * Tailwind's classes. Colours, shadows, curves and times come from
+ * src/design/tokens.ts, the one place for them; nothing is written here.
+ *
+ * @type {import('tailwindcss').Config}
+ */
+export default {
   darkMode: ['class'],
   content: [
     './pages/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
     './app/**/*.{ts,tsx}',
     './src/**/*.{ts,tsx}',
+    // Its names would be taken for classes.
+    '!./src/design/**',
   ],
   prefix: '',
   theme: {
+    // Only what tokens.ts has: a class with another colour doesn't exist.
+    colors: {
+      ...palette,
+      transparent: 'transparent',
+      current: 'currentColor',
+      inherit: 'inherit',
+    },
+    transitionDuration: {
+      DEFAULT: `${times.release}ms`,
+      ...Object.fromEntries(steps.map((ms) => [ms, `${ms}ms`])),
+    },
+    transitionTimingFunction: {
+      DEFAULT: curve('both'),
+      linear: 'linear',
+      in: curve('exit'),
+      out: curve('out'),
+      'in-out': curve('both'),
+    },
     container: {
       center: true,
       padding: '2rem',
@@ -17,6 +55,7 @@ module.exports = {
       },
     },
     extend: {
+      borderColor: { DEFAULT: palette.line },
       fontFamily: {
         sans: [
           'Inter Variable',
@@ -82,14 +121,6 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)',
       },
       keyframes: {
-        'accordion-down': {
-          from: { height: '0' },
-          to: { height: 'var(--radix-accordion-content-height)' },
-        },
-        'accordion-up': {
-          from: { height: 'var(--radix-accordion-content-height)' },
-          to: { height: '0' },
-        },
         marquee: {
           '0%': { transform: 'translate3d(0, 0, 0)' },
           '5%': { transform: 'translate3d(0, 0, 0)' },
@@ -111,13 +142,10 @@ module.exports = {
         },
       },
       animation: {
-        'accordion-down': 'accordion-down 0.2s ease-out',
-        'accordion-up': 'accordion-up 0.2s ease-out',
-        marquee: 'marquee var(--tw-marquee-time) linear 2s infinite',
-        'slide-down': 'slide-down 0.3s ease-out',
-        'slide-up': 'slide-up 0.3s ease-out',
-        // BACKDROP_FADE_MS in hooks/use-cover-picture.ts
-        'backdrop-in': 'backdrop-in 500ms cubic-bezier(0, 0, 0.2, 1) both',
+        marquee: `marquee var(--tw-marquee-time) linear ${times.marqueeWait}ms infinite`,
+        'slide-down': `slide-down ${times.section}ms ease-out`,
+        'slide-up': `slide-up ${times.section}ms ease-out`,
+        'backdrop-in': `backdrop-in ${times.backdrop}ms ${curve('out')} both`,
       },
       gridTemplateColumns: {
         player:
@@ -143,26 +171,18 @@ module.exports = {
         'unsynced-lyrics':
           'linear-gradient(180deg, transparent 0%, rgb(0, 0, 0) 4%, rgb(0, 0, 0) 96%, transparent 100%)',
       },
-      boxShadow: {
-        'custom-3': '0 0 3px rgba(255, 255, 255, 0.03)',
-        'custom-5': '0 0 5px rgba(255, 255, 255, 0.05)',
-        'header-image': '0 4px 35px rgba(0, 0, 0, 0.6)',
-        kbd: '0 0.1rem 0 1px hsl(var(--border))',
-      },
-      textShadow: {
-        xs: '0px 1px 1px rgb(0 0 0 / 0.2)',
-        sm: '0px 1px 0px rgb(0 0 0 / 0.075), 0px 1px 1px rgb(0 0 0 / 0.075), 0px 2px 2px rgb(0 0 0 / 0.075)',
-        md: '0px 1px 1px rgb(0 0 0 / 0.1), 0px 1px 2px rgb(0 0 0 / 0.1), 0px 2px 4px rgb(0 0 0 / 0.1)',
-        lg: '0px 1px 2px rgb(0 0 0 / 0.1), 0px 3px 2px rgb(0 0 0 / 0.1), 0px 4px 8px rgb(0 0 0 / 0.1)',
-        xl: '0px 1px 2px rgb(0 0 0 / 0.1), 0px 3px 4px rgb(0 0 0 / 0.1), 0px 6px 12px rgb(0 0 0 / 0.1)',
-        '2xl':
-          '0px 2px 4px rgb(0 0 0 / 0.15), 0px 6px 8px rgb(0 0 0 / 0.15), 0px 10px 24px rgb(0 0 0 / 0.15)',
-      },
+      boxShadow: shadows,
+      dropShadow: dropShadows,
+      textShadow: textShadows,
     },
   },
   plugins: [
-    require('tailwindcss-animate'),
-    require('tailwind-extended-shadows'),
+    tailwindAnimate,
+    // Its CommonJS build keeps the plugin under `default`.
+    extendedShadows.default ?? extendedShadows,
+    function ({ addBase }) {
+      addBase(customProperties())
+    },
     function ({ matchUtilities, theme }) {
       matchUtilities(
         {
