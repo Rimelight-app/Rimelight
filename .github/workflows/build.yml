@@ -257,11 +257,56 @@ jobs:
           path: /tmp/e2e
           retention-days: 7
 
+  # Not slower than promised (0.8.0): the numbers of the targets table, next to
+  # 0.7.5 on the same machine in the same run. docs/performance.md, "Limits".
+  speed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: blocks, rows: 'skip-10000,skip-300,playlist-10000,settings-first,settings-again,fullscreen-style' }
+          - { part: scrolling, rows: 'albums-scroll,albums-scroll-glass,songs-scroll,playlist-scroll,queue-scroll' }
+          - { part: requests and memory, rows: 'songs-requests,stats-requests,panel-layouts,memory,cpu-glass,cpu-liquid' }
+    name: speed (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RIG: /tmp/rig
+      NO_PROXY: 127.0.0.1,localhost
+      RIMELIGHT_PERF_NAMES: '1'
+      SIZE: 1440x900
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.7.5
+          path: last
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Tools (screen, window manager, mpv)
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox dbus-x11 mpv ffmpeg libglib2.0-bin python3-pil python3-mutagen
+      - name: This version and 0.7.5
+        run: |
+          for d in . last; do
+            (cd $d && pnpm install --frozen-lockfile && node node_modules/electron/install.js && pnpm electron:build)
+          done
+          cd tools/dev-rig && npm install --no-audit --no-fund
+      - name: Test server
+        run: tools/dev-rig/rig-big.sh
+      - name: Measure and compare
+        working-directory: tools/dev-rig
+        run: perf/xrun.sh node perf/targets.mjs --app ../.. --base ../../last --only ${{ matrix.rows }} --n 5 --check
+
   release:
     # Publishes a GitHub release for the version in package.json, once per
     # version: on a v* tag, or on a push to main whose version has no tag yet.
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [build, e2e]
+    needs: [build, e2e, speed]
     runs-on: ubuntu-latest
     permissions:
       contents: write

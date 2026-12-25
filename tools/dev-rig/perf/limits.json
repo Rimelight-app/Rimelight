@@ -1,1 +1,19 @@
-{}
+{
+  "skip-10000": {"ofBase": 0.14},
+  "songs-requests": {"most": 0},
+  "stats-requests": {"most": 0},
+  "albums-scroll": {"ofBase": 0.53},
+  "albums-scroll-glass": {"ofBase": 0.6},
+  "songs-scroll": {"ofBase": 0.85},
+  "playlist-scroll": {"ofBase": 0.85},
+  "queue-scroll": {"ofBase": 0.85},
+  "fullscreen-style": {"ofBase": 0.22},
+  "playlist-10000": {"ofBase": 0.28},
+  "skip-300": {"ofBase": 0.47},
+  "settings-first": {"ofBase": 0.36},
+  "settings-again": {"ofBase": 0.44},
+  "panel-layouts": {"most": 1},
+  "memory": {"ofBase": 0.95},
+  "cpu-glass": {"ofBase": 0.95},
+  "cpu-liquid": {"ofBase": 0.95}
+}

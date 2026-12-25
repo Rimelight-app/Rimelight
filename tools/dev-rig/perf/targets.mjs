@@ -35,9 +35,10 @@ const OUT = arg('out')
 const CHECK = process.argv.includes('--check')
 
 /**
- * What a check on GitHub allows. `most`: a fixed limit (counts). `ofBase`: at
- * most this part of 0.7.5's median in the same run (times, memory).
- * A row without a limit is only reported. Tightened as each part lands.
+ * What the check on GitHub allows (limits.json; why these numbers:
+ * docs/performance.md, "Limits"). `most`: a fixed limit, for what can be
+ * counted. `ofBase`: at most this part of 0.7.5's median in the same run, for
+ * times, memory and CPU. A row without a limit is only reported.
  */
 export const LIMITS = JSON.parse(fs.readFileSync(new URL('./limits.json', import.meta.url), 'utf8'))
 
@@ -418,12 +419,14 @@ await prepare()
   data.long = (await api('getAlbum', { id: three.id })).album.song
 }
 const ids = Object.keys(ROWS).filter((id) => !ONLY || ONLY.includes(id))
-for (const id of ids) {
+async function measure(id) {
   // Rows that start the app for each number are repeated here; the others
   // take their n numbers in one start, twice, in turned order.
   const rounds = ROWS[id].once ? Math.max(1, Math.min(N, ROWS[id].runs ?? 3)) : BUILDS.length > 1 ? 2 : 1
+  // What is counted has a fixed limit: the last version isn't needed for it.
+  const builds = CHECK && LIMITS[id]?.most !== undefined ? BUILDS.filter(([which]) => which === 'new') : BUILDS
   for (let r = 0; r < rounds; r++) {
-    const order = r % 2 ? [...BUILDS].reverse() : BUILDS
+    const order = r % 2 ? [...builds].reverse() : builds
     for (const [which, app] of order) await session(which, app, [id])
   }
   const show = (w) => {
@@ -434,6 +437,7 @@ for (const id of ids) {
   }
   console.log(`${id.padEnd(20)} ${BASE ? `0.7.5: ${show('base').padEnd(30)}` : ''}${BEFORE ? ` before: ${show('before').padEnd(30)}` : ''} new: ${show('new')} ${ROWS[id].unit}`)
 }
+for (const id of ids) await measure(id)
 
 const report = ids.map((id) => ({ id, what: ROWS[id].what, unit: ROWS[id].unit, base: values[id]?.base ?? null, before: values[id]?.before ?? null, now: values[id]?.new ?? null, limit: LIMITS[id] ?? null }))
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(report, null, 1))
@@ -442,15 +446,34 @@ if (process.env.GITHUB_STEP_SUMMARY)
     process.env.GITHUB_STEP_SUMMARY,
     `### Targets\n\n| What | 0.7.5 | Now | Limit |\n|---|---|---|---|\n${report.map((r) => `| ${r.what} | ${r.base ? Math.round(median(r.base) * 10) / 10 : '–'} | ${r.now ? Math.round(median(r.now) * 10) / 10 : '–'} ${r.unit} | ${r.limit ? (r.limit.most ?? `${Math.round(r.limit.ofBase * 100)} % of 0.7.5`) : '–'} |`).join('\n')}\n`,
   )
+/** Within its limit? A row that couldn't be measured isn't. */
+function judge(id) {
+  const limit = LIMITS[id]
+  const now = values[id]?.new ?? []
+  const base = values[id]?.base ?? []
+  const r = (x) => Math.round(x * 10) / 10
+  if (limit.most !== undefined)
+    return { ok: now.length > 0 && median(now) <= limit.most, text: `${r(median(now))} ${ROWS[id].unit}, allowed ${limit.most}` }
+  const allowed = median(base) * limit.ofBase
+  return {
+    ok: now.length > 0 && base.length > 0 && median(now) <= allowed,
+    text: `${r(median(now))} ${ROWS[id].unit}, allowed ${r(allowed)} (${Math.round(limit.ofBase * 100)} % of 0.7.5's ${r(median(base))})`,
+  }
+}
 let failed = 0
 if (CHECK)
-  for (const r of report) {
-    if (!r.limit) continue
-    const now = r.now?.length ? median(r.now) : Number.NaN
-    // Times: the lower half of the runs, so one busy moment doesn't fail it.
-    const calm = r.now?.length ? [...r.now].sort((a, b) => a - b)[Math.floor((r.now.length - 1) / 3)] : Number.NaN
-    const ok = r.limit.most !== undefined ? now <= r.limit.most : r.base?.length ? calm <= median(r.base) * r.limit.ofBase : false
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.what}: ${Math.round(now * 10) / 10} ${r.unit}, allowed ${r.limit.most ?? `${Math.round(r.limit.ofBase * 100)} % of 0.7.5 (${r.base ? Math.round(median(r.base) * r.limit.ofBase * 10) / 10 : '–'})`}`)
-    if (!ok) failed++
+  for (const id of ids.filter((x) => LIMITS[x])) {
+    let result = judge(id)
+    if (!result.ok) {
+      // GitHub's machines are shared: a busy minute is measured again, once
+      // and from nothing, and it is said.
+      console.log(`....  ${ROWS[id].what}: ${result.text}; measured again`)
+      delete values[id]
+      await measure(id)
+      result = judge(id)
+      result.text += ', on the second try'
+    }
+    console.log(`${result.ok ? 'PASS' : 'FAIL'}  ${ROWS[id].what}: ${result.text}`)
+    if (!result.ok) failed++
   }
 process.exit(failed ? 1 : 0)

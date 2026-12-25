@@ -15,6 +15,7 @@ measure and investigate a regression.
   time text).
 - Never limit frame rate, never disable VSync or GPU acceleration, never
   raise priority, never busy-wait. Don't poll mpv at display rate.
+- Curves and times come from `src/design/tokens.ts` (docs/design.md).
 - Measure before and after; keep a change only if its target improves and no
   scenario gets worse (see Measuring).
 
@@ -35,7 +36,7 @@ change or a big difference jumps. A media element that is `waiting`, or that
 stops reporting for 1.5 s while playing (`STALL_MS`), counts as stopped.
 
 The clock is visual only. Scrobbling, "now playing", track completion, queue
-advance, handoff, Discord and repeat detection keep using the engine's own
+advance, handoff and repeat detection keep using the engine's own
 reports through the player store – never the clock's prediction.
 
 ## High-frequency state
@@ -80,7 +81,7 @@ reports through the player store – never the clock's prediction.
   (`startTime`), so a song change while frames are held back is right when
   they return. Lyrics re-check on `visibilitychange`.
 - Audio, buffering, gapless preparation, playback reporting, scrobbling,
-  handoff, media keys, sleep timer and Discord are never paused for this.
+  handoff, media keys and the sleep timer are never paused for this.
 
 ## Performance info and privacy
 
@@ -130,9 +131,48 @@ judged on real hardware (Performance info overlay, trace).
 4. Glass/LG cost: judge on real hardware with the overlay; the rig's
    software compositor exaggerates filter cost.
 
-CI runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
+## Limits (0.8.0)
+
+GitHub measures every push next to 0.7.5: both are built on the same machine
+and take turns in the same run (`speed` in `build.yml`,
+`perf/targets.mjs --check`, limits in `perf/limits.json`). A push that makes
+the app slower than promised fails, and a release needs this job to pass.
+
+- **What can be counted has a fixed limit** (`most`): requests to open Songs
+  and Statistics (0), times the page is laid out while the panel slides (1).
+- **Times, memory and CPU are a part of 0.7.5's** in the same run (`ofBase`),
+  because such machines differ by up to half from one run to the next. The part
+  is the target's own: 20 ms of 138 ms for a song change with 10 000 songs is
+  14 %.
+- **An unlucky row is measured once more** from nothing, and the log says "on
+  the second try". That is a finding, not noise, when it happens often.
+- **Never raise a limit to make a push pass.** Lower it when something got
+  faster for good.
+
+| Row | Target | Limit |
+|---|---|---|
+| Song change, 10 000 songs | under 20 ms | 14 % |
+| Song change, queue of 300 | under 16 ms | 47 % |
+| Playlist of 10 000 opens | under 50 ms | 28 % |
+| Settings, first time / again | under 30 ms | 36 / 44 % |
+| Style work when fullscreen opens | under 60 ms | 22 % |
+| Long scroll in Albums, Liquid Glass | about 900 ms | 53 % |
+| The same in Glass; Songs, a playlist, the queue | lower | 60 %; 85 % |
+| Requests for Songs / Statistics | 0 | 0 |
+| Page layouts while the panel slides | 1 | 1 |
+| Memory after much browsing | 70 % | 95 %: the target was missed, see below |
+| CPU while playing, both themes | lower | 95 % |
+
+The memory target of 0.8.0 (about 30 % less than 0.7.5) was not reached. On a
+ThinkPad it went from 506 to 465 MB while browsing. The limit only makes sure
+that it doesn't get worse than 0.7.5 again.
+
+There are no limits for pictures per second: GitHub's machines have no graphics
+card. `perf/laptop-test.sh` measures them on a real computer.
+
+CI also runs the deterministic checks (`*-unit.mjs`): playback clock (incl.
 stalls and timer cleanup), queue auto-scroll speed, frame statistics, trace
-cleaning. No frame-rate thresholds in CI.
+cleaning.
 
 ## Scrolling (0.8.0)
 
