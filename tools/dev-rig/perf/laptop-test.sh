@@ -5,16 +5,18 @@
 #
 #   laptop-test.sh prepare   builds both versions, writes the test music,
 #                            reads it into a test server (20 to 40 minutes)
-#   laptop-test.sh measure   waits 30 s, then measures (about an hour); keep
+#   laptop-test.sh measure   waits 30 s, then measures (about 45 minutes); keep
 #                            the window in front and don't touch the computer
+#   laptop-test.sh pack      puts everything in $WORK/results into one small file
+#                            in the Downloads folder
 #   laptop-test.sh stop      stops the test server
 #
-# Everything is in $WORK (default ~/rimelight-laptop-test; about 8 GB); delete
+# Everything is in $WORK (default ~/rimelight-laptop-test; about 5 GB); delete
 # that folder afterwards. It never touches a Rimelight or ClearPlay profile,
 # your music or your server: the test apps get profiles of their own, look for
 # old profiles in an empty folder, and only know the server on 127.0.0.1:4533.
 #
-# BASE=v0.7.5  the version to compare with    N=3  tries per target
+# BASE=v0.7.5  the version to compare with    N=2  tries per target
 # Fedora: sudo dnf install nodejs pnpm ffmpeg-free python3 git curl
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -100,12 +102,27 @@ measure() {
   echo "== 1 of 2: pictures on the screen, and traces"
   BASE="$OLD" NEW="$NEW" OUT="$OUT" node perf/laptop-frames.mjs 2>&1 | tee "$OUT/frames.log" || failed=1
   echo "== 2 of 2: the targets"
-  SIZE="${SIZE:-1440x900}" node perf/targets.mjs --app "$NEW" --base "$OLD" --n "${N:-3}" \
+  SIZE="${SIZE:-1440x900}" node perf/targets.mjs --app "$NEW" --base "$OLD" --n "${N:-2}" \
     --only "${ONLY:-albums-scroll,albums-scroll-glass,songs-scroll,queue-scroll,fullscreen-style,playlist-10000,skip-300,skip-10000,settings-first,settings-again,panel-layouts,memory,memory-start,cpu-glass,cpu-liquid}" \
     --out "$OUT/targets.json" 2>&1 | tee "$OUT/targets.log" || failed=1
   echo "on mains at the end: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 || echo unknown)" >>"$OUT/system.txt"
   stop_server
   [ "$failed" = 0 ] && echo "MEASURED" || echo "MEASURED, with problems (see above)"
+}
+
+pack() {
+  local to
+  to="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")/rimelight-laptop-results.zip"
+  python3 - "$OUT" "$to" <<'PY'
+import os, sys, zipfile
+src, to = sys.argv[1:]
+with zipfile.ZipFile(to, 'w', zipfile.ZIP_LZMA) as z:
+    for folder, _, names in os.walk(src):
+        for n in sorted(names):
+            f = os.path.join(folder, n)
+            z.write(f, os.path.relpath(f, src))
+print(f'{to}  ({os.path.getsize(to) / 1e6:.0f} MB)')
+PY
 }
 
 case "${1:-}" in
@@ -117,6 +134,7 @@ case "${1:-}" in
     fi
     measure
     ;;
+  pack) pack ;;
   stop) stop_server ;;
-  *) sed -n 2,22p "$0"; exit 2 ;;
+  *) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0"; exit 2 ;;
 esac
