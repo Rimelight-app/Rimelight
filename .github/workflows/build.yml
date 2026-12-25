@@ -115,6 +115,9 @@ jobs:
       - name: Unit checks (gapless next song, mpv loadfile forms)
         run: node tools/dev-rig/gapless-unit.mjs
 
+      - name: Unit checks (the window appears)
+        run: node tools/dev-rig/show-window-unit.mjs
+
       - name: Unit checks (keep the computer awake)
         run: node tools/dev-rig/keep-awake-unit.mjs
 

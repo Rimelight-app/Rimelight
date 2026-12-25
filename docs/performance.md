@@ -109,6 +109,8 @@ copy `out/ package.json resources build` to a folder and point
 | `perf/background.mjs` | CPU per process in visible/minimized/tray, playing/paused; restore check |
 | `perf/soak.mjs` | long session: heap after GC, DOM nodes, listeners, lens cache, memory per process |
 | `perf/startup.mjs` | start-up times |
+| `perf/memory.mjs` | memory by process after much browsing, with no test tool attached to the window |
+| `perf/laptop-test.sh` | on a real computer, in the desktop session: `prepare`, `measure` (pictures per second, traces, targets), `probe` (which part of Liquid Glass costs pictures; memory), `pack` |
 | `perf/look-shots.mjs`, `perf/pixel-diff.mjs` | screenshots and pixel comparison for "same look" |
 | `perf/trace-frames.mjs` | frame work from a saved trace |
 | `e2e-progress-lyrics.mjs`, `e2e-panel-interrupt.mjs`, `e2e-071.mjs`, `e2e-perf-info.mjs`, `profile-compat.mjs` | behaviour checks |
@@ -225,6 +227,24 @@ hidden`). `e2e-work.mjs` counts the passes; it needs no fast computer.
 
 `e2e-covers.mjs` counts what is asked for.
 
+## Measuring memory (0.8.0)
+
+`perf/memory.mjs` measures with nothing attached to the window. Playwright
+keeps a copy of every answer of the server in there: about 70 MB after the
+library's first read that the app doesn't use. The row "Memory after much
+browsing" of `perf/targets.mjs` includes them. The library's thread costs the
+main process 20 to 25 MB; more than half of that is what any thread costs in
+Electron.
+
+## The first picture (0.8.0)
+
+`electron/main/core/show-window.ts`. A window is shown with its first picture.
+On Wayland without a graphics chip Chromium often never draws one for a window
+that isn't shown yet, so the loaded page shows it, too, 0.7 s later. A tiling
+desktop also ignores `setSize`, but the page is laid out for the size asked
+for and gets cut off: the test scripts leave the size alone there (`TILED` in
+`perf/lib.mjs`), and the app never sets it by itself.
+
 ## The page beside the right-hand panel (0.8.0)
 
 `components/glass/page-glide.ts`. The page takes its new width in one step
@@ -244,6 +264,20 @@ was drawn, with `translate` and `scale` only, in the panel's time and curve.
   index.css).
 - Nothing may measure itself while it glides: `getBoundingClientRect` gives
   the drawn place. Lists wait for `rest`.
+- **While it slides the window has nothing to do.** One animation that the
+  compositor can't run alone wakes the main thread for every picture, and then
+  all the others (about 60 on Albums) are worked out again, too: 2 ms each
+  time. That is a colour or background that fades, a transform on an `<svg>`,
+  or `translate` on inline text. So the button that opens the panel is pressed
+  on a `<span>` (`.cp-press`) and lights up with a layer whose opacity changes
+  (`.cp-face`). `e2e-panel-idle.mjs` lists what runs.
+- An inherited value changed on the panel (`pointer-events`, `inert`, a custom
+  property) styles its 450 elements again. Not in the frame the slide begins.
+- A box that only holds others hands its move on to them (`passesOn`), if that
+  needs no more animations: a card has two, not three.
+- Liquid Glass: each lens sends its bending map to the graphics side again for
+  every picture. Tried and not used: the blur as a filter of its own (no gain,
+  up to 22 of 255 different) and maps of half the size (up to 40 of 255).
 
 `e2e-panel-glide.mjs` compares every element with the panel's own progress in
 every frame. `perf/panel-trace.mjs` and `thinkpad-panel-bench.sh` measure.

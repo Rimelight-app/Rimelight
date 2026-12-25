@@ -7,6 +7,8 @@
 #                            reads it into a test server (20 to 40 minutes)
 #   laptop-test.sh measure   waits 30 s, then measures (about 45 minutes); keep
 #                            the window in front and don't touch the computer
+#   laptop-test.sh probe     the short one (about 25 minutes): which part of
+#                            Liquid Glass costs pictures, and the memory
 #   laptop-test.sh pack      puts everything in $WORK/results into one small file
 #                            in the Downloads folder
 #   laptop-test.sh stop      stops the test server
@@ -17,7 +19,11 @@
 # old profiles in an empty folder, and only know the server on 127.0.0.1:4533.
 #
 # BASE=v0.7.5  the version to compare with    N=2  tries per target
-# Fedora: sudo dnf install nodejs pnpm ffmpeg-free python3 git curl
+# Fedora: sudo dnf install nodejs npm pnpm ffmpeg-free python3 python3-pillow git curl
+# Arch, Omarchy: sudo pacman -S --needed nodejs npm pnpm ffmpeg python python-pillow git curl
+#
+# On a tiling desktop (Hyprland, sway) the window keeps the size of its tile.
+# In Hyprland the test goes to an empty workspace by itself and comes back.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
@@ -61,7 +67,8 @@ build() { # folder, commit
 
 prepare() {
   local x missing=""
-  for x in node pnpm ffmpeg python3 git curl; do command -v "$x" >/dev/null || missing="$missing $x"; done
+  for x in node npm pnpm ffmpeg python3 git curl; do command -v "$x" >/dev/null || missing="$missing $x"; done
+  python3 -c 'import PIL' 2>/dev/null || missing="$missing python-pillow"
   [ -z "$missing" ] || { echo "Missing:$missing" >&2; exit 2; }
   node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
     || { echo "Node.js $(node --version) is too old: 22.12 or newer is needed." >&2; exit 2; }
@@ -75,7 +82,19 @@ prepare() {
   echo "PREPARED"
 }
 
-measure() {
+space_back=""
+own_space() { # Hyprland: an empty workspace, so the window gets the whole screen
+  [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null || return 0
+  space_back="$(hyprctl activeworkspace -j 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' 2>/dev/null || true)"
+  hyprctl dispatch workspace empty >/dev/null 2>&1 || echo "WARNING  no empty workspace: switch to one yourself now." >&2
+  trap space_home EXIT
+}
+space_home() {
+  [ -z "$space_back" ] || hyprctl dispatch workspace "$space_back" >/dev/null 2>&1 || true
+  space_back=""
+}
+
+ready() { # server, folders and the computer's description
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "Run this in your desktop session." >&2; exit 2; }
   [ -f "$NEW/out/.built" ] && [ -f "$OLD/out/.built" ] || { echo "Run prepare first." >&2; exit 2; }
   free_port
@@ -97,7 +116,32 @@ measure() {
   } | tee "$OUT/system.txt"
   echo "Starts in ${WAIT:-30} seconds."
   sleep "${WAIT:-30}"
+  own_space
   cd "$HERE/.."
+}
+ending() {
+  echo "on mains at the end: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 || echo unknown)" >>"$OUT/system.txt"
+  stop_server
+  space_home
+}
+
+probe() {
+  OUT="$OUT/probe"
+  mkdir -p "$OUT"
+  ready
+  local failed=0
+  export BUILDS="${BASE#v}=$OLD new=$NEW"
+  echo "== 1 of 2: the Queue panel"
+  OUT="$OUT" node perf/laptop-probe.mjs 2>&1 | tee "$OUT/probe.log" || failed=1
+  echo "== 2 of 2: memory"
+  rm -rf "$RIG"/userdata-memory-*
+  OUT="$OUT/memory.json" node perf/memory.mjs 2>&1 | tee "$OUT/memory.log" || failed=1
+  ending
+  [ "$failed" = 0 ] && echo "PROBED" || echo "PROBED, with problems (see above)"
+}
+
+measure() {
+  ready
   local failed=0
   echo "== 1 of 2: pictures on the screen, and traces"
   BASE="$OLD" NEW="$NEW" OUT="$OUT" node perf/laptop-frames.mjs 2>&1 | tee "$OUT/frames.log" || failed=1
@@ -105,8 +149,7 @@ measure() {
   SIZE="${SIZE:-1440x900}" node perf/targets.mjs --app "$NEW" --base "$OLD" --n "${N:-2}" \
     --only "${ONLY:-albums-scroll,albums-scroll-glass,songs-scroll,queue-scroll,fullscreen-style,playlist-10000,skip-300,skip-10000,settings-first,settings-again,panel-layouts,memory,memory-start,cpu-glass,cpu-liquid}" \
     --out "$OUT/targets.json" 2>&1 | tee "$OUT/targets.log" || failed=1
-  echo "on mains at the end: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 || echo unknown)" >>"$OUT/system.txt"
-  stop_server
+  ending
   [ "$failed" = 0 ] && echo "MEASURED" || echo "MEASURED, with problems (see above)"
 }
 
@@ -127,12 +170,14 @@ PY
 
 case "${1:-}" in
   prepare) prepare ;;
-  measure)
-    # Keeps the screen on while it measures (GNOME).
+  measure | probe)
+    # Keeps the screen on meanwhile: GNOME's own way, or what hypridle listens to.
     if [ -z "${AWAKE:-}" ] && command -v gnome-session-inhibit >/dev/null; then
-      AWAKE=1 exec gnome-session-inhibit --inhibit idle:suspend --reason "Rimelight is being measured" bash "$0" measure
+      AWAKE=1 exec gnome-session-inhibit --inhibit idle:suspend --reason "Rimelight is being measured" bash "$0" "$1"
+    elif [ -z "${AWAKE:-}" ] && systemd-inhibit --what=idle true 2>/dev/null; then
+      AWAKE=1 exec systemd-inhibit --what=idle:sleep --why="Rimelight is being measured" bash "$0" "$1"
     fi
-    measure
+    "$1"
     ;;
   pack) pack ;;
   stop) stop_server ;;

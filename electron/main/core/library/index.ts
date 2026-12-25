@@ -82,6 +82,9 @@ class Thread {
     this.worker = createThread({
       workerData: { file: fileOf(lib), mode },
       name: `library ${mode}`,
+      // For what lives a moment. Up to 48 MB by itself, and kept for a while:
+      // Statistics (every song once) left 60 MB behind for ten seconds.
+      resourceLimits: { maxYoungGenerationSizeMb: 8 },
     })
     this.worker.on('message', (r: Reply) => {
       this.waiting.get(r.id)?.(r)

@@ -155,8 +155,16 @@ export async function launch(opts = {}) {
   }
 }
 
+/**
+ * A tiling desktop (Hyprland, sway) decides how large a window is. Asked for
+ * another size, Electron lays the page out for that and shows a piece of it:
+ * the player bar cut off, old and new pictures mixed (ThinkPad, 0.8.0).
+ */
+export const TILED = /hyprland|sway|niri|river/i.test(process.env.XDG_CURRENT_DESKTOP ?? '') && Boolean(process.env.WAYLAND_DISPLAY)
+
 /** The main window (also works while the app is still creating it). */
 export async function setWindowSize(app, [w, h]) {
+  if (TILED) return
   await app.evaluate(
     ({ BrowserWindow, webContents }, [w, h]) => {
       const bw = webContents

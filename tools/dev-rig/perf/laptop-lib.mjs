@@ -1,0 +1,163 @@
+// Shared by the scripts that measure in a real desktop session
+// (laptop-frames.mjs, laptop-probe.mjs): what reached the screen, and driving.
+import path from 'node:path'
+import { api, findPlaylist, launch, RIG, setWindowSize, sleep } from './lib.mjs'
+import { rendererMain } from './trace-frames.mjs'
+
+export const SIZE = (process.env.SIZE || '1600x900').split('x').map(Number)
+const r1 = (x) => Math.round(x * 10) / 10
+const VP = '#main-scroll-area #scroll-viewport'
+const CATS = 'cc,benchmark,toplevel,devtools.timeline'
+
+/** Traces act() and says what reached the screen from then on. */
+export async function measured(s, act, tail, still = 250) {
+  const events = []
+  const on = (e) => events.push(...e.value)
+  s.cdp.on('Tracing.dataCollected', on)
+  await s.cdp.send('Tracing.start', { categories: CATS, transferMode: 'ReportEvents' })
+  await sleep(200)
+  await s.win.evaluate(() => console.timeStamp('laptop-start'))
+  await act()
+  await sleep(tail)
+  await s.win.evaluate(() => console.timeStamp('laptop-end'))
+  await sleep(100)
+  const done = new Promise((r) => s.cdp.once('Tracing.tracingComplete', r))
+  await s.cdp.send('Tracing.end')
+  await done
+  s.cdp.off('Tracing.dataCollected', on)
+
+  const main = rendererMain(events)
+  const stamp = (n) => events.find((e) => e.name === 'TimeStamp' && JSON.stringify(e.args).includes(n))?.ts
+  const from = stamp('laptop-start') ?? 0
+  const to = stamp('laptop-end') ?? Number.POSITIVE_INFINITY
+  const inside = (e) => e.ts >= from && e.ts <= to
+  const longest = Math.max(
+    0,
+    ...events.filter((e) => e.pid === main.pid && e.tid === main.tid && e.ph === 'X' && /RunTask$/.test(e.name) && inside(e)).map((e) => e.dur / 1000),
+  )
+  // Who was busy, per thread, ms: the graphics chip's side has its own threads.
+  const threads = new Map()
+  for (const e of events) if (e.name === 'thread_name') threads.set(`${e.pid} ${e.tid}`, e.args.name)
+  const busy = {}
+  for (const e of events) {
+    if (e.ph !== 'X' || !/RunTask$/.test(e.name) || !inside(e)) continue
+    const name = threads.get(`${e.pid} ${e.tid}`)
+    const who = { CrGpuMain: 'drawing', VizCompositorThread: 'putting together' }[name] ?? (e.pid === main.pid && (e.tid === main.tid ? 'page' : name === 'Compositor' && 'moving'))
+    if (who) busy[who] = (busy[who] ?? 0) + e.dur / 1000
+  }
+  // The window's own frames: begin and end of one report share an id.
+  const begun = new Map()
+  const frames = []
+  for (const e of events) {
+    if (e.name !== 'PipelineReporter' || e.pid !== main.pid) continue
+    const key = `${e.id2?.local ?? e.id ?? ''}`
+    if (e.ph === 'b') begun.set(key, e)
+    else if (e.ph === 'e') {
+      const b = begun.get(key)
+      begun.delete(key)
+      if (b) frames.push({ start: b.ts, ts: e.ts, ...(b.args?.frame_reporter ?? b.args?.chrome_frame_reporter), ...(e.args?.frame_reporter ?? e.args?.chrome_frame_reporter) })
+    }
+  }
+  const mine = frames.filter((f) => f.start >= from && f.start <= to)
+  const shown = [...new Set(mine.filter((f) => /PRESENTED/.test(f.state)).map((f) => f.ts))].sort((a, b) => a - b)
+  const gaps = shown.slice(1).map((t, i) => (t - shown[i]) / 1000)
+  // Only while something moves: a longer pause is standing still.
+  const moving = gaps.filter((g) => g > 1 && g < still)
+  const period = 1000 / s.hz
+  const time = moving.reduce((a, b) => a + b, 0)
+  const scroll = mine.filter((f) => f.scroll_state && f.scroll_state !== 'SCROLL_NONE')
+  return {
+    pictures: shown.length,
+    perSecond: time ? r1((moving.length / time) * 1000) : null,
+    refreshesMissed: moving.reduce((a, g) => a + Math.max(0, Math.round(g / period) - 1), 0),
+    longestPause: r1(Math.max(0, ...moving)),
+    scrollFrames: scroll.length,
+    waitedForMain: scroll.filter((f) => !/COMPOSITOR/.test(f.scroll_state)).length,
+    partsMissing: mine.filter((f) => f.has_missing_content).length,
+    longestTask: r1(longest),
+    busy: Object.fromEntries(Object.entries(busy).map(([k, v]) => [k, r1(v)])),
+  }
+}
+
+export const go = async (s, hash, ms = 2500) => {
+  await s.win.evaluate((h) => (window.location.hash = h), hash)
+  await sleep(ms)
+}
+export const toTop = async (s) => {
+  await s.win.evaluate((v) => {
+    const el = document.querySelector(v)
+    if (el) el.scrollTop = 0
+  }, VP)
+  await sleep(900)
+}
+/** A wheel scroll by the browser itself, `speed` px per second. */
+export const scroll = async (s, distance, speed) => {
+  const box = await s.win.evaluate((v) => {
+    const r = document.querySelector(v).getBoundingClientRect()
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+  }, VP)
+  await s.cdp.send('Input.synthesizeScrollGesture', { ...box, yDistance: -distance, speed, preventFling: true })
+}
+export const queueButton = (s) => s.win.evaluate(() => document.querySelector('[data-testid="player-queue-button"]').click())
+
+export async function open(dir, name, theme) {
+  process.env.ELECTRON_BIN = path.join(dir, 'node_modules/electron/dist/electron')
+  const s = await launch({ appDir: dir, userData: path.join(RIG, `userdata-laptop-${name}`), size: SIZE })
+  // Without a graphics chip 0.7.5 often doesn't show its window on Wayland.
+  await s.app.evaluate(({ BrowserWindow, webContents }) => {
+    for (const c of webContents.getAllWebContents()) {
+      const w = BrowserWindow.fromWebContents(c)
+      if (w && !w.isVisible()) w.show()
+    }
+  })
+  // A scaled screen can be smaller than SIZE.
+  const room = await s.win.evaluate(() => [screen.availWidth, screen.availHeight])
+  if (room[0] < SIZE[0] || room[1] < SIZE[1]) await setWindowSize(s.app, [Math.min(SIZE[0], room[0]), Math.min(SIZE[1], room[1])])
+  await s.win.evaluate((t) => {
+    window.__cp.app.getState().update.setOpenDialog(false)
+    window.__cp.theme.getState().setTheme(t)
+  }, theme)
+  const songs = (await api('getPlaylist', { id: (await findPlaylist('Playlist 300')).id })).playlist.entry
+  await s.win.evaluate((list) => {
+    const a = window.__cp.player.getState().actions
+    a.setSongList(list, 0)
+    a.setPlayingState(false)
+  }, songs)
+  await sleep(2500)
+  s.info = await s.win.evaluate(() => window.api.perf.systemInfo())
+  s.hz = s.info.displayHz || 60
+  // Is the window really drawn? A covered one gets no frames.
+  s.info.windowFps = await s.win.evaluate(
+    () =>
+      new Promise((done) => {
+        let n = 0
+        const t0 = performance.now()
+        const step = (t) => {
+          if (t - t0 >= 1000) return done(n)
+          n++
+          requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+      }),
+  )
+  s.info.window = await s.win.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+  if (s.info.window[0] < 1100) {
+    await s.close()
+    throw new Error(`The window is only ${s.info.window[0]} px wide. It needs a workspace of its own.`)
+  }
+  // An app that doesn't end by itself mustn't hold up the rest; it is said.
+  const [end, own] = [s.close, s.app.process()]
+  s.close = async () => {
+    let late
+    const limit = new Promise((r) => {
+      late = setTimeout(() => {
+        console.log(`WARNING  ${name} did not quit within 20 s and was ended`)
+        own.kill('SIGKILL')
+        r()
+      }, 20_000)
+    })
+    await Promise.race([end(), limit])
+    clearTimeout(late)
+  }
+  return s
+}

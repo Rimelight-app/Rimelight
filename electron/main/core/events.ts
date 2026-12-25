@@ -21,15 +21,14 @@ import { setKeepAwake } from './keep-awake'
 import { playerState } from './playerState'
 import { isAppUrl } from './safe-url'
 import { getAppSetting, ISettingPayload, saveAppSettings } from './settings'
+import { showWhenReady } from './show-window'
 import { setTaskbarButtons } from './taskbar'
 import { DEFAULT_TITLE_BAR_HEIGHT } from './titleBarOverlay'
 
 export function setupEvents(window: BrowserWindow | null) {
   if (!window) return
 
-  window.on('ready-to-show', async () => {
-    window.show()
-  })
+  showWhenReady(window)
 
   window.on('show', () => {
     setTaskbarButtons()
