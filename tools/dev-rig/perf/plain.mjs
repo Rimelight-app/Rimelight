@@ -45,6 +45,7 @@ export async function plain(dir, userData) {
   }
   const main = (code) =>
     new Promise((done, fail) => {
+      if (how) return fail(new Error(`the app is gone${how}`))
       const id = next++
       waiting.set(id, ({ result, error }) => {
         const wrong = error?.message ?? result?.exceptionDetails?.exception?.description ?? result?.exceptionDetails?.text
@@ -53,10 +54,15 @@ export async function plain(dir, userData) {
       })
       ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(async () => { const { app, webContents, BrowserWindow } = process.getBuiltinModule('module').createRequire('/')('electron'); const page = webContents.getAllWebContents()[0]; ${code} })()`, awaitPromise: true, returnByValue: true } }))
     })
+  // Asked in the middle of its start, Electron itself sometimes crashes (0.7.5,
+  // too, with a cold file cache about every tenth time; never without the
+  // inspector: 0 of 290 starts).
+  await sleep(1500)
   const page = (code) => main(`return page.executeJavaScript(${JSON.stringify(`(async () => { ${code} })()`)})`)
   for (let i = 0; ; i++) {
     const up = await page("return document.readyState === 'complete' && Boolean(window.__cp)").catch(() => false)
     if (up) break
+    if (how) throw new Error(`the app ended while it started${how}`)
     if (i > 100) throw new Error('the page does not come up')
     await sleep(200)
   }

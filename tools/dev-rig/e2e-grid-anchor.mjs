@@ -96,6 +96,9 @@ try {
       { href, ms, steps },
     )
 
+  // A card under the pointer is lifted by 2 px, and after the sign-in the
+  // pointer rests somewhere in the middle of the window.
+  await win.mouse.move(5, 895)
   for (const theme of ['glass', 'liquid-glass']) {
     await win.evaluate((t) => window.__cp.theme.getState().setTheme(t), theme)
     await setWindowSize(app, [1440, 900])
