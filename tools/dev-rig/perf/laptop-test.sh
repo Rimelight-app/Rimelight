@@ -49,7 +49,8 @@ build() { # folder, commit
   now="$(git -C "$1" rev-parse HEAD)"
   if [ "$(cat "$1/out/.built" 2>/dev/null)" = "$now" ]; then echo "$2 is built"; return; fi
   echo "Building $2 …"
-  if ! (cd "$1" && pnpm install --frozen-lockfile && RIMELIGHT_PERF_NAMES=1 pnpm electron:build) >"$WORK/build-$(basename "$1").log" 2>&1; then
+  # Electron itself comes with its first start only; the tests need it now.
+  if ! (cd "$1" && pnpm install --frozen-lockfile && node node_modules/electron/install.js && [ -x node_modules/electron/dist/electron ] && RIMELIGHT_PERF_NAMES=1 pnpm electron:build) >"$WORK/build-$(basename "$1").log" 2>&1; then
     tail -25 "$WORK/build-$(basename "$1").log" >&2
     exit 1
   fi
@@ -60,6 +61,8 @@ prepare() {
   local x missing=""
   for x in node pnpm ffmpeg python3 git curl; do command -v "$x" >/dev/null || missing="$missing $x"; done
   [ -z "$missing" ] || { echo "Missing:$missing" >&2; exit 2; }
+  node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
+    || { echo "Node.js $(node --version) is too old: 22.12 or newer is needed." >&2; exit 2; }
   free_port
   git -C "$ROOT" rev-parse -q --verify "$BASE^{commit}" >/dev/null || git -C "$ROOT" fetch -q origin "refs/tags/$BASE:refs/tags/$BASE"
   build "$OLD" "$BASE"
