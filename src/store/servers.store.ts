@@ -4,6 +4,7 @@ import { httpClient } from '@/api/httpClient'
 import { pingServer } from '@/api/pingServer'
 import { checkSignIn, SignInProblem } from '@/service/sign-in'
 import { useAppStore } from '@/store/app.store'
+import { signInStorage } from '@/store/sign-ins'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 import { TOKEN_SIGN_IN } from '@/types/serverConfig'
 import { tokenFromEncodedPassword } from '@/utils/salt'
@@ -59,6 +60,7 @@ export const useServersStore = create<ServersState>()(
     }),
     {
       name: 'clearplay_servers',
+      storage: signInStorage(),
       // Sign-ins saved as the password itself become tokens (0.8.0).
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<ServersState>

@@ -13,6 +13,7 @@ import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
 import { initProgressFileIpc } from './core/progress-file'
 import { initSettingsBackupIpc } from './core/settings-backup'
+import { initSignInsIpc } from './core/sign-ins'
 import { TEST_APP_ID, testBuild } from './core/test-build'
 import { initAutoUpdater } from './core/updater'
 import { createWindow, mainWindow } from './window'
@@ -39,6 +40,7 @@ if (!instanceLock) {
   initAboutIpc()
   initPerfIpc()
   initProgressFileIpc()
+  initSignInsIpc()
   initSettingsBackupIpc()
 
   app.on('second-instance', () => {

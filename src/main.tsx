@@ -20,6 +20,7 @@ import { songsChangedElsewhere } from '@/playback/commands'
 import { initMpvEngine } from '@/playback/mpv-player'
 import { startPlayer, startSound } from '@/playback/start'
 import { forgetRatings } from '@/store/ratings.store'
+import { startSignIns } from '@/store/sign-ins'
 import { blockFeatures } from '@/utils/browser'
 import { installFrameOverlay } from '@/utils/frame-overlay'
 import { installTestHook } from '@/utils/test-hook'
@@ -27,6 +28,7 @@ import { installTestHook } from '@/utils/test-hook'
 blockFeatures()
 installTestHook()
 installFrameOverlay()
+startSignIns()
 startPlayer()
 watchSongChanges((songs) => {
   songsChangedElsewhere(songs)

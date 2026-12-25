@@ -159,8 +159,8 @@ let looking = false
  */
 export async function look() {
   if (looking || isUsingLocalLibrary()) return
-  const { isServerConfigured, username } = useAppStore.getState().data
-  if (!isServerConfigured) return
+  const { isServerConfigured, username, password } = useAppStore.getState().data
+  if (!isServerConfigured || !password) return
   looking = true
   lastLook = Date.now()
   window.clearTimeout(lookTimer)

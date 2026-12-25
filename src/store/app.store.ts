@@ -6,6 +6,7 @@ import { immer } from 'zustand/middleware/immer'
 import { shallow } from 'zustand/shallow'
 import { createWithEqualityFn } from 'zustand/traditional'
 import { checkSignIn } from '@/service/sign-in'
+import { signInStorage } from '@/store/sign-ins'
 import { IAppContext, IServerConfig, TOKEN_SIGN_IN } from '@/types/serverConfig'
 import { isDesktop } from '@/utils/desktop'
 import { logger } from '@/utils/logger'
@@ -289,6 +290,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
       ),
       {
         name: 'app_store',
+        storage: signInStorage(),
         version: 1,
         merge: (persistedState, currentState) => {
           try {

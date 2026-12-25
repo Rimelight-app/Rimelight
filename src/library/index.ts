@@ -34,8 +34,11 @@ const hasLibrary = () => Boolean(window.api?.library)
 const serverAnswers = () => useConnectionStore.getState().unreachable === null
 
 const accountNow = () => {
-  const { url, username, isServerConfigured } = useAppStore.getState().data
-  if (!isServerConfigured || !url || isUsingLocalLibrary()) return null
+  const { url, username, password, isServerConfigured } =
+    useAppStore.getState().data
+  // No token: the system didn't open the sign-ins (store/sign-ins.ts).
+  if (!isServerConfigured || !url || !password || isUsingLocalLibrary())
+    return null
   return `${username}@${url}`
 }
 
@@ -260,8 +263,12 @@ function keepLibraries() {
   const accounts = useServersStore
     .getState()
     .servers.map((s) => `${s.username}@${s.url}`)
-  const now = accountNow()
-  window.api.library.keep(now ? [...accounts, now] : accounts)
+  // By name and address, not by accountNow(): a sign-in the system doesn't
+  // open right now is no reason to delete its library.
+  const { url, username } = useAppStore.getState().data
+  window.api.library.keep(
+    url && username ? [...accounts, `${username}@${url}`] : accounts,
+  )
 }
 
 // ---------------------------------------------------------------- looking

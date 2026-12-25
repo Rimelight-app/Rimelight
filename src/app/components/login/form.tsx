@@ -38,6 +38,7 @@ import {
 } from '@/service/local-library'
 import { signInMessage } from '@/service/sign-in'
 import { useAppActions, useAppData } from '@/store/app.store'
+import { useSignIns } from '@/store/sign-ins'
 import { removeSlashFromUrl } from '@/utils/removeSlashFromUrl'
 
 const loginSchema = z.object({
@@ -63,6 +64,7 @@ export function LoginForm() {
   const { saveConfig } = useAppActions()
   // After "Log in again" the address and username are still known.
   const { url: savedUrl, username: savedUsername } = useAppData()
+  const locked = useSignIns((s) => s.locked) && Boolean(savedUrl)
   const navigate = useNavigate()
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -220,6 +222,14 @@ export function LoginForm() {
                   className="w-full text-[13px] leading-snug text-rose-300"
                 >
                   {problem}
+                </p>
+              )}
+              {locked && !problem && (
+                <p
+                  data-testid="login-locked"
+                  className="w-full text-[13px] leading-snug text-white/70"
+                >
+                  {t('login.locked')}
                 </p>
               )}
               <Button type="submit" className="w-full" disabled={loading}>

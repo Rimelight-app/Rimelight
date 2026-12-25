@@ -25,6 +25,7 @@ import {
   useServersStore,
   verifyServer,
 } from '@/store/servers.store'
+import { useSignIns } from '@/store/sign-ins'
 import { LocalLibrarySettings } from './local-library'
 import { RescanLibrarySettings } from './rescan'
 
@@ -57,6 +58,23 @@ function LatencyBadge({ ms }: { ms: number | null | undefined }) {
       />
       {ms === null ? t('rimelight.servers.offline') : `${ms} ms`}
     </span>
+  )
+}
+
+/** Where the sign-ins are, as the saved servers are shown above it. */
+function SignInsKept() {
+  const { t } = useTranslation()
+  const { kept, locked } = useSignIns()
+  if (!kept) return null
+  return (
+    <p
+      className="px-1 text-[12px] leading-snug text-white/60"
+      data-testid="sign-ins-kept"
+    >
+      {t(
+        `rimelight.servers.signIns.${kept === 'open' && locked ? 'locked' : kept}`,
+      )}
+    </p>
   )
 }
 
@@ -274,6 +292,7 @@ export function ServersSettings() {
               />
             ))}
           </ul>
+          <SignInsKept />
           {adding ? (
             <AddServer
               initial={prefill}

@@ -82,6 +82,11 @@ export enum IpcChannels {
   ProgressSave = 'progress-save',
   /** Player progress for resuming: read once at start (sync). */
   ProgressLoad = 'progress-load',
+  /** Sign-ins in the system's safe storage (0.8.0), read and answered at once. */
+  SignInsLoad = 'sign-ins-load',
+  SignInsSave = 'sign-ins-save',
+  /** A keyring that was locked at the start has been opened. */
+  SignInsOpened = 'sign-ins-opened',
 }
 
 /** Settings → About → Performance info (0.7.1), read-only. */
@@ -244,6 +249,17 @@ export type MpvEventPayload =
   | { type: 'exit' }
 
 /** Music folders on this computer, served to the app like a server. */
+/** "name@address" → token; empty: in use, but not known. */
+export type SignInTokens = Record<string, string>
+
+export type SignInsLoaded = {
+  tokens: SignInTokens
+  /** Those of them that are in the protected file, read back. */
+  stored: SignInTokens
+  /** There are some, but the system's storage is locked. */
+  closed: boolean
+}
+
 export type LocalLibraryState = {
   folders: string[]
   running: boolean
@@ -403,6 +419,12 @@ export interface IRimelightAPI {
     save: (text: string) => Promise<BackupSaveResult>
     /** Asks which file to open; at most 256 KB, UTF-8. */
     open: () => Promise<BackupOpenResult>
+  }
+  signIns: {
+    load: () => SignInsLoaded
+    /** What is safely stored now, read back; null: nothing was changed. */
+    save: (tokens: SignInTokens) => Promise<SignInTokens | null>
+    onOpened: (func: () => void) => void
   }
   localLibrary: {
     state: () => Promise<LocalLibraryState>

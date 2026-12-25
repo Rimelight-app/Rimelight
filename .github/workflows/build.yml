@@ -94,6 +94,9 @@ jobs:
       - name: Unit checks (listens that wait for the server)
         run: node tools/dev-rig/scrobble-unit.mjs
 
+      - name: Unit checks (sign-ins in the system's safe storage)
+        run: node tools/dev-rig/sign-ins-unit.mjs
+
       - name: Unit checks (library on this computer - rules shared with Android, sync)
         run: node tools/dev-rig/library-sync-unit.mjs
 
@@ -232,8 +235,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - name: Tools (screen, window manager, mpv)
-        run: sudo apt-get update && sudo apt-get install -y xvfb openbox dbus-x11 mpv ffmpeg libglib2.0-bin python3-pil python3-mutagen
+      - name: Tools (screen, window manager, mpv, a keyring)
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox dbus-x11 mpv ffmpeg libglib2.0-bin python3-pil python3-mutagen gnome-keyring xdotool
       - run: pnpm install --frozen-lockfile
       - run: node node_modules/electron/install.js
       - run: pnpm electron:build

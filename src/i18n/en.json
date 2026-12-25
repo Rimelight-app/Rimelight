@@ -279,6 +279,7 @@
         "password": "Please provide a password"
       }
     },
+    "locked": "The system's keyring is locked, so Rimelight can't read your sign-in. Unlock it, or sign in here.",
     "problem": {
       "no-answer": "The server doesn't answer. Check the address, and that the server is running.",
       "refused": "The server refused this username or password.",
@@ -824,6 +825,11 @@
       "save": "Check and save",
       "cancel": "Cancel",
       "offline": "offline",
+      "signIns": {
+        "safe": "Your sign-ins are kept in the system's safe storage.",
+        "open": "Your sign-ins are not protected: Rimelight found no keyring it can use on this computer.",
+        "locked": "Your sign-ins are not protected right now: the system's keyring was locked when Rimelight started."
+      },
       "fastest": {
         "label": "Use the fastest server at start",
         "info": "When Rimelight starts, it pings your saved servers for this user and connects to the quickest one, so at home it uses the local address and away it uses Tailscale."

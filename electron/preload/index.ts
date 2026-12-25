@@ -123,6 +123,13 @@ const api: IRimelightAPI = {
     save: (text) => ipcRenderer.invoke(IpcChannels.SettingsBackupSave, text),
     open: () => ipcRenderer.invoke(IpcChannels.SettingsBackupOpen),
   },
+  signIns: {
+    load: () => ipcRenderer.sendSync(IpcChannels.SignInsLoad),
+    save: (tokens) => ipcRenderer.invoke(IpcChannels.SignInsSave, tokens),
+    onOpened: (func) => {
+      ipcRenderer.on(IpcChannels.SignInsOpened, () => func())
+    },
+  },
   localLibrary: {
     state: () => ipcRenderer.invoke(IpcChannels.LocalLibraryState),
     addFolder: () => ipcRenderer.invoke(IpcChannels.LocalLibraryAddFolder),

@@ -16,6 +16,7 @@ import { usePlayerStore } from '@/store/player.store'
 import { useRatingsStore } from '@/store/ratings.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { useScrobbleStore } from '@/store/scrobble.store'
+import { useServersStore } from '@/store/servers.store'
 import { useThemeStore } from '@/store/theme.store'
 import probeUrl from './level-probe-worklet.js?url&no-inline'
 import { resolveOutputDevice } from './output-device'
@@ -123,6 +124,7 @@ export function installTestHook() {
       mpvElement: currentMpvElement,
       htmlElement: currentHtmlElement,
       settings: useRimelightSettings,
+      servers: useServersStore,
       handoff: useHandoffStore,
       connection: useConnectionStore,
       theme: useThemeStore,
