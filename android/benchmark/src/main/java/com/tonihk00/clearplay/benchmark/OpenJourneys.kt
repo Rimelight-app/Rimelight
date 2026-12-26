@@ -151,7 +151,9 @@ internal object Open {
         repeat(5) { i ->
             val b = fresh {
                 val list = target().visibleBounds
+                // ("New playlist" stands above the playlists since 1.8.0 and opens a sheet, no page.)
                 device.findObjects(By.pkg(APP).clickable(true))
+                    .filter { !it.hasObject(By.text("New playlist")) && it.text != "New playlist" }
                     .map { it.visibleBounds }
                     .filter { it.top >= list.top && it.centerY() < device.displayHeight * .72 && it.width() > list.width() / 3 && it.height() > 80 }
                     .sortedWith(compareBy({ it.top }, { it.left }))

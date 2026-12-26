@@ -389,7 +389,7 @@ object Smooth {
     }
 
     /** One finger, injected: down, moves, up, with real holds (uiautomator's drag can't hold). */
-    private class Finger(private val x: Int, startY: Int) {
+    internal class Finger(private val x: Int, startY: Int) {
         private val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         private val downAt = SystemClock.uptimeMillis()
         private var y = startY.toFloat()

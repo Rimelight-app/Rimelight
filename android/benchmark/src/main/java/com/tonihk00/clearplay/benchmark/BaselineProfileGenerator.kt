@@ -90,6 +90,15 @@ class BaselineProfileGenerator {
         }
     }
 
+    /** 1.8.0: a playlist made, filled, edited (a row dragged, one removed and back) and deleted. Needs a server that may be written to. */
+    @Test fun playlists() = rule.collect(packageName = TARGET, maxIterations = 4, includeInStartupProfile = false) {
+        pressHome()
+        startActivityAndWait()
+        signInIfNeeded()
+        awaitAlbums()
+        with(Lists) { playlistMadeEditedDeleted() }
+    }
+
     /**
      * 1.7.3: the same screens in Liquid Glass with live blur, whose code no journey above runs: a cold start
      * in it (also in the startup profile), Albums, the player and its lyrics, an album's song menu, every tab.
