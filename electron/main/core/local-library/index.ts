@@ -6,7 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { IpcChannels, LocalLibraryState } from '../../../preload/types'
 import { findMpvBinary } from '../mpv/config'
 import { createConverter } from './convert'
-import { Library } from './library'
+import { Library, writeJson } from './library'
 import { createLocalServer, LOCAL_USER } from './server'
 
 interface Config {
@@ -40,7 +40,7 @@ async function loadConfig(): Promise<Config> {
 async function saveConfig() {
   if (!config) return
   await fs.mkdir(dir(), { recursive: true })
-  await fs.writeFile(configFile(), JSON.stringify(config, null, 2))
+  await writeJson(configFile(), config)
 }
 
 async function getLibrary() {
@@ -202,6 +202,6 @@ export function initLocalLibrary() {
   })
 
   app.on('before-quit', () => {
-    library?.flush().catch(() => undefined)
+    library?.flush()
   })
 }

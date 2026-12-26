@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { createReadStream, promises as fs } from 'node:fs'
+import { createReadStream, promises as fs, type ReadStream } from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import { pipeline } from 'node:stream'
 import { nativeImage } from 'electron'
 import { parseFile } from 'music-metadata'
 import { ConvertError, isAlacTrack } from './convert'
@@ -765,7 +766,7 @@ async function sendFile(
       'Content-Range': `bytes ${start}-${end}/${size}`,
       'Accept-Ranges': 'bytes',
     })
-    createReadStream(file, { start, end }).pipe(res)
+    sendRead(createReadStream(file, { start, end }), res)
     return
   }
   res.writeHead(200, {
@@ -777,7 +778,16 @@ async function sendFile(
     res.end()
     return
   }
-  createReadStream(file).pipe(res)
+  sendRead(createReadStream(file), res)
+}
+
+/**
+ * A file that can't be read (a drive that was pulled out) ends this answer,
+ * not the app: pipe() alone left the error to nobody (until 0.7.5). And a
+ * request that is given up closes its file.
+ */
+function sendRead(file: ReadStream, res: http.ServerResponse) {
+  pipeline(file, res, () => undefined)
 }
 
 /** Plenty for 2 000 song ids; anything bigger is refused. */

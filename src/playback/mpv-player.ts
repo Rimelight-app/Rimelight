@@ -581,8 +581,19 @@ export class MpvMediaElement extends EventTarget {
       if (seq === this.loadSeq) this.mainToken = token
     } catch (e) {
       logger.error('[mpv] load failed', e)
-      if (seq === this.loadSeq) this.dispatchEvent(new Event('error'))
+      if (seq === this.loadSeq) this.failed()
     }
+  }
+
+  /**
+   * The song can't be loaded or stopped with an error. mpv has nothing to go
+   * on with: Play asks for it again, from where it was (until 0.7.5 nothing
+   * was heard after the server had been away).
+   */
+  private failed() {
+    this.released = true
+    this.loaded = false
+    this.dispatchEvent(new Event('error'))
   }
 
   /** Same song, same position, current device and settings. */
@@ -690,7 +701,7 @@ export class MpvMediaElement extends EventTarget {
       case 'error':
         // A song that started gaplessly and failed is the element's song.
         if (ev.songId && this.song && ev.songId !== this.song.id) return
-        this.dispatchEvent(new Event('error'))
+        this.failed()
         break
       case 'released':
         this.released = true

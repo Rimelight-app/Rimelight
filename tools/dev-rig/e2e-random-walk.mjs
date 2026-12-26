@@ -6,11 +6,14 @@
 // The same SEED gives the same steps. A failure prints the last ones.
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-random-walk.mjs
 //   SEED=7 STEPS=400 LOG=1 (every step)
+//   FAULTS=1  the server also goes away, answers late or with errors in
+//             between, and before each look it is back
 import path from 'node:path'
-import { api, findAlbum, findPlaylist, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
+import { api, findAlbum, findPlaylist, launch, libraryReady, login, RIG, setWindowSize, sleep, startProxy } from './perf/lib.mjs'
 
 const SEED = Number(process.env.SEED ?? 1)
 const STEPS = Number(process.env.STEPS ?? 400)
+const FAULTS = process.env.FAULTS === '1'
 let x = SEED * 2654435761
 const random = () => {
   x = (x + 0x6d2b79f5) | 0
@@ -21,8 +24,13 @@ const random = () => {
 const pick = (list) => list[Math.floor(random() * list.length)]
 const between = (a, b) => a + random() * (b - a)
 
-const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-walk'), fresh: true })
+const proxy = FAULTS ? await startProxy(4541) : null
+const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-walk'), fresh: true, login: !FAULTS })
 const { app, win } = s
+if (proxy) {
+  await login(win, proxy.url)
+  await libraryReady(win)
+}
 let failed = 0
 const last = []
 const check = (name, ok, detail = '') => {
@@ -122,6 +130,15 @@ const STEPS_BY_WEIGHT = [
   [2, 'play next', () => act('setNextOnQueue', [pick(real)])],
   [1, 'clear the queue', () => act('clearQueue')],
   [2, 'reload', () => win.reload()],
+  ...(proxy
+    ? [
+        [4, 'the server is away', () => proxy.setRules(['*:down'])],
+        [3, 'the server is slow', () => proxy.setRules(['*:delay=1200'])],
+        [3, 'the server has errors', () => proxy.setRules(['*:500'])],
+        [3, 'pages get no answer', () => proxy.setRules(['getAlbum:hang', 'getPlaylist:hang', 'search3:hang', 'getArtist:hang'])],
+        [5, 'the server is back', () => proxy.clear()],
+      ]
+    : []),
 ]
 const total = STEPS_BY_WEIGHT.reduce((n, [w]) => n + w, 0)
 const step = () => {
@@ -190,6 +207,18 @@ try {
     // Sometimes at once, sometimes after the page is there.
     await sleep(pick([0, 30, 120, 120, 400, 900]))
     if (i % 8) continue
+    if (proxy) {
+      await proxy.clear()
+      await up()
+      // It asks again after 5, 15 and 30 s; what hangs is given up after 15 s.
+      const back = await win
+        .waitForFunction(() => !/can.t reach/i.test(document.body.innerText) && !document.querySelector('#main-scroll-area .animate-pulse'), null, { timeout: 65_000, polling: 250 })
+        .then(() => true, () => false)
+      check('the server is back: the app says so and the page is there', back, `step ${i}, ${await win.evaluate(() => location.hash)}`)
+      // What failed on purpose isn't an error of the app.
+      const own = s.errors.splice(0).filter((e) => !/Audio (load error|playback failed)|\[request\]|\[mpv\] load failed|\[library\]/.test(e))
+      s.errors.push(...own)
+    }
     await up()
     await sleep(1600)
     let a = await look()
@@ -213,6 +242,13 @@ try {
       await sleep(1300)
       const b = await look()
       check('the music goes on', !b.playing || b.time !== t || b.title !== a.title, `at ${t} s, ${where()}`)
+    } else if (a.length) {
+      // Whatever happened to the song meanwhile: Play plays.
+      await act('setPlayingState', true)
+      await sleep(3000)
+      const b = await look()
+      check('Play plays', b.sounds && (b.time > 0 || b.title !== a.title), `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
+      await act('setPlayingState', false)
     }
     if (failed > 5) break
   }
@@ -243,5 +279,6 @@ try {
   console.log(`FAIL  stopped after: ${last.slice(-12).join(' → ')}\n${e.stack}`)
 } finally {
   await s.close()
+  await proxy?.stop()
 }
 process.exit(failed ? 1 : 0)

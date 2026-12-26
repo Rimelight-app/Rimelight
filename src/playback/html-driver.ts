@@ -106,8 +106,15 @@ export class HtmlDriver implements Driver {
   }
 
   setPlaying(playing: boolean) {
-    if (playing) this.start()
-    else this.song.pause()
+    if (!playing) {
+      this.song.pause()
+      return
+    }
+    // Its source failed (the server was away) and it was paused: an element
+    // never plays a failed source, it has to be asked for again. Until 0.7.5
+    // Play said "playing" and nothing was heard. It goes on where it was.
+    if (this.song.error) this.song.reload()
+    this.start()
   }
 
   private async start() {

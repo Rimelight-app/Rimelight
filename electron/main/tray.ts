@@ -166,12 +166,9 @@ export function updateTray(title?: string) {
     },
     {
       label: 'Quit',
-      click: () => {
-        if (tray) tray.destroy()
-        if (mainWindow) mainWindow.destroy()
-
-        app.quit()
-      },
+      // Like every other way to quit: the queue and the place are saved and
+      // the server hears that playback stopped (until 0.7.5 it didn't).
+      click: () => app.quit(),
     },
   ])
 

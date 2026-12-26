@@ -145,9 +145,11 @@ the app slower than promised fails, and a release needs this job to pass.
   because such machines differ by up to half from one run to the next. The part
   is the target's own: 20 ms of 138 ms for a song change with 10 000 songs is
   14 %.
-- **The playlist of 10 000 songs is measured with nothing attached to the
-  window** (`perf/plain.mjs`). The test tool keeps a readable copy of the 5 MB
-  answer and blocks the window for as long as the app itself does.
+- **The playlist of 10 000 songs and the memory are measured with nothing
+  attached to the window** (`perf/plain.mjs`). The test tool keeps a readable
+  copy of every answer. For the playlist's 5 MB it blocks the window for as
+  long as the app itself does, and it made 0.7.5's memory jump between 720 and
+  890 MB from one run to the next.
 - **An unlucky row is measured once more** from nothing, and the log says "on
   the second try". That is a finding, not noise, when it happens often.
 - **Never raise a limit to make a push pass.** Lower it when something got
@@ -282,12 +284,14 @@ behind the player; `e2e-random-walk.mjs` found it.
 
 ## Measuring memory (0.8.0)
 
-`perf/memory.mjs` measures with nothing attached to the window. Playwright
-keeps a copy of every answer of the server in there: about 70 MB after the
-library's first read that the app doesn't use. The row "Memory after much
-browsing" of `perf/targets.mjs` includes them. The library's thread costs the
-main process 20 to 25 MB; more than half of that is what any thread costs in
-Electron.
+`perf/memory.mjs` and the memory rows of `perf/targets.mjs` measure with
+nothing attached to the window (`perf/plain.mjs`). Playwright keeps a copy of
+every answer of the server in there: about 70 MB after the library's first
+read that the app doesn't use. The library's thread costs the main process 20
+to 25 MB; more than half of that is what any thread costs in Electron.
+
+`perf/plain.mjs` asks its first question 1.5 s after the start. Asked while
+Electron starts, its inspector can end the program (0.7.5, too).
 
 ## The first picture (0.8.0)
 

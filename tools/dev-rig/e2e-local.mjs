@@ -251,6 +251,67 @@ await test('settings: local library section shows folder and status', async () =
   await sleep(500)
 })
 
+// 0.8.0, the last look before the release
+const second = path.join(rig, 'local-music-2')
+const many = path.join(rig, 'local-music-3')
+await test('a folder added while another one is read is read, too', async () => {
+  fs.rmSync(second, { recursive: true, force: true })
+  fs.mkdirSync(second, { recursive: true })
+  const from = path.join(rig, 'music')
+  const song = fs.readdirSync(from, { recursive: true }).find((f) => /Test Signals/.test(f) && /\.(flac|mp3|m4a|ogg|opus)$/.test(f))
+  fs.cpSync(path.join(from, song), path.join(second, `One More${path.extname(song)}`))
+  // The first one takes a moment: 3 000 names for one file.
+  fs.rmSync(many, { recursive: true, force: true })
+  fs.mkdirSync(many, { recursive: true })
+  for (let i = 0; i < 3000; i++) fs.linkSync(path.join(second, `One More${path.extname(song)}`), path.join(many, `${i}${path.extname(song)}`))
+  const during = await win.evaluate(async ([a, b]) => {
+    await window.api.localLibrary.addPath(a)
+    for (;;) {
+      const x = await window.api.localLibrary.state()
+      if (!x.scanning) return null
+      if (x.scanned >= 25) break
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    await window.api.localLibrary.addPath(b)
+    return (await window.api.localLibrary.state()).scanning
+  }, [many, second])
+  expect(during, 'the first folder was read too fast for this check')
+  const s = await until(async () => { const x = await libState(); return !x.scanning && x.tracks === 3030 ? x : null }, 20000)
+  eq(s?.tracks ?? (await libState()).tracks, 3030, 'tracks')
+  await win.evaluate((folder) => window.api.localLibrary.removeFolder(folder), many)
+  const t = await until(async () => { const x = await libState(); return !x.scanning && x.tracks === 30 ? x : null }, 15000)
+  eq(t?.tracks, 30, 'tracks after one folder is taken out')
+  fs.rmSync(many, { recursive: true, force: true })
+})
+await test('a song that can no longer be read ends its answer, not the app', async () => {
+  const broken = []
+  await electronApp.evaluate(() => {
+    globalThis.__uncaught = []
+    process.on('uncaughtException', (e) => globalThis.__uncaught.push(String(e.message)))
+  })
+  const file = fs.readdirSync(second)[0]
+  const c = await win.evaluate(() => window.api.localLibrary.connect())
+  const all = (await api('search3', { query: '', songCount: 100 })).searchResult3.song
+  const song = all.find((s) => s.path === file)
+  expect(song, 'the added song is not in the library')
+  // Opening it still works, reading doesn't: like a drive that was pulled out.
+  fs.rmSync(path.join(second, file))
+  fs.mkdirSync(path.join(second, file))
+  const url = `${c.url}/rest/stream?${new URLSearchParams({ u: c.username, p: c.password, v: '1.16.1', c: 'e2e', id: song.id })}`
+  for (const headers of [{}, { Range: 'bytes=0-' }]) {
+    await fetch(url, { headers, signal: AbortSignal.timeout(4000) })
+      .then((r) => r.arrayBuffer())
+      .then(() => broken.push('ended'), (e) => broken.push(e.name === 'TimeoutError' ? 'hangs' : 'ended'))
+  }
+  eq(broken, ['ended', 'ended'], 'the two answers')
+  eq(await electronApp.evaluate(() => globalThis.__uncaught), [], 'errors in the main process')
+  expect((await api('ping')).status === 'ok', 'the server is gone')
+  await win.evaluate((folder) => window.api.localLibrary.removeFolder(folder), second)
+  const s = await until(async () => { const x = await libState(); return !x.scanning && x.tracks === 29 ? x : null }, 15000)
+  eq(s?.tracks, 29, 'tracks after the folder is taken out')
+  fs.rmSync(second, { recursive: true, force: true })
+})
+
 await test('no page errors', async () => {
   eq(errors, [], 'page errors')
 })

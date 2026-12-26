@@ -69,6 +69,10 @@ export class Library {
   scanning = false
   scanned = 0
   private saveTimer: NodeJS.Timeout | null = null
+  /** The user's data changed since it was last written. */
+  private unsaved = false
+  /** The folders changed while they were being read. */
+  private scanNext: string[] | null = null
 
   constructor(private dir: string) {}
 
@@ -99,7 +103,11 @@ export class Library {
   }
 
   async scan(folders: string[]) {
-    if (this.scanning) return
+    if (this.scanning) {
+      // A folder added meanwhile isn't in this read: another one follows.
+      this.scanNext = folders
+      return
+    }
     this.scanning = true
     this.scanned = 0
     try {
@@ -112,6 +120,9 @@ export class Library {
     } finally {
       this.scanning = false
     }
+    const next = this.scanNext
+    this.scanNext = null
+    if (next) await this.scan(next)
   }
 
   private setTracks(list: LocalTrack[]) {
@@ -176,15 +187,19 @@ export class Library {
 
   /** Persists user data a moment after the last change. */
   saveUser() {
+    this.unsaved = true
     if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = setTimeout(() => {
-      writeJson(this.userFile, this.user).catch(() => undefined)
-    }, 400)
+    this.saveTimer = setTimeout(() => this.flush(), 400)
   }
 
+  /** Only if something changed: quitting asks more than once. */
   async flush() {
     if (this.saveTimer) clearTimeout(this.saveTimer)
-    await writeJson(this.userFile, this.user)
+    if (!this.unsaved) return
+    this.unsaved = false
+    await writeJson(this.userFile, this.user).catch(() => {
+      this.unsaved = true
+    })
   }
 
   // ---- Subsonic-shaped objects ----
@@ -318,8 +333,20 @@ export function contentType(suffix: string) {
   return map[suffix] ?? 'application/octet-stream'
 }
 
-async function writeJson(file: string, data: unknown) {
-  const tmp = `${file}.tmp`
-  await fs.writeFile(tmp, JSON.stringify(data))
-  await fs.rename(tmp, file)
+const writing = new Map<string, Promise<void>>()
+
+/**
+ * Whole or not at all, and one after the other: two writes at a time would
+ * share the temporary file.
+ */
+export function writeJson(file: string, data: unknown): Promise<void> {
+  const text = JSON.stringify(data)
+  const write = async () => {
+    const tmp = `${file}.tmp`
+    await fs.writeFile(tmp, text)
+    await fs.rename(tmp, file)
+  }
+  const done = (writing.get(file) ?? Promise.resolve()).then(write, write)
+  writing.set(file, done)
+  return done
 }

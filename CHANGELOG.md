@@ -45,6 +45,7 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### When the server is away
 
 - **"No answer" never looks like "empty".** Every page, search, the lyrics and the playlist menu now say that the server didn't answer, offer Retry, and load by themselves when it is back.
+- **Play brings a song back.** A song that couldn't be played because the server was away stayed silent afterwards: the player said it was playing, and only another song helped. The same happened when Rimelight started before the network was there. Now Play loads it again and goes on from where it was, with both engines.
 - Hearts, stars and playlist changes no longer claim success when the server didn't take them.
 - **Plays are no longer lost.** They wait for as long as the server is away, and go to the account that listened. They used to be dropped after about 50 minutes.
 
@@ -56,11 +57,15 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### Fixed
 
 - Closing the app in the moment a song starts could end in an error window, with the app still running behind it.
+- *Quit* in the tray's menu didn't save the queue for your other devices, and the server went on showing the song as playing.
+- If the window's page ever crashes, it loads again with your queue and place. It used to stay empty.
 - *Add to playlist* in a song's right-click menu opened a list nobody could see.
 - On some Linux desktops with Wayland and no graphics driver, the app ran without ever showing its window.
 - In Liquid Glass, rows showed through the pinned column titles in Songs and Favorites.
 - A performance recording could contain your server's address. It is always hidden now.
 - Albums keeps its place even when you leave the page right after scrolling.
+- Synced lyrics of songs longer than an hour jumped back to the beginning after the first hour.
+- Music on this computer: a second folder added while the first was still being read was left out, and a song on a drive that had been pulled out could end in an error window.
 
 ### For keyboard and screen reader
 
@@ -90,7 +95,7 @@ Memory is the one goal this version missed: it was meant to fall by about 30 %, 
 ### Under the hood
 
 - Electron 45.8.2, React 19, Vite 8 and TypeScript 7. About 29 000 lines of old code are gone.
-- 68 test programs with about 1 800 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
+- 72 test programs with about 1 800 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
 
 ## [0.7.5] - 2026-12-23
 

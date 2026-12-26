@@ -24,6 +24,8 @@
 //             drop         close the connection without an answer
 //             hang         never answer
 //             delay=MS     wait, then pass the request on
+//             cut=BYTES    pass the answer on, but the connection breaks after
+//                          that many bytes (a song that stops in the middle)
 //             down         like the server being off: every request is dropped
 //   times=N   apply to the first N matching requests only
 //   after=N   let the first N matching requests through first
@@ -90,7 +92,7 @@ export function parseRule(rule) {
     const [k, v] = p.split('=')
     if (k === 'times') r.times = Number(v)
     else if (k === 'after') r.after = Number(v)
-    else if (k === 'delay') r.action = `delay=${v}`
+    else if (k === 'delay' || k === 'cut') r.action = `${k}=${v}`
     else if (v !== undefined && r.action === null) r.query[k] = v
     else r.action = p
   }
@@ -185,6 +187,7 @@ async function applyFault(rule, url, req, res) {
     return true
   }
   if (a === 'hang') return true
+  if (/^cut=\d+$/.test(a)) return false // while the answer is passed on
   if (a.startsWith('delay=')) {
     await new Promise((r) => setTimeout(r, Number(a.slice(6))))
     return false
@@ -273,7 +276,17 @@ const server = http.createServer(async (req, res) => {
     },
     (upRes) => {
       res.writeHead(upRes.statusCode ?? 502, upRes.headers)
-      upRes.pipe(res)
+      const cut = rule?.action.match(/^cut=(\d+)$/)
+      if (!cut) return upRes.pipe(res)
+      let left = Number(cut[1])
+      upRes.on('data', (piece) => {
+        if (left <= 0) return
+        res.write(piece.subarray(0, left))
+        left -= piece.length
+        // What was passed on arrives first, then the line is dead.
+        if (left <= 0) setTimeout(() => req.socket.destroy(), 50)
+      })
+      upRes.on('end', () => left > 0 && res.end())
     },
   )
   up.on('error', () => {

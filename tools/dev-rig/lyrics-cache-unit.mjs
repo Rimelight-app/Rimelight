@@ -38,7 +38,7 @@ const fake = http.createServer((req, res) => {
         displayTitle: 'Song',
         lang: 'eng',
         synced: true,
-        line: song.synced.map((value, i) => ({ start: i * 1000, value })),
+        line: song.synced.map((value, i) => ({ start: song.starts?.[i] ?? i * 1000, value })),
       })
     if (song.plain)
       list.push({ displayArtist: 'Rig Artist', displayTitle: 'Song', lang: 'eng', synced: false, line: song.plain.map((value) => ({ value })) })
@@ -66,11 +66,12 @@ console.error = () => {}
 
 const app = await importApp(`
 export { lyrics } from '@/service/lyrics'
+export { parseLrc } from '@/app/components/fullscreen/lrc'
 export { usePlayerSettingsStore } from '@/store/player-settings.store'
 export { useAppStore } from '@/store/app.store'
 export { get, set, del, keys, clear } from 'idb-keyval'
 `)
-const { lyrics, usePlayerSettingsStore, useAppStore, get, set, keys, clear } = app
+const { lyrics, parseLrc, usePlayerSettingsStore, useAppStore, get, set, keys, clear } = app
 
 useAppStore.setState((s) => {
   s.data.url = URL_
@@ -260,6 +261,18 @@ await t('lyrics cache turned off: nothing written, the server is asked every tim
   useAppStore.setState((s) => {
     s.pages.lyricsCacheEnabled = true
   })
+})
+
+// 0.8.0: the minutes used to start again at an hour, and the lines of a long
+// recording jumped to its beginning.
+await t('lines after an hour keep their time and their order', async () => {
+  await reset(true)
+  song.synced = ['first', 'just before', 'after an hour', 'after two']
+  song.starts = [0, 3_599_990, 3_665_200, 7_325_040]
+  const { shown } = await play()
+  song.starts = undefined
+  assert.equal(text(shown), '[00:00.00] first\n[59:59.99] just before\n[61:05.20] after an hour\n[122:05.04] after two')
+  assert.deepEqual(parseLrc(text(shown)).map((l) => l.time), [0, 3_599_990, 3_665_200, 7_325_040])
 })
 
 fake.close()

@@ -431,11 +431,12 @@ function osLineToILyricLine(line: IStructuredLine): string {
   return line.value
 }
 
+/** 2 880 000 → "48:00.00". Past an hour the minutes go on: "61:05.20". */
 function osStartMsToSongTimestamp(startTime: number): string {
-  // Date() isoString is formatted as:
-  // YYYY-MM-DDTHH:mm:ss.sssZ -> mm:ss.ss
-  // 2011-10-05T14:48:00.000Z -> 48:00.00
-  return new Date(startTime).toISOString().slice(14, -2)
+  const hundredths = Math.floor(Math.max(0, startTime) / 10)
+  const minutes = Math.floor(hundredths / 6000)
+  const seconds = ((hundredths % 6000) / 100).toFixed(2)
+  return `${String(minutes).padStart(2, '0')}:${seconds.padStart(5, '0')}`
 }
 
 export const lyrics = {

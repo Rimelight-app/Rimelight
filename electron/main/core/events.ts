@@ -18,6 +18,8 @@ import { colorsState } from './colors'
 import { updateDockMenu } from './dockMenu'
 import { appEntryUrl, openExternalIfSafe } from './external'
 import { setKeepAwake } from './keep-awake'
+import { reloadLostPage } from './lost-page'
+import { mpvEngine } from './mpv/engine'
 import { playerState } from './playerState'
 import { isAppUrl } from './safe-url'
 import { getAppSetting, ISettingPayload, saveAppSettings } from './settings'
@@ -29,6 +31,12 @@ export function setupEvents(window: BrowserWindow | null) {
   if (!window) return
 
   showWhenReady(window)
+  reloadLostPage(window, {
+    before: () => {
+      setKeepAwake(false)
+      mpvEngine.release()
+    },
+  })
 
   window.on('show', () => {
     setTaskbarButtons()

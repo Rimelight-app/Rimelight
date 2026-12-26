@@ -95,7 +95,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Single file downloads | `e2e-features` (it starts); the saved file: **hand** |
 | Song info, cover in large | pictures |
 | Changes from the phone and on the server reach the library on this computer, also a changed cover | `e2e-library`, `library-sync-unit`, `library-server` |
-| The library without the server, after a lost connection, damaged | `e2e-library`, `library-sync-unit` |
+| The library without the server, after a lost connection, damaged | `e2e-library`, `library-sync-unit`, `library-thread-unit` |
 | Rescan | `e2e-handoff`, `e2e-local` |
 | Music on this computer | `e2e-local`, `e2e-local-lyrics`, `e2e-local-alac` |
 | Command menu (Ctrl+K) | `e2e`, `e2e-command-filter`, `e2e-escape-layers` |
@@ -110,6 +110,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The same server at two addresses has one library | `e2e-library` |
 | "Continue here" with Android, both ways | `e2e-handoff`, `handoff-unit`, `queue-handoff-unit` |
 | "Continue here" with a real phone | **hand** |
+| A song that failed while the server was away plays when it is back, from where it was; started without the server (0.8.0) | `e2e-play-again` |
 | Playback reports (Now Playing on the server) | `e2e-playback-report`, `playback-report-unit` |
 | Scrobbling with a waiting list, for the right account | `scrobble-unit`, `e2e-no-answer`, `e2e-features` |
 
@@ -136,9 +137,12 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
+| The page behind the fullscreen player (0.8.0): it changes there (the mouse's Back, Ctrl+K) without ending the window, the keyboard stays with the player | `e2e-behind-fullscreen` |
+| The app used at random for a long time (0.8.0): no error, nothing left over, still works afterwards | `e2e-random-walk` (`SEED`, `STEPS`, `ENGINE`) |
 | The page beside the right-hand panel (0.8.0): on every page covers, texts, columns, frames and carousels go exactly with the panel, laid out once; turning round, fast clicks, Queue to Lyrics, reduced motion, a window that changes; the window idle meanwhile | `e2e-panel-glide`, `e2e-panel-idle`, `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-home-carousels` |
 | Covers (0.8.0): five sizes, cards out of view and lists that rush past load none, a page opened again has its covers at once | `e2e-covers` |
-| Closing the app, also while music plays: no error, the program ends | `e2e-quit` |
+| Closing the app, also while music plays: no error, the program ends; Quit in the tray's menu saves the queue, too | `e2e-quit` |
+| The page's process ends: the window loads again with the queue and the place (0.8.0) | `e2e-lost-page` |
 | Own title bar | pictures |
 | Updates | `e2e-frost` (the window); a real update: **hand** |
 | Keyboard shortcuts | `e2e`, `e2e-features` |

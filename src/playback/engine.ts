@@ -165,6 +165,9 @@ function readDuration() {
 function readPosition() {
   if (!driver) return
   const { element } = driver
+  // Without a song in it, it says 0: a source that is just being loaded, or
+  // one that failed. The place stays, Play goes on from there (0.8.0).
+  if (element.readyState === 0) return
   setProgress(Math.floor(element.currentTime))
   // A song is really playing: ends a failure streak (and its pill state).
   const { currentSong } = useQueueStore.getState()
