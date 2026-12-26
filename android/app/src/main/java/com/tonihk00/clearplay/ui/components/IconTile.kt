@@ -2,6 +2,8 @@ package com.tonihk00.clearplay.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,9 +88,10 @@ fun IconTile(@DrawableRes icon: Int, name: String, current: Boolean, modifier: M
                     }
                 }
                 Box(
-                    Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).glassPanel(CircleShape, strong = true),
+                    // As on a chosen album: a dark tick on white, seen on every icon.
+                    Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(Cp.Primary).border(1.5.dp, Cp.OnPrimary, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { CpIcon(R.drawable.ic_check, size = 13.dp, tint = Color.White) }
+                ) { CpIcon(R.drawable.ic_check, size = 13.dp, tint = Cp.OnPrimary) }
             }
         }
         // Large font sizes: a long name breaks with a hyphen, not anywhere.

@@ -39,6 +39,7 @@ Called ClearPlay for Android up to 1.6.0.
 - Back pressed in the same moment as an album or artist opens no longer closes the app.
 - Statistics can be read at the largest text size, and rounded corners no longer cut the bars and the first digit of an album's plays.
 - The large widget shows the song's length while it plays, too, and in a narrower one no button is cut off at the edge any more.
+- Settings → App icon: the tick can be seen on the white icon, too.
 
 ## [1.7.3] - 2026-12-23
 
