@@ -6,7 +6,31 @@ It was called ClearPlay for Android up to 1.6.0 (same app, same application ID; 
 Kotlin, Jetpack Compose, Media3 (ExoPlayer + MediaLibraryService), Coil, Haze, Ktor.
 Same design tokens as the desktop `.glass` theme (`src/themes.css`).
 
-Status: **1.6.2** — see `CHANGELOG.md`.
+Status: **1.8.0** — see `CHANGELOG.md`.
+
+## The library on the phone
+
+Since 1.8.0 the app keeps a copy of the server's lists (albums, artists, songs, genres, playlists, likes; no music) in
+a database per account, `filesDir/library/`. Pages and search read only that copy, so they are the same online and
+offline; what doesn't play offline is grey.
+
+- **When it is read:** after signing in, when the app opens (at most every 5 minutes), when the server answers again,
+  after "Scan library" and when a car connects. A finished scan or a new server version means a full read, otherwise only
+  likes and playlists are looked at. Above 5,000 songs the first read waits for Wi-Fi. Settings → Servers → **Reload
+  library** reads everything at once.
+- **When it is accepted:** only if the counts prove it complete. Until then, and after any failed request, the old copy stays.
+- **It is only a copy:** another database version or a damaged file is deleted and read again, there are no migrations.
+  What exists nowhere else has its own file: waiting likes and ratings (`edits.json`), listens (`scrobbles.json`), the
+  queue (`queue.json`, `position.json`) and downloads.
+- The rules are in `SyncRules`; their cases (`app/src/test/resources/library-sync-cases.json`) are shared with the desktop.
+
+## Playlists
+
+New playlist, add songs, reorder, remove, rename and delete (1.8.0). Changes go to the server at once and need it; they
+don't wait like likes do. Before a changed order is saved the app reads the list again: changed on another device, that
+list wins. Songs whose file is missing on the server can't be kept when a list is saved, so the app asks first. Smart
+playlists and those of other users are read-only. A playlist of more than 9,900 songs can be filled, renamed and
+deleted, but not reordered (Navidrome's limit for one request).
 
 ## Install and update with F-Droid
 
@@ -76,6 +100,7 @@ app/src/main/java/com/tonihk00/clearplay/
   data/library/LibrarySync when it is read from the server, and whether a read is accepted (SyncRules)
   data/library/LibraryDb   the stored copy, one file per account; never migrated, only read again
   data/library/EditQueue   likes and ratings: shown at once, kept until the server has them
+  data/library/PlaylistEdits  changes to playlists: sent at once, never over another device's
   player/PlaybackService   Media3 MediaLibraryService: notification, lock screen, Bluetooth
   player/PlayerConnection  MediaController wrapper: queue ops, shuffle library
   player/Scrobbler         now playing + submission after half the song or 4 min
@@ -84,13 +109,15 @@ app/src/main/java/com/tonihk00/clearplay/
   player/BitPerfect        USB DAC bit-perfect output (Android 14 mixer attributes) + output path shown in the player
   player/HiResAudioRenderer  float decoding only for songs above 16 bits
   player/PcmTap           debug-only capture of the PCM sent to the output (sample checks)
-  player/QueueStore        the queue as last left (filesDir/queue.json) for playback resumption
+  player/QueueStore        the queue as last left (filesDir/queue.json, position.json) for playback resumption
+  player/SongBook          the queue's songs by id; the queue items themselves carry no JSON
   player/QueueWatcher      service-side listener: saves the queue, feeds Continue, Resume shortcut
   player/QueueFiller       shuffle library's refill, on the service's player
   player/QueueHandoff      Continue on other devices: the rules, ported line by line from desktop 0.6.2
   player/Handoff           Continue on other devices at run time (saves, look, offer, left behind)
   ui/theme/Theme.kt        design tokens (Cp.*), Inter, motion
-  ui/components/           glass panels, covers, play/pause morph, stars, backdrop
+  ui/shell/                the app around the pages: navigation, tab bar, player, an album's travelling cover
+  ui/components/           glass panels, covers, play/pause morph, stars, backdrop, rows that can be dragged
   ui/library|search|player|login|settings/
 ```
 
@@ -172,6 +199,7 @@ desktop's own rules (`git show v0.6.2:src/service/queue-handoff.ts > rules.ts`, 
 cd android/tools/e2e
 ANDROID_SERIAL=emulator-5554 RULES=/path/to/rules.ts python3 handoff_e2e.py        # the 12 cases
 ANDROID_SERIAL=emulator-5554 python3 device_checks.py   # Android 17 audio, resumption, shortcuts, Statistics
+THROWAWAY=1 RIG=http://127.0.0.1:4546 MUSIC=/path/to/its/music python3 playlists.py   # playlists; moves files of that rig away and back
 ```
 
 The shared rule cases (`app/src/test/resources/queue-handoff-cases.json`) are a byte-for-byte

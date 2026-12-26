@@ -2,6 +2,39 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.8.0] - unreleased
+
+### Your library is on the phone
+- **Without your server you now see your whole library, not only what is downloaded:** every album, artist, genre and playlist and every song. What isn't downloaded is grey and says why when you tap it; Play and Shuffle take what plays. Only the lists are saved, the music itself stays on your server.
+- **Music on this phone has moved to Downloads,** as its own group "On this phone". Offline it is no longer mixed into your library; search shows it as its own group, too.
+- Albums, artists, playlists and genres open complete. Albums and Songs have their full length at once, and nothing loads while you scroll.
+- Search answers from the first letter, without asking your server: results on screen in under 50 ms with 50,000 songs. Measured on a Motorola edge 30 neo.
+- When the connection goes or comes back, you stay where you are and nothing loads again.
+- Likes and ratings work without your server. They are shown at once and sent when it answers.
+- Genres list all their songs instead of the first 300, and Statistics opens at once.
+- The app looks for changes by itself. Settings → Servers → Reload library reads everything again.
+- Android Auto reads the library from the phone, too. Without your server it lists only what plays.
+
+### Playlists
+- **Make and change playlists in the app:** reorder songs by holding and dragging them, remove them (with Undo), rename or delete the playlist. Open a playlist and tap the pencil.
+- "Add to playlist" in a song's menu, on album pages and for several albums at once; "New playlist" at the top of the Playlists tab.
+- If a playlist was changed on another device meanwhile, the app says so and shows the new one instead of saving over it.
+- Playlists of other users and smart playlists can't be changed.
+
+### New animation
+- **Albums:** the cover travels from the grid to the album's page and back, also under your finger with the back gesture and when you pull the page down.
+
+### Changed
+- Covers of downloads are kept with them: "Clear cache" and a full cache no longer take them away. On Wi-Fi the covers of your albums are loaded ahead (up to 1,000 albums).
+- The next song starts with less work in a long queue: with 10,000 songs the app was held up for 39 ms instead of 161 (median of 20 song changes).
+- The app says it is offline only after two failed checks, so a short gap in the connection changes nothing.
+
+### Fixed
+- In Liquid Glass the search field shows the page's colour instead of black.
+- Undo in the queue goes away when the queue has changed in another way.
+- On narrow phones and with large text the last button under an album's title is no longer squeezed.
+- In Liquid Glass the tab names fit at the largest text size, too.
+
 ## [1.7.3] - 2026-12-23
 
 ### Changed
