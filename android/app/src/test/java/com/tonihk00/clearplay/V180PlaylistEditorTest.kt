@@ -165,6 +165,17 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
         e.move(0, 1); saved(); all(1, 0, 2)
     }
 
+    /** The library is read again while something isn't saved yet: it stays on screen until the server answers for it. */
+    @Test fun aNewerListDoesntCoverWhatIsntSaved() = edits({ list(0, 1, 2) }) {
+        remove(0)
+        other.updatePlaylist(id, add = ids(4))
+        e.follow(edits.look(id)!!)
+        shows(1, 2); assertEquals("T0", e.removed?.title)
+        saved()
+        assertEquals("and then it is said that it gave way", listOf(CHANGED), said)
+        all(0, 1, 2, 4)
+    }
+
     /** From the player's song menu, while the list lies under it. */
     @Test fun songsAddedFromThePlayerWhileEditing() = edits({ list(0, 1, 2) }) {
         e.move(0, 2)
