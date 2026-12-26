@@ -26,6 +26,7 @@ Called ClearPlay for Android up to 1.6.0.
 
 ### Changed
 - Covers of downloads are kept with them: "Clear cache" and a full cache no longer take them away. On Wi-Fi the covers of your albums are loaded ahead (up to 1,000 albums).
+- Without your server a cover shows in the size that is on the phone, and a song shows its album's cover. Covers that couldn't load come as soon as the server is back.
 - The next song starts with less work in a long queue: with 10,000 songs the app was held up for 39 ms instead of 161 (median of 20 song changes).
 - The app says it is offline only after two failed checks, so a short gap in the connection changes nothing.
 

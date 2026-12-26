@@ -516,7 +516,10 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(com.tonihk00.clearplay.data.PhoneArtFetcher.Factory(this@ClearPlayApp)) }
+            .components {
+                add(com.tonihk00.clearplay.data.PhoneArtFetcher.Factory(this@ClearPlayApp))
+                add(com.tonihk00.clearplay.data.CoverInstead(this@ClearPlayApp))
+            }
             .crossfade(220)
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
             .diskCache {
