@@ -1060,10 +1060,13 @@ private fun WideSong(m: WidgetModel, v: WidgetView.Song) {
     val h = LocalSize.current.height
     val o = LocalLook.current.o
     // Heart and shuffle both shown: the small buttons a little smaller, so the title keeps its room.
-    val small = if (o.shuffle && o.heart && v.showHeart) 32.dp else 36.dp
+    // (Four of them and the play button still fit where launchers have narrow cells.)
+    val side = minOf(62.dp, h - 14.dp)
+    val small = if (o.shuffle && o.heart && v.showHeart)
+        ((LocalSize.current.width - 16.dp - side - 44.dp - 12.dp) / 4).coerceIn(28.dp, 32.dp) else 36.dp
     Card(m, null) {
         Row(GlanceModifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverImage(m, minOf(62.dp, h - 14.dp), 14.dp, open)
+            CoverImage(m, side, 14.dp, open)
             Column(GlanceModifier.defaultWeight().padding(start = 10.dp, end = 4.dp).clickable(open).textFade()) {
                 Text(v.song.title, style = style(sized(15.sp), bold = true), maxLines = 1)
                 Text(v.song.artist.orEmpty(), style = style(sized(13.sp), Soft), maxLines = 1)
@@ -1080,7 +1083,14 @@ private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
     val size = LocalSize.current
     val o = LocalLook.current.o
     val upNext = v.next != null && o.upNext
+    // What the buttons need beside the cover: the small ones 28 to 36 dp each, the play button's 44 and the gaps
+    // (see Controls). In a narrow widget the cover gives way, so that no button is cut off.
+    val heart = o.heart && v.showHeart
+    val smalls = 2 + (if (heart) 1 else 0) + (if (o.shuffle) 1 else 0)
+    val others = 44.dp + 8.dp + 2.dp * (smalls - 2)
+    val beside = size.width - 24.dp - 12.dp
     val coverSide = minOf(150.dp, size.height - 24.dp - (if (upNext) 22.dp else 0.dp), size.width * 0.45f)
+        .coerceAtMost(beside - others - 28.dp * smalls)
     Card(m, null) {
         Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
@@ -1101,19 +1111,18 @@ private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
                                 // at the last play/pause or song change.
                                 val views = android.widget.RemoteViews(ctx.packageName, R.layout.widget_elapsed)
                                 views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(v.positionMs, android.os.SystemClock.elapsedRealtime()), null, true)
-                                androidx.glance.appwidget.AndroidRemoteViews(views)
+                                // In a box: by itself it takes the whole line, and the total had no room.
+                                Box(GlanceModifier.defaultWeight()) { androidx.glance.appwidget.AndroidRemoteViews(views) }
                             } else {
                                 Text(time(v.positionMs), style = style(sized(11.sp), Faint))
+                                Spacer(GlanceModifier.defaultWeight())
                             }
-                            Spacer(GlanceModifier.defaultWeight())
                             Text(time(v.durationMs), style = style(sized(11.sp), Faint))
                         }
                         Spacer(GlanceModifier.height(2.dp))
                     }
-                    // Heart and shuffle both shown: the small buttons share the room left of the cover (at most
-                    // 1.6.5's 36 dp); without shuffle the row is 1.6.5's.
-                    val small = if (o.shuffle && o.heart && v.showHeart)
-                        ((size.width - 24.dp - coverSide - 12.dp - 44.dp - 12.dp) / 4).coerceIn(28.dp, 36.dp) else 36.dp
+                    // The small buttons share the room beside the cover.
+                    val small = ((beside - coverSide - others) / smalls).coerceIn(28.dp, 36.dp)
                     Controls(v, 44.dp, small, shuffle = true)
                 }
             }
