@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The last accepted full read. No such state: nothing was read yet, and the store isn't used. */
@@ -223,19 +225,42 @@ class LibrarySync(
 
     // ---- likes and playlists ----
 
+    /** One at a time reads and stores the playlists, or changes one: an older read must not cover what was changed here ([PlaylistEdits]). */
+    private val lists = Mutex()
+
+    internal suspend fun <T> withLists(block: suspend () -> T): T = lists.withLock { block() }
+
+    /**
+     * The playlists as [src] has them now, stored (inside [withLists]); and [id]'s: its row, whose number of songs
+     * also counts those whose file is missing, and the songs it shows. Null: it is gone.
+     */
+    internal suspend fun readLists(src: LibrarySource, id: String?): Pair<Playlist, List<String>>? {
+        if (_state.value == null) {
+            val row = src.playlists().firstOrNull { it.id == id } ?: return null
+            val p = src.playlist(row.id)
+            return row.copy(changed = p.changed ?: row.changed) to p.entry.map { it.id }
+        }
+        val read = playlists(src, all = false, unknown = setOfNotNull(id))
+        store.use { storeLists(read) }
+        val row = read.rows.firstOrNull { it.id == id } ?: return null
+        return row.toPlaylist() to read.songs.getValue(row.id)
+    }
+
     private suspend fun light(src: LibrarySource, s: LibraryState): Outcome {
         val began = now()
         val liked = src.starred()
-        val lists = playlists(src, all = false)
-        store.use {
-            storeLight(
-                songs = liked.songs.map { Liked(it.id, it.starred, it.userRating) },
-                albums = liked.albums.map { Liked(it.id, it.starred, 0) },
-                artists = liked.artists.map { ArtistRow.of(it, null) },
-                lists = lists,
-                state = listOf(StateRow("lightReadAt", "${now()}")),
-                onTop = editedSince(began).filter { it.liked != null }.mapTo(HashSet()) { it.id },
-            )
+        lists.withLock {
+            val lists = playlists(src, all = false)
+            store.use {
+                storeLight(
+                    songs = liked.songs.map { Liked(it.id, it.starred, it.userRating) },
+                    albums = liked.albums.map { Liked(it.id, it.starred, 0) },
+                    artists = liked.artists.map { ArtistRow.of(it, null) },
+                    lists = lists,
+                    state = listOf(StateRow("lightReadAt", "${now()}")),
+                    onTop = editedSince(began).filter { it.liked != null }.mapTo(HashSet()) { it.id },
+                )
+            }
         }
         _state.value = s.copy(lightReadAt = now())
         stored(began)
@@ -344,20 +369,22 @@ class LibrarySync(
 
         val byId = genresById(src, genres)
 
-        val newIds = _state.value?.serverVersion != version
-        val lists = playlists(src, all = newIds, unknown = if (newIds) emptySet() else store.use { listsWithUnknownSongs() }.toSet())
-
         val listed = artists.mapIndexed { i, a -> ArtistRow.of(a, i) }
         val known = listed.mapTo(HashSet()) { it.id }
         val starredGuests = liked.artists.filter { it.id !in known }.associateBy { it.id }
         val others = (guests.keys + starredGuests.keys).filter { it !in known }
             .map { id -> starredGuests[id]?.let { ArtistRow.of(it, null) } ?: ArtistRow.of(Artist(id, guests[id].orEmpty()), null) }
-        val state = LibraryState(version, src.serverType, before.lastScan, before.count, now(), now(), participations(listed), byId)
-        val changed = store.use {
-            swapRead(listed + others, genres.mapIndexed { i, g -> GenreRow(g.value, i, g.songCount, g.albumCount) }.distinctBy { it.value }, lists, state.rows(), editedSince(began))
+        val belongs = participations(listed)
+        val newIds = _state.value?.serverVersion != version
+        lists.withLock {
+            val lists = playlists(src, all = newIds, unknown = if (newIds) emptySet() else store.use { listsWithUnknownSongs() }.toSet())
+            val state = LibraryState(version, src.serverType, before.lastScan, before.count, now(), now(), belongs, byId)
+            val changed = store.use {
+                swapRead(listed + others, genres.mapIndexed { i, g -> GenreRow(g.value, i, g.songCount, g.albumCount) }.distinctBy { it.value }, lists, state.rows(), editedSince(began))
+            }
+            Log.i(TAG, "library read: $albums albums, $expected songs, $changed rows changed or gone, ${now() - began} ms")
+            _state.value = state
         }
-        Log.i(TAG, "library read: $albums albums, $expected songs, $changed rows changed or gone, ${now() - began} ms")
-        _state.value = state
         stored(began)
         return Outcome.done
     }

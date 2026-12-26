@@ -79,6 +79,10 @@ class AppLibrary(
         wait = wait,
     )
 
+    /** Changes to playlists, and how many were made here: before the library is stored nothing else tells a page to read again. */
+    val lists = PlaylistEdits({ this.client }, sync, lost) { listChanges.update { it + 1 } }
+    val listChanges = MutableStateFlow(0)
+
     private val looked = MutableStateFlow(false)
     private val stamps = MutableStateFlow<Map<String, Long>>(emptyMap())
 

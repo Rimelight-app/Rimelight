@@ -381,6 +381,30 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
         }
     }
 
+    // ---- playlists: form POSTs, so a long list never makes a URL too long ----
+
+    /** Makes a playlist of [songs]; the answer is the new list (null from a server that doesn't send it). */
+    suspend fun createPlaylist(name: String, songs: List<String>): Playlist? {
+        val r = post("createPlaylist", listOf("name" to name) + songs.map { "songId" to it })
+        return if (r["playlist"] is JsonObject) r.obj<Playlist>("playlist") else null
+    }
+
+    /** [songs] become the whole list. Never an empty one: Navidrome ignores that and answers "ok" ([updatePlaylist] takes the last songs out). */
+    suspend fun replacePlaylist(id: String, songs: List<String>) {
+        require(songs.isNotEmpty())
+        post("createPlaylist", listOf("playlistId" to id) + songs.map { "songId" to it })
+    }
+
+    /** [remove]: places in the server's own list, which also counts songs whose file is missing ([playlist] leaves those out). */
+    suspend fun updatePlaylist(id: String, name: String? = null, add: List<String> = emptyList(), remove: Iterable<Int> = emptyList()) {
+        post(
+            "updatePlaylist",
+            listOf("playlistId" to id) + listOfNotNull(name?.let { "name" to it }) + add.map { "songIdToAdd" to it } + remove.map { "songIndexToRemove" to "$it" },
+        )
+    }
+
+    suspend fun deletePlaylist(id: String) { post("deletePlaylist", listOf("id" to id)) }
+
     /**
      * The queue saved on the server (by any client), with the current song as an index. An empty
      * queue has no entries. Entries come back as songs of this server.

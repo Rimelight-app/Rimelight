@@ -36,6 +36,10 @@ class V180Server(songs: List<Song> = library()) {
     @Volatile var type = "navidrome"
     @Volatile var down = false
     @Volatile var playlists: List<Playlist> = emptyList()
+    /** Songs whose file is gone: a playlist still counts them, but getPlaylist leaves them out. */
+    @Volatile var missing: Set<String> = emptySet()
+    /** Who asks: only its own playlists can be changed. */
+    @Volatile var user = "tester"
     /** Its artist pages also list albums on which the artist only performs. */
     @Volatile var participations = false
     @Volatile var sendsTotal = true
@@ -125,7 +129,44 @@ class V180Server(songs: List<Song> = library()) {
                 """"starred2":{"song":${list(Song.serializer(), s)},"album":${list(Album.serializer(), a)},"artist":${list(Artist.serializer(), starredArtists)}}""" to null
             }
             "getPlaylists" -> """"playlists":{"playlist":${list(Playlist.serializer(), playlists.map { it.copy(entry = emptyList()) })}}""" to null
-            "getPlaylist" -> playlists.firstOrNull { it.id == p["id"] }?.let { """"playlist":${one(Playlist.serializer(), it)}""" to null } ?: (ERROR_70 to null)
+            "getPlaylist" -> playlists.firstOrNull { it.id == p["id"] }?.let { l ->
+                val there = l.entry.filter { it.id !in missing }
+                """"playlist":${one(Playlist.serializer(), if (there.size == l.entry.size) l else l.copy(entry = there, songCount = there.size, duration = there.sumOf { it.duration }))}""" to null
+            } ?: (ERROR_70 to null)
+            "createPlaylist" -> {
+                val wanted = p.getAll("songId").orEmpty().mapNotNull(::songOf)
+                val id = p["playlistId"]
+                if (id != null) {
+                    val l = playlists.firstOrNull { it.id == id } ?: return ERROR_70 to null
+                    if (!l.mine) return ERROR_50 to null
+                    // An empty list is ignored, and so is the name; the time moves all the same.
+                    change(if (wanted.isEmpty()) l else l.of(wanted))
+                    "" to null
+                } else {
+                    val name = p["name"].orEmpty().ifEmpty { return ERROR_0 to null }
+                    val l = Playlist("new${++made}", name, owner = user).of(wanted)
+                    playlists = (playlists + l).sortedBy { it.name.lowercase() }
+                    change(l)
+                    """"playlist":${one(Playlist.serializer(), playlists.first { it.id == l.id })}""" to null
+                }
+            }
+            "updatePlaylist" -> {
+                val l = playlists.firstOrNull { it.id == p["playlistId"] } ?: return ERROR_70 to null
+                val out = p.getAll("songIndexToRemove").orEmpty().mapTo(HashSet()) { it.toInt() }
+                val more = p.getAll("songIdToAdd").orEmpty().mapNotNull(::songOf)
+                // (A smart list can be renamed, but not filled.)
+                if (!l.mine && (l.owner?.equals(user, true) == false || out.isNotEmpty() || more.isNotEmpty())) return ERROR_50 to null
+                val name = p["name"].orEmpty()
+                if (name.isEmpty() && out.isEmpty() && more.isEmpty()) return "" to null
+                change(l.of(l.entry.filterIndexed { i, _ -> i !in out } + more).let { if (name.isEmpty()) it else it.copy(name = name) })
+                "" to null
+            }
+            "deletePlaylist" -> {
+                val l = playlists.firstOrNull { it.id == p["id"] } ?: return ERROR_70 to null
+                if (!l.mine) return ERROR_50 to null
+                playlists = playlists - l
+                "" to null
+            }
             "star", "unstar" -> {
                 val id = p["id"]!!
                 if (songs.none { it.id == id }) return ERROR_70 to null
@@ -145,23 +186,38 @@ class V180Server(songs: List<Song> = library()) {
         }
     }
 
+    private var made = 0
+    private var ticks = 0
+    private fun songOf(id: String) = songs.firstOrNull { it.id == id }
+    private val Playlist.mine get() = !readonly && (owner == null || owner.equals(user, true))
+    private fun Playlist.of(songs: List<Song>) = copy(entry = songs, songCount = songs.size, duration = songs.sumOf { it.duration })
+
+    /** [l] as it is from now on, changed at a new time. Tests use it for a change made on another device. */
+    fun change(l: Playlist) {
+        val at = java.time.Instant.parse("2026-12-24T10:00:00Z").plusSeconds((++ticks).toLong()).plusNanos(120_000_000)
+        playlists = playlists.map { if (it.id == l.id) l.copy(changed = "$at") else it }
+    }
+
     private class Reply(val body: String, val total: Int?)
 
     private suspend fun reply(endpoint: String, p: Parameters): Reply {
-        log += endpoint + p.entries().filter { it.key !in LOGIN }.sortedBy { it.key }.joinToString("") { " ${it.key}=${it.value.first()}" }
+        log += endpoint + p.entries().filter { it.key !in LOGIN }.sortedBy { it.key }.joinToString("") { " ${it.key}=${it.value.joinToString(",")}" }
         if (down) throw IOException("no route to the server")
         before(endpoint, p)?.let { return Reply(it, null) }
         if (down) throw IOException("the connection broke")
         val (body, total) = answer(endpoint, p)
-        val failed = body == ERROR_70
-        return Reply(
-            """{"subsonic-response":{"status":"${if (failed) "failed" else "ok"}","version":"1.16.1","type":"$type","serverVersion":"$version"${if (body.isEmpty()) "" else ",$body"}}}""",
-            total.takeIf { sendsTotal },
-        )
+        return Reply(whole(body), total.takeIf { sendsTotal })
     }
 
+    private fun whole(body: String) =
+        """{"subsonic-response":{"status":"${if (body.startsWith("\"error\"")) "failed" else "ok"}","version":"1.16.1","type":"$type","serverVersion":"$version"${if (body.isEmpty()) "" else ",$body"}}}"""
+
+    /** Does what is asked now and gives the answer: for one that is lost or late ([before]). */
+    fun make(endpoint: String, p: Parameters): String = whole(answer(endpoint, p).first)
+
     private val engine = MockEngine { request ->
-        val r = reply(request.url.encodedPath.substringAfterLast('/'), request.url.parameters)
+        val form = (request.body as? io.ktor.client.request.forms.FormDataContent)?.formData
+        val r = reply(request.url.encodedPath.substringAfterLast('/'), if (form == null) request.url.parameters else Parameters.build { appendAll(request.url.parameters); appendAll(form) })
         respond(r.body, HttpStatusCode.OK, if (r.total != null) headersOf("x-total-count", "${r.total}") else headersOf())
     }
 
@@ -174,7 +230,7 @@ class V180Server(songs: List<Song> = library()) {
         s.createContext("/") { x ->
             try {
                 val sent = listOfNotNull(x.requestURI.rawQuery, x.requestBody.readBytes().decodeToString().ifEmpty { null }).joinToString("&")
-                val r = runBlocking { reply(x.requestURI.path.substringAfterLast('/'), parseQueryString(sent)) }
+                val r = runBlocking { reply(x.requestURI.path.substringAfterLast('/'), parseQueryString(sent, limit = 20_000)) }
                 r.total?.let { x.responseHeaders.add("x-total-count", "$it") }
                 val picture = if (x.requestURI.path.endsWith("/getCoverArt")) parseQueryString(sent).let { p -> pictures?.invoke(p["id"]!!, p["size"]?.toInt()) } else null
                 x.responseHeaders.add("Content-Type", if (picture != null) "image/png" else "application/json")
@@ -198,6 +254,8 @@ class V180Server(songs: List<Song> = library()) {
     companion object {
         private val LOGIN = setOf("u", "t", "s", "v", "c", "f")
         private const val ERROR_70 = """"error":{"code":70,"message":"not found"}"""
+        private const val ERROR_50 = """"error":{"code":50,"message":"User is not authorized for the given operation"}"""
+        private const val ERROR_0 = """"error":{"code":0,"message":"required parameter name is missing"}"""
         /** What search3 answers when the search failed inside the server. */
         const val EMPTY_SEARCH = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.64.2 (10114574)","searchResult3":{}}}"""
 

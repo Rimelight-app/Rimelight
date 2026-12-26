@@ -302,6 +302,10 @@ interface LibraryDao {
         }
     }
 
+    /** The playlists after one was changed here. */
+    @Transaction
+    suspend fun storeLists(lists: ReadPlaylists) = storePlaylists(lists)
+
     /** One playlist as the server just answered it. */
     @Transaction
     suspend fun putPlaylist(row: PlaylistRow, songs: List<String>) {

@@ -56,6 +56,7 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
         shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
         shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
         url = nd.listen()
+        nd.user = "toni"
         // Frames come only from here: a ring that turns until the server answers would hold waitForIdle for good.
         rule.mainClock.autoAdvance = false
     }

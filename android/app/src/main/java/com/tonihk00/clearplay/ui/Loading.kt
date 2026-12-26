@@ -55,11 +55,13 @@ internal class Held<T : Any>(first: Load<T>, private var from: From? = null, pri
     val state = mutableStateOf(first)
     /** Counts the taps on Retry. */
     var tries by mutableIntStateOf(0)
+    /** The changes made to playlists here that [state] knows ([AppLibrary.listChanges]). */
+    private var listChanges = 0
 
     /**
      * Keeps [state] like [library]. From the store: again after every change to one of [tables], and only
-     * then; from the server: once. What is on screen stays until something else was read, also when the
-     * next answer fails.
+     * then; from the server: once, and the playlists after each change made here. What is on screen stays until
+     * something else was read, also when the next answer fails.
      */
     suspend fun follow(library: MusicLibrary?, tables: Array<out String>, lost: () -> Unit, read: suspend (MusicLibrary) -> T) {
         if (library == null) { state.value = Load.Failed("Not connected", PageError.NotFound); return }
@@ -74,7 +76,10 @@ internal class Held<T : Any>(first: Load<T>, private var from: From? = null, pri
                     load(library, now, lost, read)
                     stamp = s
                 }
-                From.Server -> if (from != now || state.value !is Load.Done) load(library, now, lost, read)
+                From.Server -> library.listChanges.collect { n ->
+                    if (from != now || state.value !is Load.Done || (n != listChanges && "playlist" in tables)) load(library, now, lost, read)
+                    listChanges = n
+                }
                 From.Phone -> library.onPhone.collect { load(library, now, lost, read) }
             }
         }
