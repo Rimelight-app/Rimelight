@@ -37,6 +37,8 @@ class V173UndoTest {
 
     private fun song(id: String) = Song(id = id, title = "T $id", duration = 100)
     private fun idle() = repeat(20) { ShadowLooper.idleMainLooper(); Thread.sleep(2) }
+    /** The session tells the controller a moment later, on a busy machine a longer one. */
+    private fun <T> soon(want: T, what: String? = null, now: () -> T) { repeat(250) { if (now() != want) idle() }; assertEquals(what, want, now()) }
     private fun ids() = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaId }.joinToString("")
 
     @Before fun setUp() {
@@ -56,25 +58,25 @@ class V173UndoTest {
 
     @After fun tearDown() { scope.cancel(); session.release(); exo.release() }
 
-    private fun queue(s: String, at: Int = 0) { conn.play(s.map { song(it.toString()) }, at); idle(); exo.pause(); idle(); assertEquals(s, ids()) }
+    private fun queue(s: String, at: Int = 0) { conn.play(s.map { song(it.toString()) }, at); idle(); exo.pause(); soon(s) { ids() } }
     private fun undo() { conn.undoRemove(conn.removed.value!!); idle() }
 
     @Test fun backInItsPlaceOnce() {
         queue("abcd", at = 1)
         conn.removeAt(2); idle()
-        assertEquals("abd", ids()); assertEquals("T c", conn.removed.value!!.title)
+        soon("abd") { ids() }; assertEquals("T c", conn.removed.value!!.title)
         val token = conn.removed.value!!
         undo()
-        assertEquals("abcd", ids()); assertEquals(1, exo.currentMediaItemIndex); assertNull(conn.removed.value)
+        soon("abcd") { ids() }; assertEquals(1, exo.currentMediaItemIndex); assertNull(conn.removed.value)
         conn.undoRemove(token); idle()
         assertEquals("twice does nothing", "abcd", ids())
     }
 
     @Test fun firstLastAndTheRightCopy() {
         queue("abab", at = 1)
-        conn.removeAt(0); idle(); undo(); assertEquals("abab", ids())
-        conn.removeAt(3); idle(); undo(); assertEquals("abab", ids())
-        conn.removeAt(2); idle(); assertEquals("abb", ids()); undo(); assertEquals("abab", ids())
+        conn.removeAt(0); idle(); undo(); soon("abab") { ids() }
+        conn.removeAt(3); idle(); undo(); soon("abab") { ids() }
+        conn.removeAt(2); idle(); soon("abb") { ids() }; undo(); soon("abab") { ids() }
         assertEquals(1, exo.currentMediaItemIndex)
     }
 
@@ -82,7 +84,7 @@ class V173UndoTest {
         queue("abcd")
         exo.removeMediaItem(0); idle()
         conn.removeAt(2, "c"); idle()
-        assertEquals("bd", ids())
+        soon("bd") { ids() }
         conn.removeAt(0, "zz"); idle()
         assertEquals("a song that is gone: nothing", "bd", ids())
     }
@@ -92,21 +94,21 @@ class V173UndoTest {
         conn.removeAt(1); idle()
         assertEquals("c", exo.currentMediaItem!!.mediaId)
         undo()
-        assertEquals("abc", ids()); assertEquals("c", exo.currentMediaItem!!.mediaId); assertFalse(exo.playWhenReady)
+        soon("abc") { ids() }; assertEquals("c", exo.currentMediaItem!!.mediaId); assertFalse(exo.playWhenReady)
     }
 
     @Test fun anEmptiedQueueComesBackPaused() {
         queue("a")
-        conn.removeAt(0); idle(); assertEquals("", ids())
+        conn.removeAt(0); idle(); soon("") { ids() }
         undo()
-        assertEquals("a", ids()); assertFalse(exo.playWhenReady)
+        soon("a") { ids() }; assertFalse(exo.playWhenReady)
     }
 
     @Test fun aSecondRemovalReplacesTheFirst() {
         queue("abcd")
         conn.removeAt(1); idle(); conn.removeAt(2); idle()
         assertEquals("T d", conn.removed.value!!.title)
-        undo(); assertEquals("acd", ids())
+        undo(); soon("acd") { ids() }
     }
 
     @Test fun otherChangesEndIt() {
@@ -115,13 +117,13 @@ class V173UndoTest {
         )) {
             exo.shuffleModeEnabled = false; queue("abcd"); conn.removeAt(2); idle()
             assertNotNull(conn.removed.value)
-            change(exo); idle()
-            assertNull(conn.removed.value)
+            change(exo)
+            soon(null) { conn.removed.value }
         }
         queue("abcd"); conn.removeAt(2); idle(); queue("abcd")
-        assertNull("started again", conn.removed.value)
+        soon(null, "started again") { conn.removed.value }
         queue("abc"); conn.removeAt(2); idle(); queue("abc")
-        assertNull("started again, the last one", conn.removed.value)
+        soon(null, "started again, the last one") { conn.removed.value }
         queue("abc"); conn.removeAt(1); idle(); val t = conn.removed.value!!
         server = "two"; conn.undoRemove(t); idle()
         assertEquals("another account", "ac", ids())
@@ -131,7 +133,7 @@ class V173UndoTest {
         queue("abc"); conn.removeAt(1); idle()
         exo.addMediaItem(exo.getMediaItemAt(0).buildUpon().setMediaId("z").build()); idle()
         undo()
-        assertEquals("abcz", ids())
+        soon("abcz") { ids() }
     }
 
     @Test fun theSavedRangeIsWhatItWas() {

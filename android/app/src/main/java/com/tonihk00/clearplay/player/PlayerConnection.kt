@@ -132,10 +132,12 @@ class PlayerConnection(
                     if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) jumps++
                 }
                 override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                    // The other reason: the player learned a song's length. The list is the same then.
-                    if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
-                    queueChanged = true
+                    // The service sums up what happens within a moment under the last reason, so the queue may
+                    // have changed whatever this one says. (Looks at a few songs only.)
                     if (_removed.value?.fits(c, serverKey()) == false) dismissUndo()
+                    // The other reason: the player learned a song's length. The list is the same then, or
+                    // [isStill] sees that it isn't.
+                    if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) queueChanged = true
                 }
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = dismissUndo()
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
