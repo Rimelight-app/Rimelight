@@ -367,8 +367,8 @@ export interface IRimelightAPI {
   setTitleBarOverlayColors: (colors: OverlayColors) => void
   setNativeTheme: (isDark: boolean) => void
   downloadFile: (payload: IDownloadPayload) => void
-  downloadCompletedListener: (func: (fileId: string) => void) => void
-  downloadFailedListener: (func: (fileId: string) => void) => void
+  /** Once for the app: every download that ended, and whether it worked. */
+  onDownloadEnded: (func: (fileId: string, ok: boolean) => void) => void
   updatePlayerState: (payload: PlayerStatePayload) => void
   /** Windows taskbar button progress: 0..1, or -1 to remove it. */
   setTaskbarProgress: (

@@ -1,81 +1,68 @@
-import { useCallback, useEffect } from 'react'
-import { toast } from 'react-toastify'
-import { useTranslation } from '@/i18n'
-import { isDesktop } from '@/utils/desktop'
+import { type ToastOptions, toast } from 'react-toastify'
+import i18n from '@/i18n'
 import { logger } from '@/utils/logger'
 
-export function useDownload() {
-  const { t } = useTranslation()
+const TOAST = 'download'
 
-  const started = useCallback(() => {
-    toast(t('downloads.started'), {
-      autoClose: false,
-      type: 'default',
-      isLoading: true,
-      toastId: 'download',
-    })
-  }, [t])
+/** One message for all: it says "started" until the last one has ended. */
+function tell(
+  what: 'started' | 'completed' | 'failed',
+  options: Pick<ToastOptions, 'type' | 'autoClose' | 'isLoading'>,
+) {
+  const text = i18n.t(`downloads.${what}`)
+  if (toast.isActive(TOAST)) toast.update(TOAST, { ...options, render: text })
+  else toast(text, { ...options, toastId: TOAST })
+}
 
-  const completed = useCallback(() => {
-    toast.update('download', {
-      render: t('downloads.completed'),
-      type: 'success',
-      autoClose: 5000,
-      isLoading: false,
-    })
-  }, [t])
+/**
+ * On their way. Kept here and not in a component: the menu a download is
+ * started from is closed long before it ends.
+ */
+const running = new Set<string>()
+let someFailed = false
+let listening = false
 
-  const failed = useCallback(() => {
-    toast.update('download', {
-      render: t('downloads.failed'),
-      type: 'error',
-      autoClose: 5000,
-      isLoading: false,
-    })
-  }, [t])
-
-  useEffect(() => {
-    const setupListeners = async () => {
-      if (isDesktop()) {
-        window.api.downloadCompletedListener(() => {
-          completed()
-        })
-      }
+function listen() {
+  if (listening) return
+  listening = true
+  window.api.onDownloadEnded((id, ok) => {
+    running.delete(id)
+    if (!ok) {
+      logger.error('[DownloadDesktop] - Failed to download fileId:', id)
+      someFailed = true
     }
-
-    setupListeners()
-  }, [completed])
-
-  function downloadBrowser(url: string, id = '') {
-    // TODO: Maybe change in the future?
-    const element = document.createElement('a')
-    element.setAttribute('href', url)
-    element.setAttribute('target', '_blank')
-    element.setAttribute('download', id)
-
-    element.style.display = 'none'
-    document.body.appendChild(element)
-    element.click()
-    document.body.removeChild(element)
-
-    toast.success(t('downloads.started'))
-  }
-
-  async function downloadDesktop(url: string, id: string) {
-    started()
-    window.api.downloadFile({
-      url,
-      fileId: id,
+    if (running.size > 0) return
+    tell(someFailed ? 'failed' : 'completed', {
+      type: someFailed ? 'error' : 'success',
+      autoClose: 5000,
+      isLoading: false,
     })
+    someFailed = false
+  })
+}
 
-    window.api.downloadFailedListener((fileId) => {
-      logger.error('[DownloadDesktop] - Failed to download fileId:', fileId)
-      failed()
-    })
-  }
+function downloadBrowser(url: string, id = '') {
+  // TODO: Maybe change in the future?
+  const element = document.createElement('a')
+  element.setAttribute('href', url)
+  element.setAttribute('target', '_blank')
+  element.setAttribute('download', id)
 
-  return {
-    downloadBrowser,
-    downloadDesktop,
-  }
+  element.style.display = 'none'
+  document.body.appendChild(element)
+  element.click()
+  document.body.removeChild(element)
+
+  toast.success(i18n.t('downloads.started'))
+}
+
+function downloadDesktop(url: string, id: string) {
+  listen()
+  running.add(id)
+  tell('started', { type: 'default', autoClose: false, isLoading: true })
+  window.api.downloadFile({ url, fileId: id })
+}
+
+export function useDownload() {
+  return { downloadBrowser, downloadDesktop }
 }

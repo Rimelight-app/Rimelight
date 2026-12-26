@@ -4,8 +4,11 @@
 // servers and addresses, shortcuts, downloads, the bitrate cap.
 // Works on both libraries. Usage (from tools/dev-rig):
 //   perf/xrun.sh node e2e-features.mjs      ONLY=<regex on the check's name>
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { api, launch, RIG, sleep, startProxy } from './perf/lib.mjs'
+import { api, launch, ND, RIG, sleep, startProxy } from './perf/lib.mjs'
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const proxy = await startProxy(4544)
@@ -241,6 +244,51 @@ try {
     // A second address of the same server, saved as the app saves it.
     const saved = await win.evaluate(() => JSON.parse(localStorage.getItem('clearplay_servers') ?? localStorage.getItem('servers_store') ?? 'null'))
     check('servers: saved servers are kept', saved !== null || Object.keys(await win.evaluate(() => ({ ...localStorage }))).some((k) => /server/i.test(k)))
+  })
+
+  await group('download, saved', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-downloads-'))
+    await app.evaluate(({ app }, dir) => app.setPath('downloads', dir), dir)
+    const album = (await api('getAlbum', { id: songs[0].albumId })).album
+    await go(`/library/albums/${album.id}`, 2500)
+    const toasts = () => win.evaluate(() => [...document.querySelectorAll('.Toastify .cp-toast')].map((e) => e.innerText.trim()))
+    const download = async (row) => {
+      await win.locator('[data-test-id="table-row"]').nth(row).click({ button: 'right' })
+      await sleep(400)
+      await win.getByRole('menuitem', { name: /^Download$/ }).first().click()
+    }
+    /** The files, by size and content: the names are the server's. */
+    const saved = () => fs.readdirSync(dir).filter((f) => !/crdownload|\.tmp$/.test(f)).map((f) => crypto.createHash('md5').update(fs.readFileSync(path.join(dir, f))).digest('hex')).sort()
+    const original = async (song) => {
+      const q = new URLSearchParams({ u: 'admin', p: 'test1234', v: '1.16.1', c: 'rig', id: song.id })
+      return crypto.createHash('md5').update(Buffer.from(await (await fetch(`${ND}/rest/download?${q}`)).arrayBuffer())).digest('hex')
+    }
+    await download(0)
+    check('download: the app says when it is there', await until(async () => (await toasts()).some((x) => /has been downloaded/.test(x)), 10000), (await toasts()).join(' | '))
+    check('download: the file is the original', JSON.stringify(saved()) === JSON.stringify([await original(album.song[0])]), `${fs.readdirSync(dir)}`)
+    // Two at once: one message, and only when both are there.
+    await proxy.setRules([`download:id=${album.song[1].id}:delay=2500`])
+    await download(1)
+    await sleep(300)
+    await download(2)
+    await sleep(1200)
+    const during = await toasts()
+    check('download: one of two still on its way: not "downloaded" yet', during.length === 1 && /started/.test(during[0]), during.join(' | '))
+    check('download: then it says so', await until(async () => (await toasts()).some((x) => /has been downloaded/.test(x)), 10000), (await toasts()).join(' | '))
+    check('download: all three files are the originals', JSON.stringify(saved()) === JSON.stringify((await Promise.all([0, 1, 2].map((i) => original(album.song[i])))).sort()), `${fs.readdirSync(dir)}`)
+    for (const [what, rule] of [['the server is away', 'download:drop'], ['the server has an error', 'download:500'], ['the server says "not found"', 'download:error70']]) {
+      await sleep(5500) // the last message has gone
+      await proxy.setRules([rule])
+      await proxy.resetLog()
+      await download(0)
+      check(`download, ${what}: it says so`, await until(async () => (await toasts()).some((x) => /error downloading/.test(x)), 8000), (await toasts()).join(' | '))
+      await sleep(1000)
+      // The package it uses goes on for ever by itself: 360 requests a second.
+      check('download: and it stops asking', (await asked('download')) <= 8, `${await asked('download')} requests`)
+      await proxy.clear()
+    }
+    check('download: nothing is left of those', fs.readdirSync(dir).length === 3, `${fs.readdirSync(dir)}`)
+    fs.rmSync(dir, { recursive: true, force: true })
   })
 
   await group('download', async () => {

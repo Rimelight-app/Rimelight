@@ -40,14 +40,12 @@ const api: IRimelightAPI = {
     ipcRenderer.send(IpcChannels.UpdateNativeTheme, isDark),
   downloadFile: (payload) =>
     ipcRenderer.send(IpcChannels.HandleDownloads, payload),
-  downloadCompletedListener: (func) => {
-    ipcRenderer.once(IpcChannels.DownloadCompleted, (_, fileId: string) =>
-      func(fileId),
+  onDownloadEnded: (func) => {
+    ipcRenderer.on(IpcChannels.DownloadCompleted, (_, fileId: string) =>
+      func(fileId, true),
     )
-  },
-  downloadFailedListener: (func) => {
-    ipcRenderer.once(IpcChannels.DownloadFailed, (_, fileId: string) =>
-      func(fileId),
+    ipcRenderer.on(IpcChannels.DownloadFailed, (_, fileId: string) =>
+      func(fileId, false),
     )
   },
   setTaskbarProgress: (progress, mode) => {

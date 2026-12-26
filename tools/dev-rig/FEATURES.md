@@ -92,7 +92,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Likes, star ratings | `e2e` |
 | Playlists: create, edit, delete, add songs | `e2e-features` |
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
-| Single file downloads | `e2e-features` (it starts); the saved file: **hand** |
+| Single file downloads | `e2e-features` (the saved files, two at once, a server that is away) |
 | Song info, cover in large | pictures |
 | Changes from the phone and on the server reach the library on this computer, also a changed cover | `e2e-library`, `library-sync-unit`, `library-server` |
 | The library without the server, after a lost connection, damaged | `e2e-library`, `library-sync-unit`, `library-thread-unit` |
