@@ -17,7 +17,10 @@ const TooltipTrigger = TooltipPrimitive.Trigger
  * key closed the button's tooltip and not the player (until 0.7.5). So a
  * tooltip goes away before the others hear the key. Until it opens again.
  */
-export function useStepsAsideForEscape(open: boolean, dragging = false) {
+export function useStepsAsideForEscape(
+  open: boolean,
+  { dragging = false, close }: { dragging?: boolean; close?: () => void } = {},
+) {
   const [aside, setAside] = React.useState(false)
   React.useEffect(() => {
     if (!open) {
@@ -25,14 +28,26 @@ export function useStepsAsideForEscape(open: boolean, dragging = false) {
       return
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !dragging) flushSync(() => setAside(true))
+      if (e.key !== 'Escape' || dragging) return
+      flushSync(() => {
+        close?.()
+        setAside(true)
+      })
     }
     // Radix listens on the document, also in the capture phase: before that.
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [open, dragging])
+  }, [open, dragging, close])
   return aside
 }
+
+/**
+ * What Radix's tooltips say to each other when one opens: the others close.
+ * Only taking the content away would leave the tooltip "open": it is the
+ * content that notices when the pointer leaves, so it never showed again.
+ */
+const closeTooltips = () =>
+  document.dispatchEvent(new CustomEvent('tooltip.open'))
 
 /**
  * Every tooltip in the app. In Liquid Glass (follow-up 3) it is a small
@@ -46,7 +61,7 @@ const TooltipContent = React.forwardRef<
     stepsAside?: boolean
   }
 >(({ className, sideOffset = 4, stepsAside = true, ...props }, ref) => {
-  const aside = useStepsAsideForEscape(stepsAside)
+  const aside = useStepsAsideForEscape(stepsAside, { close: closeTooltips })
   const [glassRef, glassClasses] = useGlassNode({
     thickness: 'tip',
     variant: 'clear',

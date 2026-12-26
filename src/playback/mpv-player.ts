@@ -646,13 +646,17 @@ export class MpvMediaElement extends EventTarget {
   handle(ev: MpvEventPayload) {
     if (current !== this) return
     switch (ev.type) {
-      case 'time':
+      case 'time': {
         if (!this.loaded) return
-        // In a song's first moment mpv is a little below zero: what it has
-        // read, less what the device still has to play.
-        this._time = Math.max(0, ev.time)
+        // mpv says what it has read, less what the device still has to play.
+        // So a song starts a little below zero, and one put at 0:23 says
+        // 22.98: shown and saved, that was a second lost at every start.
+        const back = this._time - ev.time
+        if (ev.time < 0 || (back > 0 && back < 0.25)) return
+        this._time = ev.time
         this.dispatchEvent(new Event('timeupdate'))
         break
+      }
       case 'duration':
         this._duration = ev.duration
         if (this.loaded && this.metaPending) {

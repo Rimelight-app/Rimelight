@@ -401,6 +401,7 @@ export function Table<T>({
   const extras = lines.length > 0 && (
     <>
       <Tips
+        key={String(ownScroll)} // another theme, another element for the rows
         list={box}
         tipOf={(what, index) => {
           const place = line(index)?.place

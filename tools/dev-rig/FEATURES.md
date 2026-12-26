@@ -25,7 +25,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Now playing | `e2e`, pictures |
 | Statistics | `stats-unit`, `perf/requests`, pictures |
 | Sign-in, sign-out | `e2e-local`, `e2e-address-fields`, `e2e-account-scope` |
-| Sign-ins in the system's safe storage (0.8.0): the move from 0.7.5, no keyring, a locked one, switching, signing out | `e2e-safe-storage`, `sign-ins-unit`, `e2e-old-profiles` with `KEYRING=1` (real 0.7.5 profiles, and back to 0.7.5; job `speed`); Windows: **hand** |
+| Sign-ins in the system's safe storage (0.8.0): the move from 0.7.5, no keyring, a locked one, switching, signing out | `e2e-safe-storage`, `sign-ins-unit`, `e2e-old-profiles` with `KEYRING=1` (real 0.7.5 profiles, and back to 0.7.5; job `speed`); Windows (DPAPI): `windows/check.mjs` on GitHub |
 | No answer: every page says so, Retry, back by itself | `e2e-no-answer` |
 | Error pages | `playback-errors-unit`, `perf/break`, pictures |
 
@@ -137,6 +137,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
+| Escape with a tooltip open: the tooltip goes and the key is for what is under it; the tooltip shows again afterwards, also in a list after another theme was chosen (0.8.0) | `e2e-escape` |
 | The page behind the fullscreen player (0.8.0): it changes there (the mouse's Back, Ctrl+K) without ending the window, the keyboard stays with the player; Tab goes round to every button in it, and Escape closes it also with a tooltip open | `e2e-behind-fullscreen` |
 | The app used at random for a long time (0.8.0): no error, nothing left over, still works afterwards | `e2e-random-walk` (`SEED`, `STEPS`, `ENGINE`) |
 | The page beside the right-hand panel (0.8.0): on every page covers, texts, columns, frames and carousels go exactly with the panel, laid out once; turning round, fast clicks, Queue to Lyrics, reduced motion, a window that changes; the window idle meanwhile | `e2e-panel-glide`, `e2e-panel-idle`, `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-home-carousels` |

@@ -98,7 +98,7 @@ Memory is the one goal this version missed: it was meant to fall by about 30 %, 
 ### Under the hood
 
 - Electron 45.8.2, React 19, Vite 8 and TypeScript 7. About 29 000 lines of old code are gone.
-- 74 test programs with about 1 850 checks run on every change, together with the measurements above next to 0.7.5. On a real Windows, too, every change now installs 0.7.5, lets it update itself and uses the result.
+- 75 test programs with about 1 900 checks run on every change, together with the measurements above next to 0.7.5. On a real Windows, too, every change now installs 0.7.5, lets it update itself and uses the result.
 
 ## [0.7.5] - 2026-12-23
 

@@ -150,7 +150,7 @@ function SliderTooltip({
   // bubble is shifted back by half its own width. (Measuring the bubble
   // failed on the first hover, before it existed, so it sat at the start.)
   const alignOffset = position || undefined
-  const aside = useStepsAsideForEscape(open, dragging)
+  const aside = useStepsAsideForEscape(open, { dragging })
 
   return (
     <TooltipProvider delayDuration={0}>
