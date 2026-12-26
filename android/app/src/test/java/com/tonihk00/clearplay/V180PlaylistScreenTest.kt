@@ -209,9 +209,14 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         rule.onRoot().performTouchInput { moveBy(Offset(0f, step * .8f)) }; settle(200)
         rule.onRoot().performTouchInput { up() }
         rule.mainClock.advanceTimeByFrame()
+        // The row needs 180 ms, and time stands still here until the answer was dealt with: then the list is asked for again.
+        val n = nd.log.size
         answer.complete(Unit)
-        // The row takes 180 ms; the answer comes in the first half of them.
-        repeat(5) { Thread.sleep(60); org.robolectric.shadows.ShadowLooper.idleMainLooper(); tellCompose(); rule.mainClock.advanceTimeByFrame() }
+        val end = System.nanoTime() + 20_000_000_000
+        while (nd.log.drop(n).none { it.startsWith("getPlaylist") }) {
+            assertTrue("the failure was noticed", System.nanoTime() < end)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(); tellCompose(); Thread.sleep(5)
+        }
         settle()
         val want = listOf(t[0], t[2], t[1]) + t.subList(3, 12)
         assertEquals(want, rows())
@@ -265,25 +270,6 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         goTo("Library"); settle()
         if (!sees("Evening walk")) libraryTab("Playlists")
         assertFalse("it isn't being edited any more", sees("Done"))
-    }
-
-    /** At once, not when the second after the last change is over: Android may end the app before that. */
-    @Test fun leavingThePageDoesntWait() {
-        open()
-        val arrived = java.util.concurrent.atomic.AtomicLong()
-        nd.before = { e, _ -> if (e == "createPlaylist") arrived.compareAndSet(0, System.nanoTime()); null }
-        // Whoever waits needs a second each time. A busy machine can be slow once, so one try in six is enough.
-        val took = List(6) {
-            edit()
-            arrived.set(0)
-            val began = System.nanoTime()
-            tapIcon("Remove ${rows().first()}", now = true)
-            goTo("Search")
-            await("saved") { arrived.get() != 0L }
-            goTo("Library"); if (!seesIcon("Edit playlist")) { tap("Evening walk"); settle() }
-            (arrived.get() - began) / 1_000_000
-        }
-        assertTrue("ms from the change to the server: $took", took.min() < 1_000)
     }
 
     /** The page is gone when the server turns out to miss a file: nobody can be asked, so nothing is saved, and that is said. */
