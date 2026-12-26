@@ -253,6 +253,11 @@ try {
     if (failed > 5) break
   }
   // At rest: everything closed, one page, one click.
+  if (proxy) {
+    await proxy.clear()
+    await up()
+    await win.waitForFunction(() => !/can.t reach/i.test(document.body.innerText), null, { timeout: 65_000, polling: 250 }).catch(() => {})
+  }
   for (let i = 0; i < 6; i++) {
     await key('Escape')
     await sleep(300)
@@ -271,7 +276,7 @@ try {
   await sleep(1500)
   const b = await look()
   const good = clicked && b.hash !== a.hash && !b.off && b.gliding === 0
-  console.log(`${good ? 'PASS' : 'FAIL'}  afterwards a click on an album opens it  (${b.hash})`)
+  console.log(`${good ? 'PASS' : 'FAIL'}  afterwards a click on an album opens it  (${clicked ? '' : 'nothing to click, '}${a.hash} → ${b.hash})`)
   if (!good) failed++
   console.log(`      elements on the page: at most ${most}, at rest ${b.nodes}`)
 } catch (e) {

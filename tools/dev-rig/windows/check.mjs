@@ -85,15 +85,22 @@ const now = (win) =>
     }
   })
 const act = (win, name, ...args) => win.evaluate(({ name, args }) => window.__cp.player.getState().actions[name](...args), { name, args })
+/** The app's window (getAllWindows() doesn't know it: it is a class of its own). */
+const frame = (app, f, arg) => app.evaluate(({ BrowserWindow, webContents, app }, [f, arg]) => new Function('w', 'app', 'arg', `return (${f})(w, app, arg)`)(BrowserWindow.fromWebContents(webContents.getAllWebContents()[0]), app, arg), [String(f), arg])
+/** Enter, in the installer's window: "Next", "Install", "Finish". */
+const enter = () => {
+  try {
+    return ps(`$s=New-Object -ComObject WScript.Shell; if ($s.AppActivate('Rimelight Setup')) { Start-Sleep -Milliseconds 400; $s.SendKeys('{ENTER}'); 'sent' }`) === 'sent'
+  } catch {
+    return false
+  }
+}
 const quiet = (win) => win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
 /** Closes the window like a person and waits for the program to end. */
 async function close(app, how = 'window') {
   const child = app.process()
   const ended = new Promise((r) => child.once('exit', () => r(true)))
-  await app.evaluate(({ BrowserWindow, app }, how) => {
-    if (how === 'window') BrowserWindow.getAllWindows()[0].close()
-    else app.quit()
-  }, how).catch(() => {})
+  await frame(app, how === 'window' ? (w) => { w.close() } : (_, app) => { app.quit() }).catch(() => {})
   const ok = await Promise.race([ended, sleep(12_000).then(() => false)])
   if (!ok) spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)])
   return ok
@@ -106,6 +113,13 @@ try {
   await until(() => installed().length && fs.existsSync(exe()), 120_000)
   let list = installed()
   check('the released 0.7.5 is installed', list.length === 1 && list[0].DisplayVersion === '0.7.5', `${JSON.stringify(list[0])} ${Date.now() - t} ms`)
+  // How an update looked until now: 0.7.5's own installer, called the same way.
+  const like = spawn(OLD_SETUP, ['--updated'], { stdio: 'ignore' })
+  await sleep(9000)
+  desktop('installer-075-as-an-update')
+  spawnSync('taskkill', ['/F', '/T', '/PID', String(like.pid)])
+  spawnSync('taskkill', ['/F', '/IM', path.basename(OLD_SETUP)])
+  await sleep(1500)
   // Its updates come from here instead of GitHub.
   const asked = []
   const dist = path.dirname(NEW_SETUP)
@@ -166,17 +180,24 @@ try {
   const ended = new Promise((r) => old.once('exit', () => r(true)))
   await dialog.locator('button[type=submit]').click()
   check('it downloads it and ends', Boolean(await Promise.race([ended, sleep(180_000).then(() => false)])), `${asked.length} requests`)
-  for (let i = 0; i < 3; i++) {
-    await sleep(4000)
-    desktop(`update-${i}`)
-  }
-  const updated = await until(() => {
+  await sleep(9000)
+  desktop('installer-as-an-update')
+  // Enter for every page of the installer, until it is done and the app runs.
+  let pages = 0
+  let runs = false
+  let done = false
+  for (const end = Date.now() + 240_000; Date.now() < end && !runs; await sleep(2500)) {
+    if (enter()) pages++
     const x = installed()
-    return x.length && x[0].DisplayVersion === VERSION && fs.existsSync(exe()) ? x : null
-  }, 180_000, 2000)
+    if (!done && x.length && x[0].DisplayVersion === VERSION && fs.existsSync(exe())) {
+      done = true
+      desktop('installer-last-page')
+    }
+    runs = done && processes('Rimelight') > 0
+  }
   list = installed()
-  check('the installer put this version in its place, once', updated !== null && list.length === 1, JSON.stringify(list))
-  check('and starts it', Boolean(await until(() => processes('Rimelight') > 0, 60_000, 1000)))
+  check('the installer put this version in its place, once', done && list.length === 1, `${pages} times Enter, ${JSON.stringify(list)}`)
+  check('and starts it', runs)
   await sleep(10_000)
   desktop('after-the-update')
   spawnSync('taskkill', ['/F', '/IM', 'Rimelight.exe', '/T'])
@@ -191,6 +212,8 @@ try {
   const file = path.join(data, 'store/sign-ins.json')
   const saved = await s.win.evaluate(() => JSON.stringify([localStorage.getItem('app_store'), localStorage.getItem('clearplay_servers')]))
   check('the sign-in is in the safe storage of Windows and nowhere else', fs.existsSync(file) && /^[0-9a-f]{32}$/.test(x.token) && !fs.readFileSync(file, 'utf8').includes(x.token) && !saved.includes(x.token))
+  await frame(s.app, (w) => w.setBounds({ x: 40, y: 20, width: 1440, height: 820 }))
+  await sleep(1500)
   await page(s.win, 'home-liquid')
   desktop('desktop-liquid')
   await act(s.win, 'setPlayingState', true)
@@ -229,17 +252,14 @@ try {
   await sleep(500)
 
   // ---- the window: maximize, minimize, the tray, a second start
-  const bounds = () => s.app.evaluate(({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows()[0]
-    return { visible: w.isVisible(), max: w.isMaximized(), min: w.isMinimized(), ...w.getBounds() }
-  })
-  await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].maximize())
+  const bounds = () => frame(s.app, (w) => ({ visible: w.isVisible(), max: w.isMaximized(), min: w.isMinimized(), ...w.getBounds() }))
+  await frame(s.app, (w) => w.maximize())
   await sleep(1200)
   check('maximized', (await bounds()).max)
   desktop('desktop-maximized')
-  await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].unmaximize())
+  await frame(s.app, (w) => w.unmaximize())
   await sleep(600)
-  await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize())
+  await frame(s.app, (w) => w.minimize())
   await sleep(600)
   const other = spawn(exe(), [], { stdio: 'ignore' })
   const gone = await Promise.race([new Promise((r) => other.once('exit', () => r(true))), sleep(15_000).then(() => false)])

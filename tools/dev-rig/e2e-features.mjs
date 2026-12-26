@@ -246,6 +246,19 @@ try {
     check('servers: saved servers are kept', saved !== null || Object.keys(await win.evaluate(() => ({ ...localStorage }))).some((k) => /server/i.test(k)))
   })
 
+  await group('playlists, very long', async () => {
+    // The way through this proxy ends at 16 kB of address, like through many.
+    const ids = Array.from({ length: 700 }, (_, i) => songs[i % songs.length].id)
+    const made = await win.evaluate(async (ids) => {
+      const p = await window.__cp.playlists.create('Very long', ids.slice(0, 650)).catch((e) => ({ error: String(e) }))
+      if (p.id) await window.__cp.playlists.update({ playlistId: p.id, songIdToAdd: ids.slice(650), comment: 'a & b = c' }).catch((e) => (p.error = String(e)))
+      return { id: p.id, error: p.error }
+    }, ids)
+    const there = made.id ? (await api('getPlaylist', { id: made.id })).playlist : null
+    check('playlists: 650 songs at once, then 50 more', there?.songCount === 700 && there.comment === 'a & b = c' && there.entry.every((x, i) => x.id === ids[i]), made.error?.replace(/\?.*?(: |$)/, ' … ').slice(0, 120) ?? `${there?.songCount} songs`)
+    if (made.id) await api('deletePlaylist', { id: made.id })
+  })
+
   await group('download, saved', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-downloads-'))
     await app.evaluate(({ app }, dir) => app.setPath('downloads', dir), dir)

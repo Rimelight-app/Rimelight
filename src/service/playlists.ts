@@ -24,6 +24,17 @@ const getAll = () =>
     'playlists',
   )
 
+/**
+ * The songs go in the body: hundreds of them in the address are too long for
+ * many servers in front of Navidrome (nginx stops at 8 kB).
+ */
+const post = (query: URLSearchParams) => ({
+  method: 'POST',
+  body: query,
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  timeLimit: 'long' as const,
+})
+
 const pause = () => new Promise((r) => setTimeout(r, 0))
 
 const getOne = (id: string) =>
@@ -69,11 +80,8 @@ async function make(name: string, songs?: string[]) {
   }
 
   const data = await httpClientOrThrow<SinglePlaylistResponse>(
-    `/createPlaylist?${query.toString()}`,
-    {
-      method: 'GET',
-      timeLimit: 'long',
-    },
+    '/createPlaylist',
+    post(query),
   )
 
   return data.playlist
@@ -123,13 +131,7 @@ async function change({
     }
   }
 
-  await httpClientOrThrow<SubsonicResponse>(
-    `/updatePlaylist?${query.toString()}`,
-    {
-      method: 'GET',
-      timeLimit: 'long',
-    },
-  )
+  await httpClientOrThrow<SubsonicResponse>('/updatePlaylist', post(query))
 }
 
 export async function createWithDetails(data: CreateParams) {

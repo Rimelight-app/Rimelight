@@ -593,7 +593,7 @@
         },
         "clearAll": {
           "label": "Clear Caches",
-          "info": "Removes locally cached lyrics, album art, and animated artwork URLs.",
+          "info": "Removes lyrics and animated artwork addresses kept on this computer.",
           "button": "Clear All",
           "success": "Caches cleared successfully.",
           "error": "Failed to clear some caches."

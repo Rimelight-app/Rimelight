@@ -1,6 +1,7 @@
 import { del } from 'idb-keyval'
 import { queryClient } from '@/lib/queryClient'
 import { scanned } from '@/library'
+import { lyrics } from '@/service/lyrics'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerStore } from '@/store/player.store'
 
@@ -53,12 +54,9 @@ export async function rescanLibrary(): Promise<RescanResult> {
 async function refreshAfterScan() {
   const { currentSong } = usePlayerStore.getState().songlist
   if (currentSong?.title) {
-    // Same key scheme as service/lyrics.ts (artist:title:type:source).
-    const keys = ['synced', 'plain'].flatMap((type) =>
-      ['internal', 'external'].map((source) =>
-        ['lyrics', currentSong.artist, currentSong.title, type, source].join(
-          ':',
-        ),
+    const keys = [true, false].flatMap((synced) =>
+      [true, false].map((fromServer) =>
+        lyrics.getLyricsCacheKey(currentSong, synced, fromServer),
       ),
     )
     await Promise.all(keys.map((k) => del(k).catch(() => undefined)))
