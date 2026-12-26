@@ -41,6 +41,7 @@ export const SCRIPTS = [
   { f: 'e2e-safe-storage.mjs', rig: 'small', min: 5, size: '1440x900' },
   { f: 'e2e-quit.mjs', rig: 'small', min: 5 },
   { f: 'e2e-lost-page.mjs', rig: 'small', min: 4 },
+  { f: 'e2e-damaged-files.mjs', rig: 'small', min: 4 },
   { f: 'e2e-queue-engine.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-no-answer.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-play-again.mjs', rig: 'small', min: 8, size: '1440x900' },

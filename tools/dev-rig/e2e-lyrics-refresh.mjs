@@ -219,6 +219,30 @@ await t('5. a cached empty entry like 0.6.7 wrote is ignored', async () => {
   assert(stored?.value?.trim(), `v3 entry still empty: ${JSON.stringify(stored)}`)
 })
 
+await t('6. Settings → Content → Clear All takes the caches and nothing else', async () => {
+  await idb('put', 'animated-artwork:rig', { value: 'x' })
+  await idb('put', 'rig-something-else', 'stays')
+  const before = await win.evaluate(() => {
+    const p = window.__cp.player.getState()
+    return JSON.stringify([p.songlist.currentList.length, p.playerState.volume, localStorage.length, window.__cp.app.getState().data.url])
+  })
+  assert((await lyricKeys()).length > 0, 'no lyrics in the cache to begin with')
+  await win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(true))
+  await win.locator('[role=dialog]').getByText('Content', { exact: true }).first().click()
+  await win.locator('[role=dialog]').getByRole('button', { name: 'Clear All' }).click()
+  await win.getByText('Caches cleared successfully.').first().waitFor({ timeout: 4000 })
+  assert((await lyricKeys()).length === 0, `lyrics left: ${await lyricKeys()}`)
+  assert((await idb('get', 'animated-artwork:rig')) === null, 'an artwork address is left')
+  assert((await idb('get', 'rig-something-else')) === 'stays', 'something else is gone')
+  const after = await win.evaluate(() => {
+    const p = window.__cp.player.getState()
+    return JSON.stringify([p.songlist.currentList.length, p.playerState.volume, localStorage.length, window.__cp.app.getState().data.url])
+  })
+  assert(after === before, `${before} → ${after}`)
+  await idb('del', 'rig-something-else')
+  await win.keyboard.press('Escape')
+})
+
 await t('no page errors (besides the failed requests while the server was down)', async () => {
   const [a, b] = errorsWhileDown
   const bad = [...s.errors.slice(0, a), ...s.errors.slice(b)]

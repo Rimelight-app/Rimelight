@@ -648,7 +648,9 @@ export class MpvMediaElement extends EventTarget {
     switch (ev.type) {
       case 'time':
         if (!this.loaded) return
-        this._time = ev.time
+        // In a song's first moment mpv is a little below zero: what it has
+        // read, less what the device still has to play.
+        this._time = Math.max(0, ev.time)
         this.dispatchEvent(new Event('timeupdate'))
         break
       case 'duration':

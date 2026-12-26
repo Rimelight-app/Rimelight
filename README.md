@@ -94,6 +94,7 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 - Time-synced lyrics from your server (`.lrc` files or embedded); LRCLIB lookup is optional
 - Audio quality in the player bar: format, bit depth, sample rate, bitrate, plus a Hi-Res badge
 - 10-band equalizer with presets and preamp, output device selection, mono, playback speed
+- Gapless playback: live albums and mixes run through without a pause. With the bit-perfect engine, too, as long as the sample rate stays the same
 - Optional bit-perfect engine (mpv): each song goes to your DAC unchanged, at its own sample rate and bit depth, with exclusive access to the device. Rimelight reads what the device supports, converts only what it can't play, uses its hardware volume, starts quiet on a new device, and shows the song's path ("Bit-perfect · 96 kHz · 24-bit") in Settings and, if you like, the player bar. Linux needs mpv from your package manager (`sudo dnf install mpv`, `sudo apt install mpv`, `sudo pacman -S mpv`); the Windows installer includes it
 - Sleep timer (minutes or end of song), ReplayGain
 - Keep playing similar music when the queue runs out (uses Navidrome's Last.fm data, or the same genre)
@@ -169,7 +170,7 @@ On first start, enter your server address (for example `http://192.168.1.10:4533
 
 For you if you have a Navidrome server (or just music folders on your computer or phone), use Windows, Linux or Android, and want a player that looks good.
 
-Not (yet): macOS, iPhone, other languages than English, gapless playback with the desktop's bit-perfect engine, a code-signed Windows installer.
+Not (yet): macOS, iPhone, other languages than English, a code-signed Windows installer.
 
 ## FAQ
 

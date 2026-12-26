@@ -355,7 +355,16 @@ jobs:
           $env:OLD_SETUP = (Get-ChildItem old\*.exe).FullName
           $env:NEW_SETUP = (Get-ChildItem new\*.exe).FullName
           node tools/dev-rig/windows/check.mjs
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # And some of the checks that run on Linux, on the installed program.
+          Start-Process -FilePath $env:NEW_SETUP -ArgumentList '/S' -Wait
+          $env:RIMELIGHT_APP = "$env:LOCALAPPDATA\Programs\Rimelight"
+          $env:ELECTRON_BIN = "$env:RIMELIGHT_APP\Rimelight.exe"
+          $env:RIG = "$PWD\rig"; New-Item -ItemType Directory -Force $env:RIG | Out-Null
+          cd tools/dev-rig
+          $red = 0
+          foreach ($one in 'e2e-lost-page', 'e2e-quit', 'e2e-play-again', 'e2e-sound') { "== $one"; node "$one.mjs"; if ($LASTEXITCODE) { $red++ } }
+          exit $red
 
   release:
     # Publishes a GitHub release for the version in package.json, once per

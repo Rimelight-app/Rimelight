@@ -575,6 +575,7 @@ const SidebarMenuButton = React.forwardRef<
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent
+          stepsAside={false}
           side="right"
           align="center"
           hidden={state !== 'collapsed' || isMobile}

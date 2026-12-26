@@ -246,7 +246,12 @@ try {
       // Whatever happened to the song meanwhile: Play plays.
       await act('setPlayingState', true)
       await sleep(3000)
-      const b = await look()
+      let b = await look()
+      // Just at the start of the same song again (these songs are short).
+      if (b.time <= 0) {
+        await sleep(700)
+        b = await look()
+      }
       check('Play plays', b.sounds && (b.time > 0 || b.title !== a.title), `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
       await act('setPlayingState', false)
     }

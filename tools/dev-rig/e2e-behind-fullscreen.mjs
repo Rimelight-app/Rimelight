@@ -37,6 +37,13 @@ const now = () =>
       hash: location.hash,
     }
   })
+/** The name of what has the keyboard. */
+const at = () =>
+  win.evaluate(() => {
+    const e = document.activeElement
+    const label = e?.getAttribute('aria-label') ?? e?.dataset.testid ?? e?.textContent?.trim() ?? ''
+    return /^(play|pause)$/i.test(label) ? 'play' : label.slice(0, 30)
+  })
 const open = async (ms) => {
   await win.mouse.move(1391, 850)
   await win.click('[data-testid=track-fullscreen-button]')
@@ -77,12 +84,30 @@ try {
     check(`${theme}: Space pauses, it doesn't type into the page's search box`, a.playing !== b.playing && b.typed === '', `"${b.typed}"`)
     await win.keyboard.press('Space')
     let out = ''
+    const stops = []
     for (let i = 0; i < 40 && !out; i++) {
       await win.keyboard.press('Tab')
       const t = await now()
       if (t.focus !== 'player' && t.focus !== 'nothing') out = `${i + 1}: ${t.focus}`
+      stops.push(await at())
     }
     check(`${theme}: 40 times Tab never leaves the player`, !out, out)
+    // Until 0.7.5 it stayed on the progress bar for good.
+    const round = stops.indexOf(stops[0], 1)
+    const reached = new Set(stops)
+    check(`${theme}: Tab goes all the way round, past the bars, to every button`, round > 10 && reached.has('Playback position') && reached.has('play'), `round after ${round}: ${[...reached].join(', ')}`)
+    await win.keyboard.press('Shift+Tab')
+    check(`${theme}: Shift+Tab goes back`, (await at()) === stops[38], await at())
+    // A button's tooltip is open: Escape is for the player all the same.
+    await win.mouse.move(720, 300)
+    const next = await win.evaluate(() => {
+      const r = document.querySelector('.cp-fullscreen-drawer button[aria-label=Next]').getBoundingClientRect()
+      return [r.x + r.width / 2, r.y + r.height / 2]
+    })
+    await win.mouse.move(...next, { steps: 4 })
+    await sleep(900)
+    const tip = await win.evaluate(() => document.querySelectorAll('[data-radix-popper-content-wrapper]').length)
+    check(`${theme}: at rest on a button: its tooltip`, tip === 1, String(tip))
     await win.keyboard.press('Escape')
     await sleep(900)
     const c = await now()

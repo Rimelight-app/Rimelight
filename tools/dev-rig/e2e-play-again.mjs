@@ -8,7 +8,7 @@ import { api, launch, libraryReady, login, RIG, sleep, startProxy } from './perf
 
 const proxy = await startProxy(4539)
 const songs = (await api('search3', { query: '', songCount: 100, albumCount: 0, artistCount: 0 })).searchResult3.song
-  .filter((s) => s.duration >= 40 && s.size > 400_000 && s.suffix === 'mp3')
+  .filter((s) => s.duration >= 40 && s.size > 400_000 && /^(mp3|wav)$/.test(s.suffix))
   .slice(0, 5)
 let failed = 0
 const check = (name, ok, detail = '') => {

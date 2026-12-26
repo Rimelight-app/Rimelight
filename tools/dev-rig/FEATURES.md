@@ -137,14 +137,14 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
-| The page behind the fullscreen player (0.8.0): it changes there (the mouse's Back, Ctrl+K) without ending the window, the keyboard stays with the player | `e2e-behind-fullscreen` |
+| The page behind the fullscreen player (0.8.0): it changes there (the mouse's Back, Ctrl+K) without ending the window, the keyboard stays with the player; Tab goes round to every button in it, and Escape closes it also with a tooltip open | `e2e-behind-fullscreen` |
 | The app used at random for a long time (0.8.0): no error, nothing left over, still works afterwards | `e2e-random-walk` (`SEED`, `STEPS`, `ENGINE`) |
 | The page beside the right-hand panel (0.8.0): on every page covers, texts, columns, frames and carousels go exactly with the panel, laid out once; turning round, fast clicks, Queue to Lyrics, reduced motion, a window that changes; the window idle meanwhile | `e2e-panel-glide`, `e2e-panel-idle`, `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-home-carousels` |
 | Covers (0.8.0): five sizes, cards out of view and lists that rush past load none, a page opened again has its covers at once | `e2e-covers` |
 | Closing the app, also while music plays: no error, the program ends; Quit in the tray's menu saves the queue, too | `e2e-quit` |
 | The page's process ends: the window loads again with the queue and the place (0.8.0) | `e2e-lost-page` |
 | Own title bar | pictures |
-| Updates | `e2e-frost` (the window); a real update: **hand** |
+| Updates | `e2e-frost` (the window); a real one, 0.7.5 → this version through the app's own window: `windows/check.mjs` on GitHub (Windows), by hand before a release (Linux, AppImage) |
 | Keyboard shortcuts | `e2e`, `e2e-features` |
 
 ## Other
@@ -152,11 +152,12 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Feature | Checked by |
 |---|---|
 | Settings backup, shared with Android | `settings-backup-unit`, `e2e-settings-backup` |
-| Cache clean-up | `e2e-lyrics-refresh` (lyrics); the others: **hand** |
+| Cache clean-up: lyrics and artwork addresses go, everything else stays | `e2e-lyrics-refresh` |
 | Privacy switches | `e2e-address-fields`, `e2e-live-covers` |
 | Performance info, overlay, trace | `e2e-perf-info`, `e2e-perf-display`, `frame-stats-unit`, `trace-scrub-unit` |
 | About with debug info | `e2e-about`, `about-unit` |
 | Every control has a name for screen readers: pages, panels, fullscreen, menus, pop-overs, dialogs, Settings with everything a switch opens, sign-in; one main area per page | `e2e-names` |
+| A file of the profile that lost its content (a power cut) doesn't keep the app from starting (0.8.0) | `e2e-damaged-files` |
 | A profile of the last release still works | `profile-compat`, `e2e-packaged` |
 
 ## In the code of 0.7.5, but not in the app

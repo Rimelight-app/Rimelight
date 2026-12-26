@@ -57,10 +57,11 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### Fixed
 
 - Closing the app in the moment a song starts could end in an error window, with the app still running behind it.
-- Escape closes the fullscreen player also while the pointer is still over the progress bar or the volume. After a click there it did nothing.
+- Escape closes the fullscreen player also while the pointer is still over the progress bar, the volume or a button. After a click on a bar it did nothing, and on a button it only closed the button's tooltip.
 - A download that fails says so and gives up. The message *Download started* used to stay for ever. With two downloads at once, it said *downloaded* when the first one was done.
 - A few hundred songs can be added to a playlist at once also when there is a server like nginx in front of Navidrome.
 - *Quit* in the tray's menu didn't save the queue for your other devices, and the server went on showing the song as playing.
+- One damaged settings file, for example after a power cut, kept the app from starting at all. Now that file starts over, and the rest stays.
 - If the window's page ever crashes, it loads again with your queue and place. It used to stay empty.
 - *Add to playlist* in a song's right-click menu opened a list nobody could see.
 - On some Linux desktops with Wayland and no graphics driver, the app ran without ever showing its window.
@@ -73,6 +74,7 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### For keyboard and screen reader
 
 - Every button, switch, slider, menu and field has a name now, also in Settings, in dialogs and on the sign-in page. In 0.7.5 about 35 controls in Settings alone had none.
+- In the fullscreen player Tab reaches every button. It used to stay on the progress bar for good.
 - The title bar that appears when you scroll an album can no longer be reached with Tab while it is invisible.
 
 ### By the numbers
@@ -96,7 +98,7 @@ Memory is the one goal this version missed: it was meant to fall by about 30 %, 
 ### Under the hood
 
 - Electron 45.8.2, React 19, Vite 8 and TypeScript 7. About 29 000 lines of old code are gone.
-- 72 test programs with about 1 800 checks run on every change, on Linux, together with the measurements above next to 0.7.5.
+- 74 test programs with about 1 850 checks run on every change, together with the measurements above next to 0.7.5. On a real Windows, too, every change now installs 0.7.5, lets it update itself and uses the result.
 
 ## [0.7.5] - 2026-12-23
 

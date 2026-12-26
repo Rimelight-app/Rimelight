@@ -11,9 +11,11 @@ import { spawn } from 'node:child_process'
 import { _electron as electron } from 'playwright-core'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-export const here = path.dirname(new URL(import.meta.url).pathname)
+export const here = path.dirname(fileURLToPath(import.meta.url))
 export const repo = path.resolve(here, '../../..')
 export const RIG = process.env.RIG || '/tmp/rimelight-rig'
 export const ND = process.env.ND || 'http://127.0.0.1:4533'
@@ -94,7 +96,7 @@ export async function launch(opts = {}) {
       '--ignore-gpu-blocklist',
     )
   args.push(...(opts.args ?? []))
-  const fakeState = fs.mkdtempSync('/tmp/cp-fake-audio-')
+  const fakeState = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-fake-audio-'))
   const t0 = Date.now()
   const app = await electron.launch({
     executablePath:
@@ -108,7 +110,7 @@ export async function launch(opts = {}) {
       // mpv plays on its null output in real time (no sound card here).
       RIMELIGHT_ASOUND_ROOT: path.join(fakeAudio, 'asound'),
       FAKE_AUDIO_STATE: fakeState,
-      PATH: `${path.join(fakeAudio, 'bin')}:${process.env.PATH}`,
+      PATH: `${path.join(fakeAudio, 'bin')}${path.delimiter}${process.env.PATH}`,
       RIMELIGHT_MPV_DEVICE_MAP: 'alsa/hw:CARD=SIMGOT,DEV=0=null;auto=null',
       ...(opts.library === false ? { RIMELIGHT_LIBRARY: 'off' } : {}),
       ...(opts.env ?? {}),

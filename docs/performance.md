@@ -112,6 +112,7 @@ copy `out/ package.json resources build` to a folder and point
 | `perf/startup.mjs` | start-up times |
 | `perf/targets.mjs` | the rows of the table in "Limits", 0.7.5 and one or two other builds in turn in one run (`--app --base --before --only --n --out`); `--check` applies the limits |
 | `perf/memory.mjs` | memory by process after much browsing, with no test tool attached to the window |
+| `perf/long-use.mjs` | does memory keep growing: many rounds of the same browsing, by process, with no test tool attached |
 | `perf/laptop-test.sh` | on a real computer, in the desktop session: `prepare`, `measure` (pictures per second, traces, targets), `probe` (which part of Liquid Glass costs pictures; memory), `pack` |
 | `perf/look-shots.mjs`, `perf/pixel-diff.mjs` | screenshots and pixel comparison for "same look" |
 | `perf/trace-frames.mjs` | frame work from a saved trace |
