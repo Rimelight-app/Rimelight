@@ -8,7 +8,7 @@ import { api, launch, libraryReady, login, RIG, sleep, startProxy } from './perf
 
 const proxy = await startProxy(4539)
 const songs = (await api('search3', { query: '', songCount: 100, albumCount: 0, artistCount: 0 })).searchResult3.song
-  .filter((s) => s.duration >= 40 && s.size > 400_000)
+  .filter((s) => s.duration >= 40 && s.size > 400_000 && s.suffix === 'mp3')
   .slice(0, 5)
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -68,25 +68,23 @@ for (const engine of ['html', 'mpv']) {
       // ---- in the middle of a song: the connection breaks at a third of it.
       // (mpv takes a broken line for the end of the song and goes on to the
       // next one, as in 0.7.5; it stops there.)
-      const long = songs[3]
+      // One that hasn't been played yet: Chromium keeps what it has read.
+      const long = songs[4]
       // How long the answer is depends on the format: ask for it once.
-      await play(3)
-      await until(async () => (await state()).i === 3 && (await state()).t >= 1, 15_000)
-      const url = await win.evaluate(() => window.__cp.player.getState().playerState.audioPlayerRef.src)
+      const url = new URL(await win.evaluate(() => window.__cp.player.getState().playerState.audioPlayerRef.src))
+      url.searchParams.set('id', long.id)
       const { byteLength } = await (await fetch(url)).arrayBuffer()
-      await play(0)
-      await sleep(1500)
       await s.app.evaluate(({ session }) => session.defaultSession.clearCache())
       // From the break on nothing answers: it asks again at once.
       await proxy.setRules([`stream:id=${long.id}:cut=${Math.round(byteLength / 3)}:times=1`, '*:down'])
-      await play(3)
+      await play(4)
       const broke = await until(async () => !(await state()).playing, (long.duration / 3 + 30) * 1000)
       const at = await state()
-      check('html: it breaks off in the middle: it stops there', broke && at.i === 3 && at.t > 3 && at.t < long.duration - 5, JSON.stringify(at))
+      check('html: it breaks off in the middle: it stops there', broke && at.i === 4 && at.t > 3 && at.t < long.duration - 5, JSON.stringify(at))
       await proxy.clear()
       await until(async () => (await away()) === 0, 40_000)
       const [c, d] = await pressPlay()
-      check('html: Play goes on from there', c.i === 3 && c.sounds && c.t >= at.t && c.t <= at.t + 8 && d.t > c.t, `stopped at ${at.t} s, then ${c.t} → ${d.t} s`)
+      check('html: Play goes on from there', c.i === 4 && c.sounds && c.t >= at.t && c.t <= at.t + 8 && d.t > c.t, `stopped at ${at.t} s, then ${c.t} → ${d.t} s`)
     }
 
     // ---- started while the server is away, with a song at 20 s
