@@ -372,7 +372,8 @@ private fun BarList(items: List<Ranked>, onClick: ((Ranked) -> Unit)?) {
             val click = onClick?.let { f -> { f(r) } }
             val grow = remember { Animatable(if (reduce) 1f else 0f) }
             LaunchedEffect(Unit) { grow.animateTo(1f, tween(700, easing = Cp.EaseOutSoft)) }
-            Column(Modifier.fillMaxWidth().then(if (click != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = click) else Modifier)) {
+            // (Square at the bottom, here and in TopAlbums: what stands in the corner there is a bar's end, or a digit.)
+            Column(Modifier.fillMaxWidth().then(if (click != null) Modifier.clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).clickable(onClick = click) else Modifier)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text("${fmtHours(r.seconds)} · ${fmtInt(r.plays)}", style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint)
@@ -398,7 +399,7 @@ private fun TopAlbums(albums: List<Ranked>) {
         SectionLabel("Top albums", Modifier.padding(start = 4.dp, bottom = 8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(albums, key = { it.key }) { a ->
-                Column(Modifier.width(132.dp).clip(RoundedCornerShape(16.dp)).clickable { a.id?.let(actions::openAlbum) }) {
+                Column(Modifier.width(132.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).clickable { a.id?.let(actions::openAlbum) }) {
                     Cover(a.coverArt, Modifier.size(132.dp), Cp.Shape, 300)
                     Text(a.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text("${fmtInt(a.plays)} play${plural(a.plays)}", style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint)
