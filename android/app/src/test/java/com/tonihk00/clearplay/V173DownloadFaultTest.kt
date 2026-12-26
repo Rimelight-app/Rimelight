@@ -63,7 +63,18 @@ class V173DownloadFaultTest {
         downloads.manager.minRetryCount = 0
     }
 
-    private fun stop() { scope.cancel(); downloads.manager.release(); downloads.cache.release() }
+    /**
+     * The app is gone, and all its threads with it. Here one that was saving a song lives on for a moment and writes
+     * its last bytes; if the next start has looked at the files just before, it takes that song's for damaged.
+     */
+    private fun stop() {
+        scope.cancel(); downloads.manager.release(); downloads.cache.release()
+        val end = System.nanoTime() + 20_000_000_000
+        while (Thread.getAllStackTraces().values.any { s -> s.any { "CacheWriter" in it.className } }) {
+            check(System.nanoTime() < end) { "still saving" }
+            Thread.sleep(2)
+        }
+    }
 
     @After fun tearDown() { stop(); server.stop(0) }
 
