@@ -152,6 +152,29 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
     }
 
     /** The results end at the keyboard: rows nobody sees behind it would make each letter's frame twice as long. */
+    /** Whoever types on wants to see what fits best, however far down the results before were; the same results stay where they are. */
+    @Test fun otherResultsAreSeenFromTheFirstOne() {
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        goTo("Search")
+        val field = rule.onNode(hasSetTextAction())
+        fun best(q: String) = run { app.appLibrary!!.search(q) }.songs.first().title
+        field.performTextInput("s")
+        await("one letter") { sees(best("s")) }
+        scrollTo(20)
+        val down = places()
+        assertFalse("scrolled down", sees(best("s")) || sees("SONGS"))
+        // A listen or a like answers the search again.
+        app.toggleLike(nd.songs.first { it.title in down }); settle()
+        assertEquals("the same results stay", down, places())
+        goTo("Library"); goTo("Search")
+        assertEquals("also after another tab", down, places())
+        field.performTextReplacement("silver")
+        await("a whole word") { places() != down }
+        settle()
+        assertTrue("the first ones: ${texts()}", sees("SONGS") && sees(best("silver")))
+    }
+
     @Test fun noResultsBehindTheKeyboard() {
         signIn(); show()
         run { app.appLibrary!!.sync.join() }

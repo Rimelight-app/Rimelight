@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,8 +150,16 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
             return EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
     }
     val r = result!!
+    val list = rememberLazyListState()
+    // Another search is seen from its best result on; the same one (a listen came in, this page is back) stays where it is.
+    val of = rememberSaveable { arrayOf(query.trim()) }
+    SideEffect {
+        if (of[0] == query.trim()) return@SideEffect
+        of[0] = query.trim()
+        if (list.canScrollBackward) list.requestScrollToItem(0)
+    }
     // The list ends at the keyboard: with a letter typed every row is new, and those behind it nobody sees.
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topInset + 12.dp, bottom = bottomPadding + 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topInset + 12.dp, bottom = bottomPadding + 16.dp)) {
         if (r.artists.isNotEmpty()) {
             item { SectionLabel("Artists", Modifier.padding(start = 8.dp, bottom = 6.dp)) }
             items(r.artists.take(4), key = { "ar" + it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }
