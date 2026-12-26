@@ -101,6 +101,8 @@ class V172DownloadsTest {
         downloads.manager.addDownload(request("gone", "a1", 2))
         waitFor("one done, one failed") { downloads.states.value["ok"]?.done == true && downloads.pending.value.failed.isNotEmpty() }
         waitFor("nothing running") { downloads.pending.value.running.isEmpty() }
+        // The index knows of the failure a moment before the reason is told: a look in between says "Other".
+        waitFor("its reason") { downloads.pending.value.failed.none { it.second == com.tonihk00.clearplay.data.DownloadError.Other } }
         assertEquals(listOf("ok"), downloads.songs.value.map { it.id })
         assertEquals(listOf("gone" to com.tonihk00.clearplay.data.DownloadError.Missing), downloads.pending.value.failed.map { it.first.id to it.second })
     }
