@@ -2,6 +2,7 @@ package com.tonihk00.clearplay
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -151,7 +152,6 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         assertEquals("the frame with the result, counted from the letter", 2, frames)
     }
 
-    /** The results end at the keyboard: rows nobody sees behind it would make each letter's frame twice as long. */
     /** Whoever types on wants to see what fits best, however far down the results before were; the same results stay where they are. */
     @Test fun otherResultsAreSeenFromTheFirstOne() {
         signIn(); show()
@@ -175,6 +175,7 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         assertTrue("the first ones: ${texts()}", sees("SONGS") && sees(best("silver")))
     }
 
+    /** The results end at the keyboard: rows nobody sees behind it would make each letter's frame twice as long. */
     @Test fun noResultsBehindTheKeyboard() {
         signIn(); show()
         run { app.appLibrary!!.sync.join() }
@@ -233,7 +234,10 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         assertTrue("and the album opens as before", seesIcon("Back"))
         back(); settle()
         assertEquals(false to false, seesIcon("Back") to rule.activity.isFinishing)
-        tap(album, now = true); goTo("Stats")
+        // Both taps in one go: on a slow machine the page could be read between them, and then it rightly opens first.
+        val taps = listOf(album, "Stats").map { t -> rule.onAllNodesWithText(t).fetchSemanticsNodes().last { SemanticsActions.OnClick in it.config } }
+        rule.runOnUiThread { for (n in taps) n.config[SemanticsActions.OnClick].action!!() }
+        settle()
         assertEquals("the tab that was tapped last", false to true, seesIcon("Back") to sees("Statistics"))
         // Nothing is left behind: Back on a tab's first page leaves the app.
         goTo("Library"); back()
