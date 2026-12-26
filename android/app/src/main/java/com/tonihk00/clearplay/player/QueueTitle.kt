@@ -6,6 +6,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -24,6 +25,18 @@ object QueueTitle {
     const val SHUFFLE_LIBRARY = "Shuffle library"
     const val FAVOURITES = "Favourite songs"
     const val QUEUE = "Queue"
+
+    /** Lists renamed while their songs may be in the queue: the old name, and what it is called now. */
+    internal val renames = kotlinx.coroutines.flow.MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** The playlist [from] is called [to] now: so is a queue that came from it. */
+    fun renamed(from: String, to: String) {
+        if (from == to) return
+        renames.update { r -> (r.mapValues { (_, now) -> if (now == from) to else now } + (from to to)).filter { (was, now) -> was != now } }
+    }
+
+    /** What the list that a song was queued from is called now. */
+    fun nowCalled(name: String?): String? = name?.let { renames.value[it] ?: it }
 
     /** What the rule reads of one queue item. */
     interface Entry {
@@ -46,12 +59,12 @@ object QueueTitle {
 
     /** The queue name every item of [items] carries, or null. */
     fun sharedName(items: List<MediaItem>): String? {
-        val name = items.firstOrNull()?.queueName ?: return null
-        return name.takeIf { items.all { it.queueName == name } }
+        val name = nowCalled(items.firstOrNull()?.queueName) ?: return null
+        return name.takeIf { items.all { nowCalled(it.queueName) == name } }
     }
 
     fun entry(item: MediaItem): Entry = object : Entry {
-        override val queueName get() = item.queueName
+        override val queueName get() = nowCalled(item.queueName)
         override val albumName get() = item.mediaMetadata.albumTitle?.toString()
         override fun albumKey() = item.toSong().let { it.albumId ?: "${it.album}\u0000${it.artist}" }
     }
@@ -63,7 +76,12 @@ private const val EXTRA_QUEUE = "cp.queue"
 val MediaItem.queueName: String? get() = mediaMetadata.extras?.getString(EXTRA_QUEUE)
 
 /** [this] with the queue name [name] on each item (null: unchanged). */
-fun List<MediaItem>.named(name: String?): List<MediaItem> = if (name == null) this else map { it.named(name) }
+fun List<MediaItem>.named(name: String?): List<MediaItem> {
+    if (name == null) return this
+    // A list that has this name now, whatever was called so before.
+    QueueTitle.renames.update { it - name }
+    return map { it.named(name) }
+}
 
 fun MediaItem.named(name: String): MediaItem {
     val extras = Bundle(mediaMetadata.extras ?: Bundle()).apply { putString(EXTRA_QUEUE, name) }
@@ -79,6 +97,7 @@ class QueueTitleKeeper(
     init {
         player.addListener(this)
         scope.launch { endless.collect { update() } }
+        scope.launch { QueueTitle.renames.collect { update() } }
     }
 
     /** Only when the queue itself changed: the player also reports a change when it learns a song's length. */

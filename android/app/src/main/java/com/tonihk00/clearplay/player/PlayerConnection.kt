@@ -312,7 +312,7 @@ class PlayerConnection(
         // Asked again while the queue is being built (the widget's tap asks until a song is there).
         if (building.isNotEmpty()) return true
         val saved = store?.load()?.takeIf { it.server == serverKey() } ?: return false
-        build(saved.songs, saved.queueName, replace = true) { ctl, list ->
+        build(saved.songs, QueueTitle.nowCalled(saved.queueName), replace = true) { ctl, list ->
             ctl.shuffleModeEnabled = saved.shuffle
             ctl.repeatMode = saved.repeat
             filler?.setEndless(saved.endless)

@@ -205,6 +205,13 @@ class QueueWatcher(
         return { store.save(all, fresh) }
     }
 
+    /** The list the queue came from has another name now ([QueueTitle.renamed]): saved with it. */
+    fun renamed() {
+        if (player.mediaItemCount == 0) return
+        songsChanged = true
+        saveSoon(0)
+    }
+
     /** Saves now, off the main thread. An empty queue keeps the last saved one (Resume still works). */
     fun save(): Job? {
         val next = nextWrite() ?: return null

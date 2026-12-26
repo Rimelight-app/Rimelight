@@ -181,6 +181,7 @@ class PlaybackService : MediaLibraryService() {
         })
         // Android Auto's queue title (album, playlist, Shuffle library, …).
         QueueTitleKeeper(player, scope, app.queueFiller.endless)
+        scope.launch { QueueTitle.renames.drop(1).collect { watcher?.renamed() } }
         app.servicePlayer = player
         val main = Handler(mainLooper)
         autoPlay = AutoPlay(
