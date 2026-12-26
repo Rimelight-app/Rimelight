@@ -9,7 +9,7 @@ import com.tonihk00.clearplay.ui.GestureMotion
 import kotlin.math.roundToInt
 
 /**
- * Motion 2's one movement between a grid and an album page. The page's fade, the cover's place and its corners are
+ * The one movement between a grid and an album page whose cover travels ([CoverTravel]). The page's fade, the cover's place and its corners are
  * separate animations of NavHost's transition, which begin a frame or more apart; each asks this where it is, so they
  * begin together, move together and arrive together.
  *

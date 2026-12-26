@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 1.8.0 (test 1b): the one movement of motion 2, which the page's fade, the cover and its corners all follow. */
+/** 1.8.0 (test 1b): the one movement of an album that opens from a grid, which the page's fade, the cover and its corners all follow. */
 class V180CoverCourseTest {
     /** A frame at 120 Hz, as NavHost's fraction of the time. */
     private val frame = 1000f / 120 / BackMotion.MS

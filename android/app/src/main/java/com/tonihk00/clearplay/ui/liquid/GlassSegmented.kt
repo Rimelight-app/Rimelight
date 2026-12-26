@@ -36,7 +36,7 @@ internal fun Modifier.surfaceSource(haze: HazeState?) = if (haze == null) this e
 /**
  * Keep the control outside its own input. Its measured height belongs to list padding. The page keeps it while it is
  * away: without it a page that comes back had its list too high in the first frame, and an album's cover on its way to
- * its tile there (motion 2) left from too low.
+ * its tile there left from too low.
  */
 @Composable
 internal fun PinnedControl(pageHaze: HazeState? = null, header: @Composable () -> Unit, body: @Composable (Dp) -> Unit) {

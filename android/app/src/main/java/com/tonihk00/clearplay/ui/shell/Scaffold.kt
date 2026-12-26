@@ -109,11 +109,11 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     val density = LocalDensity.current
     player.library = { app.library.value }
 
-    // The album trial's motion 2 (null: motion 1). A tile is still in its place while the Library shows the same
+    // An album's cover travels from its tile to the page and back. A tile is still in its place while the Library shows the same
     // tab and the same albums. Not with Remove animations, for a grey album or for one with a live cover.
     val motionOff by rememberUpdatedState(reduce)
     val travel = remember {
-        if (AlbumTrial.motion(context) != 2) null else CoverTravel(
+        CoverTravel(
             place = {
                 listOf(libraryTab, (app.library.value as? com.tonihk00.clearplay.data.library.AppLibrary)?.stamp("album"),
                     if (libraryTab == com.tonihk00.clearplay.ui.library.DownloadsTabIndex) app.downloadedSongs.value else null)

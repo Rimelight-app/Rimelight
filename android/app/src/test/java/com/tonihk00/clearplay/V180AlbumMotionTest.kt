@@ -21,7 +21,6 @@ import coil3.SingletonImageLoader
 import com.tonihk00.clearplay.data.DownloadState
 import com.tonihk00.clearplay.live.LiveCoverRules
 import com.tonihk00.clearplay.live.LiveCovers
-import com.tonihk00.clearplay.ui.shell.AlbumTrial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import kotlin.math.abs
 
-/** 1.8.0 (E3, the trial): motion 2 takes the album's cover from its tile to the page and back; motion 1 is the slide. */
+/** 1.8.0 (E3): an album's cover travels from its tile to the page and back; where it can't, the page slides. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 class V180AlbumMotionTest : V180App() {
@@ -50,8 +49,6 @@ class V180AlbumMotionTest : V180App() {
             java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(size ?: 700, size ?: 700, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         }
     }
-
-    private fun motion(n: Int) { if (AlbumTrial.motion(app) != n) AlbumTrial.switch(app); assertEquals(n, AlbumTrial.motion(app)) }
 
     private fun open() { signIn(); show(); await("the covers") { cover(PAPER) != null } ; settle() }
 
@@ -103,17 +100,8 @@ class V180AlbumMotionTest : V180App() {
         widths.zipWithNext().forEach { (p, q) -> assertTrue("one way only: $p to $q", if (grows) q >= p - 6 else q <= p + 6) }
     }
 
-    @Test fun motion2IsTheDefaultInTestBuilds() = assertEquals(2, AlbumTrial.motion(app))
-
-    @Test fun motion1Slides() {
-        motion(1); open()
-        val film = film({ tap("Paper Moons", now = true) }) { seesIcon("Back") }
-        val back = film.mapNotNull { it.second }
-        assertTrue("comes in from the right: $back", back.first() > 200f && back.last() < 60f)
-    }
-
-    @Test fun motion2TakesTheCoverThereAndBack() {
-        motion(2); open()
+    @Test fun theCoverTravelsThereAndBack() {
+        open()
         val tile = cover(PAPER)!!
         val there = film({ tap("Paper Moons", now = true) }) { seesIcon("Back") }
         val page = there.last().first!!
@@ -127,8 +115,8 @@ class V180AlbumMotionTest : V180App() {
 
     private fun event(p: Float) = BackEventCompat(10f + 300f * p, 900f, p, BackEventCompat.EDGE_LEFT)
 
-    @Test fun motion2FollowsTheFinger() {
-        motion(2); open()
+    @Test fun itFollowsTheFinger() {
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         val page = cover(PAPER)!!
@@ -187,7 +175,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun theCoverAndTheFadeAreOneMovement() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         fun at() = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(red.right - 8, red.top + red.height() / 4).let(Color::red)
         val grid = at()
@@ -211,7 +199,7 @@ class V180AlbumMotionTest : V180App() {
     /** Liquid Glass measures the Library's tabs first and puts the grid under them; coming back, that came a frame late. */
     @Test fun inLiquidGlassItLeavesFromWhereItIs() {
         run { app.settings.update { it.copy(theme = com.tonihk00.clearplay.data.AppTheme.LiquidGlass) } }
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         val page = cover(PAPER)!!
@@ -272,7 +260,7 @@ class V180AlbumMotionTest : V180App() {
     private fun grid() = com.tonihk00.clearplay.ui.library.LibraryTabs.count(::sees) >= 2
 
     @Test fun pulledDownTheCoverGoesHomeFromWhereItIs() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         val page = cover(PAPER)!!
@@ -297,7 +285,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun afterAPullTheCoverAndTheFadeAreOneMovementToo() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         fun at() = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(red.right - 8, red.top + red.height() / 4).let(Color::red)
         val grid = at()
@@ -309,7 +297,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun pulledTooLittleThePageGoesBackUp() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         val page = cover(PAPER)!!
@@ -330,7 +318,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun letGoTwiceQuicklyItGoesBackOnce() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         pull(700f); letGo(); repeat(3) { frame() }
@@ -345,7 +333,7 @@ class V180AlbumMotionTest : V180App() {
 
     @Test fun backDuringThePull() {
         backAsCallback()
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         pull(700f)
@@ -365,7 +353,7 @@ class V180AlbumMotionTest : V180App() {
     @Config(sdk = [30], qualifiers = "w411dp-h891dp-xhdpi")
     @Test fun backKeyDuringThePull() {
         org.robolectric.Shadows.shadowOf(app).grantPermissions(app.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons")
         pull(700f)
@@ -387,7 +375,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun pulledWhileItStillOpens() {
-        motion(2); open()
+        open()
         val tile = cover(PAPER)!!
         tap("Paper Moons", now = true)
         repeat(60) { if (arrow() == null) frame() }
@@ -402,7 +390,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun theLibraryChangesDuringThePull() {
-        motion(2); open()
+        open()
         tap("Paper Moons")
         pull(700f)
         val held = cover(PAPER)!!
@@ -423,7 +411,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun pulledFromAnArtistsPage() {
-        motion(2); open()
+        open()
         libraryTab("Artists"); tap("Quiet Hours")
         val tile = cover(PAPER)!!
         tap("Paper Moons")
@@ -439,23 +427,17 @@ class V180AlbumMotionTest : V180App() {
 
     @Test fun otherPagesArePulledTheOldWay() {
         nd.playlists = listOf(com.tonihk00.clearplay.data.api.Playlist("p1", "Long drive", songCount = 7, duration = 700, owner = "toni", changed = "2026-12-01T00:00:00Z", entry = nd.songs))
-        motion(2); open()
+        open()
         libraryTab("Playlists"); tap("Long drive"); assertPulledTheOldWay("a playlist")
         libraryTab("Genres"); tap("Indie"); assertPulledTheOldWay("a genre")
         libraryTab("Artists"); tap("Mira"); assertPulledTheOldWay("an artist")
-    }
-
-    @Test fun pulledTheOldWayWithMotion1() {
-        motion(1); open()
-        tap("Paper Moons")
-        assertPulledTheOldWay("motion 1")
     }
 
     @Test fun pulledWithRemoveAnimationsThePageIsGoneAtOnce() {
         val resolver = app.contentResolver
         android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         try {
-            motion(2); open()
+            open()
             val tile = cover(PAPER)!!
             tap("Paper Moons")
             pull(700f)
@@ -469,7 +451,7 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun pulledTheOldWayWithoutATile() {
-        motion(2); open()
+        open()
         goTo("Search")
         rule.onNode(hasSetTextAction()).performTextInput("paper")
         await("the album is found") { sees("Paper Moons") }
@@ -491,8 +473,8 @@ class V180AlbumMotionTest : V180App() {
         assertTrue("$what: slides in: $back", back.first() > 200f)
     }
 
-    @Test fun motion2OnlyFromATileInAGrid() {
-        motion(2); open()
+    @Test fun onlyFromATileInAGrid() {
+        open()
         goTo("Search")
         // Search shows albums in a row, not in a grid.
         rule.onNode(hasSetTextAction()).performTextInput("paper")
@@ -524,8 +506,7 @@ class V180AlbumMotionTest : V180App() {
         await("the albums changed") { app.appLibrary!!.stamp("album") != before }
     }
 
-    @Test fun motion2NotForGreyAlbums() {
-        motion(2)
+    @Test fun notForGreyAlbums() {
         signIn(); show()
         connection(false)
         downloads(mapOf("s1" to DownloadState(Download.STATE_COMPLETED, 100f)), nd.songs.take(1))
@@ -534,8 +515,7 @@ class V180AlbumMotionTest : V180App() {
         assertPulledTheOldWay("grey")
     }
 
-    @Test fun motion2NotForLiveCovers() {
-        motion(2)
+    @Test fun notForLiveCovers() {
         // Known streams; on a metered network, so that no player starts.
         val live = LiveCovers(app, fetch = { 404 to "" }, watch = false, isMetered = { true })
         app.javaClass.getDeclaredField("live").apply { isAccessible = true }.set(app, live)
@@ -566,7 +546,7 @@ class V180AlbumMotionTest : V180App() {
         val resolver = app.contentResolver
         android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         try {
-            motion(2); open()
+            open()
             val tile = cover(PAPER)!!
             val film = film({ tap("Paper Moons", now = true) }) { seesIcon("Back") }
             val page = film.last().first!!
@@ -574,34 +554,5 @@ class V180AlbumMotionTest : V180App() {
         } finally {
             android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }
-    }
-
-    @Test fun fiveTapsOnTheVersionSwitchIt() {
-        motion(1)
-        signIn(); show()
-        goTo("Settings")
-        tap("About Rimelight")
-        fun version() = rule.onNode(hasText("· build", substring = true), useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
-        assertTrue("About names the old motion: ${version()}", version().endsWith("· motion 1"))
-        fun tapVersion() { rule.onNode(hasText("· build", substring = true), useUnmergedTree = true).performTouchInput { click() }; settle(300) }
-        repeat(4) { tapVersion() }
-        assertEquals("four aren't enough", 1, AlbumTrial.motion(app))
-        val before = rule.activity
-        tapVersion(); settle()
-        assertEquals(2, AlbumTrial.motion(app))
-        assertEquals("Album motion 2", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-        assertTrue("built again", before != rule.activity)
-        show() // (the app's own activity does this itself)
-        goTo("Settings"); tap("About Rimelight")
-        assertFalse("and nothing about the usual one: ${version()}", version().contains("motion"))
-        assertFalse("not in the backup", com.tonihk00.clearplay.data.SettingsBackup.export(app.settings.state.value, null, "1.8.0", "2026-12-23").contains("motion", ignoreCase = true))
-    }
-
-    @Test fun theRealAppHasNoTrial() {
-        val real = object : android.content.ContextWrapper(app) { override fun getPackageName() = "com.tonihk00.clearplay" }
-        motion(2)
-        assertFalse(AlbumTrial.offered(real))
-        assertEquals(1, AlbumTrial.motion(real))
-        assertEquals("", AlbumTrial.mark(real))
     }
 }

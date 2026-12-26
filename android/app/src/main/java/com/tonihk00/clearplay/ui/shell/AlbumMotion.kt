@@ -1,6 +1,5 @@
 package com.tonihk00.clearplay.ui.shell
 
-import android.content.Context
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,24 +57,9 @@ import com.tonihk00.clearplay.ui.BackMotion
 import com.tonihk00.clearplay.ui.theme.Cp
 
 /**
- * How an album opens from a grid, on trial in the test builds of 1.8.0. Motion 1 is the app's slide. With motion 2
- * the album's cover travels from its tile to the page and back, also under the finger of a back swipe, while the
- * rest of the page fades in. Switched by five taps on the version in About; not in the settings backup.
+ * An album opened from a grid: its cover travels from its tile to the page and back, also after a back swipe or a pull,
+ * while the rest of the page fades. This knows which tile an open album page came from. Null: every page slides.
  */
-object AlbumTrial {
-    /** Test builds are installed beside the app, under a name of their own. */
-    fun offered(context: Context) = context.packageName != "com.tonihk00.clearplay"
-
-    private fun saved(context: Context) = context.getSharedPreferences("album_trial", Context.MODE_PRIVATE)
-    fun motion(context: Context): Int = if (offered(context)) saved(context).getInt("motion", 2) else 1
-    /** Behind the version in About while the other motion than the usual one is on. */
-    fun mark(context: Context): String = if (offered(context) && motion(context) == 1) " · motion 1" else ""
-    fun switch(context: Context): Int = (3 - motion(context)).also { saved(context).edit { putInt("motion", it) } }
-
-    const val TAPS = 5
-}
-
-/** Motion 2: which tile an open album page came from. Null with motion 1, which then costs nothing. */
 val LocalCoverTravel = staticCompositionLocalOf<CoverTravel?> { null }
 
 /** The page something is shown on. */
@@ -165,10 +148,9 @@ class CoverTravel(private val place: () -> Any?, private val may: (Album) -> Boo
     internal fun <T> spec(): FiniteAnimationSpec<T> = course?.spec() ?: BackMotion.spec()
 }
 
-/** The pages, with motion 2 inside what lets a cover travel between them. The bars and the player lie above it. */
+/** The pages, inside what lets a cover travel between them. The bars and the player lie above it. */
 @Composable
-internal fun WithCoverTravel(travel: CoverTravel?, pages: @Composable () -> Unit) {
-    if (travel == null) return pages()
+internal fun WithCoverTravel(travel: CoverTravel, pages: @Composable () -> Unit) {
     val dispatcher = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     travel.fingerDown = remember(dispatcher) { { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress } }
     SharedTransitionLayout(Modifier.fillMaxSize()) {
@@ -177,7 +159,7 @@ internal fun WithCoverTravel(travel: CoverTravel?, pages: @Composable () -> Unit
     }
 }
 
-/** What a page tells its covers with motion 2. */
+/** What a page tells the covers that travel. */
 @Composable
 internal fun AnimatedVisibilityScope.OnTravelPage(entry: NavBackStackEntry, content: @Composable () -> Unit) {
     val travel = LocalCoverTravel.current ?: return content()
@@ -243,7 +225,7 @@ private fun traveller(travel: CoverTravel, page: TravelPage, key: String, rest: 
 }
 
 /**
- * An album page pulled down with motion 2. It follows the finger as every page does; NavHost is told that a Back has
+ * An album page that its cover came to, pulled down. It follows the finger as every page does; NavHost is told that a Back has
  * begun, so the grid lies under the page while it is held. Let go far enough, it goes back as after a back swipe: the
  * cover travels from where it is to its tile and the rest fades. Let go too early, that Back is called off.
  */

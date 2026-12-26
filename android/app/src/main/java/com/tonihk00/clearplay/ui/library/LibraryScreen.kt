@@ -242,7 +242,7 @@ class AlbumSelection(val map: MutableMap<String, Album>, val setVisible: (List<A
     fun isSelected(a: Album) = map.containsKey(a.id)
 }
 
-/** Opens [album] from its tile in a grid: in the album trial its cover may travel. */
+/** Opens [album] from its tile in a grid: its cover may travel to the page. */
 @Composable
 internal fun openFromTile(album: Album): () -> Unit {
     val actions = LocalActions.current

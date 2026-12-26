@@ -173,7 +173,7 @@ fun AlbumCard(
             .padding(4.dp),
     ) {
         Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-            // The album trial: this cover may travel to the album's page. As sharp as there then.
+            // The cover of the album tapped last may travel to its page. As sharp as there then.
             val travels = com.tonihk00.clearplay.ui.shell.travellingTile(album.id)
             SquareCover(album.coverArt, travels?.modifier ?: Modifier, shape = travels?.shape ?: Cp.Shape, sizePx = if (travels != null) 600 else 300, overlay = {
                 if (gridLive != null) LiveCoverLayer(
