@@ -286,6 +286,15 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         assertTrue("ms from the change to the server: $took", took.min() < 1_000)
     }
 
+    /** The page is gone when the server turns out to miss a file: nobody can be asked, so nothing is saved, and that is said. */
+    @Test fun leftBeforeMissingSongsAreKnown() {
+        open(); edit()
+        nd.missing = setOf(nd.songs[5].id)
+        tapIcon("Remove ${t[0]}", now = true); goTo("Search")
+        said(FAILED)
+        assertEquals(t.subList(0, 12), onServer()); assertEquals(0, saves())
+    }
+
     @Test fun goingToTheBackgroundSaves() {
         open(); edit(); remove(t[0])
         val before = System.nanoTime()

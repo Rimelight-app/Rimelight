@@ -8,7 +8,7 @@ Called ClearPlay for Android up to 1.6.0.
 - **Without your server you now see your whole library, not only what is downloaded:** every album, artist, genre and playlist and every song. What isn't downloaded is grey and says why when you tap it; Play and Shuffle take what plays. Only the lists are saved, the music itself stays on your server.
 - **Music on this phone has moved to Downloads,** as its own group "On this phone". Offline it is no longer mixed into your library; search shows it as its own group, too.
 - Albums, artists, playlists and genres open complete. Albums and Songs have their full length at once, and nothing loads while you scroll.
-- Search answers from the first letter, without asking your server: results on screen in under 50 ms with 50,000 songs. Measured on a Motorola edge 30 neo.
+- Search answers from the first letter, without asking your server: with 50,000 songs, results are on screen about 25 to 55 ms after a letter (the first one takes about 80). Measured on a Motorola edge 30 neo.
 - When the connection goes or comes back, you stay where you are and nothing loads again.
 - Likes and ratings work without your server. They are shown at once and sent when it answers.
 - Genres list all their songs instead of the first 300, and Statistics opens at once.
@@ -34,6 +34,9 @@ Called ClearPlay for Android up to 1.6.0.
 - Undo in the queue goes away when the queue has changed in another way.
 - On narrow phones and with large text the last button under an album's title is no longer squeezed.
 - In Liquid Glass the tab names fit at the largest text size, too.
+- When you type on in Search, you see the new results from the first one on, also when you had scrolled down.
+- Back pressed in the same moment as an album or artist opens no longer closes the app.
+- Statistics can be read at the largest text size.
 
 ## [1.7.3] - 2026-12-23
 
