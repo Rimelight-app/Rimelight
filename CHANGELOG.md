@@ -76,19 +76,17 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 
 On a ThinkPad with Intel Iris Xe graphics (Linux, 60 Hz), 0.7.5 and 0.8.0 one after the other, with a library of 50 000 songs. The 0.8.0 numbers come from its last test builds before the release.
 
-| What was measured | 0.7.5 | 0.8.0 |
-|---|---|---|
-| Longest pause at a song change, 10 000 songs in the queue | 91 ms | 5 ms |
-| The same with 300 songs in the queue | 29 ms | 7 ms |
-| Longest pause when a playlist with 10 000 songs opens | 83 ms | 26 ms |
-| Longest pause when Settings opens | 59 ms | 14 ms |
-| Work for one long scroll through Albums, Liquid Glass | 724 ms | 327 ms |
-| Work for one long scroll through Songs | 1 199 ms | 734 ms |
-| Work to restyle the page when the fullscreen player opens | 123 ms | 15 ms |
-| Times the page is laid out while the side panel slides | 10 | 1 |
-| Processor while playing, Glass | 4.7 % | 3.3 % |
-| Processor while playing, Liquid Glass | 5.2 % | 3.7 % |
-| Memory while browsing | 506 MB | 465 MB |
+- Longest pause at a song change, 10 000 songs in the queue: 91 ms, now **5 ms**
+- The same with 300 songs in the queue: 29 ms, now **7 ms**
+- Longest pause when a playlist with 10 000 songs opens: 83 ms, now **26 ms**
+- Longest pause when Settings opens: 59 ms, now **14 ms**
+- Work for one long scroll through Albums, Liquid Glass: 724 ms, now **327 ms**
+- Work for one long scroll through Songs: 1 199 ms, now **734 ms**
+- Work to restyle the page when the fullscreen player opens: 123 ms, now **15 ms**
+- Times the page is laid out while the side panel slides: 10, now **1**
+- Processor while playing, Glass: 4.7 %, now **3.3 %**
+- Processor while playing, Liquid Glass: 5.2 %, now **3.7 %**
+- Memory while browsing: 506 MB, now **465 MB**
 
 Memory is the one goal this version missed: it was meant to fall by about 30 %, and it fell by 8 %.
 

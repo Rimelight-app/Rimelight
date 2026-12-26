@@ -314,11 +314,54 @@ jobs:
           sudo apt-get install -y gnome-keyring
           KEYRING=1 perf/xrun.sh node e2e-old-profiles.mjs
 
+  # The installer on a real Windows (0.8.0): the released 0.7.5 updates itself
+  # to this build, and this build is used. tools/dev-rig/windows/check.mjs
+  windows:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: Rimelight-windows
+          path: new
+      - run: npm install --no-audit --no-fund
+        working-directory: tools/dev-rig
+      - name: The released 0.7.5
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.7.5 --pattern '*-win-x64.exe' --dir old
+      - name: A Navidrome with a few songs
+        shell: bash
+        run: |
+          curl -sSL -o nd.zip https://github.com/navidrome/navidrome/releases/download/v0.64.2/navidrome_0.64.2_windows_amd64.zip
+          mkdir nd && cd nd && 7z x ../nd.zip > /dev/null
+          node ../tools/dev-rig/windows/make-music.mjs music
+      - name: Install, update, use, close
+        shell: pwsh
+        run: |
+          $env:ND_MUSICFOLDER = "$PWD\nd\music"; $env:ND_DATAFOLDER = "$PWD\nd\data"; $env:ND_ADDRESS = "127.0.0.1"
+          $env:ND_DEVAUTOCREATEADMINPASSWORD = "test1234"; $env:ND_ENABLEINSIGHTSCOLLECTOR = "false"
+          Start-Process -FilePath "$PWD\nd\navidrome.exe" -WindowStyle Hidden
+          try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { "the screen stays as it is" }
+          for ($i = 0; $i -lt 60; $i++) { try { $r = Invoke-RestMethod "http://127.0.0.1:4533/rest/getScanStatus?u=admin&p=test1234&v=1.16.1&c=ci&f=json"; if ($r.'subsonic-response'.scanStatus.count -ge 12 -and -not $r.'subsonic-response'.scanStatus.scanning) { break } } catch {}; Start-Sleep 1 }
+          $env:OLD_SETUP = (Get-ChildItem old\*.exe).FullName
+          $env:NEW_SETUP = (Get-ChildItem new\*.exe).FullName
+          node tools/dev-rig/windows/check.mjs
+          exit $LASTEXITCODE
+
   release:
     # Publishes a GitHub release for the version in package.json, once per
     # version: on a v* tag, or on a push to main whose version has no tag yet.
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [build, e2e, speed]
+    needs: [build, e2e, speed, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

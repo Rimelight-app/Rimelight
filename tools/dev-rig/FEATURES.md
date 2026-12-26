@@ -37,8 +37,8 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | mpv engine, bit-perfect, device choice, fixed volume, fallback, restarts | `e2e-queue-engine`, `e2e-mpv`, `e2e-engine`, `bitperfect-unit` |
 | Bit-perfect on a real device | **hand** (EW200) |
 | Gapless, both engines | `e2e-gapless`, `gapless-unit` |
-| Equaliser, presets, preamp, mono, speed | `e2e-features` (settings and speed); the sound: **hand** |
-| ReplayGain | `e2e-mpv`; built-in engine: **hand** |
+| Equaliser, presets, preamp, mono, speed | `e2e-features` (settings and speed), `e2e-sound` (what comes out, in dB, the same as in 0.7.5) |
+| ReplayGain | `e2e-mpv`; built-in engine: `e2e-sound` |
 | Output device, found again by name | `e2e` |
 | Visualiser | `e2e` |
 | Sleep timer | `e2e-features`, `e2e-mpv` |

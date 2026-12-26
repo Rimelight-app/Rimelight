@@ -46,6 +46,7 @@ export const SCRIPTS = [
   { f: 'e2e-play-again.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-mpv.mjs', rig: 'small', min: 12, size: '1600x1000' },
   { f: 'e2e-engine.mjs', rig: 'small', min: 4 },
+  { f: 'e2e-sound.mjs', rig: 'small', min: 3 },
   { f: 'e2e-gapless.mjs', rig: 'small', min: 15 },
   { f: 'e2e-handoff.mjs', rig: 'small', min: 12, size: '1600x1000' },
   { f: 'e2e-playback-report.mjs', rig: 'small', min: 8, size: '1600x1000' },
