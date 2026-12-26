@@ -36,6 +36,7 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
         suspend fun saved(what: String = "saved") { withTimeoutOrNull(20_000) { while (e.busy) delay(10) } ?: throw AssertionError("$what: still busy. $said") }
         fun key(place: Int) = e.rows[place].key
         fun remove(place: Int) = e.remove(key(place), "T$place")
+        fun move(from: Int, to: Int) = e.move(key(from), to)
         fun shows(vararg n: Int) = assertEquals(ids(*n), e.ids)
         /** On screen, on the server and on the phone. */
         suspend fun all(vararg n: Int, count: Int = n.size) { shows(*n); hasBoth(id, ids(*n), count) }
@@ -44,7 +45,7 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
     @Test fun movesAndRemovalsAreSavedTogetherASecondLater() = edits({ list(0, 1, 2, 3) }) {
         val time = other.playlist(id).changed
         val began = System.nanoTime()
-        e.move(3, 0); assertTrue("not saved yet", e.busy)
+        move(3, 0); assertTrue("not saved yet", e.busy)
         delay(600)
         remove(1); shows(3, 1, 2)
         delay(600)
@@ -57,15 +58,15 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
     }
 
     @Test fun leavingSavesAtOnce() = edits({ list(0, 1, 2) }) {
-        e.move(0, 2)
+        move(0, 2)
         val began = System.nanoTime()
         e.leave(); assertFalse(e.editing)
         saved()
         assertTrue("without the wait", System.nanoTime() - began < 900_000_000)
         all(1, 2, 0)
         // The page is closed at once, the app goes to the background: the same.
-        e.edit(); e.move(0, 1); e.close(); saved(); all(2, 1, 0)
-        e.edit(); e.move(0, 1); e.saveNow(); saved(); all(1, 2, 0)
+        e.edit(); move(0, 1); e.close(); saved(); all(2, 1, 0)
+        e.edit(); move(0, 1); e.saveNow(); saved(); all(1, 2, 0)
     }
 
     @Test fun undoBeforeAndAfterSaving() = edits({ list(0, 1, 0, 2) }) {
@@ -98,14 +99,14 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
     @Test fun theSameSongTwiceMovesByItself() = edits({ list(1, 1, 2, 1) }) {
         assertEquals("told apart, as on the page", SongRows.keysOf(ids(1, 1, 2, 1)), e.rows.map { it.key })
         val last = key(3)
-        e.move(3, 0); assertEquals(last, key(0))
+        move(3, 0); assertEquals(last, key(0))
         remove(2); saved(); all(1, 1, 2)
         assertEquals(last, key(0))
     }
 
     @Test fun missingSongsAreAskedAboutFirst() = edits({ list(0, 1, 2, 3).also { missing(songs[1]); read() } }) {
         shows(0, 2, 3)
-        e.move(0, 2)
+        move(0, 2)
         assertEquals("asked before anything is saved", 1, e.question)
         shows(2, 3, 0) // under the question: what it is about
         delay(1_200)
@@ -133,11 +134,11 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
     @Test fun aFileThatGoesMissingWhileEditing() = edits({ list(0, 1, 2, 3) }) {
         missing(songs[1])
         suspend fun asked() = withTimeoutOrNull(10_000) { while (e.question == null) delay(10); e.question } ?: throw AssertionError("not asked: $said")
-        e.move(3, 0); assertNull(e.question)
+        move(3, 0); assertNull(e.question)
         assertEquals(1, asked()); shows(3, 0, 1, 2)
         e.disagree(); saved(); shows(0, 1, 2, 3)
         assertEquals("nothing is lost", 4, other.playlists().first { it.id == id }.songCount)
-        e.move(3, 0); assertEquals("known by now", 1, e.question)
+        move(3, 0); assertEquals("known by now", 1, e.question)
         e.agree(); saved(); all(3, 0, 2)
         assertEquals(emptyList<String>(), said)
     }
@@ -147,7 +148,7 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
         e.look()
         withTimeoutOrNull(5_000) { while (e.ids.size == 3) delay(10) }
         all(0, 1, 2, 4)
-        e.move(3, 0); saved(); all(4, 0, 1, 2)
+        move(3, 0); saved(); all(4, 0, 1, 2)
         assertEquals(emptyList<String>(), said)
     }
 
@@ -160,9 +161,9 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
         assertNull("nothing of ours is left to undo", e.removed)
         remove(3); saved(); all(0, 1, 2)
         other.updatePlaylist(id, name = "Renamed elsewhere")
-        e.move(0, 1); saved()
+        move(0, 1); saved()
         assertEquals("a new name is a change too, and nothing is lost by asking again", listOf(CHANGED, CHANGED), said)
-        e.move(0, 1); saved(); all(1, 0, 2)
+        move(0, 1); saved(); all(1, 0, 2)
     }
 
     /** The library is read again while something isn't saved yet: it stays on screen until the server answers for it. */
@@ -178,13 +179,13 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
 
     /** From the player's song menu, while the list lies under it. */
     @Test fun songsAddedFromThePlayerWhileEditing() = edits({ list(0, 1, 2) }) {
-        e.move(0, 2)
+        move(0, 2)
         edits.add(id, ids(4, 1))
         saved()
         all(1, 2, 0, 4, 1)
         assertEquals("rows of their own", 5, e.rows.map { it.key }.toSet().size)
         assertEquals("Mix", edits.rename(id, "Mixed"))
-        e.move(0, 1); saved(); all(2, 1, 0, 4, 1)
+        move(0, 1); saved(); all(2, 1, 0, 4, 1)
         assertEquals(emptyList<String>(), said)
     }
 
@@ -200,22 +201,22 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
         host.mend()
         for (endpoint in listOf("getPlaylists", "getPlaylist", "createPlaylist")) {
             host.cut(endpoint)
-            e.move(0, 2); saved(endpoint); shows(0, 1, 2)
+            move(0, 2); saved(endpoint); shows(0, 1, 2)
             host.mend()
             assertEquals(endpoint, ids(0, 1, 2), other.playlist(id).entry.map { it.id })
         }
         assertEquals(List(4) { FAILED }, said)
         // Done, but nobody said so: looked up, so it counts.
         host.cut("createPlaylist", done = true)
-        e.move(0, 2); saved(); shows(1, 2, 0)
+        move(0, 2); saved(); shows(1, 2, 0)
         host.mend()
         assertEquals(4, said.size); assertEquals(ids(1, 2, 0), other.playlist(id).entry.map { it.id })
-        e.move(0, 2); saved(); all(2, 0, 1)
+        move(0, 2); saved(); all(2, 0, 1)
     }
 
     @Test fun deletedElsewhere() = edits({ list(0, 1, 2) }) {
         other.deletePlaylist(id)
-        e.move(0, 1); saved()
+        move(0, 1); saved()
         assertEquals(listOf(FAILED), said); shows(0, 1, 2)
         assertTrue("gone is gone", e.delete())
         assertFalse(e.rename("Too late"))
@@ -224,7 +225,7 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
     }
 
     @Test fun aRenamedListRenamesItsQueue() = edits({ list(0, 1, 2, name = "Sunday") }) {
-        e.move(0, 1)
+        move(0, 1)
         assertTrue(e.rename("Monday"))
         assertEquals("Monday", QueueTitle.nowCalled("Sunday"))
         saved(); all(1, 0, 2)
@@ -238,8 +239,8 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
 
     @Test fun aThousandSongs() = edits({ (0 until 1_000).map { songs[it % songs.size].id }.let { l -> edits.create("Thousand", l).id!!.also { made += it } } }) {
         val want = e.ids.toMutableList()
-        e.move(999, 0); want.add(0, want.removeAt(999))
-        e.move(0, 500); want.add(500, want.removeAt(0))
+        move(999, 0); want.add(0, want.removeAt(999))
+        move(0, 500); want.add(500, want.removeAt(0))
         remove(250); want.removeAt(250)
         saved()
         assertEquals(want, e.ids); hasBoth(id, want)
@@ -249,8 +250,8 @@ abstract class V180PlaylistEditorCases(host: ListHost) : V180ListCases(host) {
 
     /** More is changed while the first save is on its way. */
     @Test fun changesDuringASave() = edits({ list(0, 1, 2, 3) }) {
-        e.move(0, 3); e.saveNow()
-        repeat(3) { delay(5); e.move(0, 1) }
+        move(0, 3); e.saveNow()
+        repeat(3) { delay(5); move(0, 1) }
         e.leave(); saved(); all(2, 1, 3, 0)
         assertEquals(emptyList<String>(), said)
     }
@@ -261,7 +262,7 @@ class V180PlaylistEditorTest : V180PlaylistEditorCases(TestHost()) {
     private fun saves() = server.log.count { it.startsWith("createPlaylist") }
 
     @Test fun oneRequestForManyMoves() = edits({ list(0, 1, 2, 3) }) {
-        repeat(6) { e.move(0, 3); delay(100) }
+        repeat(6) { move(0, 3); delay(100) }
         saved()
         assertEquals(1, saves())
     }
@@ -271,7 +272,7 @@ class V180PlaylistEditorTest : V180PlaylistEditorCases(TestHost()) {
         val go = CompletableDeferred<Unit>()
         val asked = CompletableDeferred<Unit>()
         server.before = { e, _ -> if (e == "createPlaylist" && asked.complete(Unit)) go.await(); null }
-        e.move(0, 2); e.saveNow(); asked.await()
+        move(0, 2); e.saveNow(); asked.await()
         shows(1, 2, 0)
         remove(0); e.leave(); delay(200)
         assertTrue(e.busy)
@@ -286,7 +287,7 @@ class V180PlaylistEditorTest : V180PlaylistEditorCases(TestHost()) {
         val go = CompletableDeferred<Unit>()
         server.before = { e, _ -> if (e == "getPlaylists") go.await(); null }
         e.look(); delay(50)
-        e.move(0, 2)
+        move(0, 2)
         go.complete(Unit); delay(200); shows(1, 2, 0)
         server.before = { _, _ -> null }
         saved(); all(1, 2, 0)

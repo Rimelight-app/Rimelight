@@ -21,6 +21,7 @@ import com.tonihk00.clearplay.player.QueueTitle
 import com.tonihk00.clearplay.ui.library.PlaylistEditor.Companion.CHANGED
 import com.tonihk00.clearplay.ui.library.PlaylistEditor.Companion.FAILED
 import com.tonihk00.clearplay.ui.library.PlaylistEditor.Companion.OFFLINE
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -194,6 +195,29 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         settle(3_000); assertEquals(want.toSet(), onServer().toSet()); assertEquals(1, saves())
     }
 
+    /** A row was let go, and before it lies in its place a save fails and the server's list is back: that row moves, not the one that stands where it was. */
+    @Test fun theListIsAnotherOneWhenTheRowIsInItsPlace() {
+        open(); edit()
+        fun at(title: String) = rule.onAllNodes(hasText(title), useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot.center
+        val answer = CompletableDeferred<Unit>()
+        nd.before = { e, _ -> if (e == "createPlaylist" && !answer.isCompleted) { answer.await(); FAILS } else null }
+        remove(t[0]); await("on its way") { nd.log.any { it.startsWith("createPlaylist") } }
+        val from = at(t[1]); val step = at(t[2]).y - from.y
+        rule.onRoot().performTouchInput { down(from) }
+        settle(700)
+        rule.onRoot().performTouchInput { moveBy(Offset(0f, step * 1.4f)) }; settle(200)
+        rule.onRoot().performTouchInput { moveBy(Offset(0f, step * .8f)) }; settle(200)
+        rule.onRoot().performTouchInput { up() }
+        rule.mainClock.advanceTimeByFrame()
+        answer.complete(Unit)
+        // The row takes 180 ms; the answer comes in the first half of them.
+        repeat(5) { Thread.sleep(60); org.robolectric.shadows.ShadowLooper.idleMainLooper(); tellCompose(); rule.mainClock.advanceTimeByFrame() }
+        settle()
+        val want = listOf(t[0], t[2], t[1]) + t.subList(3, 12)
+        assertEquals(want, rows())
+        await("saved") { onServer() == want }
+    }
+
     /** The row [title] and what TalkBack can do with it. */
     private fun row(title: String): SemanticsNode = rule.onAllNodes(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).fetchSemanticsNodes().first()
     private fun act(title: String, name: String): Boolean {
@@ -241,6 +265,25 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         goTo("Library"); settle()
         if (!sees("Evening walk")) libraryTab("Playlists")
         assertFalse("it isn't being edited any more", sees("Done"))
+    }
+
+    /** At once, not when the second after the last change is over: Android may end the app before that. */
+    @Test fun leavingThePageDoesntWait() {
+        open()
+        val arrived = java.util.concurrent.atomic.AtomicLong()
+        nd.before = { e, _ -> if (e == "createPlaylist") arrived.compareAndSet(0, System.nanoTime()); null }
+        // Whoever waits needs a second each time. A busy machine can be slow once, so one try in six is enough.
+        val took = List(6) {
+            edit()
+            arrived.set(0)
+            val began = System.nanoTime()
+            tapIcon("Remove ${rows().first()}", now = true)
+            goTo("Search")
+            await("saved") { arrived.get() != 0L }
+            goTo("Library"); if (!seesIcon("Edit playlist")) { tap("Evening walk"); settle() }
+            (arrived.get() - began) / 1_000_000
+        }
+        assertTrue("ms from the change to the server: $took", took.min() < 1_000)
     }
 
     @Test fun goingToTheBackgroundSaves() {

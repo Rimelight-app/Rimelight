@@ -121,7 +121,7 @@ internal class RowDrag<T>(
     // What the list says now ([rememberRowDrag]).
     internal var from: List<T> = first
     internal var onStill: (T) -> Unit = {}
-    internal var onMove: (from: Int, to: Int) -> Unit = { _, _ -> }
+    internal var onMove: (row: T, from: Int, to: Int) -> Unit = { _, _, _ -> }
     internal var tick: (HapticFeedbackType) -> Unit = {}
     internal var insetTop = 0f
     internal var insetBottom = 0f
@@ -267,8 +267,6 @@ internal class RowDrag<T>(
         val cur = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == k }
         offset = if (cur != null) top - cur.offset else 0f
         following = false
-        val a = from.indexOfFirst { keyOf(it) == k }
-        val b = rows.indexOfFirst { keyOf(it) == k }
         tick(HapticFeedbackType.GestureEnd)
         scope.launch {
             var eased = false
@@ -277,17 +275,21 @@ internal class RowDrag<T>(
                 if (!reduce) animate(offset, 0f, animationSpec = tween(Cp.ControlMs, easing = Cp.EaseOutSoft)) { v, _ -> offset = v }
                 eased = true
             } finally {
+                // Looked up only now: another list may have come while the row was easing (a save failed, the queue
+                // changed), and in it the old place is another row's.
+                val a = from.indexOfFirst { keyOf(it) == k }
+                val b = rows.indexOfFirst { keyOf(it) == k }
                 // Cancelled (the list left mid-drop): nothing is sent; the order stays as it was.
                 reset()
-                if (eased && a >= 0 && b >= 0 && a != b) onMove(a, b) else rows = from
+                if (eased && a >= 0 && b >= 0 && a != b) onMove(row, a, b) else rows = from
             }
         }
     }
 }
 
 /**
- * [from]: the rows as they really are; they show ([RowDrag.rows]) once no row is held. [onMove] gets the
- * places in it. [insetTop], [insetBottom]: what covers the list's ends, so it scrolls before that.
+ * [from]: the rows as they really are; they show ([RowDrag.rows]) once no row is held. [onMove] gets the row and
+ * its places in it. [insetTop], [insetBottom]: what covers the list's ends, so it scrolls before that.
  */
 @Composable
 internal fun <T> rememberRowDrag(
@@ -300,7 +302,7 @@ internal fun <T> rememberRowDrag(
     onStill: (T) -> Unit = {},
     /** Just before other rows take the place of [RowDrag.rows]. */
     onChange: (RowDrag<T>, List<T>) -> Unit = { _, _ -> },
-    onMove: (from: Int, to: Int) -> Unit,
+    onMove: (row: T, from: Int, to: Int) -> Unit,
 ): RowDrag<T> {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -311,7 +313,7 @@ internal fun <T> rememberRowDrag(
     SideEffect {
         drag.from = from
         drag.onStill = { still(it) }
-        drag.onMove = { a, b -> move(a, b) }
+        drag.onMove = { row, a, b -> move(row, a, b) }
         drag.tick = haptic::performHapticFeedback
         with(density) {
             drag.insetTop = insetTop.toPx()

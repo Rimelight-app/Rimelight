@@ -69,7 +69,11 @@ class PlaylistEditor(
 
     // ---- what the user does ----
 
-    fun move(from: Int, to: Int) = change(rows.moved(from, to))
+    /** The row by its key: its place may be another one's by now. */
+    fun move(key: String, to: Int) {
+        val from = rows.indexOfFirst { it.key == key }
+        if (from >= 0) change(rows.moved(from, to.coerceIn(rows.indices)))
+    }
 
     fun remove(key: String, title: String) {
         val i = rows.indexOfFirst { it.key == key }

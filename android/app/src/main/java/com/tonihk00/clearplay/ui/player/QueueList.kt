@@ -109,7 +109,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
         list, fromPlayer, QueueEntry::key,
         onStill = { actions.songMenu(it.song) },
         onChange = { drag, comes -> edit.fades = !reduce && drag.lastKey == null && oneEdit(drag.rows, comes) },
-        onMove = controls::move,
+        onMove = { _, from, to -> controls.move(from, to) },
     )
     // Follow the playing song when it changes (not when the queue is only reordered).
     // (Not while a row is held: that would pull the list away from under the finger.)

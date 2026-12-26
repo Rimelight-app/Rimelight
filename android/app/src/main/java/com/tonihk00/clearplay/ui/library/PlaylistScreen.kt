@@ -181,7 +181,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
                 fun play(i: Int) { scope.launch(start = CoroutineStart.UNDISPATCHED) { songs.from(i, playable.value).let { (those, at) -> actions.play(those, at, queue = p.name) } } }
                 val drag = if (e == null) null else rememberRowDrag(
                     list, e.rows, PlaylistEditor.Row::key, before = 1,
-                    insetTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp, insetBottom = bottomPadding, onMove = e::move,
+                    insetTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp, insetBottom = bottomPadding, onMove = { row, _, to -> e.move(row.key, to) },
                 ).also { HeldGlassSources(glass, it) }
                 val moves = editing && !e.tooLong
                 val liquid = LocalLiquidMode.current != LiquidMode.Off
@@ -224,7 +224,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
                                 val song = byId[row.id]
                                 fun step(by: Int): Boolean {
                                     if (i + by !in e.rows.indices) return false
-                                    e.move(i, i + by)
+                                    e.move(row.key, i + by)
                                     scope.launch { list.keepInSight(i + by + 1) }
                                     return true
                                 }
