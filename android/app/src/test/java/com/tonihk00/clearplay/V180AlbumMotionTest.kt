@@ -65,7 +65,8 @@ class V180AlbumMotionTest : V180App() {
         return at.takeIf { it.right >= 0 }
     }
 
-    private fun backAt(): Float? = rule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.boundsInRoot?.left
+    private fun arrow() = rule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.boundsInRoot
+    private fun backAt(): Float? = arrow()?.left
 
     private fun frame() { ShadowLooper.idleMainLooper(); Thread.sleep(2); rule.mainClock.advanceTimeByFrame() }
 
@@ -99,9 +100,10 @@ class V180AlbumMotionTest : V180App() {
         widths.zipWithNext().forEach { (p, q) -> assertTrue("one way only: $p to $q", if (grows) q >= p - 6 else q <= p + 6) }
     }
 
-    @Test fun motion1IsTheDefaultAndSlides() {
-        assertEquals(1, AlbumTrial.motion(app))
-        open()
+    @Test fun motion2IsTheDefaultInTestBuilds() = assertEquals(2, AlbumTrial.motion(app))
+
+    @Test fun motion1Slides() {
+        motion(1); open()
         val film = film({ tap("Paper Moons", now = true) }) { seesIcon("Back") }
         val back = film.mapNotNull { it.second }
         assertTrue("comes in from the right: $back", back.first() > 200f && back.last() < 60f)
@@ -153,6 +155,79 @@ class V180AlbumMotionTest : V180App() {
         // Nothing is stuck.
         tap("Paper Moons"); assertTrue(seesIcon("Back"))
         tapIcon("Back"); assertFalse(seesIcon("Back"))
+    }
+
+    // ---- the cover and the page's fade are one movement (test 1b) ----
+
+    /** How far the cover is from [a] to [b], and how much of the page shows where only the grid's red tile and the page are. */
+    private fun course(go: () -> Unit, a: Rect, b: Rect, gone: Int, there: Int, until: () -> Boolean): List<Pair<Float, Float>> {
+        val x = red.right - 8; val y = red.top + red.height() / 4
+        fun at() = Color.red(rule.onRoot().captureToImage().asAndroidBitmap().getPixel(x, y))
+        go()
+        val out = ArrayList<Pair<Float, Float>>()
+        while (out.size < 5 || out.takeLast(5).distinct().size > 1 || !until()) {
+            frame()
+            out += (cover(PAPER)!!.width() - a.width()) / (b.width() - a.width()).toFloat() to (at() - gone) / (there - gone).toFloat()
+            assertTrue("it ends: $out", out.size < 400)
+        }
+        return out
+    }
+    private val red by lazy { cover(Color.RED)!! }
+
+    /** [course]: together all the way, and once under way neither standing still nor in leaps. */
+    private fun assertOne(what: String, course: List<Pair<Float, Float>>) {
+        course.forEachIndexed { i, (c, f) -> assertTrue("$what: together in frame $i: $course", abs(c - f) < 0.08f) }
+        val way = course.map { it.first }.dropWhile { it < 0.02f }.takeWhile { it < 0.9f }
+        assertTrue("$what: seen on the way: $course", way.size >= 4)
+        way.zipWithNext().forEach { (p, q) -> assertTrue("$what: goes on: $course", q > p) }
+        (listOf(0f) + course.map { it.first }).zipWithNext().forEach { (p, q) -> assertTrue("$what: no leap: $course", q - p < 0.3f) }
+    }
+
+    @Test fun theCoverAndTheFadeAreOneMovement() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        fun at() = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(red.right - 8, red.top + red.height() / 4).let(Color::red)
+        val grid = at()
+        tap("Paper Moons")
+        val page = cover(PAPER)!!; val shown = at()
+        assertTrue("the page hides the red tile: $grid $shown", grid - shown > 100)
+        tapIcon("Back")
+        assertOne("opening", course({ tap("Paper Moons", now = true) }, tile, page, grid, shown) { seesIcon("Back") })
+        assertOne("the arrow", course({ tapIcon("Back", now = true) }, page, tile, shown, grid) { !seesIcon("Back") })
+        tap("Paper Moons")
+        val back = rule.activity.onBackPressedDispatcher
+        rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }; frame()
+        // (A real finger's first step is small.)
+        val drag = listOf(0f, 0.01f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f).flatMap { p -> rule.runOnUiThread { back.dispatchOnBackProgressed(event(p)) }; course({}, page, tile, shown, grid) { true } }
+        drag.forEach { (c, f) -> assertTrue("under the finger: $drag", abs(c - f) < 0.08f) }
+        assertEquals("half-way", 0.5f, drag.last().first, 0.05f)
+        val rest = course({ rule.runOnUiThread { back.onBackPressed() } }, page, tile, shown, grid) { !seesIcon("Back") }
+        assertOne("let go", rest.map { (c, f) -> (c - 0.5f) * 2 to (f - 0.5f) * 2 })
+    }
+
+    /** Liquid Glass measures the Library's tabs first and puts the grid under them; coming back, that came a frame late. */
+    @Test fun inLiquidGlassItLeavesFromWhereItIs() {
+        run { app.settings.update { it.copy(theme = com.tonihk00.clearplay.data.AppTheme.LiquidGlass) } }
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        val page = cover(PAPER)!!
+        /** Its left and its top edge are equally far in every frame: neither gets ahead of the other. */
+        fun straight(what: String, film: List<Rect>) = film.forEach { r ->
+            val x = (r.left - page.left) / (tile.left - page.left).toFloat(); val y = (r.top - page.top) / (tile.top - page.top).toFloat()
+            assertEquals("$what: straight from $page to $tile: $r in $film", x, y, 0.05f)
+        }
+        val arrow = film({ tapIcon("Back", now = true) }) { !seesIcon("Back") }.map { it.first!! }
+        straight("the arrow", arrow)
+        assertTravels(arrow, page, tile)
+        assertEquals(tile, cover(PAPER))
+        tap("Paper Moons")
+        val back = rule.activity.onBackPressedDispatcher
+        rule.runOnUiThread { back.dispatchOnBackStarted(event(0f)) }
+        val swipe = (0..8).flatMap { i -> rule.runOnUiThread { back.dispatchOnBackProgressed(event(i * 0.02f)) }; List(2) { frame(); cover(PAPER)!! } }
+        straight("under the finger", swipe)
+        straight("let go", film({ rule.runOnUiThread { back.onBackPressed() } }) { !seesIcon("Back") }.map { it.first!! })
+        assertEquals(tile, cover(PAPER))
     }
 
     private fun slides(what: String, go: () -> Unit) {
@@ -238,9 +313,12 @@ class V180AlbumMotionTest : V180App() {
     }
 
     @Test fun fiveTapsOnTheVersionSwitchIt() {
+        motion(1)
         signIn(); show()
         goTo("Settings")
         tap("About Rimelight")
+        fun version() = rule.onNode(hasText("· build", substring = true), useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+        assertTrue("About names the old motion: ${version()}", version().endsWith("· motion 1"))
         fun tapVersion() { rule.onNode(hasText("· build", substring = true), useUnmergedTree = true).performTouchInput { click() }; settle(300) }
         repeat(4) { tapVersion() }
         assertEquals("four aren't enough", 1, AlbumTrial.motion(app))
@@ -251,7 +329,7 @@ class V180AlbumMotionTest : V180App() {
         assertTrue("built again", before != rule.activity)
         show() // (the app's own activity does this itself)
         goTo("Settings"); tap("About Rimelight")
-        assertTrue("and About says so", rule.onNode(hasText("· build", substring = true), useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text.endsWith("· motion 2"))
+        assertFalse("and nothing about the usual one: ${version()}", version().contains("motion"))
         assertFalse("not in the backup", com.tonihk00.clearplay.data.SettingsBackup.export(app.settings.state.value, null, "1.8.0", "2026-12-23").contains("motion", ignoreCase = true))
     }
 
@@ -260,5 +338,6 @@ class V180AlbumMotionTest : V180App() {
         motion(2)
         assertFalse(AlbumTrial.offered(real))
         assertEquals(1, AlbumTrial.motion(real))
+        assertEquals("", AlbumTrial.mark(real))
     }
 }

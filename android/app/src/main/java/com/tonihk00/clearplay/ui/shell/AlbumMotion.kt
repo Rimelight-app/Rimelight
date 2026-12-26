@@ -4,18 +4,17 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -26,17 +25,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.ui.BackMotion
-import com.tonihk00.clearplay.ui.gestureSpec
 import com.tonihk00.clearplay.ui.theme.Cp
 
 /**
@@ -49,7 +50,9 @@ object AlbumTrial {
     fun offered(context: Context) = context.packageName != "com.tonihk00.clearplay"
 
     private fun saved(context: Context) = context.getSharedPreferences("album_trial", Context.MODE_PRIVATE)
-    fun motion(context: Context): Int = if (offered(context)) saved(context).getInt("motion", 1) else 1
+    fun motion(context: Context): Int = if (offered(context)) saved(context).getInt("motion", 2) else 1
+    /** Behind the version in About while the other motion than the usual one is on. */
+    fun mark(context: Context): String = if (offered(context) && motion(context) == 1) " · motion 1" else ""
     fun switch(context: Context): Int = (3 - motion(context)).also { saved(context).edit { putInt("motion", it) } }
 
     const val TAPS = 5
@@ -95,8 +98,30 @@ class CoverTravel(private val place: () -> Any?, private val may: (Album) -> Boo
     /** The page leaves another way (pulled down): it slides. */
     fun forget(page: String) { from -= page }
 
-    /** Whether the cover travels between these two pages. */
-    fun between(a: NavBackStackEntry, b: NavBackStackEntry): Boolean = goes(a.id, b.id) || goes(b.id, a.id)
+    /** The movement under way, and between which pages. */
+    private var course: CoverCourse? = null
+    private var way: Pair<String, String>? = null
+    /** Its album page: the one that fades, over the grid. */
+    private var fading: String? = null
+
+    /** The movement from one page to the other, the same for everybody who asks; null: no cover travels, they slide. */
+    fun course(a: NavBackStackEntry, b: NavBackStackEntry): CoverCourse? {
+        val asked = a.id to b.id
+        if (way != asked) {
+            way = asked
+            fading = if (goes(a.id, b.id)) b.id else a.id.takeIf { goes(b.id, a.id) }
+            course = fading?.let { CoverCourse(fingerDown) }
+        }
+        return course
+    }
+
+    internal fun fades(page: String) = fading == page
+
+    /** A page is at rest: the next movement is a new one. */
+    internal fun settled() { if (!fingerDown()) { way = null; course = null } }
+
+    /** Whether these are a grid and an album page over it, between which the cover travels: the grid fills the screen. */
+    internal fun covers(pages: List<NavBackStackEntry>) = pages.size == 2 && (goes(pages[0].id, pages[1].id) || goes(pages[1].id, pages[0].id))
 
     private fun goes(grid: String, page: String) = from[page]?.let { it.grid == grid && there(it) } == true
     private fun there(t: Tile) = t.place == place() && may(t.album)
@@ -111,15 +136,8 @@ class CoverTravel(private val place: () -> Any?, private val may: (Album) -> Boo
         // The library changed while the cover was on its way: it arrives.
         override val shouldKeepEnabledForOngoingAnimation get() = true
     }
-    internal val bounds = BoundsTransform { _, _ -> if (fingerDown()) gestureSpec(fingerDown) else BackMotion.spec() }
-
-    companion object {
-        /** The page fades over the grid; the grid waits under it. */
-        fun <T> spec(ms: Int): FiniteAnimationSpec<T> = androidx.compose.animation.core.tween(ms, easing = Cp.EaseOutSoft)
-        fun open(ms: Int): EnterTransition = fadeIn(spec(ms))
-        /** (Not to exactly 1: that would be no animation, and the grid would be gone at once.) */
-        fun under(ms: Int): ExitTransition = fadeOut(spec(ms), targetAlpha = 0.999f)
-    }
+    internal val bounds = BoundsTransform { _, _ -> course?.run { ready(); join() } ?: BackMotion.spec() }
+    internal fun <T> spec(): FiniteAnimationSpec<T> = course?.spec() ?: BackMotion.spec()
 }
 
 /** The pages, with motion 2 inside what lets a cover travel between them. The bars and the player lie above it. */
@@ -137,8 +155,16 @@ internal fun WithCoverTravel(travel: CoverTravel?, pages: @Composable () -> Unit
 /** What a page tells its covers with motion 2. */
 @Composable
 internal fun AnimatedVisibilityScope.OnTravelPage(entry: NavBackStackEntry, content: @Composable () -> Unit) {
-    if (LocalCoverTravel.current == null) return content()
-    CompositionLocalProvider(LocalTravelPage provides remember(this, entry.id) { TravelPage(entry.id, this) }, content = content)
+    val travel = LocalCoverTravel.current ?: return content()
+    // (Not the page's own transition: after a Back that was called off it never says it is at rest.)
+    LaunchedEffect(travel, entry) { entry.lifecycle.currentStateFlow.collect { if (it == Lifecycle.State.RESUMED) travel.settled() } }
+    val fade by transition.animateFloat({ travel.spec() }, label = "fade") { if (it == EnterExitState.Visible || !travel.fades(entry.id)) 1f else 0f }
+    // Everything on the page is faded by itself (ModulateAlpha), not the page as one picture: that picture was as big as
+    // the screen and drawn anew in every frame, for the screen and once more for the glass bars' blur (Moto: 3 ms a
+    // frame). Both pages have the same backdrop, so what could shine through each other hardly differs.
+    Box(Modifier.graphicsLayer { alpha = fade; compositingStrategy = CompositingStrategy.ModulateAlpha }) {
+        CompositionLocalProvider(LocalTravelPage provides remember(this@OnTravelPage, entry.id) { TravelPage(entry.id, this@OnTravelPage) }, content = content)
+    }
 }
 
 /** A cover that may travel: its place in the shared picture and its corners on the way. Null: it stays where it is. */
@@ -164,12 +190,19 @@ fun travellingCover(): Traveller? {
 
 @Composable
 private fun traveller(travel: CoverTravel, page: TravelPage, key: String, rest: Dp, away: Dp): Traveller {
-    val corner = page.scope.transition.animateDp({ travel.cornerSpec() }, label = "corner") { if (it == EnterExitState.Visible) rest else away }
-    val modifier = with(travel.scope) { Modifier.sharedElement(rememberSharedContentState(key, travel.config), page.scope, boundsTransform = travel.bounds) }
+    val corner = page.scope.transition.animateDp({ travel.spec() }, label = "corner") { if (it == EnterExitState.Visible) rest else away }
+    val modifier = with(travel.scope) {
+        val state = rememberSharedContentState(key, travel.config)
+        // On its way the cover is drawn above the pages and changes in every frame. Its place in the page shows nothing
+        // then, but Android takes whatever changes there for new and drew all around it again: the tile's picture, and the
+        // page for every glass on it (Moto: twice the render passes of the slide). From inside a layer that is fully
+        // transparent it takes nothing. Two layers, because the one that changes tells its parent when the glass draws it
+        // a second time: the outer one never changes.
+        Modifier.graphicsLayer { alpha = if (state.isMatchFound && isTransitionActive) 0f else 1f }.graphicsLayer {}
+            .sharedElement(state, page.scope, boundsTransform = travel.bounds)
+    }
     return Traveller(modifier, remember(corner) { Corners(corner) })
 }
-
-private fun CoverTravel.cornerSpec(): FiniteAnimationSpec<Dp> = if (fingerDown()) gestureSpec(fingerDown) else BackMotion.spec()
 
 /** Rounded corners that change while they are drawn, without composing anything again. */
 private class Corners(private val radius: State<Dp>) : Shape {

@@ -243,7 +243,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 hazeState, LocalLiquidMode.current != LiquidMode.Off && haze != null, pageMotion,
                 modifier = Modifier.fillMaxSize().then(skipDraw), after = hidden,
             ) {
-                com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, Modifier.underPages(nav))
+                com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, Modifier.underPages(nav, travel))
                 CompositionLocalProvider(
                     com.tonihk00.clearplay.ui.components.LocalPageBackdrop provides pageBackdrop,
                     com.tonihk00.clearplay.ui.liquid.LocalPageMotion provides pageMotion,

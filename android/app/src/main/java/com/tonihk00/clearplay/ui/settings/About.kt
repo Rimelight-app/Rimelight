@@ -235,7 +235,7 @@ fun AboutOverlay(about: AboutInfo, haze: dev.chrisbanes.haze.HazeState?, pageBac
                 Spacer(Modifier.height(14.dp))
                 Text("Rimelight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Version ${about.versionName} · build ${about.versionCode}" + if (com.tonihk00.clearplay.ui.shell.AlbumTrial.motion(context) == 2) " · motion 2" else "",
+                    "Version ${about.versionName} · build ${about.versionCode}" + com.tonihk00.clearplay.ui.shell.AlbumTrial.mark(context),
                     trialSwitch(),
                     style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, textAlign = TextAlign.Center,
                 )

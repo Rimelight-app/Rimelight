@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +33,11 @@ internal fun surfaceHaze() = if (LocalLiquidBlur.current) rememberHazeState() el
 
 internal fun Modifier.surfaceSource(haze: HazeState?) = if (haze == null) this else hazeSource(haze)
 
-/** Keep the control outside its own input. Its measured height belongs to list padding. */
+/**
+ * Keep the control outside its own input. Its measured height belongs to list padding. The page keeps it while it is
+ * away: without it a page that comes back had its list too high in the first frame, and an album's cover on its way to
+ * its tile there (motion 2) left from too low.
+ */
 @Composable
 internal fun PinnedControl(pageHaze: HazeState? = null, header: @Composable () -> Unit, body: @Composable (Dp) -> Unit) {
     if (LocalLiquidMode.current == LiquidMode.Off) {
@@ -42,11 +47,11 @@ internal fun PinnedControl(pageHaze: HazeState? = null, header: @Composable () -
     }
     val haze = pageHaze ?: surfaceHaze()
     val density = LocalDensity.current
-    var top by remember { mutableStateOf(0.dp) }
+    var top by rememberSaveable { mutableFloatStateOf(0f) }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().surfaceSource(haze)) { body(top) }
+        Box(Modifier.fillMaxSize().surfaceSource(haze)) { body(top.dp) }
         CompositionLocalProvider(LocalSurface provides haze) {
-            Box(Modifier.onSizeChanged { top = with(density) { it.height.toDp() } }) { header() }
+            Box(Modifier.onSizeChanged { top = with(density) { it.height.toDp() }.value }) { header() }
         }
     }
 }

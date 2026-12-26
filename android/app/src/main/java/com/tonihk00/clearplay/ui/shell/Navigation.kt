@@ -1,6 +1,7 @@
 package com.tonihk00.clearplay.ui.shell
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -82,11 +83,12 @@ private fun dec(s: String?) = URLDecoder.decode(s.orEmpty(), "UTF-8")
  * or slide. Every page is an opaque sheet with the same backdrop (Page), so under a page at rest the
  * window's own was never seen. The GPU still filled the window with it (four layers), and each
  * glass's input with its part, on every scrolled frame. Read while drawing: nothing recomposes.
+ * Nor while an album's cover travels: the grid lies still under the page then and covers the window.
  */
 @Composable
-internal fun Modifier.underPages(nav: androidx.navigation.NavController): Modifier {
+internal fun Modifier.underPages(nav: androidx.navigation.NavController, travel: CoverTravel? = null): Modifier {
     val shown = nav.visibleEntries.collectAsState()
-    return drawWithContent { if (shown.value.size != 1) drawContent() }
+    return drawWithContent { shown.value.let { if (it.size != 1 && travel?.covers(it) != true) drawContent() } }
 }
 
 @Composable
@@ -101,6 +103,8 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress }
     }
     val travel = LocalCoverTravel.current
+    // The album trial's motion 2: the page fades over the grid while its cover travels (OnTravelPage); NavHost only keeps both.
+    fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.course() = travel?.course(initialState, targetState)
     NavHost(
         nav, startDestination = Tab.Library.route,
         // Pages are opaque sheets (each paints the blurred cover). Opening one slides it in
@@ -109,36 +113,36 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         // switches simply cross-fade. Nothing scales.
         enterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
-            else if (travel?.between(initialState, targetState) == true) CoverTravel.open(t)
-            else slideInHorizontally(tween(t, easing = Cp.EaseOutSoft)) { it }
+            else course()?.let { EnterTransition.None }
+                ?: slideInHorizontally(tween(t, easing = Cp.EaseOutSoft)) { it }
         },
         exitTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(t / 2))
-            else if (travel?.between(initialState, targetState) == true) CoverTravel.under(t)
-            else slideOutHorizontally(tween(t, easing = Cp.EaseOutSoft)) { -it / 4 }
+            else course()?.let { ExitTransition.KeepUntilTransitionsFinished }
+                ?: slideOutHorizontally(tween(t, easing = Cp.EaseOutSoft)) { -it / 4 }
         },
         popEnterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
-            else if (travel?.between(initialState, targetState) == true) EnterTransition.None
-            else slideInHorizontally(tween(back, easing = BackMotion.Easing)) { -it / 4 }
+            else course()?.let { EnterTransition.None }
+                ?: slideInHorizontally(tween(back, easing = BackMotion.Easing)) { -it / 4 }
         },
         popExitTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeOut(tween(t / 2))
-            else if (travel?.between(initialState, targetState) == true) fadeOut(BackMotion.spec())
-            else slideOutHorizontally(tween(back, easing = BackMotion.Easing)) { it }
+            else course()?.let { ExitTransition.KeepUntilTransitionsFinished }
+                ?: slideOutHorizontally(tween(back, easing = BackMotion.Easing)) { it }
         },
         // The Android back swipe has its own animations, which by default shrink the page.
         // Use the same slide: the page follows the finger off to the right and, once the finger
         // lifts, finishes (or returns) like the arrow: gestureSpec, BackMotion's timing.
         predictivePopEnterTransition = {
             if (reduce) slideInHorizontally(tween(0, easing = LinearEasing)) { -it / 4 }
-            else if (travel?.between(initialState, targetState) == true) EnterTransition.None
-            else slideInHorizontally(gestureSpec(fingerDown)) { -it / 4 }
+            else course()?.let { EnterTransition.None }
+                ?: slideInHorizontally(gestureSpec(fingerDown)) { -it / 4 }
         },
         predictivePopExitTransition = {
             if (reduce) slideOutHorizontally(tween(0, easing = LinearEasing)) { it }
-            else if (travel?.between(initialState, targetState) == true) fadeOut(gestureSpec(fingerDown))
-            else slideOutHorizontally(gestureSpec(fingerDown)) { it }
+            else course()?.let { ExitTransition.KeepUntilTransitionsFinished }
+                ?: slideOutHorizontally(gestureSpec(fingerDown)) { it }
         },
     ) {
         composable(Tab.Library.route) {
