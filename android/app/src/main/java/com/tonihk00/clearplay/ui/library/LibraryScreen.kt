@@ -599,7 +599,7 @@ fun PlaylistsTab(pad: PaddingValues) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
             if (server) item(key = "new playlist") {
                 // Offline a tap says what it needs.
-                SimpleRow("New playlist", "Give it a name, then add songs", actions::newPlaylist, Modifier.greyUnless(com.tonihk00.clearplay.ui.LocalOnline.current), icon = R.drawable.ic_plus)
+                SimpleRow("New playlist", "Name it, then add songs", actions::newPlaylist, Modifier.greyUnless(com.tonihk00.clearplay.ui.LocalOnline.current), icon = R.drawable.ic_plus)
             }
             if (list.isEmpty()) item { Box(Modifier.fillParentMaxHeight(.7f)) { EmptyState(R.drawable.ic_list_music, "No playlists yet") } }
             items(list, key = { it.id }) {

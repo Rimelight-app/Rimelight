@@ -243,7 +243,7 @@ fun SimpleRow(title: String, subtitle: String, onClick: () -> Unit, modifier: Mo
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Cp.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CpIcon(R.drawable.ic_chevron_right, size = 18.dp, tint = Cp.TextFaint)
     }

@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -42,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
@@ -215,7 +218,7 @@ fun DetailHeader(
             fun take(shuffle: Boolean = false, then: (List<Song>) -> Unit) {
                 scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { songs.toPlay(playable.value, shuffle).let { if (it.isNotEmpty()) then(it) } }
             }
-            Row(Modifier.onSizeChanged { high.intValue = it.height }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ButtonRow(Modifier.onSizeChanged { high.intValue = it.height }) {
                 if (LocalLiquidMode.current != LiquidMode.Off) {
                     // Liquid: the only tinted button on the page, in the cover's main colour.
                     val tint = rememberPlayTint(coverArt)
@@ -239,6 +242,37 @@ fun DetailHeader(
                 IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { take { actions.addToQueue(it) } }, size = 46.dp, outlined = true, enabled = some)
                 DownloadButton(songs)
             }
+        }
+    }
+}
+
+/**
+ * A page's buttons side by side, 10 dp apart. They keep their size: on a narrow phone they stand closer together, and
+ * what doesn't fit even so (large text) goes into a second line. (A Row squeezed the last one, down to 12 dp.)
+ */
+@Composable
+private fun ButtonRow(modifier: Modifier, buttons: @Composable () -> Unit) = Layout(buttons, modifier) { all, constraints ->
+    val room = constraints.maxWidth
+    val parts = all.map { it.measure(Constraints(maxWidth = room)) }
+    val wide = 10.dp.roundToPx()
+    val close = 4.dp.roundToPx()
+    val gap = if (parts.size < 2) wide else ((room - parts.sumOf { it.width }) / (parts.size - 1)).coerceIn(close, wide)
+    val lines = ArrayList<ArrayList<Placeable>>()
+    var left = 0
+    for (p in parts) {
+        if (lines.isEmpty() || p.width > left) { lines += ArrayList<Placeable>(); left = room }
+        lines.last() += p
+        left -= p.width + gap
+    }
+    val widths = lines.map { l -> l.sumOf { it.width } + gap * (l.size - 1) }
+    val heights = lines.map { l -> l.maxOf { it.height } }
+    val width = widths.maxOrNull() ?: 0
+    layout(width, heights.sum() + wide * (lines.size - 1).coerceAtLeast(0)) {
+        var y = 0
+        lines.forEachIndexed { n, line ->
+            var x = (width - widths[n]) / 2
+            for (p in line) { p.placeRelative(x, y + Alignment.CenterVertically.align(p.height, heights[n])); x += p.width + gap }
+            y += heights[n] + wide
         }
     }
 }
