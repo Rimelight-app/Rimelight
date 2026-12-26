@@ -102,6 +102,8 @@ export function CreatePlaylistDialog() {
   })
 
   async function onSubmit({ name, comment, isPublic }: PlaylistSchema) {
+    // Enter twice, or a click while the server thinks: one playlist.
+    if (createMutation.isPending || updateMutation.isPending) return
     const fields = {
       name,
       comment,

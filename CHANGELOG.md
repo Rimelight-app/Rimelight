@@ -57,6 +57,9 @@ Everything else comes along: servers, settings, queue, position and sign-in. If 
 ### Fixed
 
 - Closing the app in the moment a song starts could end in an error window, with the app still running behind it.
+- Escape closes the fullscreen player also while the pointer is still over the progress bar or the volume. After a click there it did nothing.
+- A download that fails says so and gives up. The message *Download started* used to stay for ever. With two downloads at once, it said *downloaded* when the first one was done.
+- A few hundred songs can be added to a playlist at once also when there is a server like nginx in front of Navidrome.
 - *Quit* in the tray's menu didn't save the queue for your other devices, and the server went on showing the song as playing.
 - If the window's page ever crashes, it loads again with your queue and place. It used to stay empty.
 - *Add to playlist* in a song's right-click menu opened a list nobody could see.

@@ -81,12 +81,12 @@ function PanelLink({ to, children }: { to: string; children: ReactNode }) {
   )
 }
 
-const stripHtml = (html?: string) =>
-  (html ?? '')
-    .replace(/<a [^>]*>.*?<\/a>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+/** The words only, without links ("Read more on Last.fm"); "&amp;" is "&". */
+function stripHtml(html = '') {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  for (const link of body.querySelectorAll('a')) link.remove()
+  return (body.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
 
 function timeAgo(iso: string | undefined, t: TFunction) {
   if (!iso) return null

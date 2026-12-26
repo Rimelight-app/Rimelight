@@ -246,6 +246,23 @@ try {
     check('servers: saved servers are kept', saved !== null || Object.keys(await win.evaluate(() => ({ ...localStorage }))).some((k) => /server/i.test(k)))
   })
 
+  await group('playlists, twice', async () => {
+    const name = `Once ${Date.now() % 100000}`
+    await go('/library/playlists', 2500)
+    await proxy.setRules(['createPlaylist:delay=900'])
+    await win.locator('#main-scroll-area button').filter({ has: win.locator('svg.lucide-plus') }).first().click()
+    await win.locator('[role=dialog] input[name=name]').fill(name)
+    for (let i = 0; i < 3; i++) {
+      await win.keyboard.press('Enter')
+      await sleep(150)
+    }
+    await sleep(3500)
+    await proxy.clear()
+    const made = (await api('getPlaylists')).playlists.playlist.filter((p) => p.name === name)
+    check('playlists: Enter three times makes one', made.length === 1, `${made.length}`)
+    for (const p of made) await api('deletePlaylist', { id: p.id })
+  })
+
   await group('playlists, very long', async () => {
     // The way through this proxy ends at 16 kB of address, like through many.
     const ids = Array.from({ length: 700 }, (_, i) => songs[i % songs.length].id)

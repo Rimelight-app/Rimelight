@@ -250,6 +250,16 @@ try {
       check('Play plays', b.sounds && (b.time > 0 || b.title !== a.title), `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
       await act('setPlayingState', false)
     }
+    if (looks % 5 === 0) {
+      // Wherever the pointer and the keyboard are: Escape gets out of everything.
+      for (let n = 0; n < 5; n++) {
+        await key('Escape')
+        await sleep(450)
+      }
+      await sleep(500)
+      const left = await win.evaluate(() => [...document.querySelectorAll('[role=dialog][data-state=open], [role=menu], .cp-fullscreen-drawer')].map((e) => e.className.toString().slice(0, 40) || e.getAttribute('role')))
+      check('Escape closes everything that is open', left.length === 0, `${left.join(', ')}, ${where()}`)
+    }
     if (failed > 5) break
   }
   // At rest: everything closed, one page, one click.
@@ -272,6 +282,7 @@ try {
   await sleep(2500)
   const a = await look()
   console.log(`${failed ? 'FAIL' : 'PASS'}  ${STEPS} steps with seed ${SEED}: ${looks} looks, ${failed} things wrong`)
+  if (process.env.SHOT) await win.screenshot({ path: process.env.SHOT })
   const clicked = await click('#main-scroll-area [data-testid=card-image-link]', { first: true })
   await sleep(1500)
   const b = await look()

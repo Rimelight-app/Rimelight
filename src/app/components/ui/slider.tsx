@@ -1,6 +1,7 @@
 import * as SliderPrimitive from '@radix-ui/react-slider'
 import { clsx } from 'clsx'
 import * as React from 'react'
+import { flushSync } from 'react-dom'
 
 import { cn } from '@/lib/utils'
 import { LiveFill, LiveThumb } from './live-progress'
@@ -123,10 +124,36 @@ type SliderTooltipProps = React.ComponentPropsWithoutRef<
   variant: Variant
   position?: number
   minCharacters?: number
+  /** The user is dragging: Escape ends that (use-seek.ts), nothing else. */
+  dragging?: boolean
+}
+
+/**
+ * For Radix every open bubble is a layer, and only the topmost layer hears
+ * Escape. This one is open as long as the pointer is over the bar, so after a
+ * click there Escape never closed the fullscreen player (until 0.7.5). It
+ * goes away before the others hear the key. Until the next hover.
+ */
+function useStepsAsideForEscape(open: boolean, dragging = false) {
+  const [aside, setAside] = React.useState(false)
+  React.useEffect(() => {
+    if (!open) {
+      setAside(false)
+      return
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !dragging) flushSync(() => setAside(true))
+    }
+    // Radix listens on the document, also in the capture phase: before that.
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [open, dragging])
+  return aside
 }
 
 function SliderTooltip({
   open,
+  dragging,
   value,
   variant,
   children,
@@ -138,41 +165,44 @@ function SliderTooltip({
   // bubble is shifted back by half its own width. (Measuring the bubble
   // failed on the first hover, before it existed, so it sat at the start.)
   const alignOffset = position || undefined
+  const aside = useStepsAsideForEscape(open, dragging)
 
   return (
     <TooltipProvider delayDuration={0}>
       <Tooltip open={open}>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent
-          // One small frosted pill for both variants (plain frost, from
-          // TooltipContent, like every tooltip).
-          className={clsx(
-            'rounded-full px-2.5 py-1 text-xs font-medium leading-none tabular-nums',
-            variant === 'secondary' && 'text-[13px]',
-          )}
-          sticky="always"
-          hideWhenDetached={true}
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          onMouseUp={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onPointerUp={(e) => e.stopPropagation()}
-          style={{
-            cursor: 'default',
-            ...(alignOffset !== undefined ? { translate: '-50% 0' } : {}),
-          }}
-          alignOffset={alignOffset}
-          {...props}
-        >
-          <p
-            className="text-center"
-            style={
-              minCharacters ? { minWidth: `${minCharacters}ch` } : undefined
-            }
+        {!aside && (
+          <TooltipContent
+            // One small frosted pill for both variants (plain frost, from
+            // TooltipContent, like every tooltip).
+            className={clsx(
+              'rounded-full px-2.5 py-1 text-xs font-medium leading-none tabular-nums',
+              variant === 'secondary' && 'text-[13px]',
+            )}
+            sticky="always"
+            hideWhenDetached={true}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onMouseUp={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            style={{
+              cursor: 'default',
+              ...(alignOffset !== undefined ? { translate: '-50% 0' } : {}),
+            }}
+            alignOffset={alignOffset}
+            {...props}
           >
-            {value}
-          </p>
-        </TooltipContent>
+            <p
+              className="text-center"
+              style={
+                minCharacters ? { minWidth: `${minCharacters}ch` } : undefined
+              }
+            >
+              {value}
+            </p>
+          </TooltipContent>
+        )}
       </Tooltip>
     </TooltipProvider>
   )
@@ -339,6 +369,7 @@ export function ProgressSlider(props: ProgressSliderProps) {
     >
       <SliderTooltip
         open={enableTooltip}
+        dragging={live?.seeking}
         variant={variant}
         value={formattedTooltipValue}
         position={cursorPosition}

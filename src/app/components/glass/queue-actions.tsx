@@ -26,16 +26,19 @@ export function QueueActions() {
     setBusy(false)
     if (done) toast.success(ok)
     else toast.error(fail)
+    return done
   }
 
   const savePlaylist = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    await run(
+    const saved = await run(
       () => queueSync.saveAsPlaylist(name.trim()),
       t('rimelight.queue.playlistSaved', { name: name.trim() }),
       t('rimelight.queue.failed'),
     )
+    // The name stays there for another try.
+    if (!saved) return
     setNaming(false)
     setName('')
   }

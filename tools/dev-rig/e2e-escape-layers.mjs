@@ -87,6 +87,35 @@ try {
     await esc()
     x = await state()
     check(`${theme}: Escape closes the fullscreen player only`, !x.full && x.panel)
+    // The pointer still over a bar, its time bubble open (0.8.0: until then
+    // Escape did nothing there).
+    for (const bar of ['fullscreen-progress-slider', 'player-volume-slider']) {
+      await win.locator('[data-testid=track-fullscreen-button]').click()
+      await sleep(900)
+      const at = await win.locator(`.cp-fullscreen-drawer [data-testid=${bar}]`).boundingBox()
+      const [cx, cy] = [at.x + at.width / 2, at.y + at.height / 2]
+      await win.mouse.move(cx - 30, cy)
+      if (bar.includes('progress')) {
+        // In the middle of a drag Escape is the drag's alone.
+        const place = () => win.evaluate(() => window.__cp.player.getState().playerState.audioPlayerRef?.currentTime ?? 0)
+        const was = await place()
+        await win.mouse.down()
+        await win.mouse.move(cx + 60, cy, { steps: 4 })
+        await win.keyboard.press('Escape')
+        await sleep(400)
+        const after = await place()
+        await win.mouse.up()
+        await sleep(300)
+        check(`${theme}: Escape in the middle of a drag along the song ends only that`, (await state()).full && Math.abs(after - was) < 2 && Math.abs((await place()) - was) < 3, `${was} → ${await place()} s`)
+      }
+      await win.mouse.click(cx, cy)
+      await sleep(500)
+      const bubble = await win.evaluate(() => document.querySelectorAll('[role=tooltip]').length)
+      await win.keyboard.press('Escape')
+      await sleep(900)
+      x = await state()
+      check(`${theme}: ${bar}: Escape closes the player with the pointer still over the bar`, bubble > 0 && !x.full && x.panel, `${bubble} bubbles, open: ${x.full}`)
+    }
     // Closing the panel in the middle of a drag.
     const before = x.queue
     const from = await win.locator('aside [data-row-index="1"]').boundingBox()
