@@ -161,6 +161,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     // change (a new builder rebuilds the graph, and one rebuilt in the middle of a page's
     // slide-out left the slide unfinished, so Back and the tabs stopped working).
     val pages = remember(nav) { PageArgs() }
+    actions.goBack = { pages.goBack() }
     val logoutNow by androidx.compose.runtime.rememberUpdatedState(onLogout)
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     var miniHeight by remember { mutableStateOf(0.dp) }

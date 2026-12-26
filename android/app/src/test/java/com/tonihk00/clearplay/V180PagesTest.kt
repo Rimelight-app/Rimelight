@@ -175,6 +175,26 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         assertEquals("all back", open, places())
     }
 
+    /**
+     * Back pressed so soon after a tap that the page isn't composed yet, or only just: it goes back from that page.
+     * For a frame or two nobody listened to it, and it left the app (nav_stuck, 0.03 s after the tap).
+     */
+    @Test fun backInAnyFrameAfterATapNeverLeavesTheApp() {
+        signIn(); show()
+        val album = nd.songs.first().album!!
+        // One step: what runs between two frames, or a frame.
+        fun step(n: Int) { if (n % 2 == 0) { ShadowLooper.idleMainLooper(); tellCompose(); rule.mainClock.scheduler.runCurrent() } else rule.mainClock.advanceTimeByFrame() }
+        for (steps in 0..12) {
+            tap(album, now = true)
+            Thread.sleep(40) // the page is read elsewhere
+            repeat(steps, ::step)
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            assertFalse("Back left the app $steps steps after the tap", rule.activity.isFinishing)
+            settle(2_400)
+            assertEquals("$steps steps after the tap", false to true, seesIcon("Back") to sees(album))
+        }
+    }
+
     /** The page is read before it opens. Back and a tab tapped in that moment mean what they meant until 1.7.3. */
     @Test fun backOrATabBeforeThePageIsThere() {
         signIn(); show()

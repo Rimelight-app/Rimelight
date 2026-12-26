@@ -73,6 +73,8 @@ internal class PageArgs {
     var onOpenWidgetEditor: (Int) -> Unit = {}
     var toast: (String) -> Unit = {}
     var onSignInPrefill: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit = {}
+    /** The arrow of whatever page is on top (AppNavHost knows how). */
+    var goBack: () -> Unit = {}
     /** The full player, a sheet or the login covers the pages: Back belongs to that, not to a page. */
     var covered by mutableStateOf(false)
 }
@@ -99,6 +101,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
     // Going back (the arrow, and the gesture once the finger lifts): BackMotion's timing.
     val back = if (reduce) 0 else BackMotion.MS
     val safe = rememberSafeBack(nav)
+    p.goBack = safe::back
     val dispatcher = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     val fingerDown = remember(dispatcher) {
         { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress }

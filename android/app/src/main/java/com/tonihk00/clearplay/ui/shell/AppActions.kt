@@ -3,6 +3,7 @@ package com.tonihk00.clearplay.ui.shell
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation.NavHostController
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventTransitionState
@@ -59,12 +60,18 @@ internal class AppActions(
     val opened = Opened()
     private var opening: Job? = null
 
+    /** Back as the pages' own arrow does it. */
+    var goBack: () -> Unit = {}
+    /** The page the tap was made on, while [opening] runs. */
+    private var from: String? = null
+
     /**
      * Back in the moment between the tap and the page: the page stays closed. Without this, Back would leave
-     * the page the tap was made on, or the app. Never switched while a back gesture runs: that would take the
-     * gesture away from the page it belongs to (see BackDuringTransition).
+     * the page the tap was made on, or the app. The same until the new page listens to Back itself, a frame or two
+     * after it was opened; then it goes back from there. Never switched while a back gesture runs: that would take
+     * the gesture away from the page it belongs to (see BackDuringTransition).
      */
-    val backWhileOpening = OverlayBackHandler { opening?.cancel() }.apply { isBackEnabled = false }
+    val backWhileOpening = OverlayBackHandler { if (nav.currentBackStackEntry?.id == from) opening?.cancel() else goBack() }.apply { isBackEnabled = false }
     private fun gestureRuns() = backs?.transitionState?.value is NavigationEventTransitionState.InProgress
 
     /**
@@ -74,15 +81,21 @@ internal class AppActions(
      */
     private fun open(route: String, name: String, tables: Array<String>, there: () -> Unit = {}, read: suspend AppLibrary.() -> Any) {
         opening?.cancel()
-        val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored } ?: return nav.navigate(route).also { there() }
-        val stamp = lib.stamp(*tables)
-        val content = app.appScope.async(Dispatchers.Default) { runCatching { lib.read() }.getOrNull() }
-        val from = nav.currentBackStackEntry?.id
+        val lib = (app.library.value as? AppLibrary)?.takeIf { it.isStored }
+        val stamp = lib?.stamp(*tables)
+        val content = lib?.let { l -> app.appScope.async(Dispatchers.Default) { runCatching { l.read() }.getOrNull() } }
+        val here = nav.currentBackStackEntry?.id
+        from = here
         if (!gestureRuns()) backWhileOpening.isBackEnabled = true
+        fun go() { nav.navigate(route); there() }
+        if (content == null) go()
         opening = scope.launch {
             try {
-                withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp, it)) }
-                if (nav.currentBackStackEntry?.id == from) { nav.navigate(route); there() }
+                if (content != null) {
+                    withTimeoutOrNull(OPEN_MS) { content.await() }?.let { opened.put(Opened.Page(name, stamp!!, it)) }
+                    if (nav.currentBackStackEntry?.id == here) go()
+                }
+                repeat(LISTENS_AFTER) { withFrameNanos {} }
             } finally {
                 if (gestureRuns()) withContext(NonCancellable) { backs?.transitionState?.first { it !is NavigationEventTransitionState.InProgress } }
                 if (opening === coroutineContext[Job]) backWhileOpening.isBackEnabled = false
@@ -207,6 +220,9 @@ internal class AppActions(
 
 /** A page waits this long for its content at most before it opens without it. */
 private const val OPEN_MS = 100L
+
+/** So many frames after it was opened a page takes Back itself (NavHost, BackDuringTransition). */
+private const val LISTENS_AFTER = 3
 
 /** What the app is asked for from outside its own screens: launcher shortcuts, the widget, messages from the player service. */
 @Composable
