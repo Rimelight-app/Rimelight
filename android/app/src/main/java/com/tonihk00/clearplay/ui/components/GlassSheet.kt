@@ -1,6 +1,11 @@
 package com.tonihk00.clearplay.ui.components
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,6 +27,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -156,7 +162,7 @@ val LocalSheetFaint = staticCompositionLocalOf { Cp.TextFaint }
  * Slides up when shown; the dim scrim (tap), dragging it down and Back close it (sliding down,
  * then [onDismiss]). [onDismiss] called by the content itself closes it at once, like the
  * Material sheet it replaces. TalkBack reads it as a dialog named [paneTitle]. [keyboard]: it has a text field,
- * so it stands on the keyboard.
+ * so it stands on the keyboard, and Back puts the keyboard away before it closes the sheet.
  */
 @Composable
 fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = SheetGlass.Standard, keyboard: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -221,6 +227,12 @@ fun GlassSheetLayout(
         }
     }
 
+    val keyboardAway = if (keyboard) rememberKeyboardAway() else null
+    /** Back, as a button, key or gesture: from a text field it puts the keyboard away first, as everywhere on Android. */
+    fun back() {
+        if (closing || keyboardAway?.invoke() != true) close()
+    }
+
     LaunchedEffect(heightPx > 0) {
         if (heightPx == 0) return@LaunchedEffect
         if (liquid) {
@@ -235,9 +247,9 @@ fun GlassSheetLayout(
     // and would then take Back first (1.6.1: the menu over the full player's queue ignored a Back).
     val dispatcher = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     if (dispatcher == null) {
-        BackHandler { close() }
+        BackHandler { back() }
     } else {
-        val onBack by rememberUpdatedState({ close() })
+        val onBack by rememberUpdatedState({ back() })
         val handler = remember { OverlayBackHandler { onBack() } }
         DisposableEffect(dispatcher, handler) {
             dispatcher.addHandler(handler, androidx.navigationevent.NavigationEventDispatcher.PRIORITY_OVERLAY)
@@ -397,7 +409,7 @@ fun GlassSheetLayout(
                 // sheet takes it itself; the back gesture goes through BackHandler below.
                 .onPreviewKeyEvent { e ->
                     if (e.key == Key.Back || e.key == Key.Escape) {
-                        if (e.type == KeyEventType.KeyUp) close()
+                        if (e.type == KeyEventType.KeyUp) back()
                         true
                     } else {
                         false
@@ -440,6 +452,28 @@ fun GlassSheetLayout(
             }
         } else {
             Column(frame.then(material).then(keys), content = body)
+        }
+    }
+}
+
+/**
+ * Puts the keyboard away, and returns whether there was one to put away. A sheet takes Back before the keyboard's own
+ * handler (overlay priority), so it has to do this itself.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun rememberKeyboardAway(): () -> Boolean {
+    val controller by rememberUpdatedState(LocalSoftwareKeyboardController.current)
+    val density by rememberUpdatedState(LocalDensity.current)
+    val visible by rememberUpdatedState(WindowInsets.isImeVisible)
+    val now by rememberUpdatedState(WindowInsets.ime)
+    val target by rememberUpdatedState(WindowInsets.imeAnimationTarget)
+    return remember {
+        {
+            // One on its way out has a height but no target any more; a floating one never has a height.
+            val up = target.getBottom(density) > 0 || visible && now.getBottom(density) == 0
+            if (up) controller?.hide()
+            up && controller != null
         }
     }
 }
