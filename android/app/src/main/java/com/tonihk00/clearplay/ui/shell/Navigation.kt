@@ -103,6 +103,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         { dispatcher?.transitionState?.value is androidx.navigationevent.NavigationEventTransitionState.InProgress }
     }
     val travel = LocalCoverTravel.current
+    travel?.top = { nav.currentBackStackEntry?.id }
     // The album trial's motion 2: the page fades over the grid while its cover travels (OnTravelPage); NavHost only keeps both.
     fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.course() = travel?.course(initialState, targetState)
     NavHost(

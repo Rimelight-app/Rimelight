@@ -33,6 +33,15 @@ class V180CoverCourseTest {
         assertEases("the fade", frames(0.23f + frame).map(c::at))
     }
 
+    @Test fun whatIsUnderWayAlreadyMovesInTheNextFrame() {
+        val c = CoverCourse()
+        c.at(0f); c.ready(running = true)
+        val cover = c.follower()
+        val way = frames(frame).map { f -> c.at(f).also { assertEquals("together at $f", it, cover(f), 0.02f) } }
+        assertTrue("it moves: $way", way.first() > 0f)
+        assertEases("the fade", way)
+    }
+
     @Test fun whatJoinsInMovesWithTheRest() {
         val c = CoverCourse()
         c.at(0f); c.ready()

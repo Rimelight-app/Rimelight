@@ -34,9 +34,13 @@ class CoverCourse(private val fingerDown: () -> Boolean = { false }, private val
 
     /**
      * The cover's place is known. The movement begins in the next frame: Compose makes the cover's animation anew
-     * there (its transition only counts as running from then on), and nothing may have moved before that.
+     * there (its transition only counts as running from then on), and nothing may have moved before that. Unless it is
+     * [running] already: then it moves in the next frame.
      */
-    fun ready() { ready = true }
+    fun ready(running: Boolean = false) {
+        ready = true
+        if (running && start == null) start = now
+    }
 
     /** How far the movement is (0 to 1) at NavHost's [fraction] of the time. */
     fun at(fraction: Float): Float {

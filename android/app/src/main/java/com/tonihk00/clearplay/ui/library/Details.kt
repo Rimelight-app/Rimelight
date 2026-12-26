@@ -325,9 +325,7 @@ private fun pageSongs(ids: List<String>, songs: List<Song>?, max: Int = Int.MAX_
 @Composable
 fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () -> Unit) {
     val state by rememberLoad("album:$id", *Shows.album) { album(id) }
-    val travel = com.tonihk00.clearplay.ui.shell.LocalCoverTravel.current
-    val here = com.tonihk00.clearplay.ui.shell.LocalTravelPage.current
-    PullDownToGoBack({ here?.let { travel?.forget(it.entry) }; onBack() }) {
+    PullDownToGoBack(onBack, com.tonihk00.clearplay.ui.shell.rememberPullHome()) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { com.tonihk00.clearplay.ui.components.WaitingPage { com.tonihk00.clearplay.ui.components.WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp), cover = null) } }) { a -> AlbumContent(a, bottomPadding, playingId) }
         }) {
@@ -514,19 +512,25 @@ fun DownloadButton(songs: PageSongs) {
 
 /**
  * Pull the page down from its top to go back, like the full player: the page follows the
- * finger and goes back when let go far enough.
+ * finger and goes back when let go far enough. [home]: an album page whose cover travels to its tile then.
  */
 @Composable
-fun PullDownToGoBack(onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-    val pull = com.tonihk00.clearplay.ui.player.rememberPullToDismiss(onBack)
+internal fun PullDownToGoBack(onBack: () -> Unit, home: com.tonihk00.clearplay.ui.shell.PullHome? = null, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    val pull = com.tonihk00.clearplay.ui.player.rememberPullToDismiss { if (home?.leave() != true) onBack() }
+    if (home != null) {
+        home.offset = { pull.offset }
+        home.goBack = onBack
+        androidx.compose.runtime.LaunchedEffect(home, pull) { androidx.compose.runtime.snapshotFlow { pull.offset }.collect { home.moved(it) } }
+    }
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer {
                 // Follows the finger down; corners round softly. No shrinking or fading.
-                translationY = pull.offset
-                val f = (pull.offset / size.height).coerceIn(0f, 1f)
+                val down = home?.left ?: pull.offset
+                translationY = down
+                val f = (down / size.height).coerceIn(0f, 1f)
                 shape = androidx.compose.foundation.shape.RoundedCornerShape((f * 160).coerceAtMost(28f).dp)
-                clip = pull.offset > 0f
+                clip = down > 0f
             }
             .nestedScroll(pull.connection),
         content = content,

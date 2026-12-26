@@ -3,7 +3,10 @@ package com.tonihk00.clearplay
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.view.KeyEvent
+import android.window.OnBackInvokedCallback
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -230,6 +233,259 @@ class V180AlbumMotionTest : V180App() {
         assertEquals(tile, cover(PAPER))
     }
 
+    // ---- pulling the page down (test 1b) ----
+
+    /** A finger on the page's cover goes [px] down and stays there. */
+    private fun pull(px: Float) {
+        rule.onRoot().performTouchInput { down(Offset(centerX, height * 0.25f)) }; frame()
+        drag(px)
+    }
+    private fun drag(px: Float) {
+        repeat(12) { rule.onRoot().performTouchInput { moveBy(Offset(0f, px / 12)) }; frame() }
+        // The page follows a frame or two later. (By less than the finger moved: it moves away under it meanwhile.)
+        repeat(3) { frame() }
+    }
+    /** [still]: the finger rested before it lifted, so only how far the page is counts. */
+    private fun letGo(still: Boolean = false) { rule.onRoot().performTouchInput { if (still) advanceEventTime(400); up() } }
+
+    /** The manifest's enableOnBackInvokedCallback, which Robolectric doesn't read: Back comes as on a phone since Android 13. */
+    private fun backAsCallback() = android.content.pm.ApplicationInfo::class.java.getMethod("setEnableOnBackInvokedCallback", Boolean::class.java).let { it.invoke(app.applicationInfo, true); Unit }
+
+    /** Back as the system sends it (key or gesture): to whoever asked for it last. */
+    private fun systemBack() = rule.runOnUiThread {
+        val window = rule.activity.onBackInvokedDispatcher.let { d -> d.javaClass.getDeclaredField("mActualDispatcher").apply { isAccessible = true }.get(d) ?: d }
+        (window.javaClass.getMethod("getTopCallback").invoke(window) as OnBackInvokedCallback).onBackInvoked()
+    }
+
+    /** Pulled down and let go, the page takes its old way: nothing under it while it is pulled, then off to the right. */
+    private fun assertPulledTheOldWay(what: String) {
+        val at = arrow()!!
+        pull(700f)
+        assertTrue("$what: follows the finger", arrow()!!.top > at.top + 300)
+        assertFalse("$what: nothing lies under it", grid())
+        val out = film({ letGo() }) { !seesIcon("Back") }.mapNotNull { it.second }
+        assertTrue("$what: slides off to the right: $out", out.last() > 100f)
+        assertFalse(seesIcon("Back"))
+    }
+
+    /** Whether the Library is there, under the page or alone: some of its tabs (no other page has them). */
+    private fun grid() = com.tonihk00.clearplay.ui.library.LibraryTabs.count(::sees) >= 2
+
+    @Test fun pulledDownTheCoverGoesHomeFromWhereItIs() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        val page = cover(PAPER)!!
+        val arrow = arrow()!!
+        assertFalse(grid())
+        pull(1000f)
+        val held = cover(PAPER)!!
+        val down = held.top - page.top
+        assertTrue("follows the finger: $page $held", down in 450..1000)
+        assertTrue("whole, and the only one: $page $held", abs(held.width() - page.width()) <= 6 && held.left == page.left)
+        assertEquals("the page with it", arrow.top + down, arrow()!!.top, 6f)
+        assertTrue("the grid lies under it already, and nothing of it shows yet", grid() && cover(Color.RED) == null)
+        val film = film({ letGo() }) { !seesIcon("Back") }
+        assertTrue("no jump when it is let go: $held ${film.first().first}", abs(film.first().first!!.top - held.top) <= 6)
+        assertTrue("it leaves at once: ${film.map { it.first!!.top }}", film.takeWhile { it.first!!.top == held.top }.size <= 2)
+        assertTravels(film.map { it.first }, held, tile)
+        assertEquals("the rest doesn't move any more", 1, film.mapNotNull { it.second }.distinct().size)
+        assertEquals("the tile is back in its place", tile, cover(PAPER))
+        // Nothing is stuck.
+        tap("Paper Moons"); assertTrue(seesIcon("Back")); assertEquals(page, cover(PAPER))
+        tapIcon("Back"); assertFalse(seesIcon("Back"))
+    }
+
+    @Test fun afterAPullTheCoverAndTheFadeAreOneMovementToo() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        fun at() = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(red.right - 8, red.top + red.height() / 4).let(Color::red)
+        val grid = at()
+        tap("Paper Moons")
+        pull(700f)
+        val held = cover(PAPER)!!; val shown = at()
+        assertTrue("the page hides the red tile: $grid $shown", grid - shown > 100)
+        assertOne("let go", course({ letGo() }, held, tile, shown, grid) { !seesIcon("Back") })
+    }
+
+    @Test fun pulledTooLittleThePageGoesBackUp() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        val page = cover(PAPER)!!
+        pull(200f)
+        val held = cover(PAPER)!!
+        assertTrue(held.top > page.top + 100)
+        val film = film({ letGo(still = true) }) { cover(PAPER) == page }.map { it.first!! }
+        film.zipWithNext().forEach { (a, b) -> assertTrue("straight back up: $a $b", b.top <= a.top && b.width() == page.width()) }
+        settle()
+        assertTrue("the page is still there, alone", seesIcon("Back") && !grid())
+        // Down and up again without letting go in between.
+        pull(200f); drag(-300f); letGo(still = true); settle()
+        assertTrue(seesIcon("Back") && !grid())
+        assertEquals(page, cover(PAPER))
+        // And every way back still works.
+        val again = film({ tapIcon("Back", now = true) }) { !seesIcon("Back") }
+        assertTravels(again.map { it.first }, page, tile)
+    }
+
+    @Test fun letGoTwiceQuicklyItGoesBackOnce() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        pull(700f); letGo(); repeat(3) { frame() }
+        pull(500f); letGo(); repeat(3) { frame() }
+        pull(100f); letGo(still = true)
+        settle()
+        assertTrue("on the Library, not further", !seesIcon("Back") && grid())
+        assertEquals(tile, cover(PAPER))
+        tap("Paper Moons"); assertTrue(seesIcon("Back"))
+        tapIcon("Back"); assertTrue(!seesIcon("Back") && grid())
+    }
+
+    @Test fun backDuringThePull() {
+        backAsCallback()
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        pull(700f)
+        val held = cover(PAPER)!!
+        val film = film({ systemBack() }) { !seesIcon("Back") }
+        assertTravels(film.map { it.first }, held, tile)
+        // The finger lifts afterwards: nothing more happens.
+        letGo(); settle()
+        assertTrue("on the Library, not further", !seesIcon("Back") && grid())
+        assertEquals(tile, cover(PAPER))
+        tap("Paper Moons"); assertTrue(seesIcon("Back"))
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; settle()
+        assertTrue(!seesIcon("Back") && grid())
+    }
+
+    /** Before Android 13 Back is a key, not a callback. */
+    @Config(sdk = [30], qualifiers = "w411dp-h891dp-xhdpi")
+    @Test fun backKeyDuringThePull() {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(app.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        pull(700f)
+        val held = cover(PAPER)!!
+        // As ViewRootImpl hands a key down: first to who took its other half, then to the views, then to who asked for the rest.
+        fun key() = rule.runOnUiThread {
+            val decor = rule.activity.window.decorView
+            val root = android.view.View::class.java.getMethod("getViewRootImpl").invoke(decor)!!
+            val rest = root.javaClass.getDeclaredField("mUnhandledKeyManager").apply { isAccessible = true }.get(root)!!
+            fun ask(what: String, e: KeyEvent) = rest.javaClass.getDeclaredMethod(what, KeyEvent::class.java).apply { isAccessible = true }.invoke(rest, e)
+            listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).map { KeyEvent(it, KeyEvent.KEYCODE_BACK) }.forEach { e -> ask("preDispatch", e); if (ask("preViewDispatch", e) != true) decor.dispatchKeyEvent(e) }
+        }
+        assertTravels(film({ key() }) { !seesIcon("Back") }.map { it.first }, held, tile)
+        letGo(); settle()
+        assertTrue("on the Library, not further", !seesIcon("Back") && grid())
+        tap("Paper Moons"); assertTrue(seesIcon("Back"))
+        key(); settle()
+        assertTrue("and the key is the page's again", !seesIcon("Back") && grid())
+    }
+
+    @Test fun pulledWhileItStillOpens() {
+        motion(2); open()
+        val tile = cover(PAPER)!!
+        tap("Paper Moons", now = true)
+        repeat(60) { if (arrow() == null) frame() }
+        repeat(2) { frame() }
+        rule.onRoot().performTouchInput { down(Offset(centerX, height * 0.25f)) }; frame()
+        repeat(4) { rule.onRoot().performTouchInput { moveBy(Offset(0f, 200f)) }; frame() }
+        letGo(); settle()
+        assertTrue("back once, and nothing hangs", !seesIcon("Back") && grid())
+        assertEquals(tile, cover(PAPER))
+        tap("Paper Moons"); assertTrue(seesIcon("Back"))
+        tapIcon("Back"); assertTrue(!seesIcon("Back") && grid())
+    }
+
+    @Test fun theLibraryChangesDuringThePull() {
+        motion(2); open()
+        tap("Paper Moons")
+        pull(700f)
+        val held = cover(PAPER)!!
+        reloadWith(nd.songs + V180Server.song("n", "New", "Another", "Someone"))
+        repeat(4) { frame() }
+        assertEquals("still under the finger", held, cover(PAPER))
+        // Nobody knows where the tile is now: the page slides off.
+        val out = film({ letGo() }) { !seesIcon("Back") }.mapNotNull { it.second }
+        assertTrue("slides out: $out", out.last() > 100f)
+        settle()
+        assertTrue("the new album is there", !seesIcon("Back") && sees("Another"))
+        // From where it is now the next one travels again.
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        pull(700f)
+        val again = cover(PAPER)!!
+        assertTravels(film({ letGo() }) { !seesIcon("Back") }.map { it.first }, again, tile)
+    }
+
+    @Test fun pulledFromAnArtistsPage() {
+        motion(2); open()
+        libraryTab("Artists"); tap("Quiet Hours")
+        val tile = cover(PAPER)!!
+        tap("Paper Moons")
+        assertFalse("another page", tile == cover(PAPER))
+        pull(700f)
+        val held = cover(PAPER)!!
+        assertTravels(film({ letGo() }) { arrow() != null && cover(PAPER) == tile }.map { it.first }, held, tile)
+        settle()
+        assertTrue("the artist's page", sees("Quiet Hours") && seesIcon("Back"))
+        // That page itself is pulled the old way.
+        assertPulledTheOldWay("an artist")
+    }
+
+    @Test fun otherPagesArePulledTheOldWay() {
+        nd.playlists = listOf(com.tonihk00.clearplay.data.api.Playlist("p1", "Long drive", songCount = 7, duration = 700, owner = "toni", changed = "2026-12-01T00:00:00Z", entry = nd.songs))
+        motion(2); open()
+        libraryTab("Playlists"); tap("Long drive"); assertPulledTheOldWay("a playlist")
+        libraryTab("Genres"); tap("Indie"); assertPulledTheOldWay("a genre")
+        libraryTab("Artists"); tap("Mira"); assertPulledTheOldWay("an artist")
+    }
+
+    @Test fun pulledTheOldWayWithMotion1() {
+        motion(1); open()
+        tap("Paper Moons")
+        assertPulledTheOldWay("motion 1")
+    }
+
+    @Test fun pulledWithRemoveAnimationsThePageIsGoneAtOnce() {
+        val resolver = app.contentResolver
+        android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            motion(2); open()
+            val tile = cover(PAPER)!!
+            tap("Paper Moons")
+            pull(700f)
+            assertFalse("nothing lies under it", grid())
+            val held = cover(PAPER)!!
+            val film = film({ letGo() }) { !seesIcon("Back") }
+            assertEquals("the cover is here or there, never between: $film", setOf(held, tile), film.mapNotNull { it.first }.toSet() + held)
+        } finally {
+            android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
+
+    @Test fun pulledTheOldWayWithoutATile() {
+        motion(2); open()
+        goTo("Search")
+        rule.onNode(hasSetTextAction()).performTextInput("paper")
+        await("the album is found") { sees("Paper Moons") }
+        settle()
+        tap("Paper Moons")
+        assertPulledTheOldWay("from search")
+        goTo("Library")
+        libraryTab("Songs"); scrollTo(3); tapIcon("More"); tap("Go to album")
+        assertPulledTheOldWay("from a song's menu")
+        libraryTab("Albums")
+        // The albums changed while the page was open.
+        tap("Paper Moons")
+        reloadWith(nd.songs + V180Server.song("n", "New", "Another", "Someone"))
+        assertPulledTheOldWay("its tile isn't where it was")
+    }
+
     private fun slides(what: String, go: () -> Unit) {
         val back = film(go) { seesIcon("Back") }.mapNotNull { it.second }
         assertTrue("$what: slides in: $back", back.first() > 200f)
@@ -275,6 +531,7 @@ class V180AlbumMotionTest : V180App() {
         downloads(mapOf("s1" to DownloadState(Download.STATE_COMPLETED, 100f)), nd.songs.take(1))
         settle()
         slides("grey") { tap("Paper Moons", now = true) }
+        assertPulledTheOldWay("grey")
     }
 
     @Test fun motion2NotForLiveCovers() {
@@ -296,6 +553,13 @@ class V180AlbumMotionTest : V180App() {
         assertEquals(1, film({ tap("Paper Moons", now = true) }) { seesIcon("Back") }.mapNotNull { it.second }.distinct().size)
         known("https://example.org/a.m3u8")
         assertTrue(film({ tapIcon("Back", now = true) }) { !seesIcon("Back") }.mapNotNull { it.second }.last() > 100f)
+        // The same for a page that is pulled down, whenever its live cover was found.
+        tap("Paper Moons")
+        assertPulledTheOldWay("a live cover")
+        known(null)
+        tap("Paper Moons")
+        known("https://example.org/a.m3u8")
+        assertPulledTheOldWay("a live cover found while the page was open")
     }
 
     @Test fun withRemoveAnimationsThePageIsThereAtOnce() {
