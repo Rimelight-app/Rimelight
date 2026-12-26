@@ -2,7 +2,7 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
-## [0.8.0] - DATE
+## [0.8.0] - 2026-12-26
 
 Large parts of Rimelight are new underneath in 0.8.0. It looks the same, but it keeps your library on your computer, gives the processor and the graphics card much less to do, and tells you when the server doesn't answer. To get there, a few things from the time before Rimelight had to go. Please read the next section first.
 

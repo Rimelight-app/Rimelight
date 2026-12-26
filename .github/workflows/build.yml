@@ -396,6 +396,9 @@ jobs:
       - uses: actions/download-artifact@v4
         if: steps.tag.outputs.publish == 'true'
         with:
+          # Only the packages: a job that failed and was repeated leaves its
+          # report behind.
+          pattern: Rimelight-*
           path: release
           merge-multiple: true
 
