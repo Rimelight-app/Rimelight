@@ -328,7 +328,7 @@ function movePage(panel: boolean, ms: number) {
   const page = area?.querySelector('.cp-page-in')
   // Behind the fullscreen player nobody sees it, and looking would cost.
   const seen =
-    ms > 0 && area && page?.checkVisibility({ contentVisibilityAuto: true })
+    ms > 0 && area && page?.checkVisibility({ opacityProperty: true })
   // The page, and in Glass its scrollbar, which stands beside the panel.
   const roots =
     seen && page

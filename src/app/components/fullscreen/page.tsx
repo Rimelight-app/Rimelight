@@ -69,7 +69,7 @@ export function FullscreenMode() {
   windowRef.current = handleFullscreen
   const [motion] = useState(() =>
     createSheetMotion((to) => {
-      // Arrived. Open: the page behind is covered and needn't be drawn.
+      // Arrived. Open: the page behind is covered and isn't drawn.
       // Closed: the glass bends again and the player goes.
       setSettled(to === 1)
       if (to) useFullscreenStage.setState({ behindHidden: true })
@@ -103,6 +103,19 @@ export function FullscreenMode() {
     return () => motion.attach(null)
   }, [motion, sheet])
 
+  // The page behind can't be seen: Tab doesn't end there, and a search box
+  // that takes the focus on its own (the page changed behind the player) gives
+  // it back, or the next key would type into it.
+  useLayoutEffect(() => {
+    if (!sheet || !isFullscreen) return
+    const keep = ({ target }: FocusEvent) => {
+      if (target instanceof Element && target.closest('.cp-behind-fullscreen'))
+        sheet.focus({ preventScroll: true })
+    }
+    document.addEventListener('focusin', keep)
+    return () => document.removeEventListener('focusin', keep)
+  }, [isFullscreen, sheet])
+
   useLayoutEffect(() => {
     if (!sheet) return
     sheet.inert = !isFullscreen
@@ -134,7 +147,8 @@ export function FullscreenMode() {
     // The page behind is there again in the frame in which the sheet starts
     // to uncover it.
     useFullscreenStage.setState({ behindHidden: false })
-    back()
+    // Once it is there again.
+    queueMicrotask(back)
     motion.go(0, { still })
   }, [isFullscreen, liquid, motion, sheet, still])
 

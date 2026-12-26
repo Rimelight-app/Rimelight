@@ -256,8 +256,17 @@ song and page. The causes, and what is there instead:
 - **An element that comes and goes among siblings** with `:last-child` rules
   on the page: the scrollbar stays in the document and is only hidden.
 
-The page behind the fullscreen player is not drawn (`content-visibility:
-hidden`). `e2e-work.mjs` counts the passes; it needs no fast computer.
+The page behind the fullscreen player is not drawn: it has no opacity, which
+nothing on it inherits. `e2e-work.mjs` counts the passes; it needs no fast
+computer.
+
+**Not `content-visibility: hidden`** (it was, in the test builds F to G). When
+the page changes behind the player, its size containers (`container-type`: the
+grid, the pinned titles) wait for a layout that never comes. If anything on the
+page is then focused, the Chromium in Electron 45.8.2 ends the window's process
+(a check at the end of `Document::UpdateStyleAndLayoutTree`; by its place it is
+the one for containers whose styles were put off). `e2e-behind-fullscreen.mjs` changes pages
+behind the player; `e2e-random-walk.mjs` found it.
 
 ## Covers (0.8.0)
 

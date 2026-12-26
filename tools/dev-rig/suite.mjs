@@ -62,6 +62,8 @@ export const SCRIPTS = [
   { f: 'e2e-scroll-layers.mjs', rig: 'big', min: 9 },
   { f: 'e2e-lists.mjs', rig: 'big', min: 9 },
   { f: 'e2e-work.mjs', rig: 'big', min: 5, size: '1440x900' },
+  { f: 'e2e-behind-fullscreen.mjs', rig: 'big', min: 4, size: '1440x900' },
+  { f: 'e2e-random-walk.mjs', rig: 'big', min: 8, size: '1440x900', env: { SEED: '3', STEPS: '260' } },
   { f: 'e2e-panel-glide.mjs', rig: 'big', min: 9, size: '1720x1000' },
   { f: 'e2e-panel-idle.mjs', rig: 'big', min: 6, size: '1720x1000' },
   { f: 'e2e-covers.mjs', rig: 'big', min: 3, size: '1440x900' },

@@ -17,8 +17,8 @@
 // its tasks together, both from Chromium's trace, from the action on.
 import fs from 'node:fs'
 import path from 'node:path'
-import { api, cpuByType, findAlbum, findPlaylist, launch, libraryReady, median, processMetrics, repo, RIG, sleep } from './lib.mjs'
-import { plain } from './plain.mjs'
+import { api, cpuByType, findAlbum, findPlaylist, launch, libraryReady, median, repo, RIG, sleep } from './lib.mjs'
+import { browse, memory, plain } from './plain.mjs'
 import { rendererMain } from './trace-frames.mjs'
 
 const arg = (k, d) => {
@@ -160,16 +160,8 @@ const requests = async (s, fn) => {
   s.cdp.off('Network.requestWillBeSent', on)
   return seen
 }
-/** Memory of all processes, shared pages divided between them (PSS). */
-const memory = async (s) => {
-  let kb = 0
-  for (const p of await processMetrics(s.app)) {
-    try {
-      kb += Number(fs.readFileSync(`/proc/${p.pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m)[1])
-    } catch {}
-  }
-  return kb / 1024
-}
+/** Chromium's graphics path, on the processor. */
+const GRAPHICS = '--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist'
 let data
 /** What the rows need from the server, once. */
 async function prepare() {
@@ -361,35 +353,31 @@ const ROWS = {
     },
   },
   memory: {
-    what: 'Memory after much browsing',
+    what: 'Memory while browsing, Liquid Glass',
     unit: 'MB',
     once: true,
-    fresh: true,
-    runs: 2,
+    runs: 3,
+    // Nothing attached: the test tool keeps up to 100 MB of answers in the
+    // window. And Chromium's graphics path (on the processor), as on a real
+    // computer: without it unpacked covers are never given back.
+    alone: true,
+    theme: 'liquid-glass',
+    args: GRAPHICS,
     run: async (s) => {
-      await libraryReady(s.win)
-      await queue(s, data.s300)
-      for (let round = 0; round < 2; round++) {
-        await go(s, '/library/albums', 2000)
-        await wheel(s, 760, 520, 60_000, 600, 40)
-        await sleep(1500)
-        for (const id of data.albumIds) await go(s, `/library/albums/${id}`, 700)
-        for (const id of data.artistIds) await go(s, `/library/artists/${id}`, 700)
-        await go(s, '/library/songs', 1500)
-        await wheel(s, 760, 520, 20_000, 600, 40)
-        await go(s, '/', 2500)
-      }
-      await sleep(4000)
-      return memory(s)
+      const { seen } = await browse(s, data.albumIds, data.artistIds)
+      return seen[seen.length >> 1].all
     },
   },
   'memory-start': {
     what: 'Memory after the start',
     unit: 'MB',
     once: true,
+    alone: true,
+    theme: 'liquid-glass',
+    args: GRAPHICS,
     run: async (s) => {
-      await go(s, '/', 8000)
-      return memory(s)
+      await sleep(8000)
+      return (await memory(s)).all
     },
   },
   'cpu-glass': {
@@ -425,14 +413,14 @@ const put = (which, id, v) => {
   values[id][which].push(v)
 }
 /** Signs in and lets the library be read, then starts again with no test tool. */
-async function startAlone(app, userData) {
+async function startAlone(app, userData, row) {
   const s = await launch({ appDir: app, userData, size: [1440, 900] })
   await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(false))
   await libraryReady(s.win)
-  await s.win.evaluate(() => window.__cp.theme.getState().setTheme('glass'))
+  await s.win.evaluate((t) => window.__cp.theme.getState().setTheme(t), row.theme ?? 'glass')
   await sleep(1500)
   await s.close()
-  const alone = await plain(app, userData)
+  const alone = await plain(app, userData, row.args)
   await alone.main('const w = BrowserWindow.fromWebContents(page); if (!w.isVisible()) w.show(); w.setSize(1440, 900)')
   await alone.page('window.__cp.app.getState().update.setOpenDialog(false)')
   // The start is over: covers, the check of the library.
@@ -447,7 +435,7 @@ async function session(which, app, ids) {
     const row = ROWS[id]
     const userData = path.join(RIG, `userdata-targets-${which}${row.fresh ? '-fresh' : ''}`)
     const s = row.alone
-      ? await startAlone(app, userData)
+      ? await startAlone(app, userData, row)
       : await launch({ appDir: app, userData, fresh: Boolean(row.fresh), size: [1440, 900] })
     try {
       if (!row.alone) {

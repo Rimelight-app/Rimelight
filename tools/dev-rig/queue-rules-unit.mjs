@@ -94,6 +94,10 @@ await t('a heart for a song that is not in the queue changes nothing', () => {
 await t('every copy of a song goes; one entry goes and comes back', () => {
   const q = app.newQueue(songs('a', 'b', 'a', 'c'), 3, false)
   assert.equal(ids(app.withoutSong(q, 'a').queue.currentList), 'b c')
+  // Two copies before the playing song: the same song goes on.
+  const more = app.withoutSong(app.newQueue(songs('a', 'b', 'a', 'c', 'd'), 3, false), 'a')
+  assert.deepEqual([at(more.queue), more.wasCurrent], ['c', false])
+  assert.equal(app.withoutSong(app.newQueue(songs('a', 'b', 'a'), 2, false), 'a').wasCurrent, true)
   const one = app.withoutEntry(q, q.currentList[2].queueKey)
   assert.equal(ids(one.queue.currentList), 'a b c')
   assert.equal(at(one.queue), 'c')

@@ -168,9 +168,10 @@ export function onlySong(song: ISong): Queue {
 /** Every copy of a song goes. */
 export function withoutSong(q: Queue, id: string) {
   const without = (list: ISong[]) => list.filter((s) => s.id !== id)
+  // Every copy before it moves the place up by one.
   const shift = (index: number, list: ISong[], next: ISong[]) => {
-    const removed = list.findIndex((s) => s.id === id)
-    return Math.min(index - (removed < index ? 1 : 0), next.length - 1)
+    const before = list.slice(0, index).filter((s) => s.id === id).length
+    return Math.max(0, Math.min(index - before, next.length - 1))
   }
   const currentList = without(q.currentList)
   const originalList = without(q.originalList)
@@ -187,8 +188,7 @@ export function withoutSong(q: Queue, id: string) {
         originalList,
       ),
     } satisfies Queue,
-    wasCurrent:
-      q.currentList.findIndex((s) => s.id === id) === q.currentSongIndex,
+    wasCurrent: songAt(q)?.id === id,
   }
 }
 

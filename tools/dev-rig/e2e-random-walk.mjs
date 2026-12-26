@@ -1,0 +1,247 @@
+// The app used at random, like somebody who clicks before anything is ready:
+// pages, cards, rows, menus, the queue, the panels, fullscreen, search, the
+// command menu, Settings, themes, window sizes, seeking, skipping. After every
+// few steps the app has to make sense (0.8.0, before the release).
+//
+// The same SEED gives the same steps. A failure prints the last ones.
+// Usage (from tools/dev-rig): perf/xrun.sh node e2e-random-walk.mjs
+//   SEED=7 STEPS=400 LOG=1 (every step)
+import path from 'node:path'
+import { api, findAlbum, findPlaylist, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
+
+const SEED = Number(process.env.SEED ?? 1)
+const STEPS = Number(process.env.STEPS ?? 400)
+let x = SEED * 2654435761
+const random = () => {
+  x = (x + 0x6d2b79f5) | 0
+  let t = Math.imul(x ^ (x >>> 15), 1 | x)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const pick = (list) => list[Math.floor(random() * list.length)]
+const between = (a, b) => a + random() * (b - a)
+
+const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-walk'), fresh: true })
+const { app, win } = s
+let failed = 0
+const last = []
+const check = (name, ok, detail = '') => {
+  if (ok && !process.env.LOG) return
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+  if (!ok) {
+    failed++
+    console.log(`      the last steps: ${last.slice(-12).join(' → ')}`)
+  }
+}
+const album = await findAlbum('Three Discs')
+const p300 = await findPlaylist('Playlist 300')
+const p10k = await findPlaylist('Big Playlist 10000')
+const some = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 30, offset: 900 })).albumList2.album
+const real = (await api('search3', { query: 'Perf Song', songCount: 5 })).searchResult3.song
+const long = (await api('getAlbum', { id: (await findAlbum('Three Hours')).id })).album.song
+
+/** A real click in the middle of something that can be clicked now. */
+const click = async (selector, options = {}) => {
+  const places = await win.evaluate((q) => {
+    const out = []
+    for (const e of document.querySelectorAll(q)) {
+      const r = e.getBoundingClientRect()
+      const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2]
+      if (r.width < 2 || r.height < 2 || cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) continue
+      const top = document.elementFromPoint(cx, cy)
+      if (top && (e.contains(top) || top.contains(e))) out.push([cx, cy])
+    }
+    return out
+  }, selector)
+  if (!places.length) return false
+  const [cx, cy] = options.first ? places[0] : pick(places)
+  await win.mouse.move(cx, cy, { steps: 2 })
+  await win.mouse.click(cx, cy, { button: options.button ?? 'left', clickCount: options.twice ? 2 : 1 })
+  return true
+}
+const act = (name, ...args) => win.evaluate(({ name, args }) => {
+  window.__cp.player.getState().actions[name](...args)
+}, { name, args })
+const hash = (h) => win.evaluate((v) => (window.location.hash = v), h)
+const key = (k) => win.keyboard.press(k)
+const pages = ['/', '/search', '/library/albums', '/library/artists', '/library/songs', '/library/playlists', '/library/favorites', '/library/genres', '/stats', '/now-playing', `/library/albums/${album.id}`, `/library/artists/${album.artistId}`, `/library/playlists/${p300.id}`, `/library/playlists/${p10k.id}`, '/library/albums?filter=random', '/library/albums?filter=frequent', ...some.slice(0, 6).map((a) => `/library/albums/${a.id}`)]
+
+/** What somebody might do next, and how often. */
+const STEPS_BY_WEIGHT = [
+  [14, 'page', () => hash(pick(pages))],
+  [6, 'rail', () => click('nav button, nav a')],
+  [6, 'tab', () => click('header [role=tab], header a, [data-testid=library-tabs] a')],
+  [6, 'card', () => click('#main-scroll-area [data-testid=card-image-link]')],
+  [6, 'back', () => win.evaluate(() => history.back())],
+  [3, 'forward', () => win.evaluate(() => history.forward())],
+  [7, 'row, twice', () => click('#main-scroll-area [data-row-index]', { twice: true })],
+  [4, 'row, right button', () => click('#main-scroll-area [data-row-index], #main-scroll-area [data-testid=card-image-link]', { button: 'right' })],
+  [6, 'menu item', () => click('[role=menuitem]:not([aria-haspopup])')],
+  [3, 'escape', () => key('Escape')],
+  [8, 'next', () => click('[data-testid=player-button-next]')],
+  [3, 'previous', () => click('[data-testid=player-button-prev]')],
+  [4, 'play or pause', () => key('Space')],
+  [3, 'shuffle', () => click('[data-testid=player-button-shuffle]')],
+  [3, 'repeat', () => click('[data-testid=player-button-loop]')],
+  [7, 'Queue', () => click('[data-testid=player-queue-button]')],
+  [6, 'Lyrics', () => click('[data-testid=player-lyrics-button]')],
+  [4, 'a song of the queue', () => click('aside [data-row-index]', { twice: true })],
+  [4, 'out of the queue', async () => { if (await click('aside [data-row-index]')) await key('Delete') }],
+  [3, 'undo', () => click('[data-testid=undo-remove]')],
+  [6, 'fullscreen', () => click('[data-testid=track-fullscreen-button]')],
+  [2, 'fullscreen, closed', () => key('Escape')],
+  [4, 'seek', () => click('[data-testid=player-progress-slider], [data-testid=fullscreen-progress-slider]')],
+  [3, 'like', () => click('[data-testid=player-like-button]')],
+  [12, 'wheel', async () => {
+    await win.mouse.move(between(200, 1100), between(200, 700))
+    for (let i = 0; i < 6; i++) await win.mouse.wheel(0, between(-900, 1800))
+  }],
+  [3, 'command menu', async () => {
+    await key('Control+k')
+    await sleep(between(0, 400))
+    await win.keyboard.type(pick(['perf', 'rig', 'album 0', 'qqqq', 'ш']), { delay: 15 })
+    await sleep(between(0, 500))
+    await key(pick(['Enter', 'Escape', 'ArrowDown']))
+  }],
+  [3, 'search', async () => {
+    await hash('/search')
+    await sleep(500)
+    await click('#main-scroll-area input')
+    await win.keyboard.type(pick(['perf', 'cold', '"', '%', 'three']), { delay: 20 })
+  }],
+  [4, 'Settings', () => win.evaluate((p) => {
+    const st = window.__cp.app.getState().settings
+    st.setCurrentPage(p)
+    st.setOpenDialog(true)
+  }, pick(['servers', 'appearance', 'audio', 'content', 'desktop', 'privacy', 'about']))],
+  [3, 'Settings, closed', () => win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))],
+  [2, 'theme', () => win.evaluate((t) => window.__cp.theme.getState().setTheme(t), pick(['glass', 'liquid-glass']))],
+  [2, 'background', () => win.evaluate((b) => window.__cp.settings.getState().set({ backdrop: b }), pick(['normal', 'vivid', 'dim', 'off']))],
+  [2, 'window size', () => setWindowSize(app, pick([[1440, 900], [1100, 700], [960, 620], [1300, 860]]))],
+  [3, 'play something', () => act('setSongList', pick([real, real, long]), 0)],
+  [2, 'play next', () => act('setNextOnQueue', [pick(real)])],
+  [1, 'clear the queue', () => act('clearQueue')],
+  [2, 'reload', () => win.reload()],
+]
+const total = STEPS_BY_WEIGHT.reduce((n, [w]) => n + w, 0)
+const step = () => {
+  let at = random() * total
+  for (const entry of STEPS_BY_WEIGHT) {
+    at -= entry[0]
+    if (at < 0) return entry
+  }
+  return STEPS_BY_WEIGHT[0]
+}
+
+const up = () => win.waitForFunction(() => window.__cp && document.querySelector('[data-testid=player-queue-button]'), null, { timeout: 20_000 })
+/** The app, looked at after it had a moment. */
+const look = () =>
+  win.evaluate(() => {
+    const p = window.__cp.player.getState()
+    const q = p.songlist
+    const el = p.playerState.audioPlayerRef
+    // Shuffled in the middle, the queue has only what was still to come.
+    const all = new Set(q.originalList.map((s) => s.queueKey))
+    const keys = q.currentList.map((s) => s.queueKey)
+    const bar = document.querySelector('[data-testid=track-title]')
+    return {
+      sameSongs: keys.every((k) => all.has(k)) && new Set(keys).size === keys.length && (p.playerState.isShuffleActive || keys.length === all.size),
+      why: `${keys.filter((k) => !all.has(k)).length} not in the original order, ${keys.length - new Set(keys).size} twice, ${all.size} there, shuffle ${p.playerState.isShuffleActive}`,
+      inRange: q.currentList.length === 0 ? q.currentSongIndex === 0 : q.currentSongIndex >= 0 && q.currentSongIndex < q.currentList.length,
+      isCurrent: q.currentList.length === 0 || q.currentList[q.currentSongIndex]?.queueKey === q.currentSong.queueKey,
+      length: q.currentList.length,
+      title: q.currentSong.title ?? null,
+      shown: bar?.textContent ?? null,
+      playing: p.playerState.isPlaying,
+      sounds: Boolean(el && !el.paused),
+      progress: p.playerProgress.progress,
+      time: el?.currentTime ?? -1,
+      crashed: Boolean(document.querySelector('[data-testid=page-error]')) || !document.querySelector('nav'),
+      loading: document.querySelectorAll('#main-scroll-area .animate-pulse').length,
+      // Things that must not stay when nothing moves or is open
+      open: document.querySelectorAll('[role=dialog][data-state=open], [role=menu]').length,
+      off: document.documentElement.hasAttribute('data-page-off'),
+      body: getComputedStyle(document.body).pointerEvents,
+      gliding: document.querySelectorAll('[data-gliding]').length,
+      nodes: document.getElementsByTagName('*').length,
+      hash: location.hash,
+    }
+  })
+
+try {
+  await win.evaluate((list) => {
+    window.__cp.app.getState().update.setOpenDialog(false)
+    window.__cp.player.getState().actions.setSongList(list, 0)
+  }, real)
+  await sleep(1500)
+  let most = 0
+  let looks = 0
+  for (let i = 1; i <= STEPS; i++) {
+    const [, name, run] = step()
+    last.push(name)
+    if (process.env.LOG) console.log(`      ${i} ${name}`)
+    try {
+      await run()
+    } catch (e) {
+      // The page was just being loaded again: the next step finds it.
+      if (!/context was destroyed|navigat|Target page/i.test(String(e))) throw e
+    }
+    if (name === 'reload') await up()
+    // Sometimes at once, sometimes after the page is there.
+    await sleep(pick([0, 30, 120, 120, 400, 900]))
+    if (i % 8) continue
+    await up()
+    await sleep(1600)
+    let a = await look()
+    const where = () => `step ${i}, ${a.hash}`
+    if (a.loading) {
+      await sleep(6000)
+      a = await look()
+    }
+    looks++
+    most = Math.max(most, a.nodes)
+    check('no page of errors, the frame is there', !a.crashed, where())
+    check('nothing is still loading', a.loading === 0, `${a.loading} placeholders, ${where()}`)
+    check('the queue is in one piece', a.sameSongs && a.inRange && a.isCurrent, `${a.why}; ${JSON.stringify([a.inRange, a.isCurrent, a.length])} ${where()}`)
+    check('the player bar shows the song', a.title === null || (a.shown ?? '').includes(a.title), `"${a.shown}" for "${a.title}", ${where()}`)
+    check('it sounds when it says so', a.playing === a.sounds || a.length === 0, `says ${a.playing}, sounds ${a.sounds}, ${where()}`)
+    check('nothing is left of a slide', a.gliding === 0, where())
+    check('the page can be used again', a.open > 0 || (!a.off && a.body !== 'none'), `${a.off} ${a.body}, ${where()}`)
+    check('no errors', s.errors.length === 0, s.errors.splice(0).join(' | ').slice(0, 500))
+    if (a.playing) {
+      const t = a.time
+      await sleep(1300)
+      const b = await look()
+      check('the music goes on', !b.playing || b.time !== t || b.title !== a.title, `at ${t} s, ${where()}`)
+    }
+    if (failed > 5) break
+  }
+  // At rest: everything closed, one page, one click.
+  for (let i = 0; i < 6; i++) {
+    await key('Escape')
+    await sleep(300)
+  }
+  await win.evaluate(() => {
+    window.__cp.app.getState().settings.setOpenDialog(false)
+    window.__cp.player.getState().actions.closeDrawer()
+  })
+  await setWindowSize(app, [1440, 900])
+  await sleep(1200)
+  await hash('/library/albums')
+  await sleep(2500)
+  const a = await look()
+  console.log(`${failed ? 'FAIL' : 'PASS'}  ${STEPS} steps with seed ${SEED}: ${looks} looks, ${failed} things wrong`)
+  const clicked = await click('#main-scroll-area [data-testid=card-image-link]', { first: true })
+  await sleep(1500)
+  const b = await look()
+  const good = clicked && b.hash !== a.hash && !b.off && b.gliding === 0
+  console.log(`${good ? 'PASS' : 'FAIL'}  afterwards a click on an album opens it  (${b.hash})`)
+  if (!good) failed++
+  console.log(`      elements on the page: at most ${most}, at rest ${b.nodes}`)
+} catch (e) {
+  failed++
+  console.log(`FAIL  stopped after: ${last.slice(-12).join(' → ')}\n${e.stack}`)
+} finally {
+  await s.close()
+}
+process.exit(failed ? 1 : 0)

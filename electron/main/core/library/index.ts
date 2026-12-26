@@ -9,7 +9,6 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { Worker } from 'node:worker_threads'
 import { app, ipcMain } from 'electron'
 import {
   IpcChannels,
@@ -17,7 +16,7 @@ import {
   type LibraryOpened,
   type LibraryProof,
 } from '../../../preload/types'
-import { answersIn } from './bytes'
+import { LibraryThread, type Reply } from './thread'
 import createThread from './worker?nodeWorker'
 
 /**
@@ -72,61 +71,33 @@ async function deleteFiles(lib: string) {
       await deleteFile(`${fileOf(lib)}${kind}${end}`)
 }
 
-type Reply = { id: number; value?: unknown; error?: string; damaged?: boolean }
-
-class Thread {
-  private worker: Worker
-  private waiting = new Map<number, (r: Reply) => void>()
-  private next = 1
-  constructor(lib: string, mode: 'read' | 'write') {
-    this.worker = createThread({
+const thread = (lib: string, mode: 'read' | 'write') =>
+  new LibraryThread(
+    createThread({
       workerData: { file: fileOf(lib), mode },
       name: `library ${mode}`,
       // For what lives a moment. Up to 48 MB by itself, and kept for a while:
       // Statistics (every song once) left 60 MB behind for ten seconds.
       resourceLimits: { maxYoungGenerationSizeMb: 8 },
-    })
-    this.worker.on('message', (r: Reply) => {
-      this.waiting.get(r.id)?.(r)
-      this.waiting.delete(r.id)
-    })
-    const gone = (error?: Error) => {
-      for (const [id, done] of this.waiting)
-        done({ id, error: String(error?.message ?? 'the thread has ended') })
-      this.waiting.clear()
-    }
-    this.worker.on('error', gone)
-    this.worker.on('exit', () => gone())
-    this.worker.unref()
-  }
-  get idle() {
-    return this.waiting.size === 0
-  }
-  ask(op: string, args: unknown[]): Promise<Reply> {
-    return new Promise((resolve) => {
-      const id = this.next++
-      this.waiting.set(id, resolve)
-      // Handed over, not copied.
-      this.worker.postMessage({ id, op, args }, answersIn(args))
-    })
-  }
-  async close() {
-    await Promise.race([
-      this.ask('close', []),
-      new Promise((r) => setTimeout(r, 5000)),
-    ])
-    await this.worker.terminate()
-  }
-}
+    }),
+  )
 
 let current: {
   lib: string
-  reader: Thread
-  writer: Thread | null
+  reader: LibraryThread
+  writer: LibraryThread | null
   /** A full read is under way: the writer holds its file. */
   reading?: boolean
   idle?: NodeJS.Timeout
 } | null = null
+
+/** A thread that has died is replaced; what it was doing is given up. */
+function alive(c: NonNullable<typeof current>) {
+  if (c.reader.dead) c.reader = thread(c.lib, 'read')
+  if (!c.writer?.dead) return
+  c.writer = null
+  c.reading = false
+}
 
 /** Opening, closing and deleting one after the other. */
 let queue: Promise<unknown> = Promise.resolve()
@@ -157,8 +128,9 @@ async function closeCurrent() {
 async function look(lib: string): Promise<LibraryOpened> {
   if (current?.lib !== lib) {
     await closeCurrent()
-    current = { lib, reader: new Thread(lib, 'read'), writer: null }
+    current = { lib, reader: thread(lib, 'read'), writer: null }
   }
+  alive(current)
   const state = await current.reader.ask('state', [])
   if (state.damaged) {
     await throwAway(lib)
@@ -179,7 +151,7 @@ async function look(lib: string): Promise<LibraryOpened> {
 async function throwAway(lib: string) {
   await closeCurrent()
   await deleteFiles(lib)
-  current = { lib, reader: new Thread(lib, 'read'), writer: null }
+  current = { lib, reader: thread(lib, 'read'), writer: null }
 }
 
 /**
@@ -256,11 +228,12 @@ async function ask(
   const c = current
   // Asked for an account that isn't in use any more: nobody waits for it.
   if (!c || c.lib !== lib || !text(op) || op === 'close') return { gone: true }
+  alive(c)
   const values = Array.isArray(args) ? args : []
   let reply: Reply
   if (kind === 'read') reply = await c.reader.ask(op, values)
   else {
-    c.writer ??= new Thread(c.lib, 'write')
+    c.writer ??= thread(c.lib, 'write')
     clearTimeout(c.idle)
     reply = await c.writer.ask(op, values)
     const rest = () => {

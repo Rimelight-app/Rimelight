@@ -20,30 +20,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, launch, RIG, sleep, TILED, WIDTH, HEIGHT } from './lib.mjs'
-import { plain } from './plain.mjs'
+import { browse, memory, plain } from './plain.mjs'
 
 const BUILDS = (process.env.BUILDS ?? '').split(/\s+/).filter(Boolean).map((b) => b.split('='))
 if (!BUILDS.length) throw new Error('BUILDS="0.7.5=<folder> new=<folder>"')
 const THEME = process.env.THEME ?? 'liquid-glass'
 const KINDS = (process.env.KINDS ?? 'first again').split(' ')
 
-async function memory(s) {
-  const out = { all: 0 }
-  for (const { pid, type } of await s.pids()) {
-    try {
-      const mb = Number(fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m)[1]) / 1024
-      out[type] = (out[type] ?? 0) + mb
-      out.all += mb
-    } catch {}
-  }
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v)]))
-}
-
-const WHEEL = `const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-  const wheel = async (px) => {
-    const v = document.querySelector('#main-scroll-area #scroll-viewport')
-    for (let i = 0; i < px / 600; i++) { v.scrollTop += 600; await wait(40) }
-  }`
 const some = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 60, offset: 300 })).albumList2.album
 const artists = [...new Set(some.map((a) => a.artistId))].slice(0, 20)
 
@@ -82,30 +65,10 @@ for (let run = 0; run < Number(process.env.RUNS ?? 1); run++)
       }
       await sleep(10_000)
       await note('after the start')
-      const seen = []
-      let on = true
-      let hidden = 0
-      const watch = (async () => {
-        while (on) {
-          seen.push(await memory(s))
-          // A window on another workspace isn't drawn and needs less.
-          if ((await s.page('let n = 0; let go = true; const f = () => { n++; if (go) requestAnimationFrame(f) }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 400)); go = false; return n').catch(() => 0)) < 4) hidden++
-          await sleep(2000)
-        }
-      })()
-      for (let round = 0; round < 2; round++)
-        await s.page(`${WHEEL}
-          const go = async (hash, ms) => { location.hash = hash; await wait(ms) }
-          await go('/library/albums', 2000); await wheel(60000); await wait(1500)
-          for (const id of ${JSON.stringify(some.slice(0, 40).map((a) => a.id))}) await go('/library/albums/' + id, 700)
-          for (const id of ${JSON.stringify(artists)}) await go('/library/artists/' + id, 700)
-          await go('/library/songs', 1500); await wheel(20000); await go('/', 2500)`)
-      on = false
-      await watch
+      const { seen, hidden } = await browse(s, some.slice(0, 40).map((a) => a.id), artists)
       if (hidden > 2) console.log(`WARNING  ${name}, ${kind}: the window wasn't drawn ${hidden} of ${seen.length} times. These rows don't count.`)
-      const by = seen.sort((a, b) => a.all - b.all)
-      await note('while browsing, median', by[by.length >> 1])
-      await note('while browsing, highest', by.at(-1))
+      await note('while browsing, median', seen[seen.length >> 1])
+      await note('while browsing, highest', seen.at(-1))
       await sleep(60_000)
       await note('a minute later')
       await s.close()

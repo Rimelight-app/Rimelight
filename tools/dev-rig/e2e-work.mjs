@@ -109,8 +109,8 @@ try {
     await none(`${theme}: fullscreen opens`, click('track-fullscreen-button'), { ms: 2000 })
     const behind = await win.evaluate(() => {
       const area = document.querySelector('#main-scroll-area')
-      return area?.checkVisibility({ contentVisibilityAuto: true }) &&
-        document.querySelector('#main-scroll-area a[href*="/library/albums/"]')?.checkVisibility({ contentVisibilityAuto: true })
+      return area?.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true }) &&
+        document.querySelector('#main-scroll-area a[href*="/library/albums/"]')?.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })
     })
     check(`${theme}: the page behind the fullscreen player is not drawn`, behind === false, `${behind}`)
     await none(`${theme}: fullscreen closes`, () => win.keyboard.press('Escape'), { ms: 2000 })

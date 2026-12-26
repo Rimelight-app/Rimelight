@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FullscreenMode } from '@/app/components/fullscreen/page'
 import { useFullscreenStage } from '@/app/components/fullscreen/stage'
@@ -33,37 +33,6 @@ const MemoNavRail = memo(NavRail)
 const MemoQueuePill = memo(QueuePill)
 const MemoAppBackdrop = memo(AppBackdrop)
 
-/**
- * The page behind isn't laid out while it rests. If the window changes its
- * size meanwhile (many go to full screen with the player), that is made up for
- * in a quiet moment, not in the first frame in which the sheet slides away.
- */
-function useReadyBehind(resting: boolean) {
-  const page = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!resting) return
-    let timer = 0
-    let idle = 0
-    // Asking where it is lays it out, also while it rests.
-    const layOut = () =>
-      page.current?.firstElementChild?.getBoundingClientRect()
-    const resized = () => {
-      window.clearTimeout(timer)
-      window.cancelIdleCallback(idle)
-      timer = window.setTimeout(() => {
-        idle = window.requestIdleCallback(layOut, { timeout: 1000 })
-      }, 200)
-    }
-    window.addEventListener('resize', resized)
-    return () => {
-      window.removeEventListener('resize', resized)
-      window.clearTimeout(timer)
-      window.cancelIdleCallback(idle)
-    }
-  }, [resting])
-  return page
-}
-
 let startPageApplied = false
 
 /** Opens the page chosen in Settings → Appearance once per launch. */
@@ -91,7 +60,6 @@ export default function BaseLayout() {
   // it (fullscreen/stage.ts).
   const behindHidden = useFullscreenStage((s) => s.behindHidden)
   const hideBehind = isFullscreen && behindHidden
-  const shell = useReadyBehind(hideBehind)
 
   // Liquid Glass (0.7.0): content runs edge to edge under the floating glass
   // pieces; the page keeps its distance from them with padding inside the
@@ -104,7 +72,8 @@ export default function BaseLayout() {
         <MemoAppBackdrop />
       </div>
       <Shell
-        ref={shell}
+        // Not for screen readers either; the keyboard: fullscreen/page.tsx.
+        aria-hidden={hideBehind || undefined}
         className={cn(
           'bg-transparent',
           liquid && 'lg-shell',

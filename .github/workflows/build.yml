@@ -99,6 +99,8 @@ jobs:
 
       - name: Unit checks (library on this computer - rules shared with Android, sync)
         run: node tools/dev-rig/library-sync-unit.mjs
+      - name: Unit checks (library threads - every question gets an answer)
+        run: node tools/dev-rig/library-thread-unit.mjs
 
       - name: Unit checks (Stats numbers)
         run: node tools/dev-rig/stats-unit.mjs

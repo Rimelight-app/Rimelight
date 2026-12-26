@@ -36,9 +36,10 @@ export function AlbumsMainFilter() {
     AlbumsFilters.RecentlyAdded,
   )
 
-  const currentFilterLabel = albumsFilterValues.filter(
-    (item) => item.key === currentFilter,
-  )[0].label
+  // A saved filter this version doesn't know must not break the page.
+  const currentFilterLabel =
+    albumsFilterValues.find((item) => item.key === currentFilter)?.label ??
+    'album.list.filter.recentlyAdded'
 
   function handleChangeFilter(filter: AlbumListType) {
     localStorage.setItem(PersistedAlbumListKeys.MainFilter, filter)
