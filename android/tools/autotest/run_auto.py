@@ -3,7 +3,7 @@
 Usage (from android/):
   ANDROID_SERIAL=emulator-5554 python3 tools/autotest/run_auto.py <check> [...]
 Checks: full, denied, library [albums artists] (totals, default 5009 2005), covers, recent, offline, signedout, coldstart, error <song id>,
-        queuetitle [album], radio [album artist] (1.6.5: Start radio rows; debug app, reads its settings), homewatch [down_at up_at seconds] (needs the fault proxy),
+        queuetitle [album], playlist <name> [play], radio [album artist] (1.6.5: Start radio rows; debug app, reads its settings), homewatch [down_at up_at seconds] (needs the fault proxy),
         raw <scenario> [key=value ...]  (prints the JSON lines only)
 Env: APP (Rimelight package, default com.tonihk00.clearplay.debug), PROXY (fault proxy on the
 host, default http://127.0.0.1:4534). Always targets ANDROID_SERIAL: never a phone by accident.
@@ -204,6 +204,15 @@ def queuetitle(album=""):
     a, sh = step(L, "qt-album"), step(L, "qt-shuffle")
     check("queue title: an album's name", a.get("title") and a.get("title") == a.get("album"), a)
     check("queue title: Shuffle library", sh.get("title") == "Shuffle library", sh.get("title"))
+    return L
+
+
+def playlist(name, play=""):
+    """The car's playlists: [name] is listed and opens; with play its first song plays and the queue is called [name]."""
+    L = scenario("playlist", timeout=120, list=name, **({"play": play} if play else {}))
+    check(f"playlists: {name} is listed", name in step(L, "pl-lists").get("titles", []), step(L, "pl-lists").get("titles"))
+    if play:
+        check("queue title: the playlist's name", step(L, "pl-now").get("now", {}).get("queueTitle") == name, step(L, "pl-now").get("now"))
     return L
 
 

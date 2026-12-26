@@ -82,6 +82,7 @@ class Script(private val ctx: Context, private val args: Bundle) {
             "error" -> playError()
             "homewatch" -> homeWatch()
             "queuetitle" -> queueTitle()
+            "playlist" -> playlist()
             "now" -> now()
             "gapless" -> gapless()
             "radio" -> radio()
@@ -532,6 +533,20 @@ class Script(private val ctx: Context, private val args: Bundle) {
         waitFor(15_000) { controller?.queueTitle?.toString() == "Shuffle library" }
         log("qt-shuffle", "title" to controller?.queueTitle?.toString(), "now" to nowPlaying())
         controller?.transportControls?.pause()
+    }
+
+    /** The playlists as the car lists them; opens the one called [args.list], and with [args.play] plays its first song. */
+    private fun playlist() {
+        connect() ?: return
+        val lists = firstRows(children("tab/playlists").items.orEmpty())
+        log("pl-lists", "titles" to JSONArray(lists.map { it.description.title.toString() }))
+        val list = lists.firstOrNull { it.description.title.toString() == args.getString("list") } ?: return
+        val songs = children(list.mediaId!!).items.orEmpty().filter { it.isPlayable && it.mediaId!!.startsWith("song/") }
+        log("pl-songs", "titles" to JSONArray(songs.map { it.description.title.toString() }))
+        if (args.getString("play") == null) return
+        songs.firstOrNull()?.let { playId("pl-play", it.mediaId!!, Uri.decode(it.mediaId!!.substringAfterLast('/'))) }
+        waitFor(5_000) { controller?.queueTitle?.toString() == args.getString("list") }
+        log("pl-now", "now" to nowPlaying())
     }
 
     /** Plays [args.id] (a song the proxy breaks) and collects the error messages the session shows. */
