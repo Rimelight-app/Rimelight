@@ -85,9 +85,10 @@ private fun DockContent(
     Column(modifier.fillMaxWidth().sideInsets().navigationBarsPadding().padding(horizontal = 10.dp).padding(bottom = 6.dp)) {
         if (LocalLiquidMode.current == LiquidMode.Off) miniPlayer(Modifier.padding(bottom = 8.dp))
         if (LocalLiquidMode.current != LiquidMode.Off) {
+            val size = sharedLabelSize(cells = true)
             com.tonihk00.clearplay.ui.liquid.GlassTabBar(selected?.ordinal ?: 0, haze, { onTab(Tab.entries[it]) }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TabLabel(Tab.entries[it], Color.White)
+                    TabLabel(Tab.entries[it], Color.White, size)
                 }
             }
         } else {
@@ -121,18 +122,20 @@ private fun TabItem(tab: Tab, selected: Boolean, labelSize: androidx.compose.ui.
 
 /**
  * The size at which all four labels fit beside each other. At normal text sizes that is their own; at a very large one the
- * first three used to take the room and "Settings" was cut to "Sett".
+ * first three used to take the room and "Settings" was cut to "Sett". [cells]: Liquid Glass gives each a quarter of the bar,
+ * so the longest one counts; it keeps clear of the bar's round ends.
  */
 @Composable
-private fun sharedLabelSize(): androidx.compose.ui.unit.TextUnit {
+private fun sharedLabelSize(cells: Boolean = false): androidx.compose.ui.unit.TextUnit {
     val style = MaterialTheme.typography.labelMedium
     val density = LocalDensity.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
-    return remember(style, density, window) {
-        val need = Tab.entries.sumOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
-        // The dock's own margins (10 dp), the bar's (6 dp) and each label's (16 dp), both sides.
-        val room = window - with(density) { (2 * 10 + 2 * 6 + 2 * 16 * Tab.entries.size).dp.roundToPx() }
+    return remember(style, density, window, cells) {
+        val widths = Tab.entries.map { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
+        val need = if (cells) widths.max() * widths.size else widths.sum()
+        // The dock's own margins (10 dp), the bar's (6 dp) and each label's (16 dp; in a cell 8), both sides.
+        val room = window - with(density) { (if (cells) 2 * 10 + 2 * 8 * widths.size else 2 * 10 + 2 * 6 + 2 * 16 * widths.size).dp.roundToPx() }
         if (need <= room || room <= 0) style.fontSize else with(density) { (style.fontSize.toPx() * room / need).toSp() }
     }
 }
