@@ -320,17 +320,29 @@ private fun LastSynced(at: Long, updating: Boolean) {
 @Composable
 private fun Tiles(s: LibraryStats) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TilePair({
             val days = java.math.BigDecimal(s.listenSeconds / 86_400.0).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString()
-            Tile("Hours listened", fmtHours(s.listenSeconds), "$days days of music", Modifier.weight(1f))
-            Tile("Plays", fmtInt(s.plays), "${fmtInt(s.songsPlayed)} different songs", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Discovered", "${s.discoveredPercent}%", "${fmtInt(s.songsPlayed)} of ${fmtInt(s.songs)} songs played", Modifier.weight(1f))
-            Tile("Library", fmtHours(s.librarySeconds), "${fmtInt(s.albums)} albums · ${fmtInt(s.artists)} artists · ${fmtBytes(s.libraryBytes)}", Modifier.weight(1f))
-        }
+            Tile("Hours listened", fmtHours(s.listenSeconds), "$days days of music", it)
+        }) { Tile("Plays", fmtInt(s.plays), "${fmtInt(s.songsPlayed)} different song${plural(s.songsPlayed)}", it) }
+        TilePair({
+            Tile("Discovered", "${s.discoveredPercent}%", "${fmtInt(s.songsPlayed)} of ${fmtInt(s.songs)} songs played", it)
+        }) { Tile("Library", fmtHours(s.librarySeconds), "${fmtInt(s.albums)} album${plural(s.albums)} · ${fmtInt(s.artists)} artist${plural(s.artists)} · ${fmtBytes(s.libraryBytes)}", it) }
     }
 }
+
+/** Side by side; with large text one below the other, where their words would break in the middle. */
+@Composable
+private fun TilePair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f) {
+        first(Modifier.fillMaxWidth())
+        second(Modifier.fillMaxWidth())
+    } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        first(Modifier.weight(1f))
+        second(Modifier.weight(1f))
+    }
+}
+
+private fun plural(n: Int) = if (n == 1) "" else "s"
 
 @Composable
 private fun Tile(label: String, value: String, note: String, modifier: Modifier) {
@@ -389,7 +401,7 @@ private fun TopAlbums(albums: List<Ranked>) {
                 Column(Modifier.width(132.dp).clip(RoundedCornerShape(16.dp)).clickable { a.id?.let(actions::openAlbum) }) {
                     Cover(a.coverArt, Modifier.size(132.dp), Cp.Shape, 300)
                     Text(a.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    Text("${fmtInt(a.plays)} plays", style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint)
+                    Text("${fmtInt(a.plays)} play${plural(a.plays)}", style = MaterialTheme.typography.bodySmall, color = Cp.TextFaint)
                 }
             }
         }

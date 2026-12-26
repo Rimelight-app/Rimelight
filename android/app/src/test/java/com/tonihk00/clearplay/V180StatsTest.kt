@@ -1,5 +1,8 @@
 package com.tonihk00.clearplay
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performSemanticsAction
 import com.tonihk00.clearplay.data.library.LibraryStore
 import com.tonihk00.clearplay.data.stats.LibraryStats
 import com.tonihk00.clearplay.data.stats.StatsSnapshot
@@ -89,6 +92,33 @@ class V180StatsTest : V180App() {
         val plays = stats()!!.plays
         run { app.appLibrary!!.listened("s6", 1_766_000_000_000) }
         await("one more") { stats()!!.plays == plays + 1 }
+    }
+
+    /** One is one everywhere: "1 play", not "1 plays". */
+    @Test fun oneIsNotMany() {
+        nd.songs = listOf(nd.songs.first().copy(playCount = 1))
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        goTo("Stats")
+        await("the numbers") { stats() != null }
+        val said = LinkedHashSet<String>()
+        repeat(6) {
+            settle(); said += texts().keys
+            rule.onAllNodes(scrolling).onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+        }
+        assertTrue("$said", said.any { "1 play" in it } && said.any { "1 album" in it })
+        assertEquals(emptyList<String>(), said.filter { Regex("""(?<!of )\b1 (different )?(albums|artists|songs|plays|days)\b""").containsMatchIn(it) })
+    }
+
+    /** At 200 % text "DISCOVERED" didn't fit into half the width and broke in the middle of the word. */
+    @Test fun withLargeTextTheTilesStandOneBelowTheOther() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        signIn(); show()
+        run { app.appLibrary!!.sync.join() }
+        goTo("Stats"); await("the numbers") { sees("DISCOVERED") }; settle()
+        val at = rule.onAllNodes(androidx.compose.ui.test.hasText("HOURS LISTENED"), useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot
+        val next = rule.onAllNodes(androidx.compose.ui.test.hasText("PLAYS"), useUnmergedTree = true).onLast().fetchSemanticsNode()
+        assertTrue("$at, ${next.positionInRoot}", next.positionInRoot.y > at.bottom)
     }
 
     /** Files of 1.7.3 still load: the last snapshot shows while nothing is stored yet, and offline. */
