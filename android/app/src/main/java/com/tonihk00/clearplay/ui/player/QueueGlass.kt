@@ -10,6 +10,7 @@ import dev.chrisbanes.haze.HazeState
  * The held queue row's frosted glass (1.6.7 §5): what it blurs. The full player's backdrop
  * and the queue's rows are Haze sources of [haze], but only while a row is lifted ([sourcesOn]),
  * so a queue nobody holds does no Haze work. Null (no QueueGlass) with Live glass blur off.
+ * A playlist being edited has one of its own.
  */
 @Stable
 class QueueGlass(val haze: HazeState) {

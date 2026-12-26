@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
-import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.ui.components.GlassTint
 import com.tonihk00.clearplay.ui.components.IconButtonCp
 import com.tonihk00.clearplay.ui.components.ShortMotion
@@ -43,22 +42,28 @@ private const val UNDO_MS = 5_000L
 
 /** Undo ends after five seconds, or as long as accessibility asks for, wherever its pill shows. */
 @Composable
-fun UndoTimeout(controls: PlayerControls) {
-    val removed = controls.removed?.collectAsState()?.value
+fun UndoTimeout(controls: PlayerControls) = UndoTimeout(controls.removed?.collectAsState()?.value, controls::dismissUndo)
+
+@Composable
+fun UndoTimeout(removed: Any?, onDismiss: () -> Unit) {
     val access = LocalAccessibilityManager.current
     LaunchedEffect(removed) {
         if (removed == null) return@LaunchedEffect
         delay(access?.calculateRecommendedTimeoutMillis(UNDO_MS, containsIcons = true, containsText = true, containsControls = true) ?: UNDO_MS)
-        controls.dismissUndo()
+        onDismiss()
     }
 }
 
 /** "Removed … Undo" after a song left the queue, one at a time. */
 @Composable
-fun UndoPill(controls: PlayerControls, modifier: Modifier = Modifier) {
-    val removed = controls.removed?.collectAsState()?.value
+fun UndoPill(controls: PlayerControls, modifier: Modifier = Modifier) =
+    UndoPill(controls.removed?.collectAsState()?.value, { it.title }, controls::undoRemove, controls::dismissUndo, modifier)
+
+/** The same for whatever was [removed]; null: nothing to undo. */
+@Composable
+fun <T : Any> UndoPill(removed: T?, title: (T) -> String, onUndo: (T) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     // What it said stays readable while it fades.
-    var last by remember { mutableStateOf<PlayerConnection.Removed?>(null) }
+    var last by remember { mutableStateOf<T?>(null) }
     if (removed != null) last = removed
     val ms = if (LocalReduceMotion.current) 0 else ShortMotion.RESULT_MS
     AnimatedVisibility(removed != null, modifier, enter = fadeIn(tween(ms)), exit = fadeOut(tween(ms)), label = "undo") {
@@ -68,16 +73,16 @@ fun UndoPill(controls: PlayerControls, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Removed ${shown.title}",
+                "Removed ${title(shown)}",
                 style = MaterialTheme.typography.labelLarge, color = Cp.TextStrong, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
             )
             Box(
-                Modifier.padding(start = 6.dp).clip(CircleShape).clickable(role = Role.Button) { controls.undoRemove(shown) }
+                Modifier.padding(start = 6.dp).clip(CircleShape).clickable(role = Role.Button) { onUndo(shown) }
                     .heightIn(min = 48.dp).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Undo", style = MaterialTheme.typography.labelLarge, color = Cp.Primary) }
-            IconButtonCp(R.drawable.ic_x, "Dismiss", controls::dismissUndo, size = 40.dp, iconSize = 16.dp, tint = Cp.TextSoft)
+            IconButtonCp(R.drawable.ic_x, "Dismiss", onDismiss, size = 40.dp, iconSize = 16.dp, tint = Cp.TextSoft)
         }
     }
 }
