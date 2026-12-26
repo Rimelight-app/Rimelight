@@ -56,7 +56,7 @@ private const val SLOW_MS = 500L
 
 /** Searches as you type (60 songs, 18 albums, 12 artists), like the desktop search page. */
 @Composable
-fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = true, initialQuery: String = "") {
+fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = true, initialQuery: String = "", pageHaze: dev.chrisbanes.haze.HazeState? = null) {
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val cache = com.tonihk00.clearplay.ui.screenCache()
@@ -115,7 +115,7 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
 
     Column(Modifier.fillMaxSize()) {
         Text("Search", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.statusBarsPadding().padding(start = 20.dp, top = 12.dp, bottom = 12.dp))
-        PinnedControl(header = {
+        PinnedControl(pageHaze = pageHaze, header = {
             GlassField(
                 query, { query = it }, "Songs, albums, artists",
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),

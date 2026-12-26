@@ -102,7 +102,7 @@ val LocalPageBackdrop = androidx.compose.runtime.compositionLocalOf<ImageBitmap?
 @Composable
 fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize()) {
-        // Fill transparent gaps in the Library list (z = 0) without sampling the pinned header.
+        // Fill transparent gaps in the list under a pinned control (z = 0) without sampling its header.
         val source = if (backdropHaze == null) Modifier else Modifier.hazeSource(backdropHaze, zIndex = -1f)
         BackdropLayer(LocalPageBackdrop.current, source, kept = true)
         Box(Modifier.sideInsets()) { content() }

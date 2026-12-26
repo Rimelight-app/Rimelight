@@ -154,7 +154,10 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
                     onTab = { p.onLibraryTab(it) }, libraryHaze = libraryHaze)
             } }
         }
-        composable(Tab.Search.route) { TabPage { SearchScreen(p.bottom, p.playingId) } }
+        composable(Tab.Search.route) {
+            val searchHaze = com.tonihk00.clearplay.ui.liquid.surfaceHaze()
+            TabPage(searchHaze) { SearchScreen(p.bottom, p.playingId, pageHaze = searchHaze) }
+        }
         composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
         composable(Tab.Settings.route) { TabPage { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
         composable("settings/appicon") {
