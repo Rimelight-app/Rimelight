@@ -80,7 +80,7 @@ fun ToastHost(state: ToastState, haze: dev.chrisbanes.haze.HazeState?, modifier:
                 state.message.orEmpty(),
                 style = MaterialTheme.typography.labelLarge.playerText(liquid),
                 color = Cp.TextStrong,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp),
             )

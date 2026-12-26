@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
@@ -46,25 +47,51 @@ fun GlassField(
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        decorationBox = { inner ->
-            Row(
-                (if (pinned) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current,
-                    androidx.compose.foundation.shape.CircleShape)
-                else Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true)).padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (leadingIcon != null) {
-                    CpIcon(leadingIcon, size = 18.dp, tint = Cp.TextFaint)
-                    Spacer(Modifier.width(10.dp))
-                }
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Cp.TextFaint)
-                    inner()
-                }
-                if (value.isNotEmpty() && !password) {
-                    IconButtonCp(R.drawable.ic_x, "Clear", { onValueChange("") }, size = 24.dp, iconSize = 16.dp, tint = Cp.TextFaint)
-                }
-            }
-        },
+        decorationBox = { FieldGlass(value.isEmpty(), placeholder, leadingIcon, !password, { onValueChange("") }, pinned, it) },
     )
+}
+
+/** The same, and it says where the cursor is. */
+@Composable
+fun GlassField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Cp.TextStrong),
+        cursorBrush = SolidColor(Cp.TextStrong),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        decorationBox = { FieldGlass(value.text.isEmpty(), placeholder, null, true, { onValueChange(TextFieldValue()) }, false, it) },
+    )
+}
+
+@Composable
+private fun FieldGlass(empty: Boolean, placeholder: String, @DrawableRes leadingIcon: Int?, clearable: Boolean, onClear: () -> Unit, pinned: Boolean, inner: @Composable () -> Unit) {
+    Row(
+        (if (pinned) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current,
+            androidx.compose.foundation.shape.CircleShape)
+        else Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true)).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leadingIcon != null) {
+            CpIcon(leadingIcon, size = 18.dp, tint = Cp.TextFaint)
+            Spacer(Modifier.width(10.dp))
+        }
+        Box(Modifier.weight(1f)) {
+            if (empty) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Cp.TextFaint)
+            inner()
+        }
+        if (!empty && clearable) {
+            IconButtonCp(R.drawable.ic_x, "Clear", onClear, size = 24.dp, iconSize = 16.dp, tint = Cp.TextFaint)
+        }
+    }
 }

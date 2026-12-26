@@ -18,6 +18,7 @@ import com.tonihk00.clearplay.data.api.SubsonicClient
 import com.tonihk00.clearplay.data.api.SubsonicException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -82,6 +83,11 @@ class AppLibrary(
     /** Changes to playlists, and how many were made here: before the library is stored nothing else tells a page to read again. */
     val lists = PlaylistEdits({ this.client }, sync, lost) { listChanges.update { it + 1 } }
     val listChanges = MutableStateFlow(0)
+
+    /** Does [work] to its end, also when the page that asked for it is closed meanwhile (not when the account is). */
+    fun <T> keepOn(work: suspend CoroutineScope.() -> T): Deferred<T> = scope.async { work() }
+
+    fun edit(id: String, seen: PlaylistEdits.Seen, say: (String) -> Unit) = com.tonihk00.clearplay.ui.library.PlaylistEditor(id, seen, lists, scope, say)
 
     private val looked = MutableStateFlow(false)
     private val stamps = MutableStateFlow<Map<String, Long>>(emptyMap())

@@ -36,7 +36,7 @@ data class SongList(val size: Int, val ids: List<String>?, val first: List<Song>
  * its full length at once and never grows under the finger. Main thread only; [read] isn't.
  */
 class SongRows(list: SongList, private val read: suspend (SongList, from: Int, to: Int) -> List<Song>) {
-    private class Now(val list: SongList, val keys: List<Any>?)
+    private class Now(val list: SongList, val keys: List<String>?)
 
     private var now by mutableStateOf(Now(list, keysOf(list)))
     private var blocks = HashMap<Int, MutableState<List<Song?>?>>()
@@ -116,8 +116,9 @@ class SongRows(list: SongList, private val read: suspend (SongList, from: Int, t
         const val BEFORE = 100
 
         /** A playlist may hold a song several times; its rows are told apart. */
-        private fun keysOf(l: SongList): List<Any>? {
-            val ids = l.ids ?: return null
+        private fun keysOf(l: SongList): List<String>? = l.ids?.let(::keysOf)
+
+        fun keysOf(ids: List<String>): List<String> {
             val seen = HashMap<String, Int>(ids.size * 2)
             return ids.map { id -> val n = seen.merge(id, 1, Int::plus)!!; if (n == 1) id else "$id#$n" }
         }

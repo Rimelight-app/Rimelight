@@ -95,20 +95,25 @@ class PlaylistEdits(
 
     private suspend fun SubsonicClient.idsOf(id: String) = playlist(id).entry.map { it.id }
 
-    /** A new playlist of [songs]; returns its id where the server says it. */
-    suspend fun create(name: String, songs: List<String>): String? = work { c ->
+    /** [id]: null where the server doesn't say it. [arrived]: so many of the songs are in the list; the server leaves out those it doesn't have. */
+    class Made(val id: String?, val arrived: Int)
+
+    /** [already]: so many of the songs were in the list before. */
+    class Added(val arrived: Int, val already: Int)
+
+    /** A new playlist of [songs]. */
+    suspend fun create(name: String, songs: List<String>): Made = work { c ->
         val before = c.playlists().mapTo(HashSet()) { it.id }
         val first = songs.take(MAX_SONGS)
         val id = sure({ c.playlists().firstOrNull { it.id !in before && it.name == name }?.id }) {
             c.createPlaylist(name, first)?.id ?: c.playlists().firstOrNull { it.id !in before && it.name == name }?.id
         }
         if (id != null) for (more in songs.drop(MAX_SONGS).chunked(MAX_SONGS)) c.updatePlaylist(id, add = more)
-        readAgain(c, id)
-        id
+        Made(id, readAgain(c, id)?.second?.size ?: songs.size)
     }
 
-    /** Adds [songs] at the end; returns how many of them were in the list before. */
-    suspend fun add(id: String, songs: List<String>): Int = work { c ->
+    /** Adds [songs] at the end. */
+    suspend fun add(id: String, songs: List<String>): Added = work { c ->
         val before = c.playlist(id)
         var there = before.entry.map { it.id }
         val had = there.toHashSet()
@@ -121,7 +126,7 @@ class PlaylistEdits(
         if (now != null && now.second.size >= before.entry.size && now.second.subList(0, before.entry.size) == before.entry.map { it.id }) {
             ownWas(id, before.changed, now.first.changed, now.second.drop(before.entry.size))
         }
-        songs.count { it in had }
+        Added(now?.let { it.second.size - before.entry.size } ?: songs.size, songs.count { it in had })
     }
 
     /** Returns the name it had. */
@@ -159,6 +164,9 @@ class PlaylistEdits(
             list = list + o.added
         }
         val same = if (from.sure && from.changed != null) now.changed == from.changed else ids == from.ids
+        // Nobody changed it, and still a song isn't there any more: its file went missing. The server would take it
+        // back into the list and go on counting it.
+        if (same && ids != from.ids) list = (from.ids - ids.toHashSet()).toHashSet().let { gone -> list.filter { it !in gone } }
         when {
             !same -> { readAgain(c, id); Saved.ChangedElsewhere(now) }
             list == ids -> Saved.Done(now)

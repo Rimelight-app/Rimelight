@@ -1,5 +1,6 @@
 package com.tonihk00.clearplay.ui.components
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,7 +94,10 @@ import kotlin.math.roundToInt
 @Stable
 class SheetHost {
     internal var content by mutableStateOf<(@Composable () -> Unit)?>(null)
-    private var owner: Any? = null
+        private set
+    private var owner by mutableStateOf<Any?>(null)
+    /** When the last sheet went, on the system's clock (ns). */
+    private var goneAt = 0L
 
     /** Live blur source, or null (blur off): the sheet then uses liveGlass's solid fallback. */
     var haze by mutableStateOf<HazeState?>(null)
@@ -107,23 +111,30 @@ class SheetHost {
     /** A sheet is showing: everything under it is hidden from TalkBack (AppRoot). */
     val showing: Boolean get() = content != null
 
-    internal fun show(key: Any, sheet: @Composable () -> Unit) {
+    /** Returns whether it takes the place of another sheet: the page is dark already and stays it. */
+    internal fun show(key: Any, sheet: @Composable () -> Unit): Boolean {
+        val next = content != null || System.nanoTime() - goneAt < NEXT_NS
         owner = key
         content = sheet
+        return next
     }
 
     internal fun hide(key: Any) {
         if (owner === key) {
             owner = null
             content = null
+            goneAt = System.nanoTime()
         }
     }
 
     /** Draws the sheet that is showing, if any. Put this above everything it should cover. */
     @Composable
     fun Overlay() {
-        content?.invoke()
+        // Each sheet comes up by itself, also when it follows another one at once.
+        androidx.compose.runtime.key(owner) { content?.invoke() }
     }
+
+    private companion object { const val NEXT_NS = 50_000_000L }
 }
 
 /** The app's sheet host (AppRoot). Null in tests and previews: sheets then draw in place. */
@@ -144,21 +155,23 @@ val LocalSheetFaint = staticCompositionLocalOf { Cp.TextFaint }
  * A modal bottom sheet of frosted glass (liveGlass: the app's blur, tint, fill and border).
  * Slides up when shown; the dim scrim (tap), dragging it down and Back close it (sliding down,
  * then [onDismiss]). [onDismiss] called by the content itself closes it at once, like the
- * Material sheet it replaces. TalkBack reads it as a dialog named [paneTitle].
+ * Material sheet it replaces. TalkBack reads it as a dialog named [paneTitle]. [keyboard]: it has a text field,
+ * so it stands on the keyboard.
  */
 @Composable
-fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = SheetGlass.Standard, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = SheetGlass.Standard, keyboard: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val host = LocalSheetHost.current
     if (host == null) {
-        GlassSheetLayout(null, paneTitle, onDismiss, glass = glass, backdrop = LocalPageBackdrop.current, content = content)
+        GlassSheetLayout(null, paneTitle, onDismiss, glass = glass, backdrop = LocalPageBackdrop.current, keyboard = keyboard, content = content)
         return
     }
     val dismiss by rememberUpdatedState(onDismiss)
     val body by rememberUpdatedState(content)
     val title by rememberUpdatedState(paneTitle)
     val key = remember { Any() }
+    val next = remember { booleanArrayOf(false) }
     DisposableEffect(host, key) {
-        host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer, glass = glass, backdrop = host.backdrop) { body() } }
+        next[0] = host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer, glass = glass, backdrop = host.backdrop, keyboard = keyboard, dark = next[0]) { body() } }
         onDispose { host.hide(key) }
     }
 }
@@ -166,6 +179,7 @@ fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = She
 /**
  * The sheet itself, drawn where it is called. [haze] null: solid dark glass.
  * [glass] [SheetGlass.Menu] with the blur on: the song menu's glass, worked out from [backdrop].
+ * [dark]: another sheet was here just now, so the page doesn't light up between the two.
  */
 @Composable
 fun GlassSheetLayout(
@@ -175,6 +189,8 @@ fun GlassSheetLayout(
     overFullPlayer: Boolean = false,
     glass: SheetGlass = SheetGlass.Standard,
     backdrop: ImageBitmap? = null,
+    keyboard: Boolean = false,
+    dark: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val liquid = LocalLiquidMode.current != LiquidMode.Off
@@ -185,6 +201,7 @@ fun GlassSheetLayout(
     val hidden = remember { Animatable(1f) }
     var heightPx by remember { mutableIntStateOf(0) }
     var closing by remember { mutableStateOf(false) }
+    var stayDark by remember { mutableStateOf(dark) }
     // A finger holds the sheet (drag or the list's pull at its top edge), until it settles.
     var dragging by remember { mutableStateOf(false) }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -210,6 +227,7 @@ fun GlassSheetLayout(
             hidden.snapTo(0f)
             if (!reduce) entrance.animateTo(0f, LiquidTokens.Motion.Sheet)
         } else if (reduce) hidden.snapTo(0f) else hidden.animateTo(0f, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
+        stayDark = false
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // Overlay priority: the sheet is on top of everything, so it takes Back before the full player
@@ -285,7 +303,7 @@ fun GlassSheetLayout(
             Modifier
                 .fillMaxSize()
                 .testTag("sheetScrim")
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * (1f - hidden.value).coerceIn(0f, 1f) * (1f - entrance.value).coerceIn(0f, 1f))) }
+                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * if (stayDark && !closing && !dragging) 1f else (1f - hidden.value).coerceIn(0f, 1f) * (1f - entrance.value).coerceIn(0f, 1f))) }
                 .pointerInput(Unit) { detectTapGestures { close() } }
                 .semantics {
                     traversalIndex = 1f
@@ -335,6 +353,7 @@ fun GlassSheetLayout(
         }
         val frame = Modifier
                 .align(Alignment.BottomCenter)
+                .then(if (keyboard) Modifier.imePadding() else Modifier)
                 .then(if (liquid) Modifier.navigationBarsPadding().padding(sheetGap) else Modifier)
                 .fillMaxWidth()
                 .onSizeChanged { heightPx = it.height }
@@ -359,7 +378,7 @@ fun GlassSheetLayout(
                     drag, Orientation.Vertical,
                     onDragStopped = { velocity -> settle(velocity) },
                 )
-                .then(if (liquid) Modifier.nestedScroll(scroll) else Modifier)
+                .nestedScroll(scroll)
         val minFill = if (menu) maxOf(.34f, menuPick?.dim ?: MenuGlass.MAX) else .34f
         // The page behind is dimmed like the scrim and more: text over a white cover
         // stays readable (white 7:1, the faint line 3:1 over pure white).

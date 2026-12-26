@@ -52,8 +52,8 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
     val actions = LocalActions.current
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     Column(Modifier.fillMaxWidth().navigationBarsPadding()
-        .then(if (liquid) Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = LiquidGeometry.sheetRowInset)
-            else Modifier.padding(vertical = 12.dp))) {
+        .verticalScroll(rememberScrollState())
+        .then(if (liquid) Modifier.padding(top = 12.dp, bottom = LiquidGeometry.sheetRowInset) else Modifier.padding(vertical = 12.dp))) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(song.coverArt, Modifier.size(52.dp), RoundedCornerShape(if (liquid) LiquidGeometry.sheetCoverRadius else 12.dp), 150)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -70,6 +70,7 @@ fun SongMenuContent(raw: Song, onDismiss: () -> Unit) {
         val plays = com.tonihk00.clearplay.ui.plays(raw)
         MenuItem(R.drawable.ic_list_start, "Play next", plays) { actions.playNext(listOf(raw)); onDismiss() }
         MenuItem(R.drawable.ic_list_plus, "Add to queue", plays) { actions.addToQueue(listOf(raw)); onDismiss() }
+        if (!raw.isLocal && com.tonihk00.clearplay.ui.LocalLibrary.current?.hasServer == true) MenuItem(R.drawable.ic_list_music, "Add to playlist") { actions.addToPlaylist(listOf(raw)) }
         if (com.tonihk00.clearplay.ui.radioAvailable(raw)) MenuItem(R.drawable.ic_radio, "Start radio") {
             onDismiss(); actions.startRadio(com.tonihk00.clearplay.player.Radio.Seed.OfSong(raw))
         }

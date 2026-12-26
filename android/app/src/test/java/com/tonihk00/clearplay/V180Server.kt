@@ -188,12 +188,17 @@ class V180Server(songs: List<Song> = library()) {
 
     private var made = 0
     private var ticks = 0
-    private fun songOf(id: String) = songs.firstOrNull { it.id == id }
+    /** (Navidrome still knows a song whose file is gone: it can be put into a playlist, and is counted there.) */
+    private fun songOf(id: String) = songs.firstOrNull { it.id == id } ?: id.takeIf { it in missing }?.let { Song(id = it, title = "gone", duration = 1) }
     private val Playlist.mine get() = !readonly && (owner == null || owner.equals(user, true))
     private fun Playlist.of(songs: List<Song>) = copy(entry = songs, songCount = songs.size, duration = songs.sumOf { it.duration })
 
+    /** Changes don't move a playlist's time, like two of them within what a server's clock tells apart. */
+    var sameTime = false
+
     /** [l] as it is from now on, changed at a new time. Tests use it for a change made on another device. */
     fun change(l: Playlist) {
+        if (sameTime) { playlists = playlists.map { if (it.id == l.id) l else it }; return }
         val at = java.time.Instant.parse("2026-12-24T10:00:00Z").plusSeconds((++ticks).toLong()).plusNanos(120_000_000)
         playlists = playlists.map { if (it.id == l.id) l.copy(changed = "$at") else it }
     }
@@ -215,13 +220,20 @@ class V180Server(songs: List<Song> = library()) {
     /** Does what is asked now and gives the answer: for one that is lost or late ([before]). */
     fun make(endpoint: String, p: Parameters): String = whole(answer(endpoint, p).first)
 
+    private fun io.ktor.client.request.HttpRequestData.asks(): Pair<String, Parameters> {
+        val form = (body as? io.ktor.client.request.forms.FormDataContent)?.formData
+        return url.encodedPath.substringAfterLast('/') to if (form == null) url.parameters else Parameters.build { appendAll(url.parameters); appendAll(form) }
+    }
+
     private val engine = MockEngine { request ->
-        val form = (request.body as? io.ktor.client.request.forms.FormDataContent)?.formData
-        val r = reply(request.url.encodedPath.substringAfterLast('/'), if (form == null) request.url.parameters else Parameters.build { appendAll(request.url.parameters); appendAll(form) })
+        val r = request.asks().let { (endpoint, p) -> reply(endpoint, p) }
         respond(r.body, HttpStatusCode.OK, if (r.total != null) headersOf("x-total-count", "${r.total}") else headersOf())
     }
 
     fun client(url: String = "http://nd.test", user: String = "tester") = SubsonicClient(ServerConfig(url, user, "t", "s"), HttpClient(engine))
+
+    /** Another device of the same user: always answered at once ([before], [down]), and not in the [log]. */
+    fun otherDevice(user: String = "tester") = SubsonicClient(ServerConfig("http://nd.test", user, "t", "s"), HttpClient(MockEngine { r -> respond(r.asks().let { (endpoint, p) -> make(endpoint, p) }) }))
 
     /** The same server on a real port of this machine, for the whole app; returns its address. While [down] it hangs up. */
     fun listen(): String {

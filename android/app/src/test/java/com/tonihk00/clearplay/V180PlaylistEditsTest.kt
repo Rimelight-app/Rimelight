@@ -20,8 +20,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.plugin
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.Parameters
+import io.ktor.http.encodedPath
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,13 +50,81 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 
+/** Where playlists live in these tests: this phone's login and another device's, with the same account. */
+interface ListHost {
+    val phone: SubsonicClient
+    val other: SubsonicClient
+    val songs: List<Song>
+    /** The file of a song is gone (as after a scan), or is there again (null). */
+    suspend fun missing(song: Song?)
+    /** From now on the phone's requests to [endpoint] (null: all of them) get no answer. [done]: the server did what they asked. */
+    fun cut(endpoint: String?, done: Boolean = false)
+    /** Every request gets its answer again. */
+    fun mend()
+}
+
+class TestHost(val server: V180Server = V180Server()) : ListHost {
+    override val phone = server.client()
+    override val other = server.otherDevice()
+    override val songs = V180Server.library()
+    override suspend fun missing(song: Song?) {
+        server.missing = setOfNotNull(song?.id)
+        server.lastScan = "2026-12-24T09:00:0${if (song == null) 1 else 0}Z"
+        // Navidrome leaves a missing song out of everything but a playlist's count.
+        server.songs = V180Server.library().filter { it.id != song?.id }
+    }
+    override fun cut(endpoint: String?, done: Boolean) {
+        server.before = { e, p -> if (endpoint == null || e == endpoint) { if (done) server.make(e, p); throw IOException("gone") }; null }
+    }
+    override fun mend() { server.before = { _, _ -> null } }
+}
+
 /**
- * 1.8.0 F1: every change to a playlist reaches the server as meant, and the phone shows what the server has then.
- * The same cases run against the tests' own server (always) and a real Navidrome ([V180PlaylistEditsRigTest]).
+ * A real Navidrome: a throw-away copy of the rig (scripts/rig_f.sh) whose files may go missing. For tests that run
+ * when RIMELIGHT_LISTS_RIG names it ("http://127.0.0.1:4546") and RIMELIGHT_LISTS_MUSIC its music folder.
  */
+class RigHost : ListHost {
+    private val rig = System.getenv("RIMELIGHT_LISTS_RIG")
+    private val music = System.getenv("RIMELIGHT_LISTS_MUSIC")?.let(::File)
+    private val http = HttpClient(OkHttp)
+    private fun login(user: String = "admin") = ServerConfig.fromPassword(rig ?: "http://none", user, "test1234")
+    @Volatile private var lost: Pair<String?, Boolean>? = null
+    override val phone by lazy {
+        SubsonicClient(login(), HttpClient(OkHttp).also { c ->
+            c.plugin(HttpSend).intercept { request ->
+                val (endpoint, done) = lost?.takeIf { (e, _) -> e == null || request.url.encodedPath.endsWith("/$e") || request.url.encodedPath.endsWith("/$e.view") } ?: return@intercept execute(request)
+                if (done == true) execute(request)
+                throw IOException("gone${endpoint?.let { ": $it" }.orEmpty()}")
+            }
+        })
+    }
+    override val other by lazy { SubsonicClient(login(), http) }
+    override val songs by lazy { runBlocking { other.songs(500, 0) } }
+    private var away: Pair<File, File>? = null
+
+    init {
+        assumeTrue("no rig", rig != null && music != null)
+        assumeTrue("the throw-away rig only", rig == "http://127.0.0.1:4546" && music!!.path.endsWith("/rig-f/music"))
+    }
+
+    override suspend fun missing(song: Song?) {
+        if (away == null && song == null) return
+        away?.let { (from, to) -> assertTrue(to.renameTo(from)) }
+        away = song?.let { s ->
+            val f = music!!.walk().first { it.isFile && s.title in it.name && it.extension == s.suffix && s.album!! in it.parentFile!!.name }
+            (f to music.parentFile!!.resolve("away-${f.name}")).also { (from, to) -> assertTrue(from.renameTo(to)) }
+        }
+        other.startScan()
+        withTimeout(60_000) { do delay(300) while (other.scanStatus().scanning) }
+    }
+    override fun cut(endpoint: String?, done: Boolean) { lost = endpoint to done }
+    override fun mend() { lost = null }
+}
+
+/** A phone with its library read from [host], and lists made on it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
-abstract class V180PlaylistEditsCases {
+abstract class V180ListCases(protected val host: ListHost) {
     protected val context: Context = ApplicationProvider.getApplicationContext()
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     protected val online = MutableStateFlow(true)
@@ -62,14 +133,12 @@ abstract class V180PlaylistEditsCases {
     protected val edits get() = lib.lists
     protected var lost = 0
 
-    /** The phone's client, and one of another device with the same account. */
-    protected abstract val phone: SubsonicClient
-    protected abstract val other: SubsonicClient
-    protected abstract val songs: List<Song>
-    /** The file of a song is gone (as after a scan), or is there again (null). */
-    protected abstract suspend fun missing(song: Song?)
+    protected val phone get() = host.phone
+    protected val other get() = host.other
+    protected val songs get() = host.songs
+    protected suspend fun missing(song: Song?) = host.missing(song)
 
-    private val made = ArrayList<String>()
+    protected val made = ArrayList<String>()
 
     @Before fun open() = runBlocking {
         file.parentFile!!.deleteRecursively()
@@ -79,6 +148,7 @@ abstract class V180PlaylistEditsCases {
     }
 
     @After fun close() = runBlocking {
+        host.mend()
         missing(null)
         for (id in made) runCatching { other.deletePlaylist(id) }
         lib.close(delete = true)
@@ -113,11 +183,17 @@ abstract class V180PlaylistEditsCases {
         assertEquals("counted on the phone", count, s.count)
         assertEquals("the same time on both", p.changed, s.changed)
     }
+}
 
+/**
+ * 1.8.0 F1: every change to a playlist reaches the server as meant, and the phone shows what the server has then.
+ * The same cases run against the tests' own server (always) and a real Navidrome ([V180PlaylistEditsRigTest]).
+ */
+abstract class V180PlaylistEditsCases(host: ListHost) : V180ListCases(host) {
     @Test fun aNewListWithAndWithoutSongs() = runBlocking {
-        val a = edits.create("Road trip", ids(2, 0, 2))!!.also { made += it }
+        val a = edits.create("Road trip", ids(2, 0, 2)).id!!.also { made += it }
         hasBoth(a, ids(2, 0, 2))
-        val b = edits.create("Empty for now", emptyList())!!.also { made += it }
+        val b = edits.create("Empty for now", emptyList()).id!!.also { made += it }
         hasBoth(b, emptyList())
         assertEquals("in the server's order", other.playlists().map { it.id }, lib.playlists().map { it.id })
         assertEquals("Road trip", lib.playlists().first { it.id == a }.name)
@@ -126,11 +202,11 @@ abstract class V180PlaylistEditsCases {
 
     @Test fun songsAreAddedAtTheEndAndThoseThereAlreadyAreCounted() = runBlocking {
         val id = list(0, 1)
-        assertEquals(0, edits.add(id, ids(3)))
+        assertEquals(0, edits.add(id, ids(3)).already)
         hasBoth(id, ids(0, 1, 3))
-        assertEquals("one of the two was there", 1, edits.add(id, ids(4, 1)))
+        assertEquals("one of the two was there", 1, edits.add(id, ids(4, 1)).already)
         hasBoth(id, ids(0, 1, 3, 4, 1))
-        assertEquals("the same song again", 1, edits.add(id, ids(0)))
+        assertEquals("the same song again", 1, edits.add(id, ids(0)).already)
         hasBoth(id, ids(0, 1, 3, 4, 1, 0))
     }
 
@@ -257,12 +333,12 @@ abstract class V180PlaylistEditsCases {
 
     @Test fun aListOfAThousandSongs() = runBlocking {
         val many = List(1_000) { songs[it % songs.size].id }
-        val id = edits.create("Thousand", many)!!.also { made += it }
+        val id = edits.create("Thousand", many).id!!.also { made += it }
         hasBoth(id, many)
         val wanted = many.toMutableList().apply { add(0, removeAt(999)); removeAt(500) }
         assertTrue(edits.save(id, seen(id), wanted, 0) is Saved.Done)
         hasBoth(id, wanted)
-        assertEquals(1, edits.add(id, ids(3)))
+        assertEquals(1, edits.add(id, ids(3)).already)
         hasBoth(id, wanted + ids(3))
         assertTrue(edits.save(id, seen(id), emptyList(), 0) is Saved.Done)
         hasBoth(id, emptyList())
@@ -273,7 +349,7 @@ abstract class V180PlaylistEditsCases {
         val slow = AppLibrary(phone, LibraryStore(context, context.filesDir.resolve("library/slow.db")), scope, online, MutableStateFlow(OfflineLibrary(emptyList())), { false }, EditQueue(null))
         assertFalse(slow.isStored)
         val n = slow.listChanges.value
-        assertEquals(0, slow.lists.add(id, ids(4)))
+        assertEquals(0, slow.lists.add(id, ids(4)).already)
         assertTrue("pages read again", slow.listChanges.value > n)
         val now = slow.lists.look(id)!!
         assertEquals(ids(0, 1, 2, 4), now.ids)
@@ -283,17 +359,8 @@ abstract class V180PlaylistEditsCases {
     }
 }
 
-class V180PlaylistEditsTest : V180PlaylistEditsCases() {
-    private val server = V180Server()
-    override val phone = server.client()
-    override val other = server.client()
-    override val songs = V180Server.library()
-    override suspend fun missing(song: Song?) {
-        server.missing = setOfNotNull(song?.id)
-        server.lastScan = "2026-12-24T09:00:0${if (song == null) 1 else 0}Z"
-        // Navidrome leaves a missing song out of everything but a playlist's count.
-        server.songs = V180Server.library().filter { it.id != song?.id }
-    }
+class V180PlaylistEditsTest : V180PlaylistEditsCases(TestHost()) {
+    private val server = (host as TestHost).server
 
     /** The answers after which the connection breaks: nothing half done, nothing twice, and the truth once it is back. */
     @Test fun theConnectionBreaksAtEachStep() = runBlocking {
@@ -346,7 +413,7 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases() {
             server.before = { e, p -> if (e == endpoint && once) { once = false; server.make(e, p); throw IOException("gone") }; null }
         }
         loseTheAnswerTo("updatePlaylist")
-        assertEquals(0, edits.add(id, ids(4)))
+        assertEquals(0, edits.add(id, ids(4)).already)
         hasBoth(id, ids(0, 1, 2, 4))
         loseTheAnswerTo("updatePlaylist")
         edits.rename(id, "Other")
@@ -355,7 +422,7 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases() {
         assertTrue(edits.save(id, seen(id), ids(4, 0), 0) is Saved.Done)
         hasBoth(id, ids(4, 0))
         loseTheAnswerTo("createPlaylist")
-        val new = edits.create("Brand new", ids(1))!!
+        val new = edits.create("Brand new", ids(1)).id!!
         hasBoth(new, ids(1))
         assertEquals(1, server.playlists.count { it.name == "Brand new" })
         loseTheAnswerTo("deletePlaylist")
@@ -394,6 +461,18 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases() {
         hasBoth(id, ids(0, 1, 2, 4))
     }
 
+    /** Songs the server doesn't have (any more) are left out: how many arrived is told. */
+    @Test fun songsTheServerDoesNotHave() = runBlocking {
+        val id = list(0, 1)
+        val a = edits.add(id, listOf("gone", songs[3].id, "gone too"))
+        assertEquals(1, a.arrived)
+        assertEquals(0, edits.add(id, listOf("gone")).arrived)
+        hasBoth(id, ids(0, 1, 3))
+        val new = edits.create("Some", listOf("gone", songs[2].id))
+        assertEquals(1, new.arrived)
+        hasBoth(new.id!!, ids(2))
+    }
+
     /** One that doesn't say when a list changed: its songs tell. */
     @Test fun aServerWithoutTimes() = runBlocking {
         val id = list(0, 1, 2)
@@ -403,6 +482,14 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases() {
         server.playlists = server.playlists.map { it.copy(entry = listOf(songs[4]), songCount = 1, changed = null) }
         assertTrue(edits.save(id, s, ids(1), 0) is Saved.ChangedElsewhere)
         assertTrue(edits.save(id, Seen(null, ids(4), 1), ids(1), 0) is Saved.Done)
+    }
+
+    /** The time a list was changed at didn't move, nor its length: after a change made here it is read all the same. */
+    @Test fun aChangeWithinTheSameMomentIsReadToo() = runBlocking {
+        val id = list(0, 1, 2)
+        server.sameTime = true
+        assertTrue(edits.save(id, seen(id), ids(2, 0, 1), 0) is Saved.Done)
+        hasBoth(id, ids(2, 0, 1))
     }
 
     @Test fun everyChangeIsAFormAndNeverInTheAddress() = runBlocking {
@@ -436,33 +523,5 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases() {
     }
 }
 
-/**
- * The same against a real Navidrome: a throw-away copy of the rig (scripts/rig_f.sh) whose files may go missing.
- * Runs when RIMELIGHT_LISTS_RIG names it ("http://127.0.0.1:4546") and RIMELIGHT_LISTS_MUSIC its music folder.
- */
-class V180PlaylistEditsRigTest : V180PlaylistEditsCases() {
-    private val rig = System.getenv("RIMELIGHT_LISTS_RIG")
-    private val music = System.getenv("RIMELIGHT_LISTS_MUSIC")?.let(::File)
-    private val http = HttpClient(OkHttp)
-    private fun login(user: String = "admin") = ServerConfig.fromPassword(rig ?: "http://none", user, "test1234")
-    override val phone by lazy { SubsonicClient(login()) }
-    override val other by lazy { SubsonicClient(login()) }
-    override val songs by lazy { runBlocking { other.songs(500, 0) } }
-    private var away: Pair<File, File>? = null
-
-    init {
-        assumeTrue("no rig", rig != null && music != null)
-        assumeTrue("the throw-away rig only", rig == "http://127.0.0.1:4546" && music!!.path.endsWith("/rig-f/music"))
-    }
-
-    override suspend fun missing(song: Song?) {
-        if (away == null && song == null) return
-        away?.let { (from, to) -> assertTrue(to.renameTo(from)) }
-        away = song?.let { s ->
-            val f = music!!.walk().first { it.isFile && s.title in it.name && it.extension == s.suffix && s.album!! in it.parentFile!!.name }
-            (f to music.parentFile!!.resolve("away-${f.name}")).also { (from, to) -> assertTrue(from.renameTo(to)) }
-        }
-        other.startScan()
-        withTimeout(60_000) { do delay(300) while (other.scanStatus().scanning) }
-    }
-}
+/** The same against a real Navidrome ([RigHost]). */
+class V180PlaylistEditsRigTest : V180PlaylistEditsCases(RigHost())

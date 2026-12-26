@@ -81,6 +81,7 @@ import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.SimpleRow
 import com.tonihk00.clearplay.ui.components.SongRow
 import com.tonihk00.clearplay.ui.components.formatLongDuration
+import com.tonihk00.clearplay.ui.components.greyUnless
 import com.tonihk00.clearplay.ui.theme.Cp
 
 val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
@@ -359,7 +360,8 @@ private fun SelectionBar(albums: List<Album>, onSelectAll: () -> Unit, onClose: 
 /**
  * Liquid: the title row takes the Library header's place (same height), and the actions are a
  * floating Thick glass capsule that slides down over the Library tabs (same height, so the list
- * under them never moves). 48 dp buttons 4 dp in: concentric with the capsule.
+ * under them never moves). 48 dp buttons 4 dp in: concentric with the capsule. All seven just fit on a
+ * phone 360 dp wide.
  */
 @Composable
 private fun LiquidLibraryControl(albums: List<Album>, current: Int, select: (Int) -> Unit, onClose: () -> Unit) {
@@ -387,7 +389,7 @@ private fun LiquidLibraryControl(albums: List<Album>, current: Int, select: (Int
                 Row(
                     Modifier.fillMaxSize().testTag("selection-actions")
                         .liquidGlass(LiquidTokens.Piece.ThickRegular, LocalSurface.current, androidx.compose.foundation.shape.CircleShape)
-                        .padding(4.dp),
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -433,6 +435,7 @@ private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp)
     IconButtonCp(R.drawable.ic_shuffle, "Shuffle", { run(com.tonihk00.clearplay.ui.AlbumBulk.Shuffle) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
     IconButtonCp(R.drawable.ic_list_start, "Play next", { run(com.tonihk00.clearplay.ui.AlbumBulk.PlayNext) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
     IconButtonCp(R.drawable.ic_list_plus, "Add to queue", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToQueue) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = some)
+    if (server && albums.any { !AppLibrary.isPhones(it.id) }) IconButtonCp(R.drawable.ic_list_music, "Add to playlist", { run(com.tonihk00.clearplay.ui.AlbumBulk.AddToPlaylist) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
     if (server) IconButtonCp(R.drawable.ic_download, "Download", { run(com.tonihk00.clearplay.ui.AlbumBulk.Download) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong, enabled = com.tonihk00.clearplay.ui.LocalOnline.current)
     if (someDownloaded) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
 }
@@ -591,8 +594,14 @@ fun PlaylistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
     val state by rememberLoad("playlists", *Shows.playlists) { playlists() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Playlist> ->
-        if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_list_music, "No playlists yet")
+        val server = com.tonihk00.clearplay.ui.LocalLibrary.current?.hasServer == true
+        if (list.isEmpty() && !server) return@LoadBox EmptyState(R.drawable.ic_list_music, "No playlists yet")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+            if (server) item(key = "new playlist") {
+                // Offline a tap says what it needs.
+                SimpleRow("New playlist", "Give it a name, then add songs", actions::newPlaylist, Modifier.greyUnless(com.tonihk00.clearplay.ui.LocalOnline.current), icon = R.drawable.ic_plus)
+            }
+            if (list.isEmpty()) item { Box(Modifier.fillParentMaxHeight(.7f)) { EmptyState(R.drawable.ic_list_music, "No playlists yet") } }
             items(list, key = { it.id }) {
                 SimpleRow(it.name, "${com.tonihk00.clearplay.ui.components.countOf(it.songCount, "song")} · ${formatLongDuration(it.duration)}", { actions.openPlaylist(it.id) }, coverArt = it.coverArt)
             }

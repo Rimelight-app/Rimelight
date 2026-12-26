@@ -32,6 +32,7 @@ import coil3.SingletonImageLoader
 import com.tonihk00.clearplay.ClearPlayApp
 import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.api.SubsonicClient
+import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.LocalActions
@@ -50,6 +51,8 @@ import com.tonihk00.clearplay.ui.components.ToastState
 import com.tonihk00.clearplay.ui.components.coverRequest
 import com.tonihk00.clearplay.ui.components.sideInsets
 import com.tonihk00.clearplay.ui.library.BackButton
+import com.tonihk00.clearplay.ui.library.PlaylistAsk
+import com.tonihk00.clearplay.ui.library.PlaylistAskSheet
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
 import com.tonihk00.clearplay.ui.login.LoginScreen
@@ -95,6 +98,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     var revealing by remember { mutableStateOf(false) }
     val flight = com.tonihk00.clearplay.ui.player.LocalArtFlight.current ?: remember { com.tonihk00.clearplay.ui.player.ArtFlight() }
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    var playlistAsk by remember(client?.server?.baseUrl, client?.server?.user) { mutableStateOf<PlaylistAsk?>(null) }
     var addingServer by remember { mutableStateOf(false) }
     // A settings backup restored in phone-only mode: sign-in opens with its address and user name.
     var loginPrefill by remember { mutableStateOf<com.tonihk00.clearplay.data.SettingsBackup.Server?>(null) }
@@ -124,7 +128,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     }
     val backs = androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     val actions = remember(nav, player, client, backs) {
-        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it }, backs = backs, travel = travel)
+        AppActions(app, context, nav, player, client, scope, toast, closePlayer = { fullOpen = false }, openMenu = { menuSong = it }, backs = backs, travel = travel, ask = { menuSong = null; playlistAsk = it })
     }
     androidx.compose.runtime.DisposableEffect(actions) {
         backs?.addHandler(actions.backWhileOpening, androidx.navigationevent.NavigationEventDispatcher.PRIORITY_OVERLAY)
@@ -266,7 +270,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
             ) {
                 // The queue itself offers Undo; here it is for a queue that is gone with its last song.
                 if (current == null) com.tonihk00.clearplay.ui.player.UndoPill(controls, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
-                ToastHost(toast, haze, Modifier.padding(bottom = 8.dp))
+                ToastHost(toast, haze, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 if (client != null) {
                     com.tonihk00.clearplay.ui.player.HandoffPills(
                         app.handoff, haze, onError = toast::show,
@@ -292,6 +296,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 liveBlur = haze != null, sheetShowing, onReveal = { revealing = it }, onClose = { fullOpen = false },
             )
             menuSong?.let { SongMenu(it) { menuSong = null } }
+            (library as? AppLibrary)?.let { lib -> playlistAsk?.let { PlaylistAskSheet(it, lib, toast::show) { next -> playlistAsk = next } } }
             sheetHost.Overlay()
             if (addingServer) {
                 BackHandler { addingServer = false; loginPrefill = null }

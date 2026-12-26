@@ -51,6 +51,10 @@ interface UiActions {
     fun rate(song: Song, stars: Int) {}
     fun download(songs: List<Song>) {}
     fun removeDownload(songs: List<Song>) {}
+    /** Asks for the playlist, then adds them to it. */
+    fun addToPlaylist(songs: List<Song>) {}
+    /** Asks for a name, then makes an empty playlist. */
+    fun newPlaylist() {}
     fun openDownloads() {}
     fun openStats() {}
     /** Albums from a decade, e.g. 1990 for the 1990s. */
@@ -66,7 +70,7 @@ interface UiActions {
 fun radioAvailable(song: Song? = null): Boolean =
     com.tonihk00.clearplay.player.Radio.available(LocalOnline.current, LocalLibrary.current?.hasServer == true, song)
 
-enum class AlbumBulk { Play, Shuffle, PlayNext, AddToQueue, Download, RemoveDownload }
+enum class AlbumBulk { Play, Shuffle, PlayNext, AddToQueue, AddToPlaylist, Download, RemoveDownload }
 
 /** False while the server can't be reached (the library then shows downloads). */
 val LocalOnline = compositionLocalOf { true }

@@ -35,6 +35,7 @@ import com.tonihk00.clearplay.ui.library.ArtistScreen
 import com.tonihk00.clearplay.ui.library.GenreScreen
 import com.tonihk00.clearplay.ui.library.LibraryScreen
 import com.tonihk00.clearplay.ui.library.PlaylistScreen
+import com.tonihk00.clearplay.ui.library.rememberHeldGlass
 import com.tonihk00.clearplay.ui.search.SearchScreen
 import com.tonihk00.clearplay.ui.settings.BackupRoute
 import com.tonihk00.clearplay.ui.settings.SettingsRoute
@@ -244,8 +245,10 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             } }
         }
         composable("playlist/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
-            com.tonihk00.clearplay.ui.components.Page {
-                PlaylistScreen(dec(it.arguments?.getString("id")), p.bottom, p.playingId) { safe.back() }
+            // A row that is held while the list is edited blurs the page's backdrop too, only then.
+            val held = rememberHeldGlass()
+            com.tonihk00.clearplay.ui.components.Page(backdropHaze = held?.takeIf { it.sourcesOn }?.haze) {
+                PlaylistScreen(dec(it.arguments?.getString("id")), p.bottom, p.playingId, held) { safe.back() }
             }
         }
         composable("decade/{start}", listOf(navArgument("start") { type = NavType.IntType })) {

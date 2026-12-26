@@ -16,11 +16,15 @@ import com.tonihk00.clearplay.ui.AlbumBulk
 import com.tonihk00.clearplay.ui.Opened
 import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.UiActions
+import com.tonihk00.clearplay.ui.attempt
 import com.tonihk00.clearplay.ui.components.NOT_DOWNLOADED
 import com.tonihk00.clearplay.ui.components.OverlayBackHandler
+import com.tonihk00.clearplay.ui.library.PlaylistAsk
+import com.tonihk00.clearplay.ui.library.PlaylistEditor
 import com.tonihk00.clearplay.ui.library.artistPage
 import com.tonihk00.clearplay.ui.library.genrePage
 import com.tonihk00.clearplay.ui.library.playlistPage
+import com.tonihk00.clearplay.ui.library.playlistsToFill
 import com.tonihk00.clearplay.ui.components.ToastState
 import com.tonihk00.clearplay.ui.player.PlayerControls
 import java.net.URLEncoder
@@ -48,6 +52,8 @@ internal class AppActions(
     private val openMenu: (Song) -> Unit,
     private val backs: NavigationEventDispatcher? = null,
     private val travel: CoverTravel? = null,
+    /** Opens the sheet that asks, in the song menu's place; null: closes that menu only. */
+    private val ask: (PlaylistAsk?) -> Unit = {},
 ) : UiActions {
     /** The page about to open, read already. */
     val opened = Opened()
@@ -160,7 +166,29 @@ internal class AppActions(
         app.downloads.remove(songs.map { it.id })
         toast.show("Removed ${plural(songs.size, "download")}")
     }
+    /** The last tap's sheet opens, not also the one before it. */
+    private var asking: Job? = null
+
+    override fun addToPlaylist(songs: List<Song>) {
+        val lib = playlistsHere() ?: return
+        // What is only on this phone can't be in a playlist on the server.
+        val those = songs.filter { !it.isLocal }
+        if (those.isEmpty()) return ask(null).also { toast.show("Only songs on your server can be added") }
+        asking?.cancel()
+        asking = scope.launch {
+            // From the phone: the sheet has its lists in its first frame.
+            attempt { lib.playlistsToFill() }.fold({ ask(PlaylistAsk.Add(those, it)) }, { ask(null); toast.show("Couldn't load your playlists") })
+        }
+    }
+    override fun newPlaylist() {
+        if (playlistsHere() != null) ask(PlaylistAsk.New(emptyList()))
+    }
+    /** The library, if playlists can be changed now; says so if not. */
+    private fun playlistsHere(): AppLibrary? =
+        (app.library.value as? AppLibrary)?.takeIf { client != null && app.connection.online.value } ?: null.also { ask(null); toast.show(PlaylistEditor.OFFLINE) }
+
     override fun albums(albums: List<Album>, action: AlbumBulk) {
+        if (action == AlbumBulk.AddToPlaylist && playlistsHere() == null) return
         scope.launch {
             val songs = songsOf(albums)
             if (songs.isEmpty()) return@launch toast.show("Nothing to play")
@@ -169,6 +197,7 @@ internal class AppActions(
                 AlbumBulk.Shuffle -> play(songs, shuffle = true)
                 AlbumBulk.PlayNext -> playNext(songs)
                 AlbumBulk.AddToQueue -> addToQueue(songs)
+                AlbumBulk.AddToPlaylist -> addToPlaylist(songs)
                 AlbumBulk.Download -> download(songs)
                 AlbumBulk.RemoveDownload -> removeDownload(songs.filter { app.downloads.states.value[it.id] != null })
             }
