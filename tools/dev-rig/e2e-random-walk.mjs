@@ -245,14 +245,16 @@ try {
     } else if (a.length) {
       // Whatever happened to the song meanwhile: Play plays.
       await act('setPlayingState', true)
-      await sleep(3000)
-      let b = await look()
-      // Just at the start of the same song again (these songs are short).
-      if (b.time <= 0) {
-        await sleep(700)
+      // Seen while it plays, not afterwards: these songs are short, and the
+      // last one of the queue stops at 0 when it has ended.
+      let b = a
+      let heard = false
+      for (let n = 0; n < 20 && !heard; n++) {
+        await sleep(200)
         b = await look()
+        heard = b.sounds && b.time > 0 && (b.time !== a.time || b.title !== a.title)
       }
-      check('Play plays', b.sounds && (b.time > 0 || b.title !== a.title), `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
+      check('Play plays', heard, `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
       await act('setPlayingState', false)
     }
     if (looks % 5 === 0) {
