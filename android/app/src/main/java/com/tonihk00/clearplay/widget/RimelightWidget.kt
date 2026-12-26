@@ -101,7 +101,20 @@ import kotlinx.coroutines.withTimeoutOrNull
  * What the widget draws: the face ([WidgetView]), the cover (≤ 256 px) and the backdrop's colour.
  * [seq] is the request it was built for ([WidgetRepo]): a render older than the newest drawn is dropped.
  */
-data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint: Int? = null, val seq: Long = 0)
+data class WidgetModel(val view: WidgetView, val cover: Bitmap? = null, val tint: Int? = null, val seq: Long = 0) {
+    /** When it was made (SystemClock.elapsedRealtime). Not part of what is compared. */
+    private var madeAt = android.os.SystemClock.elapsedRealtime()
+
+    /** The same with its [cover], which may have taken a while to load. */
+    fun withCover(cover: Bitmap) = copy(cover = cover, tint = WidgetRepo.backdropColour(cover)).also { it.madeAt = madeAt }
+
+    /** Where [v] is now: a song that plays has moved on since this was made (Settings shows it later, a cover came late, an option changed). */
+    fun positionNow(v: WidgetView.Song): Long {
+        if (!v.playing) return v.positionMs
+        val at = v.positionMs + (android.os.SystemClock.elapsedRealtime() - madeAt).coerceAtLeast(0)
+        return if (v.durationMs > 0) at.coerceAtMost(v.durationMs) else at
+    }
+}
 
 /**
  * The widget's one update path (1.6.5). The player service writes what it plays ([post]: on every
@@ -238,7 +251,7 @@ object WidgetRepo {
         val v = text.view as? WidgetView.Song
         if (v != null && text.cover == null && r.network) {
             // Cancelled here when a newer request comes (collectLatest); that one takes the load over.
-            coverLoader(app, v.song, true)?.let { cover -> draw(app, text.copy(cover = cover, tint = backdropColour(cover))) }
+            coverLoader(app, v.song, true)?.let { cover -> draw(app, text.withCover(cover)) }
         }
         finished = maxOf(finished, r.seq)
     }
@@ -1103,18 +1116,19 @@ private fun LargeSong(m: WidgetModel, v: WidgetView.Song) {
                     }
                     Spacer(GlanceModifier.defaultWeight())
                     if (o.time) {
-                        val frac = if (v.durationMs > 0) (v.positionMs.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
+                        val at = m.positionNow(v)
+                        val frac = if (v.durationMs > 0) (at.toFloat() / v.durationMs).coerceIn(0f, 1f) else 0f
                         LinearProgressIndicator(frac, GlanceModifier.fillMaxWidth().height(3.dp), color = White, backgroundColor = ColorProvider(Color.White.copy(alpha = 0.22f)))
                         Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp).textFade()) {
                             if (v.playing) {
                                 // Counted up by the launcher (1.6.6 §1.5 a): the position before stood still
                                 // at the last play/pause or song change.
                                 val views = android.widget.RemoteViews(ctx.packageName, R.layout.widget_elapsed)
-                                views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(v.positionMs, android.os.SystemClock.elapsedRealtime()), null, true)
+                                views.setChronometer(R.id.widget_elapsed, WidgetRules.chronometerBase(at, android.os.SystemClock.elapsedRealtime()), null, true)
                                 // In a box: by itself it takes the whole line, and the total had no room.
                                 Box(GlanceModifier.defaultWeight()) { androidx.glance.appwidget.AndroidRemoteViews(views) }
                             } else {
-                                Text(time(v.positionMs), style = style(sized(11.sp), Faint))
+                                Text(time(at), style = style(sized(11.sp), Faint))
                                 Spacer(GlanceModifier.defaultWeight())
                             }
                             Text(time(v.durationMs), style = style(sized(11.sp), Faint))

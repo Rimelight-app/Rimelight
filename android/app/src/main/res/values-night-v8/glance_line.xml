@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's progress line before Android 12: a widget can't be told its colours there, so Glance's own two are
+     replaced. The same white and faint white as on newer phones (RimelightWidget, LargeSong). The dark-mode folder has
+     Glance's own name, so that this wins there, too. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="glance_colorPrimary" tools:override="true">#FFFFFFFF</color>
+    <color name="glance_colorPrimaryContainer" tools:override="true">#38FFFFFF</color>
+</resources>
