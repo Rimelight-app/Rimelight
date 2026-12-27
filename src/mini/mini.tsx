@@ -595,36 +595,40 @@ function WindowButtons({
 /** Hyprland gives a window without a frame no edges to take. */
 function Handles() {
   const from = useRef<{ x: number; y: number } | null>(null)
-  return (['right', 'bottom', 'corner'] as const).map((edge) => (
-    <div
-      key={edge}
-      data-handle={edge}
-      className="mini-handle"
-      onPointerDown={(e) => {
-        if (e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        from.current = {
-          x: window.innerWidth - e.clientX,
-          y: window.innerHeight - e.clientY,
-        }
-      }}
-      onPointerMove={(e) => {
-        const at = from.current
-        if (!at) return
-        send({
-          window: 'resize',
-          width: edge === 'bottom' ? window.innerWidth : e.clientX + at.x,
-          height: edge === 'right' ? window.innerHeight : e.clientY + at.y,
-        })
-      }}
-      onPointerUp={() => {
-        from.current = null
-      }}
-      onPointerCancel={() => {
-        from.current = null
-      }}
-    />
-  ))
+  return (['right', 'bottom', 'corner'] as const).map((edge) => {
+    const to = (e: React.PointerEvent) => {
+      const at = from.current
+      if (!at) return
+      send({
+        window: 'resize',
+        width: edge === 'bottom' ? window.innerWidth : e.clientX + at.x,
+        height: edge === 'right' ? window.innerHeight : e.clientY + at.y,
+      })
+    }
+    return (
+      <div
+        key={edge}
+        data-handle={edge}
+        className="mini-handle"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          from.current = {
+            x: window.innerWidth - e.clientX,
+            y: window.innerHeight - e.clientY,
+          }
+        }}
+        onPointerMove={to}
+        onPointerUp={(e) => {
+          to(e)
+          from.current = null
+        }}
+        onPointerCancel={() => {
+          from.current = null
+        }}
+      />
+    )
+  })
 }
 
 const SAID_MS = 1200

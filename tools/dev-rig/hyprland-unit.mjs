@@ -36,11 +36,12 @@ async function stand({ lua = true, version = '0.57.0', refuse = null, silent = f
     if (q === 'j/version') return JSON.stringify({ version })
     if (q === 'j/monitors')
       return JSON.stringify([
-        { focused: false, width: 1, height: 1, scale: 1, transform: 0, reserved: [0, 0, 0, 0] },
-        { focused: true, width: 1920, height: 1080, scale: 1.25, transform: 0, reserved: [0, 26, 0, 0] },
+        { focused: false, x: -1, y: 0, width: 1, height: 1, scale: 1, transform: 0, reserved: [0, 0, 0, 0] },
+        { focused: true, x: 0, y: 0, width: 1920, height: 1080, scale: 1.25, transform: 0, reserved: [0, 26, 0, 0] },
       ])
     if (q.startsWith('/eval') !== lua) return lua ? 'invalid' : 'eval is only supported with the lua config manager'
     if (refuse?.test(q)) return 'no'
+    if (q.startsWith('[[BATCH]]')) return 'ok\n\n\nok'
     const to = /address:(0x\w+).*workspace = "([^"]+)"/.exec(q) ?? /movetoworkspacesilent ([^,]+),address:(0x\w+)/.exec(q)
     if (to) {
       const [address, name] = lua ? [to[1], to[2]] : [to[2], to[1]]
@@ -123,9 +124,22 @@ await t('on top: asked for only when it changes; the size in whole numbers', asy
   assert.equal(s.heard.length, before)
   assert.equal(await s.h.pin(mini, false), true)
   assert.match(s.heard.at(-1), /pin\(\{ window = "address:0xbb", action = "off"/)
-  assert.equal(await s.h.resize(mini, 399.6, 130.2), true)
-  assert.match(s.heard.at(-1), /x = 400, y = 130/)
   s.close()
+})
+await t('size and place in one go, in whole numbers, in both languages', async () => {
+  const to = { x: 9.4, y: 8.6, width: 399.6, height: 130.2 }
+  for (const [lua, words] of [
+    [true, /^\/eval .*resize\(\{ window = "address:0xbb", x = 400, y = 130 \}\)\) hl\.dispatch\(hl\.dsp\.window\.move\(\{ window = "address:0xbb", x = 9, y = 9, relative = false \}\)\)$/],
+    [false, /^\[\[BATCH\]\]\/dispatch resizewindowpixel exact 400 130,address:0xbb;\/dispatch movewindowpixel exact 9 9,address:0xbb$/],
+  ]) {
+    const s = await stand({ lua })
+    const mini = (await s.h.windows(7)).find((w) => w.pinned)
+    assert.equal(await s.h.setBounds(mini, to), true)
+    assert.match(s.heard.at(-1), words)
+    assert.equal(await s.h.place(mini, { x: 100, y: 50, width: 340, height: 124 }), true)
+    assert.match(s.heard.at(-1), lua ? /x = 100, y = 50, relative = false/ : /exact 100 50/)
+    s.close()
+  }
 })
 await t('an address that isn\'t one goes nowhere', async () => {
   const s = await stand()

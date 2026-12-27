@@ -125,19 +125,31 @@ export function connectHyprland(env: Env) {
     return m ? [m.x, m.y] : null
   }
 
-  const resize = async (w: HyprWindow, width: number, height: number) => {
+  /**
+   * Size and place together, in the desktop's own coordinates. A floating
+   * window that only gets another size grows around its middle, so the place
+   * always comes along, in the same breath: nothing jumps in between.
+   */
+  const setBounds = async (w: HyprWindow, to: HyprArea) => {
     if (!isAddress(w.address)) return false
-    const [x, y] = [Math.round(width), Math.round(height)]
-    return dispatch(
-      `hl.dsp.window.resize({ window = "address:${w.address}", x = ${x}, y = ${y} })`,
-      `resizewindowpixel exact ${x} ${y},address:${w.address}`,
-    )
+    const [x, y] = [Math.round(to.x), Math.round(to.y)]
+    const [width, height] = [Math.round(to.width), Math.round(to.height)]
+    const it = `window = "address:${w.address}"`
+    const answer = (await speaksLua())
+      ? await ask(
+          `/eval hl.dispatch(hl.dsp.window.resize({ ${it}, x = ${width}, y = ${height} })) hl.dispatch(hl.dsp.window.move({ ${it}, x = ${x}, y = ${y}, relative = false }))`,
+        )
+      : await ask(
+          `[[BATCH]]/dispatch resizewindowpixel exact ${width} ${height},address:${w.address};/dispatch movewindowpixel exact ${x} ${y},address:${w.address}`,
+        )
+    const words = answer?.split(/\s+/).filter(Boolean) ?? []
+    return words.length > 0 && words.every((word) => word === 'ok')
   }
 
   return {
     windows,
     origin,
-    resize,
+    setBounds,
 
     /** The part of the current screen that is free, in the app's own units. */
     async area(): Promise<HyprArea | null> {
@@ -206,15 +218,8 @@ export function connectHyprland(env: Env) {
 
     /** `to` is on the screen that has the window. */
     async place(w: HyprWindow, to: HyprArea) {
-      if (!isAddress(w.address)) return false
       const [left, top] = (await origin(w.at)) ?? [0, 0]
-      const [x, y] = [Math.round(left + to.x), Math.round(top + to.y)]
-      const sized = await resize(w, to.width, to.height)
-      const moved = await dispatch(
-        `hl.dsp.window.move({ window = "address:${w.address}", x = ${x}, y = ${y}, relative = false })`,
-        `movewindowpixel exact ${x} ${y},address:${w.address}`,
-      )
-      return sized && moved
+      return setBounds(w, { ...to, x: left + to.x, y: top + to.y })
     },
 
     /** Out of the way. false: Hyprland said that it is still where it was. */

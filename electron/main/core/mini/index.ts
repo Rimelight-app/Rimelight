@@ -246,7 +246,8 @@ async function openHere(
         while (next && own) {
           const { width, height } = next
           next = null
-          await hyprland?.resize(own, width, height)
+          const [x, y] = own.at
+          await hyprland?.setBounds(own, { x, y, width, height })
         }
         resizing = false
       },
