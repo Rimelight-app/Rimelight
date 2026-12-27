@@ -76,7 +76,7 @@ export const usePlaybackStore = createWithEqualityFn<PlaybackState>()(
 )
 
 /** The only part that changes every second while playing. */
-export interface PositionState {
+interface PositionState {
   /** Whole seconds. */
   progress: number
   /** How long this song has really been listened to. */

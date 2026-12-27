@@ -39,7 +39,7 @@ async function has(id: string): Promise<boolean | undefined> {
 
 let checking = false
 
-export async function checkQueueServer() {
+async function checkQueueServer() {
   await restored
   const { url } = useAppStore.getState().data
   if (checking || !url || known() === url) return

@@ -31,7 +31,7 @@ const RICH_TAGS = [
 
 const SAFE_HREF = /^(?:https?:|mailto:)/i
 
-export type SanitizeProfile = 'basic' | 'rich'
+type SanitizeProfile = 'basic' | 'rich'
 
 type Purifier = ReturnType<typeof DOMPurify>
 

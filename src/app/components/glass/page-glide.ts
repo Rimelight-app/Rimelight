@@ -20,7 +20,7 @@ import { glide } from './running-glide'
  */
 
 /** What has a place of its own to keep when the page's width jumps. */
-export interface PageFollower {
+interface PageFollower {
   /** Just before. `wider`: by how much, pixels; negative when it narrows. */
   before?: (wider: number) => void
   /** Just after, before anything is drawn. */

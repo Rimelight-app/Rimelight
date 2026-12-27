@@ -19,7 +19,7 @@ import type { SignInsLoaded, SignInTokens } from '../../preload/types'
  * the file on disk, opened again, holds exactly these sign-ins. The page keeps
  * its old copy until then (src/store/sign-ins.ts).
  */
-export interface BoxDeps {
+interface BoxDeps {
   file: string
   /** Asks the system; may wait for the user (a locked keyring). */
   encrypt: (text: string) => Promise<Buffer>

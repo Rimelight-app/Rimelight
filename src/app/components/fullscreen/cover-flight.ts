@@ -436,6 +436,3 @@ export function stopFlight(reason: string) {
   layer = null
   note({ to: 0, result: 'stopped', reason })
 }
-
-/** For the tests: the picture's animations, or null when none travels. */
-export const flightAnimations = () => layer?.running ?? null

@@ -57,7 +57,7 @@ export function jumpClock(time: number) {
 }
 
 /** What the media elements have in common (HTMLAudioElement and mpv's). */
-export interface ClockMedia extends EventTarget {
+interface ClockMedia extends EventTarget {
   currentTime: number
   paused: boolean
   playbackRate: number

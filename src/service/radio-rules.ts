@@ -9,7 +9,7 @@ export type RadioSeed =
   | { kind: 'album'; id: string; name: string }
   | { kind: 'artist'; id: string; name: string }
 
-export type RadioRequest = {
+type RadioRequest = {
   path: '/getSimilarSongs' | '/getSimilarSongs2'
   query: Record<string, string>
   /** Where the songs are in the answer. */

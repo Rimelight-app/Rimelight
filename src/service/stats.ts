@@ -10,7 +10,7 @@ import {
 } from '@/utils/libraryStats'
 import { search } from './search'
 
-export type NowPlayingEntry = ISong & {
+type NowPlayingEntry = ISong & {
   username: string
   minutesAgo: number
   playerId?: number

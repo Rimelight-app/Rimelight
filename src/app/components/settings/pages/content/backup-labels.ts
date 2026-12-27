@@ -21,7 +21,7 @@ type Fmt =
  * group's name where the label alone wouldn't say which setting it is
  * ("ReplayGain · Mode"). Order = the preview's order.
  */
-export const BACKUP_LABELS: Record<
+const BACKUP_LABELS: Record<
   string,
   { label: string; group?: string; value: Fmt }
 > = {

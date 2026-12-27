@@ -8,7 +8,7 @@ import type {
  * tools/dev-rig/bitperfect-unit.mjs.
  */
 
-export const isFamily441 = (rate: number) => rate > 0 && rate % 11025 === 0
+const isFamily441 = (rate: number) => rate > 0 && rate % 11025 === 0
 
 /**
  * The rate to send a song at. 0 = its own rate (supported or unknown).
@@ -85,7 +85,7 @@ export type OutputKind =
   | 'bluetooth'
   | 'shared'
 
-export type OutputLine = {
+type OutputLine = {
   kind: OutputKind
   /** Full sentence, e.g. "Converted to 48 kHz for this device". */
   text: string

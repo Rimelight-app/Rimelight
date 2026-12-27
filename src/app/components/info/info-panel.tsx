@@ -1,7 +1,6 @@
 import LastFmIcon from '@/app/components/icons/last-fm'
 import MusicbrainzIcon from '@/app/components/icons/musicbrainz'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
-import { Skeleton } from '@/app/components/ui/skeleton'
 import { useTranslation } from '@/i18n'
 import { sanitizeHtml } from '@/utils/sanitize'
 
@@ -61,21 +60,6 @@ export default function InfoPanel({
             </a>
           </SimpleTooltip>
         )}
-      </div>
-    </div>
-  )
-}
-
-export function InfoPanelFallback() {
-  return (
-    <div className={containerClasses}>
-      <Skeleton className="h-9 w-[300px] mb-2 rounded bg-border" />
-      <Skeleton className="h-3 w-full rounded bg-border" />
-      <Skeleton className="h-3 w-full rounded bg-border" />
-      <Skeleton className="h-3 w-1/2 rounded bg-border" />
-
-      <div className="flex w-full mt-2 gap-2">
-        <Skeleton className="w-10 h-10 rounded-full bg-border" />
       </div>
     </div>
   )

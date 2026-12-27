@@ -141,7 +141,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /**
  * Sends "stopped" for the playing song now (app quitting), within budgetMs.
  */
-export async function finishPlaybackReport(budgetMs = 1400) {
+async function finishPlaybackReport(budgetMs = 1400) {
   flushPending()
   if (!logic.active) return
   let last = null as PlaybackReport | null

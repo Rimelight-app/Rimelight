@@ -14,7 +14,7 @@ const toCount = (value: unknown) => {
   return Number.isFinite(n) ? n : null
 }
 
-export type RescanResult =
+type RescanResult =
   { ok: true; before: number | null; after: number | null } | { ok: false }
 
 /**

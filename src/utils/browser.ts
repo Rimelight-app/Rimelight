@@ -1,4 +1,3 @@
-import { engineName } from 'react-device-detect'
 import i18n from '@/i18n'
 import { usePlayerStore } from '@/store/player.store'
 import { isDesktop } from './desktop'
@@ -11,8 +10,6 @@ export enum MouseButton {
   Back = 3,
   Forward = 4,
 }
-
-export const isChromeOrFirefox = ['Blink', 'Gecko'].includes(engineName)
 
 function preventContextMenu() {
   document.addEventListener('contextmenu', (e) => {

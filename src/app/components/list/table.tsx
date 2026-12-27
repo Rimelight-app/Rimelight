@@ -64,7 +64,7 @@ import { Tips } from './tips'
 import { type Rows, useRows } from './use-rows'
 
 /** What the records are: decides the menus and what "in the player" means. */
-export type TableKind = 'song' | 'artist' | 'playlist' | 'genre'
+type TableKind = 'song' | 'artist' | 'playlist' | 'genre'
 
 interface TableProps<T> {
   columns: Column<T>[]

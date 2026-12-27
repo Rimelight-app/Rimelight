@@ -8,7 +8,7 @@
 
 type SongFile = { id?: string; suffix?: string; bitRate?: number }
 
-export const ALAC_MIN_KBPS = 500
+const ALAC_MIN_KBPS = 500
 
 const isM4a = (song: SongFile) => (song.suffix ?? '').toLowerCase() === 'm4a'
 

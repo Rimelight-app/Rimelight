@@ -39,34 +39,4 @@ function Badge({ className, variant, ...props }: BadgeProps) {
   )
 }
 
-export type MultiBadgeProps = React.HTMLAttributes<HTMLDivElement> &
-  BadgeVariantProps & {
-    label?: string | React.ReactNode
-  }
-
-function MultiBadge({
-  className,
-  variant,
-  label,
-  children,
-  ...props
-}: MultiBadgeProps) {
-  variant = 'multi'
-
-  return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props}>
-      <div className="drop-shadow-sm">{label}</div>
-
-      <span
-        className={cn(
-          'ml-1.5 pl-1.5 pr-2 leading-5 font-normal bg-background text-foreground',
-          'rounded-r-full',
-        )}
-      >
-        {children}
-      </span>
-    </div>
-  )
-}
-
-export { Badge, badgeVariants, MultiBadge }
+export { Badge }

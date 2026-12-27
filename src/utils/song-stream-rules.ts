@@ -7,7 +7,7 @@ export type BuiltinStreamOptions = {
   streamFormat: string
 }
 
-export type BuiltinStream = {
+type BuiltinStream = {
   maxBitRate?: string
   format?: string
   /** Set when the server converts the song: what the player bar shows. */

@@ -39,7 +39,7 @@ interface Entry extends CoverPlayer {
   destroyed: boolean
 }
 
-export const RELEASE_DELAY_MS = 2000
+const RELEASE_DELAY_MS = 2000
 
 /** HTMLMediaElement.captureStream() (Chromium, Firefox); not in TS's DOM lib. */
 type CapturableVideo = HTMLVideoElement & { captureStream?: () => MediaStream }

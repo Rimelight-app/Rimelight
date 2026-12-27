@@ -1,8 +1,8 @@
 import type { BrowserWindow } from 'electron'
 
 /** This often within LOST_WITHIN_MS the page is loaded again by itself. */
-export const LOST_TIMES = 3
-export const LOST_WITHIN_MS = 5 * 60_000
+const LOST_TIMES = 3
+const LOST_WITHIN_MS = 5 * 60_000
 
 /**
  * The page's own process ended: a crash in Chromium, or the system took its

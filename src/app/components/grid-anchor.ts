@@ -15,7 +15,7 @@
  *
  * Plain numbers only (tools/dev-rig/grid-anchor-unit.mjs).
  */
-export interface GridMetrics {
+interface GridMetrics {
   /** A card's width (= its picture's height). */
   card: number
   titleHeight: number

@@ -19,7 +19,7 @@ import { switchTheme } from '@/utils/switch-theme'
 const RIMELIGHT_THEMES = [Theme.Glass, Theme.LiquidGlass] as const
 
 /** Theme names are names, the same in every language. */
-export const themeName = (theme: Theme) =>
+const themeName = (theme: Theme) =>
   theme === Theme.LiquidGlass ? 'Liquid Glass' : 'Glass'
 
 /**
@@ -123,7 +123,7 @@ type ThemeTitleProps = {
   theme: Theme
 }
 
-export function ThemeTitle({ isActive, theme }: ThemeTitleProps) {
+function ThemeTitle({ isActive, theme }: ThemeTitleProps) {
   return (
     <span
       className={clsx(

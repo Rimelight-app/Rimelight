@@ -157,7 +157,7 @@ function activeDeviceKey(): string {
 }
 
 /** Reads (or checks) what the device supports; first use of a device. */
-export async function ensureCaps(key: string, force = false) {
+async function ensureCaps(key: string, force = false) {
   if (deviceKind(key) !== 'exclusive') return
   const prefs = useBitPerfect.getState().devices[key]
   if (prefs?.caps && !force) return
@@ -311,7 +311,7 @@ async function pushHwVolume() {
 }
 
 /** The volume slider moved (0-100). */
-export function applyVolume(value: number) {
+function applyVolume(value: number) {
   const key = activeDeviceKey()
   const v = Math.round(value)
   if (lastApplied && lastApplied.key === key && lastApplied.value === v) return
@@ -382,7 +382,7 @@ let nextTimer: number | undefined
  * Sends the next song to mpv when it changed, ~150 ms after the last change
  * (queue edits come in bursts).
  */
-export function scheduleGaplessNext() {
+function scheduleGaplessNext() {
   if (!isMpvSession()) return
   const next = computeNext()
   window.clearTimeout(nextTimer)

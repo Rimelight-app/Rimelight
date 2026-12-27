@@ -16,8 +16,8 @@ export function isDesktop(): boolean {
   return isElectron && !isCypress()
 }
 
-export const isDeviceLinux = osName === 'Linux'
-export const isDeviceWindows = osName === 'Windows'
+const isDeviceLinux = osName === 'Linux'
+const isDeviceWindows = osName === 'Windows'
 
 export const isLinux = isDesktop() ? isDeviceLinux : false
 export const isWindows = isDesktop() ? isDeviceWindows : false

@@ -98,7 +98,7 @@ export type MpvEvent = {
   text?: string
 }
 
-export class MpvError extends Error {
+class MpvError extends Error {
   constructor(
     message: string,
     readonly command: unknown[],

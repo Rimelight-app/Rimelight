@@ -15,7 +15,7 @@ export interface PendingListen {
 }
 
 /** A server that answers may refuse a listen this often before it goes. */
-export const MAX_REFUSED = 50
+const MAX_REFUSED = 50
 
 /**
  * Listens waiting in an older version have no account: 0.7.5 sent them to

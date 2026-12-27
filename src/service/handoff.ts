@@ -255,7 +255,7 @@ export function dismissOffer() {
 }
 
 /** Playback started here some other way: the server's queue is dealt with. */
-export function playbackStartedHere() {
+function playbackStartedHere() {
   if (continuing) return
   markHandled()
   if (useHandoffStore.getState().offer)

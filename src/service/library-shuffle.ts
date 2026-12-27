@@ -7,7 +7,7 @@ import { logger } from '@/utils/logger'
 import { subsonic } from './subsonic'
 
 /** Queue id used to recognise a whole-library shuffle (for topping it up). */
-export const LIBRARY_SHUFFLE_ID = 'library-shuffle'
+const LIBRARY_SHUFFLE_ID = 'library-shuffle'
 
 const FIRST_BATCH = 300
 const TOP_UP_BATCH = 150

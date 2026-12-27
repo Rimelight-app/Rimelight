@@ -82,8 +82,3 @@ export const albumsFilterValues = [
     label: 'album.list.filter.search',
   },
 ]
-
-export enum SortOptions {
-  Asc = 'asc',
-  Desc = 'desc',
-}

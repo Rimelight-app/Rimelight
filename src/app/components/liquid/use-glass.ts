@@ -15,9 +15,9 @@ import { createLens, GlassThickness, GlassVariant } from './lens'
  * it, with its note and the RIMELIGHT_GPU override). Without acceleration
  * the bending still works, only slower.
  */
-export type LiquidMode = 'off' | 'full' | 'frosted'
+type LiquidMode = 'off' | 'full' | 'frosted'
 
-export function liquidMode(theme: Theme, reduceEffects: boolean): LiquidMode {
+function liquidMode(theme: Theme, reduceEffects: boolean): LiquidMode {
   if (theme !== Theme.LiquidGlass) return 'off'
   return reduceEffects ? 'frosted' : 'full'
 }
@@ -31,7 +31,7 @@ export function useLiquidMode(): LiquidMode {
 export const useIsLiquid = () =>
   useThemeStore((s) => s.theme === Theme.LiquidGlass)
 
-export interface GlassOptions {
+interface GlassOptions {
   thickness?: GlassThickness
   variant?: GlassVariant
   /** Turn the lens off (e.g. while the piece is hidden). */

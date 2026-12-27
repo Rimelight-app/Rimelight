@@ -1,7 +1,7 @@
 import { ISong } from '@/types/responses/song'
 import { formatLabel, isLossless } from '@/utils/m4a'
 
-export interface AudioQuality {
+interface AudioQuality {
   format: string
   details: string[]
   lossless: boolean

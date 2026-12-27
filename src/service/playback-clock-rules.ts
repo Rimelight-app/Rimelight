@@ -31,7 +31,7 @@ export interface ClockSegment {
   seq: number
 }
 
-export interface ClockReport {
+interface ClockReport {
   /** The engine's position (seconds). */
   time: number
   /** Playing (not paused, not waiting for data). */
@@ -47,11 +47,11 @@ export interface ClockReport {
 /** Differences smaller than this are left alone (s). */
 export const DEADBAND_S = 0.03
 /** A report this far ahead or behind is taken as a jump (s). */
-export const JUMP_S = 1
+const JUMP_S = 1
 /** Being ahead of a report by more than this is taken as a jump back (s). */
-export const AHEAD_MAX_S = 0.3
+const AHEAD_MAX_S = 0.3
 /** A difference is taken out over this long (ms). */
-export const ADJUST_MS = 1000
+const ADJUST_MS = 1000
 
 export const STOPPED: ClockSegment = {
   at: 0,

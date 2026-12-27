@@ -4,7 +4,7 @@ import { useTheme } from '@/store/theme.store'
 import { DARK_CLASS, Theme } from '@/types/themeContext'
 import { setDesktopTitleBarColors } from '@/utils/theme'
 
-export const appThemes: Theme[] = Object.values(Theme)
+const appThemes: Theme[] = Object.values(Theme)
 
 export function ThemeObserver() {
   const { theme } = useTheme()

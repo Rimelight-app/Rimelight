@@ -8,7 +8,7 @@ import type { IPlayerSettings } from '@/types/playerContext'
  * The player's settings. Saved with the rest of the player under
  * "player_store" (playback/save.ts), as before 0.8.0.
  */
-export const blurSettings = {
+const blurSettings = {
   min: 20,
   max: 100,
   step: 10,

@@ -49,10 +49,10 @@ interface LRCLibResponse {
  * Where a lyrics result came from. Kept with the cached copy (0.6.8), so the
  * background check knows which server answer may replace it.
  */
-export type LyricsSource =
+type LyricsSource =
   'server-synced' | 'lrclib' | 'server-plain' | 'server-legacy'
 
-export type CachedLyric = ILyric & { source?: LyricsSource }
+type CachedLyric = ILyric & { source?: LyricsSource }
 
 /**
  * The order getLyrics tries the sources in (first = preferred). Revalidation
@@ -66,7 +66,7 @@ function sourceOrder(preferSyncedLyrics: boolean): LyricsSource[] {
 }
 
 /** Lyrics with text in them. "No lyrics" ({ value: "" }) is never cached. */
-export function hasLyricsText(lyrics: unknown): lyrics is ILyric {
+function hasLyricsText(lyrics: unknown): lyrics is ILyric {
   const value = (lyrics as ILyric | undefined)?.value
   return typeof value === 'string' && value.trim() !== ''
 }
@@ -391,7 +391,7 @@ function formatLyrics(lyrics: string) {
  * unreachable). v2: 0.6.0 fixed embedded lyrics of local songs.
  * v3: 0.6.8 stopped caching empty results
  */
-export const LYRICS_CACHE_VERSION = 'v3'
+const LYRICS_CACHE_VERSION = 'v3'
 
 function getLyricsCacheKey(
   getLyricsData: GetLyricsData,

@@ -381,6 +381,3 @@ export const useAppCaches = () =>
     mediaCacheEnabled: state.pages.mediaCacheEnabled,
     setMediaCacheEnabled: state.pages.setMediaCacheEnabled,
   }))
-
-export const useAppMediaCache = () =>
-  useAppStore((state) => state.pages.mediaCacheEnabled)

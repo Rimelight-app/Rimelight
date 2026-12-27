@@ -13,7 +13,6 @@ import {
 import {
   type IPlayerActions,
   type IPlayerContext,
-  LoopState,
   type PlaybackSourceType,
 } from '@/types/playerContext'
 import {
@@ -199,9 +198,6 @@ export const usePlayerSonglist = () =>
 
 export const usePlayerCurrentSong = () => useQueueStore((q) => q.currentSong)
 
-export const usePlayerCurrentSongIndex = () =>
-  useQueueStore((q) => q.currentSongIndex)
-
 export const usePlayerProgress = () => usePositionStore((s) => s.progress)
 
 export const usePlayerVolume = () => ({
@@ -236,8 +232,6 @@ export const useLrcLibSettings = () =>
   usePlayerSettingsStore((s) => s.privacy.lrclib)
 
 export const useLyricsSettings = () => usePlayerSettingsStore((s) => s.lyrics)
-
-export const usePlayerSettings = () => usePlayerSettingsStore((s) => s)
 
 export const usePlayerIsPlaying = () => usePlaybackStore((p) => p.isPlaying)
 
@@ -338,5 +332,3 @@ export const useIsSingleSongPlaying = (songId: string) => {
     isSongPlaying,
   }
 }
-
-export { LoopState }

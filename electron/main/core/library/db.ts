@@ -135,7 +135,7 @@ export interface Edit {
   rating?: number
 }
 
-export interface ListQuery {
+interface ListQuery {
   type: string
   size: number
   offset: number
@@ -144,7 +144,7 @@ export interface ListQuery {
   toYear?: number
 }
 
-export interface SearchQuery {
+interface SearchQuery {
   query: string
   artistCount: number
   artistOffset: number
@@ -178,7 +178,7 @@ const list = (v: unknown) => (Array.isArray(v) ? (v as Json[]) : [])
  * A server time as text that sorts by when it was: in UTC, always with nine
  * digits (the server's own leaves out zeros at the end and names its zone).
  */
-export function timeKey(time: unknown): string | null {
+function timeKey(time: unknown): string | null {
   if (typeof time !== 'string' || !time) return null
   const ms = Date.parse(time)
   if (Number.isNaN(ms)) return '0'

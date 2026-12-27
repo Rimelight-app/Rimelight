@@ -88,7 +88,7 @@ export function drawDisplacement({ w, h, r, bezel }: MapRequest) {
 }
 
 /** What the cache knows of a map, for choosing which to drop. */
-export interface CachedMap {
+interface CachedMap {
   key: string
   /** Pieces showing it now: never dropped. */
   users: number

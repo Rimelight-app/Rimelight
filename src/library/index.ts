@@ -103,12 +103,12 @@ const writeForSync: SyncDeps['write'] = async (op, ...args) => {
 export const unpack = <T>(json: string | null | undefined): T | null =>
   json ? (JSON.parse(json) as T) : null
 
-export { isStored, read, useLibraryStore }
+export { read, useLibraryStore }
 
 // ---------------------------------------------------------------- telling
 
 /** Open pages read again; the others when they are opened. */
-export function libraryChanged(open = true) {
+function libraryChanged(open = true) {
   return queryClient.invalidateQueries({
     predicate: isFromLibrary,
     refetchType: open ? 'active' : 'none',

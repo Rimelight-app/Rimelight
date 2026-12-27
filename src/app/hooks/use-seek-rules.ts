@@ -27,7 +27,7 @@ export type SeekEvent =
 
 export const IDLE: SeekState = { phase: 'idle' }
 
-export const clampSeek = (value: number, duration: number) =>
+const clampSeek = (value: number, duration: number) =>
   Math.min(
     Math.max(0, Number.isFinite(value) ? value : 0),
     Math.max(0, duration),

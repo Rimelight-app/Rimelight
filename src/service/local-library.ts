@@ -9,7 +9,7 @@ import { isDesktop } from '@/utils/desktop'
 import type { LocalLibraryState } from '../../electron/preload/types'
 
 /** User name of the built-in local library server (see electron main). */
-export const LOCAL_USERNAME = 'clearplay'
+const LOCAL_USERNAME = 'clearplay'
 
 export function hasLocalLibrary() {
   return isDesktop() && Boolean(window.api?.localLibrary)

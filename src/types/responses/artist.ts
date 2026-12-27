@@ -43,7 +43,7 @@ export interface IArtistInfo {
 export interface ArtistInfoResponse
   extends SubsonicResponse<{ artistInfo: IArtistInfo }> {}
 
-export interface ArtistSeparator {
+interface ArtistSeparator {
   name: string
   artist: ISimilarArtist[]
 }

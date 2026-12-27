@@ -106,7 +106,7 @@ function RemovePlaylist({
   )
 }
 
-export function AddToPlaylistOption({
+function AddToPlaylistOption({
   variant = 'dropdown',
   children,
   ...props

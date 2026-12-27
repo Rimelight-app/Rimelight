@@ -5,7 +5,7 @@
  * so tools/dev-rig/keep-awake-unit.mjs checks it under plain Node.
  */
 
-export type KeepAwakeInput = {
+type KeepAwakeInput = {
   /** Settings → Desktop Application → "Keep the computer awake…". */
   enabled: boolean
   /** The player store says playing. */
@@ -23,7 +23,7 @@ export const shouldKeepAwake = (s: KeepAwakeInput) =>
   s.enabled && s.playing && s.hasMedia
 
 /** Off only after this long, so a song change never toggles it. */
-export const KEEP_AWAKE_OFF_DELAY_MS = 2000
+const KEEP_AWAKE_OFF_DELAY_MS = 2000
 
 type Timers = {
   set: (fn: () => void, ms: number) => unknown

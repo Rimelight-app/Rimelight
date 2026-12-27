@@ -128,15 +128,3 @@ export function extractPalette(img: HTMLImageElement): RGB[] {
 
 export const rgb = (c: RGB, a = 1) =>
   `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])} / ${a})`
-
-/** Lifts very dark colours so bars stay visible on the dark backdrop. */
-export function brighten(c: RGB, min = 150): RGB {
-  const max = Math.max(...c)
-  if (max >= min || max === 0) return c
-  const k = min / max
-  return [
-    Math.min(255, c[0] * k),
-    Math.min(255, c[1] * k),
-    Math.min(255, c[2] * k),
-  ]
-}

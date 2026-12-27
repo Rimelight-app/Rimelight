@@ -19,7 +19,7 @@ type StickyHeaderProps = ComponentPropsWithoutRef<'div'> & {
 }
 
 /** The bar's opacity at a scroll position: 0 up to 30 px, 1 from 300 px. */
-export function stickyHeaderFade(scrollTop: number) {
+function stickyHeaderFade(scrollTop: number) {
   return Math.min(1, Math.max(0, (scrollTop - 30) / 270))
 }
 

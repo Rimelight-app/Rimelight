@@ -4,7 +4,7 @@ import { COVER_SIZE } from '@/utils/cover-size'
 import { loadCover } from '@/utils/coverImage'
 
 /** How long the last song's picture may stand in for one still loading. */
-export const COVER_WAIT_MS = 2500
+const COVER_WAIT_MS = 2500
 
 /**
  * The playing song's small cover for the backgrounds (0.7.5), decoded; null

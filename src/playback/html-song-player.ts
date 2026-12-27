@@ -16,7 +16,7 @@ import { storeNextSong } from './next-song'
  */
 
 /** Start preparing the next song this long before the end (seconds). */
-export const PRELOAD_BEFORE_END_S = 15
+const PRELOAD_BEFORE_END_S = 15
 
 const FORWARDED = [
   'play',
@@ -42,7 +42,7 @@ type Slot = {
   url: string
 }
 
-export type HtmlSongHooks = {
+type HtmlSongHooks = {
   /** Gapless playback is on (Settings). */
   enabled: () => boolean
   /** URL for a song, built as player.tsx does (bitrate cap, _cb token...). */

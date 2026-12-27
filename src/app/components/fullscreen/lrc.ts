@@ -1,4 +1,4 @@
-export interface LrcLine {
+interface LrcLine {
   time: number // ms
   text: string
 }

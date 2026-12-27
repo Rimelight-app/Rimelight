@@ -77,7 +77,7 @@ export function PreviewListFallback() {
   )
 }
 
-export function SongsCarouselFallback() {
+function SongsCarouselFallback() {
   return (
     <>
       <div className="hidden 2xl:flex gap-4">

@@ -19,7 +19,7 @@ import * as rules from './sync-rules.ts'
 
 export const PAGE = 500
 /** Pages at once. The window's own requests need the other connections. */
-export const PARALLEL = 3
+const PARALLEL = 3
 const RETRIES = [500, 2_000]
 const SCAN_WAITS = [10_000, 20_000, 30_000, 60_000]
 const FAILED_WAITS = [30_000, 120_000, 600_000]

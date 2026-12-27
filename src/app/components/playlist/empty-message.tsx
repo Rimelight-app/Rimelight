@@ -1,15 +1,5 @@
 import { useTranslation } from '@/i18n'
 
-export function EmptyPlaylistsMessage() {
-  const { t } = useTranslation()
-
-  return (
-    <div className="w-full flex justify-center items-center py-2 px-4 text-sm rounded-md bg-secondary">
-      <span>{t('sidebar.emptyPlaylist')}</span>
-    </div>
-  )
-}
-
 export function NoPlaylistsMessage() {
   const { t } = useTranslation()
 

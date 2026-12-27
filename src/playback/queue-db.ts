@@ -15,7 +15,7 @@ export interface SavedOrder {
   original: string[] | null
   shuffled: string[] | null
 }
-export interface SavedPlace {
+interface SavedPlace {
   index: number
   originalIndex: number
 }

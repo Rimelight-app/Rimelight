@@ -9,7 +9,7 @@ type Device = Pick<MediaDeviceInfo, 'deviceId' | 'label'>
  * survive a restart. The device name is saved too and used to find it again.
  * Returns '' for the system default.
  */
-export function pickOutputDevice(
+function pickOutputDevice(
   devices: Device[],
   savedId: string,
   savedLabel: string,

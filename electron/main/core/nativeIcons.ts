@@ -1,6 +1,6 @@
 import { screen } from 'electron'
 
-export const NativeIconVariant = {
+const NativeIconVariant = {
   Size16: { size: 16, scaleFactor: 1 },
   Size32: { size: 32, scaleFactor: 2 },
   Size48: { size: 48, scaleFactor: 3 },

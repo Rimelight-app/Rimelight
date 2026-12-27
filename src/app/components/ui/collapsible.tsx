@@ -4,8 +4,6 @@ import { cn } from '@/lib/utils'
 
 const Collapsible = CollapsiblePrimitive.Root
 
-const CollapsibleTrigger = CollapsiblePrimitive.CollapsibleTrigger
-
 type ContentProps = ComponentPropsWithoutRef<
   typeof CollapsiblePrimitive.CollapsibleContent
 >
@@ -26,4 +24,4 @@ const CollapsibleContent = ({
   </CollapsiblePrimitive.CollapsibleContent>
 )
 
-export { Collapsible, CollapsibleContent, CollapsibleTrigger }
+export { Collapsible, CollapsibleContent }

@@ -16,7 +16,7 @@ import { scrubTraceText } from './trace-scrub'
  */
 
 /** How long a trace records. */
-export const TRACE_MS = 10_000
+const TRACE_MS = 10_000
 
 /** Chromium's own categories for frames, scripts, style, layout and paint. */
 const TRACE_CATEGORIES = [
@@ -85,7 +85,7 @@ function watchGpuInfo() {
     )
 }
 
-export function perfSystemInfo(): PerfSystemInfo {
+function perfSystemInfo(): PerfSystemInfo {
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
   const server = displayServer()
   // Native Wayland gives windows no global position (getBounds() starts at

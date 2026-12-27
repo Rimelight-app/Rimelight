@@ -70,7 +70,7 @@ const isLetter = (t: string) => /^\p{L}$/u.test(t)
 const isAbbreviation = (word: string, parts: string[]) =>
   /^[\p{L}\p{N}.]+$/u.test(word) && parts.every(isLetter)
 
-export type SearchPlan =
+type SearchPlan =
   /** Too short, or nothing to look for: nothing is found. */
   | { kind: 'none' }
   /** The index can't split it into words (Chinese, "!!!"): part of the text. */

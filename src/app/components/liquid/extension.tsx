@@ -20,7 +20,7 @@ const lum = (c: number[]) => {
  * The cover's main colour, darkened just enough for white text on it to keep
  * 4.5:1 (the Play/Pause button is the only tinted control, Apple's rule).
  */
-export function heroColor(rgb: number[]) {
+function heroColor(rgb: number[]) {
   let c = rgb.map((x) => Math.round(x))
   for (let i = 0; i < 40 && 1.05 / (lum(c) + 0.05) < 4.6; i++)
     c = c.map((x) => Math.round(x * 0.93))
@@ -30,7 +30,7 @@ export function heroColor(rgb: number[]) {
 const cache = new Map<string, Hero>()
 
 /** The cover's colour for the page's Play/Pause button. */
-export function useHero(id?: string, type: CoverArt = 'album') {
+function useHero(id?: string, type: CoverArt = 'album') {
   const key = id ? `${type}:${id}` : ''
   const [hero, setFound] = useState<Hero | null>(() => cache.get(key) ?? null)
 
@@ -72,7 +72,7 @@ const setHero = liveStyle(':root.liquid-glass [data-action="primary"]')
  * follow-up 2 the window colour comes only from the playing song (the
  * header's own "background extension" is gone).
  */
-export function useHeroTint(id?: string, type: CoverArt = 'album') {
+function useHeroTint(id?: string, type: CoverArt = 'album') {
   const hero = useHero(id, type)
   useEffect(() => {
     if (!hero) return

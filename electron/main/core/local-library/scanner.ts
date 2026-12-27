@@ -37,7 +37,7 @@ export interface LocalTrack {
   addedAt: number
 }
 
-export const AUDIO_EXTENSIONS = new Set([
+const AUDIO_EXTENSIONS = new Set([
   'mp3',
   'flac',
   'ogg',
@@ -59,7 +59,7 @@ export const hashId = (prefix: string, value: string) =>
   `${prefix}-${createHash('sha1').update(value).digest('hex').slice(0, 16)}`
 
 /** All audio files under `root` (follows no symlinks to avoid loops). */
-export async function listAudioFiles(root: string): Promise<string[]> {
+async function listAudioFiles(root: string): Promise<string[]> {
   const out: string[] = []
   const stack = [root]
   while (stack.length) {
@@ -97,7 +97,7 @@ const splitGenres = (value: string) =>
     .filter(Boolean)
 
 /** Reads tags and audio details of one file. */
-export async function readTrack(
+async function readTrack(
   file: string,
   folder: string,
   stat: { mtimeMs: number; size: number },

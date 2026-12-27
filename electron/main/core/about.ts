@@ -8,7 +8,7 @@ import { testBuild } from './test-build'
  * renderer can't read these versions itself; this is a fixed, read-only
  * answer: no host name, user name, path or anything the renderer passes in.
  */
-export function appVersions(): AppVersions {
+function appVersions(): AppVersions {
   return {
     electron: process.versions.electron ?? '',
     chromium: process.versions.chrome ?? '',

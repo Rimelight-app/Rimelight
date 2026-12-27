@@ -42,7 +42,7 @@ export function refreshIntervalFrom(intervals: number[]) {
   return best ? 1000 / best : ms
 }
 
-export interface FrameStats {
+interface FrameStats {
   frames: number
   /** % of frames that came within LATE_FACTOR × the refresh interval. */
   onTimePct: number

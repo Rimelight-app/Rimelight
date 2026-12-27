@@ -37,7 +37,7 @@ export interface LocalAlbum {
   created: number
 }
 
-export interface LocalArtist {
+interface LocalArtist {
   id: string
   name: string
   albums: LocalAlbum[]

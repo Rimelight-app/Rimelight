@@ -77,7 +77,7 @@ let progressTimer = 0
 /** The position in player_store, where 0.7.0 and older look for it. */
 let resumeForOlder = { progress: 0, accumulated: 0 }
 
-export function saveProgressNow() {
+function saveProgressNow() {
   window.clearTimeout(progressTimer)
   progressTimer = 0
   progressSavedAt = Date.now()

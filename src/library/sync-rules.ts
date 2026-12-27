@@ -6,9 +6,9 @@
  */
 
 /** More songs than this: an unchanged number is read again once a day. */
-export const BIG = 5_000
-export const OPENED_AGAIN_MS = 5 * 60_000
-export const DAY_MS = 24 * 3600_000
+const BIG = 5_000
+const OPENED_AGAIN_MS = 5 * 60_000
+const DAY_MS = 24 * 3600_000
 
 export type SyncEvent =
   | 'signIn'
@@ -44,7 +44,7 @@ export function start(o: {
 }
 
 /** What the last accepted full read was made of. */
-export interface StoredRead {
+interface StoredRead {
   serverVersion: string | null
   lastScan: string | null
   songs: number
@@ -59,7 +59,7 @@ export interface ServerNow {
   scanning: boolean
 }
 
-export type Plan = 'wait' | 'waitForUnmetered' | 'light' | 'full'
+type Plan = 'wait' | 'waitForUnmetered' | 'light' | 'full'
 
 export function plan(o: {
   stored: StoredRead | null
@@ -96,7 +96,7 @@ export function plan(o: {
 export const COVER_LOOKS = 2
 export const COVERS_SOON_MS = 30_000
 /** A server may scan every minute, and not every scan is read in full. */
-export const COVERS_AGAIN_MS = 3600_000
+const COVERS_AGAIN_MS = 3600_000
 
 export const lookAtCovers = (o: {
   looksLeft: number
@@ -142,7 +142,7 @@ export function accept(o: {
     : 'discard'
 }
 
-export interface ListState {
+interface ListState {
   changed: string | null
   songCount: number
 }
@@ -163,7 +163,7 @@ export function playlist(o: {
 }
 
 /** A like and a rating; left out: not part of it. */
-export interface Change {
+interface Change {
   liked?: boolean
   rating?: number
 }

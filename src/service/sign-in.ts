@@ -39,7 +39,7 @@ export async function checkSignIn(
 }
 
 /** "gonic" → "Gonic"; a server that gives no name of its own → null. */
-export function serverTypeName(type: string) {
+function serverTypeName(type: string) {
   return type && type !== 'subsonic'
     ? type.charAt(0).toUpperCase() + type.slice(1)
     : null

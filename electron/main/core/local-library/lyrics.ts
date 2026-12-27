@@ -68,7 +68,7 @@ const LYRICS_TEXT_TAGS = new Set([
  * The lyrics text exactly as it is in the file, from the native tags. A text
  * with LRC time stamps wins over a plain one.
  */
-export function rawLyricsText(native: NativeTags) {
+function rawLyricsText(native: NativeTags) {
   const texts: string[] = []
   for (const tags of Object.values(native)) {
     for (const tag of tags) {

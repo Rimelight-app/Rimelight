@@ -4,7 +4,7 @@ import kebabCase from 'lodash/kebabCase'
 import { useAppStore } from '@/store/app.store'
 import { TIME_LIMIT_MS } from './httpClient'
 
-export const defaultArtworkServiceUrl = 'https://artwork.m8tec.top'
+const defaultArtworkServiceUrl = 'https://artwork.m8tec.top'
 const artworkSearchPath = '/api/v1/artwork/search'
 
 function getArtworkSearchUrl(): URL {
@@ -37,7 +37,7 @@ function getAnimatedArtworkCacheKey(artist: string, album: string): string {
   return `animated-artwork:${normalizedArtist}:${normalizedAlbum}`
 }
 
-export async function getAnimatedArtworkUrl(
+async function getAnimatedArtworkUrl(
   artist: string,
   album: string,
 ): Promise<string | null> {

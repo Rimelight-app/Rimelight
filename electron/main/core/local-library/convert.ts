@@ -14,9 +14,9 @@ import type { LocalTrack } from './scanner'
 /** The cache keeps at most this much; the least recently played go first. */
 export const CACHE_CAP_BYTES = 1024 ** 3
 /** A conversion that takes longer than this is stopped (never a hang). */
-export const CONVERT_TIMEOUT_MS = 3 * 60_000
+const CONVERT_TIMEOUT_MS = 3 * 60_000
 
-export type ConvertFailure = 'no-mpv' | 'failed'
+type ConvertFailure = 'no-mpv' | 'failed'
 
 export class ConvertError extends Error {
   readonly reason: ConvertFailure
@@ -46,7 +46,7 @@ export function mpvConvertArgs(input: string, output: string): string[] {
   ]
 }
 
-export type ConverterOptions = {
+type ConverterOptions = {
   /** Folder of the cache, e.g. <userData>/local-cache. */
   dir: string
   /** The command that runs mpv (its path, plus any leading arguments), or null. */

@@ -6,7 +6,7 @@ import en from './en.json'
  * filled in, and "_one" / "_other" chosen by `count`. A key without a text
  * shows itself, so a missing one is seen.
  */
-export type TextValues = Record<string, unknown> & { count?: number }
+type TextValues = Record<string, unknown> & { count?: number }
 
 const texts = new Map<string, string>()
 const read = (node: object, path: string) => {
@@ -37,7 +37,7 @@ export function t(key: string, values?: TextValues): string {
 export type TFunction = typeof t
 
 /** For dates and numbers written out for the user. */
-export const LANGUAGE = 'en-US'
+const LANGUAGE = 'en-US'
 
 const i18n = { t, language: LANGUAGE }
 const translation = { t, i18n }

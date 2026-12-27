@@ -18,7 +18,7 @@ const buttons = {
   next: 'skip_next.png',
 }
 
-export function getTaskbarIcon(icon: keyof typeof buttons) {
+function getTaskbarIcon(icon: keyof typeof buttons) {
   const themeFolder = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
 
   const iconName = buttons[icon]

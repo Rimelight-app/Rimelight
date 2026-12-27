@@ -67,7 +67,7 @@ function parseRates(line: string): number[] {
   return (line.match(/\d+/g) ?? []).map(Number).filter((r) => r >= 8000)
 }
 
-export type UsbStream = Caps & {
+type UsbStream = Caps & {
   /** "full", "high" or "super" USB speed when the file says so. */
   speed: string | null
   running: boolean

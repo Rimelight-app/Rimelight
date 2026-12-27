@@ -209,14 +209,6 @@ export async function pulseSinks(): Promise<PulseSink[]> {
   }
 }
 
-export async function defaultSinkName(): Promise<string | null> {
-  try {
-    return (await run('pactl', ['get-default-sink'])).trim() || null
-  } catch {
-    return null
-  }
-}
-
 export async function streamsPlayingOn(sink: PulseSink): Promise<number> {
   try {
     return activeStreamsOnSink(

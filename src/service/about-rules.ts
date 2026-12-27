@@ -69,7 +69,7 @@ export function cleanToken(value: unknown): string {
 }
 
 /** What subsonic.ping.pingInfo returns (only what this page reads). */
-export type PingInfo = {
+type PingInfo = {
   status?: string
   type?: unknown
   serverVersion?: unknown
@@ -100,7 +100,7 @@ export type EngineInfo = {
 }
 
 /** "built-in" or "bit-perfect (mpv 0.40.0)" (debug text form). */
-export function engineDebug(e: EngineInfo): string {
+function engineDebug(e: EngineInfo): string {
   if (e.engine !== 'mpv') return 'built-in'
   const v = cleanToken(e.mpvVersion ?? '').replace(/^mpv\s+/i, '')
   return v ? `bit-perfect (mpv ${v})` : 'bit-perfect (mpv)'
@@ -116,7 +116,7 @@ export type AppVersions = {
   test?: string | null
 }
 
-export type DebugInput = {
+type DebugInput = {
   appVersion: string
   /** null in the web build. */
   versions: AppVersions | null

@@ -25,7 +25,7 @@ export type PlaybackSource = {
   name: string
 }
 
-export interface IPlaybackContext {
+interface IPlaybackContext {
   source: PlaybackSource | null
   isSourceModified: boolean
 }

@@ -26,9 +26,9 @@ export const LEGACY_NAMES: Readonly<Record<string, string>> = {
 const LEGACY_APPS = new Map(Object.entries(LEGACY_NAMES))
 
 /** At most this many songs are saved, taken around the current song. */
-export const MAX_SAVED = 1000
+const MAX_SAVED = 1000
 /** Of those, at most this many come before the current song. */
-export const MAX_BEFORE = 100
+const MAX_BEFORE = 100
 
 /** Waits before saving, per event (ms). 0 = right away. */
 export const SAVE_DELAY = {
@@ -77,20 +77,20 @@ export interface NowPlaying {
  * ANDROID_APP), under its new or its old name. Null for any other app.
  * Names are compared exactly (case and all).
  */
-export function appOf(client: string | null | undefined) {
+function appOf(client: string | null | undefined) {
   if (!client) return null
   if (client === DESKTOP_APP || client === ANDROID_APP) return client
   return LEGACY_APPS.get(client) ?? null
 }
 
 /** The other app (old or new name): the only one whose Now Playing entry is trusted. */
-export function isOtherApp(thisApp: string, client: string | null | undefined) {
+function isOtherApp(thisApp: string, client: string | null | undefined) {
   const app = appOf(client)
   return app !== null && app !== appOf(thisApp)
 }
 
 /** This app, under its new or its old name (a queue it saved before updating). */
-export function isThisApp(thisApp: string, client: string | null | undefined) {
+function isThisApp(thisApp: string, client: string | null | undefined) {
   const app = appOf(client)
   return app === null ? client === thisApp : app === appOf(thisApp)
 }
@@ -133,7 +133,7 @@ export function saveWindow(songs: QueueSong[], currentIndex: number) {
   return { ids: ids.slice(start, end), currentIndex: before }
 }
 
-export interface SaveCheck {
+interface SaveCheck {
   /** "Continue on other devices" is on. */
   enabled: boolean
   online: boolean
@@ -219,7 +219,7 @@ function instant(time: string | null | undefined) {
 }
 
 /** a is later than b. */
-export function isLater(a: string, b: string | null | undefined) {
+function isLater(a: string, b: string | null | undefined) {
   const x = instant(a)
   if (Number.isNaN(x)) return false
   const y = instant(b)
@@ -287,7 +287,7 @@ export function startPoint(
   return { kind, index, positionMs: Math.max(0, live.positionMs) }
 }
 
-export interface OfferInput<S extends { id: string }> {
+interface OfferInput<S extends { id: string }> {
   /** This app's client name (DESKTOP_APP or ANDROID_APP). */
   thisApp: string
   username: string
@@ -340,7 +340,7 @@ export function offer<S extends { id: string }>(
 
 // ---------------------------------------------------------------- left behind
 
-export interface LeftBehindCandidateInput {
+interface LeftBehindCandidateInput {
   /** "Continue on other devices" is on. */
   publishing: boolean
   playingHere: boolean
@@ -353,7 +353,7 @@ export interface LeftBehindCandidateInput {
   alreadyShown: boolean
 }
 
-export interface LeftBehindInput extends LeftBehindCandidateInput {
+interface LeftBehindInput extends LeftBehindCandidateInput {
   /** changedBy of the server's queue; null when it wasn't read. */
   serverChangedBy: string | null
 }
@@ -390,7 +390,7 @@ export function leftBehind(input: LeftBehindInput) {
 
 // ---------------------------------------------------------------- age
 
-export type Age =
+type Age =
   | { unit: 'justNow' }
   | { unit: 'minutes'; count: number }
   | { unit: 'hours'; count: number }

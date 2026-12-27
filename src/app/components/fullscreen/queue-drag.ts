@@ -41,7 +41,7 @@ export function queueDragPosition(p: {
  * 60 Hz. Now it is that 60 Hz speed on every screen. Negative = up, 0
  * outside the edge zones.
  */
-export const AUTO_SCROLL_REFERENCE_HZ = 60
+const AUTO_SCROLL_REFERENCE_HZ = 60
 
 export function queueAutoScrollSpeed(p: {
   pointerY: number

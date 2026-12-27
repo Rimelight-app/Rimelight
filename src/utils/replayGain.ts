@@ -1,4 +1,4 @@
-export interface ReplayGainParams {
+interface ReplayGainParams {
   gain: number
   peak: number
   preAmp: number

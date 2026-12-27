@@ -6,7 +6,7 @@
 /** Failed songs in a row before playback stops. */
 export const MAX_FAILURES_IN_A_ROW = 3
 
-export type ErrorDecision =
+type ErrorDecision =
   /** The server can't be reached: pause on this song, don't skip. */
   | 'offline'
   /** First failure of this song: load it once more. */
@@ -18,7 +18,7 @@ export type ErrorDecision =
   /** Too many failures in a row: stop. */
   | 'stopLimit'
 
-export type ErrorSituation = {
+type ErrorSituation = {
   /** False when the server (not the local library) can't be reached. */
   reachable: boolean
   /** Times this song was already retried (0 or 1). */

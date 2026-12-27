@@ -47,7 +47,7 @@ export function matchKeys<T extends Entry>(list: T[], other: T[]): T[] {
   )
 }
 
-export interface QueueLists<T extends Entry> {
+interface QueueLists<T extends Entry> {
   currentList: T[]
   originalList: T[]
   shuffledList: T[]

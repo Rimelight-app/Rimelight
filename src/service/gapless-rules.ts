@@ -8,9 +8,9 @@
  * are all covered: whatever the queue says comes next is what is prepared.
  */
 
-export type GaplessRepeat = 'off' | 'all' | 'one'
+type GaplessRepeat = 'off' | 'all' | 'one'
 
-export type GaplessState<S extends { id: string }> = {
+type GaplessState<S extends { id: string }> = {
   /** Settings → Gapless playback. */
   enabled: boolean
   list: readonly S[]

@@ -3,7 +3,7 @@ import { immer } from 'zustand/middleware/immer'
 import { createWithEqualityFn } from 'zustand/traditional'
 import { IPlaylistsContext, PlaylistData } from '@/types/playlistsContext'
 
-export const usePlaylistsStore = createWithEqualityFn<IPlaylistsContext>()(
+const usePlaylistsStore = createWithEqualityFn<IPlaylistsContext>()(
   subscribeWithSelector(
     devtools(
       immer((set) => ({

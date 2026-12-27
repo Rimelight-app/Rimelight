@@ -83,8 +83,3 @@ export type AlbumListType =
   | 'starred'
   | 'byYear'
   | 'search'
-
-export interface AlbumsListData {
-  albumsCount: number
-  list: Albums[]
-}

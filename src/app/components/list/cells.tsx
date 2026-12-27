@@ -36,7 +36,7 @@ import type { RowInfo } from './records'
  */
 
 /** `data-act`: what the table does when it is pressed. */
-export type RowAct = 'play' | 'toggle' | 'more'
+type RowAct = 'play' | 'toggle' | 'more'
 
 function RoundButton({ className, ...props }: ComponentPropsWithRef<'button'>) {
   return (

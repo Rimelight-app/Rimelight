@@ -2,10 +2,10 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { PendingListen } from '@/service/scrobble-rules'
 
-export type ScrobbleKind = 'nowPlaying' | 'listen'
-export type ScrobbleStatus = 'sent' | 'queued' | 'failed'
+type ScrobbleKind = 'nowPlaying' | 'listen'
+type ScrobbleStatus = 'sent' | 'queued' | 'failed'
 
-export interface ScrobbleLogEntry {
+interface ScrobbleLogEntry {
   id: string
   title: string
   artist: string

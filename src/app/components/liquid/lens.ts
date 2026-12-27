@@ -60,12 +60,12 @@ interface MapEntry extends MapRequest {
 }
 
 /** The cache's limits: maps kept for reuse when nothing shows them. */
-export const MAP_CACHE_MAX_ENTRIES = 48
-export const MAP_CACHE_MAX_BYTES = 24 * 1024 * 1024
+const MAP_CACHE_MAX_ENTRIES = 48
+const MAP_CACHE_MAX_BYTES = 24 * 1024 * 1024
 /** The worker is shut down after this long without work. */
 const WORKER_IDLE_MS = 30_000
 /** A piece that keeps changing size gets its new map once it is still. */
-export const MAP_SETTLE_MS = 100
+const MAP_SETTLE_MS = 100
 
 const maps = new Map<string, MapEntry>()
 const pending = new Map<string, Promise<MapEntry | null>>()
@@ -273,7 +273,7 @@ function pickRow(c: 0 | 1 | 2, saturate: number, dim: number) {
   return `${out.join('  ')}  0 0 0 1 0`
 }
 
-export interface Lens {
+interface Lens {
   id: string
   /** Makes (or remakes) the filter for this size; cheap when it didn't change. */
   update: (w: number, h: number, radius: number) => boolean

@@ -3,7 +3,7 @@
  * tools/dev-rig/taskbar-unit.mjs runs it in Node.
  */
 
-export type TaskbarMode = 'normal' | 'paused' | 'error' | 'none'
+type TaskbarMode = 'normal' | 'paused' | 'error' | 'none'
 
 export type TaskbarInput = {
   state: 'playing' | 'paused' | 'stopped'
@@ -14,7 +14,7 @@ export type TaskbarInput = {
   error: boolean
 }
 
-export type TaskbarProgress = {
+type TaskbarProgress = {
   /** 0..1, or -1 to remove the bar. */
   progress: number
   mode: TaskbarMode
@@ -46,9 +46,9 @@ function clamp(x: number) {
 }
 
 /** Steps the bar moves in: 0.5 % of the song. */
-export const MIN_STEP = 0.005
+const MIN_STEP = 0.005
 /** At most one ordinary update per second. */
-export const MIN_INTERVAL_MS = 1000
+const MIN_INTERVAL_MS = 1000
 
 /**
  * Sends progress to the taskbar without flooding IPC: an ordinary update

@@ -22,16 +22,16 @@
  */
 import { isHttpUrl } from '../utils/http-url.ts'
 
-export const FORMAT = 'rimelight-settings'
+const FORMAT = 'rimelight-settings'
 export const VERSION = 1
-export const MAX_BYTES = 256 * 1024
-export const APP = 'Rimelight'
+const MAX_BYTES = 256 * 1024
+const APP = 'Rimelight'
 
 /** The bitrate caps both apps offer (kbit/s); 0 = original. */
 export const BITRATES = [0, 320, 256, 192, 128, 96] as const
 
 export const NOT_RIMELIGHT = "This isn't a Rimelight settings file."
-export const NEWER =
+const NEWER =
   'This file was made by a newer Rimelight. Update the app to restore it.'
 
 // ----------------------------------------------------------------- values
@@ -59,7 +59,7 @@ export const EQ_PRESETS = [
 ] as const
 
 /** How a desktop key's value is checked. */
-export type Rule =
+type Rule =
   | { t: 'bool' }
   | { t: 'choice'; values: readonly string[] }
   | { t: 'numberIn'; values: readonly number[] }
@@ -315,7 +315,7 @@ export function exportBackup(
  * refuses (a space, an unescaped "@" in the user name or password, a host with
  * "_" or non-ASCII letters, a bad %-escape …) or reads without a host is null.
  */
-export function cleanUrl(raw: string): string | null {
+function cleanUrl(raw: string): string | null {
   const m =
     /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/s.exec(
       ktTrim(raw),
@@ -439,7 +439,7 @@ export function valid(rule: Rule, v: unknown): boolean {
 /** One setting the restore changes, for the preview ("Label: old → new"). */
 export type Change = { key: string; from: Json; to: Json }
 
-export type ErrorKind = 'not-rimelight' | 'newer-version'
+type ErrorKind = 'not-rimelight' | 'newer-version'
 
 export type Restore = {
   /** The settings after Restore. */
@@ -456,7 +456,7 @@ export type Restore = {
   date: string | null
 }
 
-export type ParseResult =
+type ParseResult =
   | { ok: true; restore: Restore }
   | { ok: false; kind: ErrorKind; message: string }
 

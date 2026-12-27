@@ -434,7 +434,7 @@ export const sets: Record<string, Record<string, string>> = {
 // ---------------------------------------------------------------- the lens
 
 /** How thick a piece of Liquid Glass is; `clear` keeps what is under sharp. */
-export interface LensSpec {
+interface LensSpec {
   /** Width of the bending zone along the rim (px). */
   bezel: number
   /** How far content at the very rim is pulled from (px). */

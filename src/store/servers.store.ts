@@ -90,7 +90,7 @@ export const defaultServerName = (url: string) => {
 }
 
 /** The server the app is connected to right now, as a SavedServer. */
-export function currentServerSnapshot(): SavedServer | null {
+function currentServerSnapshot(): SavedServer | null {
   const d = useAppStore.getState().data
   if (!d.isServerConfigured || !d.url) return null
   return {
