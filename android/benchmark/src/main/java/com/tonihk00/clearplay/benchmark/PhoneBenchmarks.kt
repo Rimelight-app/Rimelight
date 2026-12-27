@@ -43,6 +43,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                     in Scroll.names -> with(Scroll) { setup(test) }
                     in Open.names -> with(Open) { setup(test) }
                     in AlbumPages.names -> with(AlbumPages) { setup() }
+                    in Lists.names -> with(Lists) { setup() }
                     in Life.names -> {
                         pausedQueue()
                         with(Life) { setup(test) }
@@ -77,6 +78,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                         in Life.names -> with(Life) { measure(test, { mark(it) }) { report(it) } }
                         in Open.names -> with(Open) { measure(test, { mark(it) }) { report(it) } }
                         in AlbumPages.names -> with(AlbumPages) { measure(test) { mark(it) } }
+                        in Lists.names -> with(Lists) { dragOnce() }
                         else -> error("Unknown measurement")
                     }
                     mark("end")

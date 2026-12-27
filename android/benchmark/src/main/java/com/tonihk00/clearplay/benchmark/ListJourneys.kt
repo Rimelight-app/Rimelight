@@ -13,8 +13,14 @@ import com.tonihk00.clearplay.benchmark.Scroll.libraryTab
 import com.tonihk00.clearplay.benchmark.Smooth.openAlbum
 import com.tonihk00.clearplay.benchmark.Smooth.toLibrary
 
-/** 1.8.0: a playlist is made, filled, edited and deleted again. It writes to the server: for the emulator and the rig only. */
+/**
+ * 1.8.0, playlists. They write to the server, so they run on the rig only:
+ *  - a playlist is made, filled, edited and deleted again (for the Baseline Profile, on the emulator)
+ *  - dragPlaylist: the finger of dragQueue in the rig's playlist "A Queue 600" while it is edited (its order changes)
+ */
 internal object Lists {
+    val names = setOf("dragPlaylist")
+
     private const val NAME = "A Profile list" // (the tab is in the order of the names)
     private const val APP = JourneyGuard.APP
 
@@ -23,6 +29,37 @@ internal object Lists {
         see(what, name).checkedClick()
         device.waitForIdle()
         SystemClock.sleep(900)
+    }
+
+    /** The rows of the playlist that is being edited: each has its own Remove button. */
+    private fun UiAutomatorTestScope.rows() = fresh { device.findObjects(By.pkg(APP).descStartsWith("Remove ")).map { it.visibleBounds }.sortedBy { it.top } }
+
+    fun UiAutomatorTestScope.setup() {
+        check(arg("fixture", "") == "loopback-4534") { "Only on the rig" }
+        if (!device.hasObject(By.pkg(APP).text("Done"))) {
+            libraryTab("Playlists")
+            click(By.text("A Queue 600"), "A Queue 600")
+            click(By.desc("Edit playlist"), "Edit playlist")
+            see(By.text("Done"), "Done")
+        }
+        // The header out of the way: rows from top to bottom, as in the queue.
+        fresh { device.findObjects(By.pkg(APP).scrollable(true)).maxByOrNull { it.visibleBounds.height() } }?.checkedScroll(Direction.DOWN, 0.9f)
+        device.waitForIdle()
+        SystemClock.sleep(1_000)
+    }
+
+    fun UiAutomatorTestScope.dragOnce() {
+        val h = device.displayHeight
+        val row = rows().minByOrNull { kotlin.math.abs(it.centerY() - h / 2) } ?: fail("No rows")
+        val f = Smooth.Finger(device.displayWidth / 3, row.centerY())
+        f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
+        f.move((h * .1).toInt(), 700)
+        f.hold(3_000)
+        f.move((h * .8).toInt(), 1_200)
+        f.hold(3_000)
+        f.up()
+        SystemClock.sleep(700)
+        device.waitForIdle()
     }
 
     fun UiAutomatorTestScope.playlistMadeEditedDeleted() {
@@ -42,7 +79,6 @@ internal object Lists {
         click(By.desc("Edit playlist"), "Edit playlist")
         see(By.text("Done"), "Done")
         // The second row to the bottom edge, where the list scrolls by itself, and to the top.
-        fun rows() = fresh { device.findObjects(By.pkg(APP).descStartsWith("Remove ")).map { it.visibleBounds }.sortedBy { it.top } }
         val row = rows().getOrNull(1) ?: fail("No rows")
         val f = Smooth.Finger(device.displayWidth / 3, row.centerY())
         f.hold(android.view.ViewConfiguration.getLongPressTimeout() + 250L)
