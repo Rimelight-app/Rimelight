@@ -2,7 +2,7 @@
 // Hyprland) and in the helper (GNOME and others on Wayland).
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const path = require('node:path')
-const { clickToken } = require('./x11-click.cjs')
+const { clickToken, showQuietly } = require('./x11.cjs')
 
 const TITLE = 'Rimelight Mini Player'
 const NEAR = 30
@@ -46,10 +46,15 @@ function openMini({ kind, bounds, tell }) {
   win.webContents.on('will-navigate', (e) => e.preventDefault())
 
   let shown = false
-  const show = () => {
+  const show = async () => {
     if (shown || win.isDestroyed()) return
     shown = true
-    win.showInactive()
+    if (kind === 'helper' || kind === 'x11') {
+      await showQuietly(win.getNativeWindowHandle(), () => win.isDestroyed() || win.showInactive())
+        .catch((e) => tell('not quiet', e.message))
+      if (win.isDestroyed()) return
+      if (!win.isVisible()) win.showInactive()
+    } else win.showInactive()
     // Only counts after the window is there (tried on GNOME).
     if (kind === 'helper' || kind === 'x11') win.setVisibleOnAllWorkspaces(true)
     tell('shown', win.getBounds())
