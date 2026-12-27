@@ -5,6 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const hypr = require('./hypr.cjs')
 const { openMini, TITLE } = require('./mini-window.cjs')
+const { drawScale } = require('./x11.cjs')
 
 const SIZE = { width: 340, height: 124 }
 const MAIN_TITLE = 'Rimelight Mini Test'
@@ -97,11 +98,14 @@ function program() {
     note('open', kind)
     if (kind === 'helper') {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-mini-'))
-      const scale = Math.max(...screen.getAllDisplays().map((d) => d.scaleFactor))
+      const screens = screen.getAllDisplays().map((d) => d.bounds)
+      const desktop = Math.max(...screens.map((b) => b.x + b.width)) - Math.min(...screens.map((b) => b.x))
+      const scale = await drawScale(desktop).catch((e) => { note('no X11 size', e.message); return 1 })
+      note('draws at', scale)
       const child = spawn(process.execPath, [
         ...(app.isPackaged ? [] : [app.getAppPath()]),
         '--mini-helper', '--ozone-platform=x11', `--user-data-dir=${dir}`,
-        ...(scale > 1 ? [`--force-device-scale-factor=${Math.ceil(scale)}`] : []),
+        `--force-device-scale-factor=${scale}`,
         ...switches(),
       ], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: process.env })
       child.on('message', ({ name, value }) => {

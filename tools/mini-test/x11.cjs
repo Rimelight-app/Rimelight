@@ -69,7 +69,9 @@ async function connect() {
   const setup = got.subarray(0, length)
   got = got.subarray(length)
   const own = setup.readUInt32LE(12)
-  const root = setup.readUInt32LE(40 + Math.ceil(setup.readUInt16LE(24) / 4) * 4 + setup[29] * 8)
+  const at = 40 + Math.ceil(setup.readUInt16LE(24) / 4) * 4 + setup[29] * 8
+  const root = setup.readUInt32LE(at)
+  const width = setup.readUInt16LE(at + 20)
   const atom = async (text) => {
     const b = Buffer.alloc(8)
     b[0] = 16
@@ -85,7 +87,7 @@ async function connect() {
     }
   }
   return {
-    c, own, root, atom,
+    c, own, root, width, atom,
     /** Ends when everything sent before has arrived. */
     done: async () => { await atom('RIMELIGHT_DONE'); c.end() },
   }
@@ -105,6 +107,17 @@ function createWindow(c, own, root) {
   w.writeUInt32LE(0x200, 28)
   w.writeUInt32LE(1, 32)
   c.write(w)
+}
+
+/**
+ * How large an X11 program has to draw. GNOME 46 enlarges X11 windows itself
+ * at 125 to 200 %, GNOME 50 doesn't: asked, not guessed by version. desktop:
+ * the width of all screens together in the desktop's own units.
+ */
+async function drawScale(desktop) {
+  const { width, done } = await connect()
+  await done()
+  return Math.max(1, Math.round((width / desktop) * 4) / 4)
 }
 
 async function announce(id, name) {
@@ -186,4 +199,4 @@ async function clickToken() {
   await announce(id, 'Rimelight')
   return id
 }
-module.exports = { clickToken, showQuietly }
+module.exports = { clickToken, drawScale, showQuietly }

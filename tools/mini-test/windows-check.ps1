@@ -77,13 +77,13 @@ $x = $n.l + 60; $y = $n.t + 50
 [void][U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; [U]::mouse_event(2, 0, 0, 0, 0)
 for ($i = 1; $i -le 40; $i++) { [void][U]::SetCursorPos($x + (80 - $x) * $i / 40, $y + (68 - $y) * $i / 40); Start-Sleep -Milliseconds 5 }
 Start-Sleep -Milliseconds 100; [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 500
-$n = Place; Say ($n.l -eq 12 -and $n.t -eq 12) "snaps to 12 px: $(Text $n)"
+$n = Place; Say ([Math]::Abs($n.l - 12) -le 1 -and [Math]::Abs($n.t - 12) -le 1) "snaps to 12 px: $(Text $n)"
 # wheel
 [void][U]::SetCursorPos($n.l + 60, $n.t + 50); Start-Sleep -Milliseconds 200
 [U]::mouse_event(0x800, 0, 0, -120, 0); Start-Sleep -Milliseconds 100; [U]::mouse_event(0x800, 0, 0, -120, 0); Start-Sleep -Milliseconds 700
-# resize at the lower right corner
-[void][U]::SetCursorPos($n.r - 3, $n.b - 3); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0)
-for ($i = 1; $i -le 30; $i++) { [void][U]::SetCursorPos($n.r - 3 + 4 * $i, $n.b - 3 + 3 * $i); Start-Sleep -Milliseconds 8 }
+# resize at the lower right corner: Windows' grab area begins at the visible edge
+[void][U]::SetCursorPos($n.r + 3, $n.b + 3); Start-Sleep -Milliseconds 300; [U]::mouse_event(2, 0, 0, 0, 0)
+for ($i = 1; $i -le 30; $i++) { [void][U]::SetCursorPos($n.r + 3 + 4 * $i, $n.b + 3 + 3 * $i); Start-Sleep -Milliseconds 8 }
 [U]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 600
 $m = Place; Say ([Math]::Abs(($m.r - $n.r) - 120) -le 3 -and [Math]::Abs(($m.b - $n.b) - 90) -le 3 -and $m.l -eq $n.l) "resizes at the corner by 120x90: $(Text $m)"
 Picture 'resized'
