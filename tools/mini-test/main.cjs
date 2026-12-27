@@ -64,7 +64,8 @@ function program() {
     note('park', (await hypr.park(w.address)).trim())
     const now = await hypr.windowOf(MAIN_TITLE)
     note('parked on', now?.workspace?.name)
-    if (now?.workspace?.name !== 'special:minimized') { place = null; main.hide(); note('hidden instead') }
+    // No answer isn't a no: only hide it when Hyprland says it is still there.
+    if (now && now.workspace.name !== 'special:minimized') { place = null; main.hide(); note('hidden instead') }
   }
   async function mainBack(token) {
     if (place) {
@@ -167,7 +168,7 @@ function program() {
   app.on('second-instance', () => back())
   app.whenReady().then(() => {
     main = new BrowserWindow({
-      title: MAIN_TITLE, width: 900, height: 860, minWidth: 560, minHeight: 480, backgroundColor: '#17131a', show: true,
+      title: MAIN_TITLE, width: 900, height: 860, minWidth: 340, minHeight: 300, backgroundColor: '#17131a', show: true,
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true },
     })
     main.loadFile('main.html')

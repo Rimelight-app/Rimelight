@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#17131a;color:#f4f1f3;font:16px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:26px 24px 60px}
+main{overflow-wrap:anywhere;max-width:760px;margin:0 auto;padding:26px 24px 60px}
 h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}p{margin:0 0 14px;color:#c9c1c8}
 button{font:inherit;color:inherit;border:0;border-radius:20px;min-height:40px;padding:0 18px;background:#38303e;cursor:pointer}
 button:hover{background:#4a4051}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -30,7 +30,7 @@ const win = [
   ['Drag it around by any place except the buttons, slowly and fast.', 'It stays under the pointer, is smooth at 200 Hz, and its size stays the same.'],
   ['Drag it close to an edge or a corner of the screen.', 'It snaps to a small distance from the edge.'],
   ['Turn the mouse wheel over it.', 'The second line shows “Volume …”.'],
-  ['Pull at its edges and corners.', 'It gets larger and smaller without jumping. The corners are round on Windows 11.'],
+  ['Pull at its edges and corners (just outside the visible edge).', 'It gets larger and smaller without jumping. The corners are round on Windows 11.'],
   ['Open a video in fullscreen in the browser (and a borderless game, if you like).', 'The small window stays above it.'],
   ['Press “On top” in it once, then click another window. Press it again.', 'Off: other windows cover it. On: it is above them again.'],
   ['Press “Back”. Open it again and double-click the picture.', 'Both times this window comes back and the small one closes.'],
@@ -42,7 +42,7 @@ const hypr = [
   ['Make another window fullscreen (Super+F).', 'The small window stays above it.'],
   ['Drag it by the picture or the title. Then Super + left mouse button anywhere on it.', 'Both move it.'],
   ['Turn the wheel (or two fingers) beside the buttons.', 'The second line shows “Volume …”.'],
-  ['Pull at its edges, and Super + right mouse button.', 'It gets larger and smaller.'],
+  ['Hold Super and pull with the right mouse button on it.', 'It gets larger and smaller. (Pulling at its edge without Super does nothing on Hyprland yet. I know about that.)'],
   ['Press “On top” once and change the workspace. Go back and press it again.', 'Off: it stays behind on its workspace. On: it comes along again.'],
   ['Go to another workspace and press “Back”.', 'This window comes back, on the workspace where it was.'],
   ['Press “Open it in 5 seconds”, click into a terminal and keep typing.', 'Your typing isn’t interrupted when the small window appears. (If your desktop gives the keyboard to the window under the pointer, keep the pointer on the terminal.)'],

@@ -18,7 +18,7 @@ function ask(request) {
       log.push(`${request.slice(0, 400)}  ->  ${short}`)
       resolve(text)
     }
-    c.setTimeout(2000, () => done(answer || 'no answer in 2 s'))
+    c.setTimeout(8000, () => done(answer || 'no answer in 8 s'))
     c.on('connect', () => c.write(request))
     c.on('data', (d) => { answer += d })
     c.on('end', () => done(answer))
