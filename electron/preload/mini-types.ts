@@ -120,7 +120,8 @@ export type MiniWindowEvent =
   /** Pressed at this point of the window and moved. */
   | { window: 'drag'; x: number; y: number }
   | { window: 'dragging' }
-  | { window: 'dropped' }
+  /** Let go here, on the screen. */
+  | { window: 'dropped'; x: number; y: number }
   | { window: 'resize'; width: number; height: number }
 
 export type MiniToPage =

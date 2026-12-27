@@ -164,10 +164,10 @@ export function readWindowEvent(v: unknown): MiniWindowEvent | null {
   switch (e.window) {
     case 'ready':
     case 'dragging':
-    case 'dropped':
       return { window: e.window }
     case 'drag':
-      return num(e.x) && num(e.y) ? { window: 'drag', x: e.x, y: e.y } : null
+    case 'dropped':
+      return num(e.x) && num(e.y) ? { window: e.window, x: e.x, y: e.y } : null
     case 'resize':
       return num(e.width) && num(e.height)
         ? { window: 'resize', width: e.width, height: e.height }

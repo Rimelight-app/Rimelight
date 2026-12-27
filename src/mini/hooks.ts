@@ -188,12 +188,14 @@ export function useWindowDrag(ref: RefObject<HTMLElement | null>) {
     if (!node || !own) return
     let from: { x: number; y: number } | null = null
     let moving = false
+    let last = { x: 0, y: 0 }
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || onControl(e.target)) return
       from = { x: e.clientX, y: e.clientY }
     }
     const move = (e: PointerEvent) => {
       if (!from) return
+      last = { x: e.screenX, y: e.screenY }
       if (moving) {
         send({ window: 'dragging' })
         return
@@ -203,20 +205,25 @@ export function useWindowDrag(ref: RefObject<HTMLElement | null>) {
       node.setPointerCapture(e.pointerId)
       send({ window: 'drag', ...from })
     }
+    const up = (e: PointerEvent) => {
+      last = { x: e.screenX, y: e.screenY }
+      end()
+    }
+    // A cancelled one doesn't say where: the last place counts.
     const end = () => {
-      if (moving) send({ window: 'dropped' })
+      if (moving) send({ window: 'dropped', ...last })
       from = null
       moving = false
     }
     node.addEventListener('pointerdown', down)
     node.addEventListener('pointermove', move)
-    node.addEventListener('pointerup', end)
+    node.addEventListener('pointerup', up)
     node.addEventListener('pointercancel', end)
     return () => {
       end()
       node.removeEventListener('pointerdown', down)
       node.removeEventListener('pointermove', move)
-      node.removeEventListener('pointerup', end)
+      node.removeEventListener('pointerup', up)
       node.removeEventListener('pointercancel', end)
     }
   }, [ref, own])

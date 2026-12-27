@@ -87,7 +87,7 @@ try {
   const songs = (await api('getAlbum', { id: album.id })).album.song
   const start = async (env) => {
     s = await launch({
-      size: [1000, 640],
+      size: scale === 200 ? [820, 430] : [1000, 640],
       userData: `/tmp/userdata-${suite}`,
       fresh: true,
       env,
@@ -169,25 +169,31 @@ try {
 
   // -------------------------------------------------------- moved by hand
   // A press on the cover, on the title, on the free surface.
+  const area = await workArea()
   for (const [name, dx, dy] of [
     ['cover', 50, 50],
     ['title', 170, 30],
     ['free surface', 300, 95],
   ]) {
     w = await mini()
-    const to = [w.x + dx - 260, w.y + dy - (name === 'title' ? -110 : 170)]
-    await mouse.drag([w.x + dx, w.y + dy], to)
+    // To where there is room for it, away from the edges it snaps to.
+    const go = (at, size, from, room) =>
+      at + 220 + size + 60 < from + room
+        ? at + 220
+        : Math.max(from + 45, at - 220)
+    const x = go(w.x, w.width, area[0], area[2])
+    const y = go(w.y, w.height, area[1], area[3])
+    await mouse.drag([w.x + dx, w.y + dy], [x + dx, y + dy])
     const n = await mini()
     check(
       `dragged by the ${name}: it follows, as large as before`,
-      near(n.x, to[0] - dx, 20) &&
-        near(n.y, to[1] - dy, 20) &&
+      near(n.x, x, 20) &&
+        near(n.y, y, 20) &&
         n.width === w.width &&
         n.height === w.height,
-      { w, to, n },
+      { w, x, y, n },
     )
   }
-  const area = await workArea()
   w = await mini()
   await mouse.drag([w.x + 60, w.y + 50], [area[0] + 60 + 21, area[1] + 50 + 23])
   w = await mini()
@@ -363,12 +369,11 @@ try {
   )
   const m = await until(async () => {
     const x = await mainWindow()
-    return !x.minimized && x.focus && !(await mini()) && x
+    // GNOME 46 doesn't always give it the keyboard, too: no proof of a click.
+    return x && !x.minimized && !(await mini()) && x
   })
   check('Back from there', Boolean(m), await windows())
-  await sleep(1800)
-  // Here GNOME forgets its place and counts its shadow (a window that was
-  // hidden and shown again); the window itself is as large as it was.
+  await sleep(2500)
   const large = await s.win.evaluate(() => [innerWidth, innerHeight])
   check(
     'Rimelight is as large as before',

@@ -146,9 +146,8 @@ export function openMiniWindow({
   let drag: { dx: number; dy: number; width: number; height: number } | null =
     null
   let settle: ReturnType<typeof setTimeout> | undefined
-  function follow() {
+  function follow(p = screen.getCursorScreenPoint()) {
     if (!drag || win.isDestroyed()) return
-    const p = screen.getCursorScreenPoint()
     const { dx, dy, width, height } = drag
     const free = { x: p.x - dx, y: p.y - dy, width, height }
     const to = now.snap
@@ -182,8 +181,15 @@ export function openMiniWindow({
       drag = { dx: e.x, dy: e.y, width, height }
       follow()
     } else if (drag) {
-      follow()
       clearTimeout(settle)
+      if (e.window === 'dropped' && platform.isLinux) {
+        // The event itself knows best where that was: XWayland's pointer may
+        // still be on its way there, or already somewhere else.
+        follow({ x: e.x, y: e.y })
+        drag = null
+        return
+      }
+      follow()
       const dropped = e.window === 'dropped'
       settle = setTimeout(() => {
         follow()

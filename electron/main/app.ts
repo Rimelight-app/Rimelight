@@ -4,7 +4,7 @@ import './core/migrate-user-data'
 import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
 import { initAboutIpc } from './core/about'
-import { HAND_OVER, showAgain } from './core/desktop'
+import { HAND_OVER, handedOver, showAgain } from './core/desktop'
 import { setKeepAwake } from './core/keep-awake'
 import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
@@ -48,7 +48,7 @@ if (!instanceLock || process.argv.includes(HAND_OVER)) {
     if (!mainWindow) return
     if (argv.includes(HAND_OVER)) {
       // Ours (showAgain). Too late if the mini player was opened again.
-      if (!miniIsOpen()) showAgain(mainWindow)
+      if (!miniIsOpen()) handedOver(mainWindow)
       return
     }
     // Started again: Rimelight itself, not its mini player.

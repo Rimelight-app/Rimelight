@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { platform } from '@electron-toolkit/utils'
-import { app, type BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { connectHyprland, type HyprWindow } from './hyprland'
 import { clickToken } from './x11'
 
@@ -69,15 +69,23 @@ export const ownSwitches = () =>
     /^--(no-sandbox|disable-gpu|user-data-dir=)/.test(a),
   )
 
-let asking = 0
+/** GNOME: waits for our second start to arrive (handedOver). */
+let arrived: (() => void) | null = null
+const ARRIVES_MS = 5000
+
+const bring = (window: BrowserWindow) => {
+  if (window.isDestroyed()) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
 
 /**
  * Back on the screen, with the keyboard, wherever it was.
  *
  * GNOME gives a minimized window back only with proof of a real click in a
  * window of this program (`token`, from the mini player's helper), or right
- * after one anywhere: a second start hands that proof over (second-instance
- * calls this again, without waiting for it a second time).
+ * after one anywhere: a second start hands that proof over.
  */
 export async function showAgain(window: BrowserWindow, token?: string) {
   if (window.isDestroyed()) return
@@ -92,27 +100,51 @@ export async function showAgain(window: BrowserWindow, token?: string) {
     setParked(null)
   }
   const minimized = window.isMinimized()
-  if (minimized && onWayland && !hyprland && Date.now() - asking > 1500) {
-    asking = Date.now()
+  // A window of ours that has the keyboard is proof enough.
+  const known = BrowserWindow.getFocusedWindow() !== null
+  if (minimized && onWayland && !hyprland && !known) {
+    if (arrived) return
+    const wait = new Promise<void>((resolve) => {
+      arrived = resolve
+      setTimeout(resolve, ARRIVES_MS)
+    })
     const proof = token ?? (await clickToken().catch(() => null))
-    if (proof && !window.isDestroyed()) {
+    if (proof) {
       handOver(proof)
-      // It didn't work (another desktop, no XWayland): a new window at least
-      // comes back, though maybe somewhere else.
-      setTimeout(() => {
-        if (window.isDestroyed() || window.isFocused()) return
-        const { width, height } = window.getBounds()
-        window.hide()
-        window.show()
-        window.setSize(width, height)
-        window.focus()
-      }, 1200)
-      return
+      await wait
     }
+    arrived = null
   }
-  if (minimized) window.restore()
+  bring(window)
+  if (minimized && onWayland && !hyprland)
+    setTimeout(() => reappear(window), 700)
+}
+
+/** It didn't work (another desktop, no XWayland): a window that is new to the
+ * desktop at least comes back, though maybe somewhere else. */
+function reappear(window: BrowserWindow) {
+  if (window.isDestroyed() || window.isFocused()) return
+  if (BrowserWindow.getFocusedWindow()) return
+  const { width, height } = window.getBounds()
+  window.hide()
   window.show()
   window.focus()
+  // It comes back larger by its shadow, and Electron doesn't notice: another
+  // size and back. Twice, for a computer that is slow just then.
+  for (const ms of [300, 1200]) {
+    setTimeout(() => {
+      if (!window.isDestroyed()) window.setSize(width + 1, height)
+    }, ms)
+    setTimeout(() => {
+      if (!window.isDestroyed()) window.setSize(width, height)
+    }, ms + 60)
+  }
+}
+
+/** Our second start is here, and with it the proof: now or never. */
+export function handedOver(window: BrowserWindow) {
+  bring(window)
+  arrived?.()
 }
 
 /** Marks the second start as ours, not somebody's click on the icon. */
