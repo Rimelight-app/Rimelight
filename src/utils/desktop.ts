@@ -1,9 +1,5 @@
 import { isElectron, osName } from 'react-device-detect'
 
-function isCypress(): boolean {
-  return (window as { Cypress?: unknown }).Cypress !== undefined
-}
-
 function checkKDE(): boolean {
   if (!window.envVars.XDG_CURRENT_DESKTOP) return false
 
@@ -13,7 +9,7 @@ function checkKDE(): boolean {
 }
 
 export function isDesktop(): boolean {
-  return isElectron && !isCypress()
+  return isElectron
 }
 
 const isDeviceLinux = osName === 'Linux'

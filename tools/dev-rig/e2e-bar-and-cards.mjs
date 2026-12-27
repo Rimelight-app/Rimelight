@@ -96,7 +96,7 @@ try {
     const p = window.__cp.player.getState()
     return { album: p.songlist.currentSong.albumId, playing: p.playerState.isPlaying, hash: location.hash }
   })
-  check('its play button plays the album and stays on the page', now.album === id && now.playing && now.hash === '#/library/albums', JSON.stringify(now))
+  check('its play button plays the album and stays on the page', now.album === id && now.playing && now.hash.split('?')[0] === '#/library/albums', JSON.stringify(now))
 
   await go('/', 3500)
   const home = await win.evaluate(() => ({

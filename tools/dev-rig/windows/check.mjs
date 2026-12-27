@@ -12,6 +12,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { openFullscreen } from '../lib/open-fullscreen.mjs'
+import { checkMini } from './mini.mjs'
 
 const { OLD_SETUP, NEW_SETUP } = process.env
 const ND = process.env.ND ?? 'http://127.0.0.1:4533'
@@ -87,7 +88,7 @@ const now = (win) =>
   })
 const act = (win, name, ...args) => win.evaluate(({ name, args }) => window.__cp.player.getState().actions[name](...args), { name, args })
 /** The app's window (getAllWindows() doesn't know it: it is a class of its own). */
-const frame = (app, f, arg) => app.evaluate(({ BrowserWindow, webContents, app }, [f, arg]) => new Function('w', 'app', 'arg', `return (${f})(w, app, arg)`)(BrowserWindow.fromWebContents(webContents.getAllWebContents()[0]), app, arg), [String(f), arg])
+const frame = (app, f, arg) => app.evaluate(({ BrowserWindow, webContents, app }, [f, arg]) => new Function('w', 'app', 'arg', `return (${f})(w, app, arg)`)(BrowserWindow.fromWebContents(webContents.getAllWebContents().find((c) => !/mini\.html/.test(c.getURL()))), app, arg), [String(f), arg])
 /** Enter, in the installer's window: "Next", "Install", "Finish". */
 const enter = () => {
   try {
@@ -267,6 +268,7 @@ try {
   await sleep(800)
   const b = await bounds()
   check('a second start brings the window back and ends itself', gone && b.visible && !b.min, JSON.stringify(b))
+  await checkMini({ s, check, until, desktop, act, now })
   check('no page errors', s.errors.length === 0, s.errors.join(' | '))
   check('closing the window ends the program', await close(s.app), `${processes('Rimelight')} left`)
   await sleep(1000)

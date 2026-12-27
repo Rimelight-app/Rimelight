@@ -22,16 +22,27 @@ export const GAP = 12
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(Math.max(lo, hi), v))
 
+/** Moved so that it is whole on the screen. */
+const within = (r: Rect, area: Rect): Rect => ({
+  ...r,
+  x: Math.round(clamp(r.x, area.x, area.x + area.width - r.width)),
+  y: Math.round(clamp(r.y, area.y, area.y + area.height - r.height)),
+})
+
 /** The bottom right corner of a screen's free part. */
 export const corner = (
   area: Rect,
   { width, height }: { width: number; height: number },
-): Rect => ({
-  x: Math.round(area.x + area.width - width - GAP),
-  y: Math.round(area.y + area.height - height - GAP),
-  width,
-  height,
-})
+): Rect =>
+  within(
+    {
+      x: area.x + area.width - width - GAP,
+      y: area.y + area.height - height - GAP,
+      width,
+      height,
+    },
+    area,
+  )
 
 export function snap(r: Rect, area: Rect): Rect {
   let { x, y } = r
@@ -84,12 +95,7 @@ export function openAt(saved: unknown, areas: Rect[]): Rect {
     overlap(was, b) > overlap(was, a) ? b : a,
   )
   if (overlap(was, most) * 2 >= size.width * size.height) {
-    const s = fit(most)
-    return {
-      ...s,
-      x: Math.round(clamp(was.x, most.x, most.x + most.width - s.width)),
-      y: Math.round(clamp(was.y, most.y, most.y + most.height - s.height)),
-    }
+    return within({ ...was, ...fit(most) }, most)
   }
   const near = areas.reduce((a, b) =>
     distance(was, b) < distance(was, a) ? b : a,
@@ -97,11 +103,14 @@ export function openAt(saved: unknown, areas: Rect[]): Rect {
   const s = fit(near)
   const left = was.x + size.width / 2 < near.x + near.width / 2
   const top = was.y + size.height / 2 < near.y + near.height / 2
-  return {
-    ...s,
-    x: Math.round(left ? near.x + GAP : near.x + near.width - s.width - GAP),
-    y: Math.round(top ? near.y + GAP : near.y + near.height - s.height - GAP),
-  }
+  return within(
+    {
+      ...s,
+      x: left ? near.x + GAP : near.x + near.width - s.width - GAP,
+      y: top ? near.y + GAP : near.y + near.height - s.height - GAP,
+    },
+    near,
+  )
 }
 
 /** All on: how a new profile starts. */

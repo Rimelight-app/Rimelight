@@ -8,9 +8,7 @@
   "files": {
     "ignoreUnknown": false,
     "includes": [
-      "**",
-      "!cypress/**/*",
-      "!**/*.cy.{ts,tsx}"
+      "**"
     ]
   },
   "javascript": {

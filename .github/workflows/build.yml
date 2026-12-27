@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: ./tools/fetch-mpv-windows.ps1
 
-      # Main process + preload, then renderer + preload + Cypress tests. (The
+      # Main process + preload, then renderer + preload. (The
       # root tsconfig.json only lists the two as references, so a bare
       # `tsc --noEmit` there checked no files at all.)
       - name: Typecheck
@@ -195,6 +195,13 @@ jobs:
       - name: Unit checks (panel benchmark - missing data is never a number)
         run: node tools/dev-rig/panel-bench-unit.mjs
 
+      - name: Unit checks (mini player - place, snapping, commands, next songs)
+        run: node tools/dev-rig/mini-unit.mjs
+
+      - name: Unit checks (the words said to Hyprland)
+        if: runner.os == 'Linux'
+        run: node tools/dev-rig/hyprland-unit.mjs
+
       - name: Compile main and renderer
         run: pnpm electron:build
 
@@ -313,6 +320,65 @@ jobs:
           perf/xrun.sh node e2e-old-profiles.mjs
           sudo apt-get install -y gnome-keyring
           KEYRING=1 perf/xrun.sh node e2e-old-profiles.mjs
+
+  # The mini player on real GNOMEs (0.8.1), at every usual scale: Ubuntu 24.04,
+  # 26.04 and the coming 27.04 (GNOME 46, 50, 51), and Fedora with its own
+  # packages. tools/dev-rig/gnome
+  gnome:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: 'Ubuntu 24.04', suite: noble }
+          - { on: 'Ubuntu 26.04', suite: resolute }
+          - { on: 'Ubuntu 27.04', suite: tenacious }
+          - { on: 'Fedora 44', fedora: 44 }
+          - { on: 'Fedora 45', fedora: 45 }
+    name: GNOME (${{ matrix.on }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RIG: /tmp/rig
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg python3-pil python3-mutagen debootstrap
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - run: pnpm electron:build
+      - run: npm install --no-audit --no-fund
+        working-directory: tools/dev-rig
+      - name: Test server
+        run: |
+          setsid nohup bash tools/dev-rig/setup.sh </dev/null >/tmp/setup.log 2>&1 &
+          for i in $(seq 1 120); do grep -q 'rig ready' /tmp/setup.log && break; sleep 2; done; cat /tmp/setup.log
+      - name: The desktop
+        run: |
+          if [ -n "${{ matrix.suite }}" ]; then sudo tools/dev-rig/gnome/make.sh ${{ matrix.suite }} > /tmp/make.log 2>&1 || { tail -30 /tmp/make.log; exit 1; }; tail -1 /tmp/make.log
+          else tools/dev-rig/gnome/fedora.sh make ${{ matrix.fedora }}; fi
+      - name: The mini player at 100, 125, 150 and 200 %
+        run: |
+          failed=0
+          for scale in 100 125 150 200; do
+            echo "::group::$scale %"
+            if [ -n "${{ matrix.suite }}" ]; then sudo -E env "PATH=$PATH" tools/dev-rig/gnome/run.sh ${{ matrix.suite }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
+            else tools/dev-rig/gnome/fedora.sh run ${{ matrix.fedora }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1; fi
+            echo "::endgroup::"
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gnome-${{ matrix.suite || matrix.fedora }}
+          path: /tmp/rig/gnome-shots
+          retention-days: 7
 
   # The installer on a real Windows (0.8.0): the released 0.7.5 updates itself
   # to this build, and this build is used. tools/dev-rig/windows/check.mjs

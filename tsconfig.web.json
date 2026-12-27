@@ -8,8 +8,7 @@
     "skipLibCheck": true,
     /* shadcn/ui */
     "paths": {
-      "@/*": ["./src/*"],
-      "cy/*": ["./cypress/*"]
+      "@/*": ["./src/*"]
     },
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -32,7 +31,6 @@
   },
   "include": [
     "src",
-    "cypress",
     "electron/preload/**/*",
     "vite.config.ts",
     "src/manual-chunks.ts"
