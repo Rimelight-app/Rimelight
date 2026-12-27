@@ -422,7 +422,7 @@ class MpvEngine {
     if (req === undefined) return
     if (
       req &&
-      !isAllowedMpvUrl(req.url, 'song', [serverOrigin, localLibraryOrigin()])
+      !isAllowedMpvUrl(req.url, [serverOrigin, localLibraryOrigin()])
     ) {
       console.warn('[mpv] refused next', String(req.url).slice(0, 200))
       return
@@ -823,12 +823,7 @@ class MpvEngine {
   // ---------------- playback ----------------
 
   async load(req: MpvLoadRequest): Promise<number> {
-    if (
-      !isAllowedMpvUrl(req.url, req.kind === 'stream' ? 'stream' : 'song', [
-        serverOrigin,
-        localLibraryOrigin(),
-      ])
-    ) {
+    if (!isAllowedMpvUrl(req.url, [serverOrigin, localLibraryOrigin()])) {
       console.warn('[mpv] refused to load', String(req.url).slice(0, 200))
       throw new Error('mpv: source not allowed')
     }
@@ -913,7 +908,7 @@ class MpvEngine {
     if (!req.paused) await client.set('pause', false)
     else this.emit({ type: 'pause', paused: true })
     // Gapless: queue the next song again (replace and stop cleared it).
-    if (req.kind === 'song') this.applyNext()
+    this.applyNext()
 
     this.output = {
       deviceKey: spec.key,

@@ -29,7 +29,6 @@ export function UserDropdown() {
   useHotkeys('shift+ctrl+q', () => setLogoutDialogState(true))
   useHotkeys('mod+/', () => setShortcutsOpen((prev) => !prev))
 
-
   return (
     <Fragment>
       <LogoutObserver />

@@ -279,7 +279,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
         nativeRefresh = null
         setTaskbarButtons()
         updateTray()
-          }, 150)
+      }, 150)
     },
   )
 

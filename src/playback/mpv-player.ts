@@ -213,7 +213,6 @@ async function buildRequest(o: LoadOptions): Promise<MpvLoadRequest> {
 
   return {
     url: o.url,
-    kind: o.song ? 'song' : 'stream',
     start: o.start,
     paused: o.paused,
     deviceKey: key,

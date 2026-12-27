@@ -3,7 +3,6 @@ import { useNavigate, useNavigationType } from 'react-router-dom'
 import { usePlayerStore } from '@/store/player.store'
 import { MouseButton } from '@/utils/browser'
 
-
 const useNavigationHistory = () => {
   const navigationType = useNavigationType()
   const navigate = useNavigate()

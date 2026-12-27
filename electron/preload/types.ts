@@ -163,12 +163,8 @@ export type MpvDeviceCaps = {
 }
 
 export type MpvLoadRequest = {
+  /** From the current server or the local library server (safe-url.ts). */
   url: string
-  /**
-   * Both must come from the current server or the local library server
-   * (safe-url.ts). 'stream' was internet radio and podcasts, until 0.7.5.
-   */
-  kind: 'song' | 'stream'
   /** Seconds to start at. */
   start: number
   paused: boolean

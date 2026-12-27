@@ -152,7 +152,6 @@ t('mpv song from the server', () =>
   assert.equal(
     isAllowedMpvUrl(
       'https://music.example.org/navidrome/rest/stream?id=1&u=a',
-      'song',
       allowed,
     ),
     true,
@@ -160,7 +159,7 @@ t('mpv song from the server', () =>
 )
 t('mpv song from the local library server', () =>
   assert.equal(
-    isAllowedMpvUrl('http://127.0.0.1:47470/rest/stream?id=x', 'song', allowed),
+    isAllowedMpvUrl('http://127.0.0.1:47470/rest/stream?id=x', allowed),
     true,
   ),
 )
@@ -172,37 +171,23 @@ for (const url of [
   'av://lavfi:sine',
   'lavfi://sine',
   'memory://hello',
+  'memory://x',
   'edl://file:///etc/passwd',
   '/home/user/Music/a.flac',
   'ytdl://x',
+  'C:\\x.mp3',
+  'http://radio.example.net:8000/live', // a station, until 0.7.5
 ]) {
   t(`mpv song refused: ${url}`, () =>
-    assert.equal(isAllowedMpvUrl(url, 'song', allowed), false),
+    assert.equal(isAllowedMpvUrl(url, allowed), false),
   )
 }
 t('mpv song refused when no server is known', () =>
   assert.equal(
-    isAllowedMpvUrl('https://music.example.org/rest/stream', 'song', ['', '']),
+    isAllowedMpvUrl('https://music.example.org/rest/stream', ['', '']),
     false,
   ),
 )
-t('mpv "stream": no other host any more (0.8.0, without stations and podcasts)', () => {
-  assert.equal(
-    isAllowedMpvUrl('http://radio.example.net:8000/live', 'stream', allowed),
-    false,
-  )
-})
-for (const url of [
-  'file:///etc/passwd',
-  'av://lavfi:sine',
-  'memory://x',
-  'C:\\x.mp3',
-]) {
-  t(`mpv "stream" refused: ${url}`, () =>
-    assert.equal(isAllowedMpvUrl(url, 'stream', allowed), false),
-  )
-}
-
 // ---------- sanitizer ----------
 
 /** Parses HTML into a throwaway element and returns what the DOM holds. */
