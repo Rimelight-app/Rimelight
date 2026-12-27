@@ -419,6 +419,13 @@ body,
     height: 24px;
     background-color: transparent;
   }
+  /* Always there on Hyprland: the cover stays bright, the two have their own. */
+  .mini-desk-drag .mini-window {
+    background-color: transparent;
+  }
+  .mini-desk-drag .mini-window button {
+    background-color: var(--mini-fill);
+  }
   .mini-said {
     top: 50%;
     right: 50%;
@@ -579,6 +586,10 @@ body,
     inset: 0;
     border-radius: 0;
   }
+  /* The wheel and the buttons need the pointer: only the title moves it. */
+  .mini-desk-drag .mini-art {
+    app-region: no-drag;
+  }
   .mini-shade {
     display: block;
     position: absolute;
@@ -713,6 +724,9 @@ body,
     width: var(--mini-art);
     height: var(--mini-art);
     border-radius: 13px;
+  }
+  .mini-desk-drag .mini-art {
+    app-region: drag;
   }
   .mini-shade {
     display: none;

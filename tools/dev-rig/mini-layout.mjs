@@ -53,7 +53,7 @@ try {
       look: { theme: 'glass', backdrop: 'normal', reduceEffects: false, ...look },
     }
     await s.app.evaluate(({ BrowserWindow }, messages) => {
-      const w = BrowserWindow.getAllWindows().find((x) => /mini\.html/.test(x.webContents.getURL()))
+      const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && /mini\.html/.test(x.webContents.getURL()))
       for (const m of messages) w.webContents.send('mini', m)
     }, [{ state }, { abilities: { onTop: true, snap: true, workspaces: true, ownDrag: true, ownResize: false, ...abilities } }])
     await sleep(500)

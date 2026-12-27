@@ -16,23 +16,32 @@ export async function openMini(s, how = 'button') {
 }
 
 /** Its BrowserWindow: shown, on top, where. null: there is none. */
-export const miniWindow = (s) =>
-  s.app.evaluate(({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows().find((x) => /mini\.html/.test(x.webContents.getURL()))
-    return w ? { visible: w.isVisible(), onTop: w.isAlwaysOnTop(), focused: w.isFocused(), ...w.getBounds() } : null
-  })
+export const miniWindow = async (s) => {
+  try {
+    return await s.app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && /mini\.html/.test(x.webContents.getURL()))
+      return w ? { visible: w.isVisible(), onTop: w.isAlwaysOnTop(), focused: w.isFocused(), ...w.getBounds() } : null
+    })
+  } catch (e) {
+    // Asked at the very moment it goes.
+    if (/destroyed/.test(String(e))) return null
+    throw e
+  }
+}
 const onScreen = async (s) => (await miniWindow(s))?.visible
 
 export const resizeMini = (s, width, height) =>
   s.app.evaluate(({ BrowserWindow }, [w, h]) => {
-    const win = BrowserWindow.getAllWindows().find((x) => /mini\.html/.test(x.webContents.getURL()))
+    const win = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && /mini\.html/.test(x.webContents.getURL()))
     win.setBounds({ ...win.getBounds(), width: w, height: h })
   }, [width, height])
 
 /** The main window: minimized, on the screen. */
 export const mainWindow = (s) =>
-  s.app.evaluate(({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows().find((x) => /index\.html/.test(x.webContents.getURL()))
+  s.app.evaluate(({ BrowserWindow, webContents }) => {
+    // Its window isn't in Electron's own list, its page is.
+    const page = webContents.getAllWebContents().find((c) => /index\.html/.test(c.getURL()))
+    const w = page && BrowserWindow.fromWebContents(page)
     return w ? { minimized: w.isMinimized(), visible: w.isVisible(), focused: w.isFocused() } : null
   })
 
