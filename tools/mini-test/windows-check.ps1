@@ -11,6 +11,7 @@ public static class U {
   [DllImport("user32")] public static extern bool EnumWindows(E e, IntPtr p);
   [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n);
   [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32")] public static extern int GetWindowLong(IntPtr h, int i);
@@ -28,7 +29,8 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [void][U]::SetProcessDPIAware()
 $script:bad = 0
 function Say($ok, $what) { if ($ok) { "ok    $what" } else { $script:bad++; "FAIL  $what" } }
-function Place { $r = New-Object U+R; [void][U]::GetWindowRect($script:mini, [ref]$r); $r }
+# The visible edge: GetWindowRect also counts the invisible border for resizing.
+function Place { $r = New-Object U+R; [void][U]::DwmGetWindowAttribute($script:mini, 9, [ref]$r, 16); $r }
 function Text($r) { "$($r.l),$($r.t) $($r.r - $r.l)x$($r.b - $r.t)" }
 function Picture($name) {
   $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

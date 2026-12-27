@@ -13,6 +13,9 @@ const isHelper = process.argv.includes('--mini-helper')
 if (isHelper) helper()
 else program()
 
+/** What this program was started with and a second one needs, too. */
+const switches = () => process.argv.filter((a) => /^--(no-sandbox|disable-gpu)/.test(a))
+
 // ---------------------------------------------------------------- the helper
 function helper() {
   const tell = (name, value) => { if (process.connected) process.send({ name, value }) }
@@ -62,23 +65,28 @@ function program() {
     note('parked on', now?.workspace?.name)
     if (now?.workspace?.name !== 'special:minimized') { place = null; main.hide(); note('hidden instead') }
   }
-  async function mainBack() {
+  async function mainBack(token) {
     if (place) {
       note('unpark', await hypr.unpark(place.address, place.workspace))
       note('back on', (await hypr.windowOf(MAIN_TITLE))?.workspace?.name)
       place = null
       return
     }
+    if (token) {
+      spawn(process.execPath, [...(app.isPackaged ? [] : [app.getAppPath()]), ...switches()],
+        { stdio: 'ignore', env: { ...process.env, XDG_ACTIVATION_TOKEN: token } })
+      return
+    }
     if (main.isMinimized()) main.restore()
     main.show()
     main.focus()
   }
-  function back() {
+  function back(token) {
     if (mini) mini.close()
-    mainBack()
+    mainBack(token)
   }
   const fromMini = (name, value) => {
-    if (name === 'back') back()
+    if (name === 'back') back(value)
     else if (name === 'pin') { mini?.setPin(value) }
     if (name === 'closed') mini = null
     note(name, value)
@@ -94,7 +102,7 @@ function program() {
         ...(app.isPackaged ? [] : [app.getAppPath()]),
         '--mini-helper', '--ozone-platform=x11', `--user-data-dir=${dir}`,
         ...(scale > 1 ? [`--force-device-scale-factor=${Math.ceil(scale)}`] : []),
-        ...process.argv.filter((a) => /^--(no-sandbox|disable-gpu)/.test(a)),
+        ...switches(),
       ], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: process.env })
       child.on('message', ({ name, value }) => {
         if (name === 'ready') child.send({ name: 'open' })
@@ -152,7 +160,7 @@ function program() {
     if (name === 'open-later') { setTimeout(open, 5000); return }
     if (name === 'copy') { const t = await report(value); clipboard.writeText(t); return t }
   })
-  app.on('second-instance', back)
+  app.on('second-instance', () => back())
   app.whenReady().then(() => {
     main = new BrowserWindow({
       title: MAIN_TITLE, width: 900, height: 860, minWidth: 560, minHeight: 480, backgroundColor: '#17131a', show: true,
@@ -164,7 +172,7 @@ function program() {
     if (process.env.MINI_TEST_AUTO) {
       main.webContents.once('did-finish-load', () => setTimeout(open, Number(process.env.MINI_TEST_AUTO)))
       setInterval(() => { while (events.length) console.log(`[seen] ${events.shift()}`) }, 100)
-      process.on('SIGUSR2', back)
+      process.on('SIGUSR2', () => back())
     }
   })
   app.on('window-all-closed', () => app.quit())

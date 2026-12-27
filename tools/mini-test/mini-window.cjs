@@ -2,6 +2,7 @@
 // Hyprland) and in the helper (GNOME and others on Wayland).
 const { BrowserWindow, ipcMain, screen } = require('electron')
 const path = require('node:path')
+const { clickToken } = require('./x11-click.cjs')
 
 const TITLE = 'Rimelight Mini Player'
 const NEAR = 30
@@ -59,24 +60,45 @@ function openMini({ kind, bounds, tell }) {
   // Own dragging: the page says when, the place comes from the pointer.
   let drag = null
   let steps = 0
+  let settle = null
+  const follow = () => {
+    if (!drag || win.isDestroyed()) return
+    const p = screen.getCursorScreenPoint()
+    const to = snap({ x: p.x - drag.dx, y: p.y - drag.dy, width: drag.width, height: drag.height },
+      screen.getDisplayNearestPoint(p).workArea)
+    win.setBounds({ x: Math.round(to.x), y: Math.round(to.y), width: drag.width, height: drag.height })
+  }
   const on = (event, name, value) => {
     if (win.isDestroyed() || event.sender !== win.webContents) return
     if (name === 'drag-start') {
-      const p = screen.getCursorScreenPoint()
       const b = win.getBounds()
+      clearTimeout(settle)
       // Where it was pressed, not where it is now: the first pixels count, too.
-      drag = { dx: value.x, dy: value.y, width: b.width, height: b.height, from: p }
+      drag = { dx: value.x, dy: value.y, width: b.width, height: b.height }
       steps = 0
     } else if (name === 'drag' && drag) {
-      const p = screen.getCursorScreenPoint()
-      const to = snap({ x: p.x - drag.dx, y: p.y - drag.dy, width: drag.width, height: drag.height },
-        screen.getDisplayNearestPoint(p).workArea)
       steps++
-      win.setBounds({ x: Math.round(to.x), y: Math.round(to.y), width: drag.width, height: drag.height })
+      follow()
+      // In XWayland the pointer's place can be one step behind while the
+      // window moves. Once it rests, look again.
+      clearTimeout(settle)
+      settle = setTimeout(follow, 40)
     } else if (name === 'drag-end' && drag) {
-      const b = win.getBounds()
-      tell('dragged', { ...b, steps, sizeKept: b.width === drag.width && b.height === drag.height })
-      drag = null
+      clearTimeout(settle)
+      follow()
+      settle = setTimeout(() => {
+        if (win.isDestroyed()) return
+        follow()
+        const { width, height } = drag
+        drag = null
+        const b = win.getBounds()
+        tell('dragged', { ...b, steps, sizeKept: b.width === width && b.height === height })
+      }, 40)
+    } else if (name === 'back' && kind === 'helper') {
+      clickToken().then((token) => tell('back', token), (e) => {
+        tell('no token', e.message)
+        tell('back')
+      })
     } else tell(name, value)
   }
   ipcMain.on('mini', on)
