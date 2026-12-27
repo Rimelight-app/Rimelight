@@ -27,6 +27,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertFalse
@@ -170,7 +171,13 @@ abstract class V180App(protected val nd: V180Server = V180Server()) {
      * one step more of [below], what stands under the header, in each frame after it.
      */
     protected fun firstFrame(what: String, page: () -> Boolean, tap: () -> Unit, there: () -> Boolean, below: List<() -> Boolean>) {
+        val others = app.appScope.coroutineContext.job.children.toSet()
         tap()
+        // A page waits 100 ms for its content, by the clock that this test moves. The reading takes real time: on a busy
+        // machine the clock was ahead of it, and the page opened without. How long it takes is measured on the phone.
+        val reads = app.appScope.coroutineContext.job.children.filter { it !in others }.toList()
+        val end = System.nanoTime() + 10_000_000_000
+        while (reads.any { it.isActive } && System.nanoTime() < end) { ShadowLooper.idleMainLooper(); Thread.sleep(2) }
         var frames = 0
         while (!page()) {
             assertTrue("$what opened", frames++ < 400)
