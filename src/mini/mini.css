@@ -128,11 +128,18 @@ body,
   white-space: nowrap;
   overflow: hidden;
 }
+/* Between the end of a title that runs through and its start. */
+.mini-title-gap {
+  margin-right: 8px;
+}
 .mini-artist {
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.mini-artist:empty {
+  display: none;
 }
 .mini-times {
   display: none;
@@ -389,17 +396,18 @@ body,
     gap: 0 10px;
     padding: 8px 10px 8px 8px;
   }
-  .mini-art {
-    width: calc(100cqh - 16px);
-    height: calc(100cqh - 16px);
+  .mini-art,
+  .mini-window {
+    /* As high as the window, but never at the title's expense. */
+    --mini-art: min(100cqh - 16px, 100cqw - 164px);
+    width: var(--mini-art);
+    height: var(--mini-art);
   }
   /* Over the cover: there is no free corner. */
   .mini-window {
-    top: 8px;
+    top: calc((100cqh - var(--mini-art)) / 2);
     left: 8px;
     right: auto;
-    width: calc(100cqh - 16px);
-    height: calc(100cqh - 16px);
     border-radius: 11px;
     align-items: center;
     justify-content: center;
@@ -423,7 +431,7 @@ body,
     display: inline-flex;
   }
 }
-@container mini (max-height: 95px) and (max-width: 259px) {
+@container mini (max-height: 95px) and (max-width: 279px) {
   .mini .mini-previous {
     display: none;
   }
@@ -433,10 +441,21 @@ body,
     display: none;
   }
   .mini-parts {
-    padding-left: 14px;
+    padding-left: 4px;
   }
+  /* No cover either: the two take the place of the title for a moment. */
   .mini-window {
-    background-color: var(--mini-solid);
+    --mini-art: 48px;
+    background-color: transparent;
+  }
+  .mini-text {
+    transition: opacity var(--time-release) var(--ease-press);
+  }
+  .mini:not(.mini-desk-drag):is(:hover, :has(:focus-visible)) .mini-text {
+    opacity: 0;
+  }
+  .mini-desk-drag .mini-parts {
+    padding-left: 48px;
   }
 }
 
@@ -485,6 +504,20 @@ body,
 ) {
   .mini .mini-previous {
     display: none;
+  }
+}
+/* Not enough room beside the title: Back and Pin come over the cover. */
+@container mini (min-height: 96px) and (max-width: 289px) and (
+  aspect-ratio > 3 / 2
+) {
+  .mini-title,
+  .mini-artist {
+    margin-right: 0;
+  }
+  .mini-window {
+    right: auto;
+    top: 13px;
+    left: 15px;
   }
 }
 @container mini (min-height: 96px) and (min-width: 230px) and (
@@ -613,11 +646,11 @@ body,
     border-radius: 3px;
   }
 }
-@container mini (min-height: 96px) and (max-width: 219px) and (
+@container mini (min-height: 96px) and (min-width: 230px) and (
   aspect-ratio <= 3 / 2
 ) {
-  .mini .mini-previous {
-    display: none;
+  .mini .mini-like {
+    display: inline-flex;
   }
 }
 @container mini (min-height: 96px) and (max-height: 159px) and (
@@ -651,8 +684,7 @@ body,
   .mini-artist {
     font-size: 13px;
   }
-  .mini .mini-shuffle,
-  .mini .mini-like {
+  .mini .mini-shuffle {
     display: inline-flex;
   }
 }
@@ -693,9 +725,14 @@ body,
     text-align: center;
     text-shadow: none;
   }
-  .mini-title,
-  .mini-title > div > div > div {
+  .mini-title .rfm-marquee {
     justify-content: center;
+  }
+  .mini-title-gap {
+    margin: 0 4px;
+  }
+  .mini .mini-like {
+    display: inline-flex;
   }
   .mini-times {
     display: block;
@@ -718,6 +755,13 @@ body,
     left: 16px;
     right: 16px;
     bottom: 8px;
+  }
+}
+@container mini (min-height: 280px) and (min-width: 236px) and (
+  aspect-ratio < 4 / 5
+) {
+  .mini .mini-shuffle {
+    display: inline-flex;
   }
 }
 @container mini (min-height: 330px) and (aspect-ratio < 4 / 5) {

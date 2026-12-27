@@ -263,11 +263,10 @@ const shared: Record<string, string> = {
   'face-over': '0.09',
   'face-press': '0.16',
   // The mini player (mini/mini.css): its two window buttons, on the
-  // background, over the cover, and where there is no cover under them
+  // background and over the cover
   'mini-fill': black(0.42),
   'mini-fill-over': black(0.62),
   'mini-over-cover': black(0.62),
-  'mini-solid': night(0.95),
   /** Under the title, where the cover is the whole window. */
   'mini-shade': `linear-gradient(to top, ${black(0.8)}, transparent)`,
   'mini-capsule': black(0.42),

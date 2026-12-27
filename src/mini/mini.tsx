@@ -161,7 +161,7 @@ export function Mini() {
           <div className="mini-title">
             {song ? (
               <MarqueeTitle
-                gap="mr-2"
+                gap="mini-title-gap"
                 key={`${song.id} ${state.liked === null}`}
               >
                 <span data-testid="mini-title">{song.title}</span>
