@@ -92,6 +92,11 @@ export const mouse = {
     await mouse.move(...from)
     await mouse.button(true)
     await mouse.path(from, to, steps)
+    // A hand is never still to the pixel. XWayland takes the pointer's place
+    // from the window's, and on a very busy computer that is a step old after
+    // the last move (3 of 140 drops, up to 50 px off): the next pixel tells it.
+    await mouse.move(to[0] + 1, to[1])
+    await mouse.move(...to)
     await mouse.button(false)
     await sleep(500)
   },
