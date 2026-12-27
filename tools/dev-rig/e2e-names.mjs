@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 /** "where|role" → how many are allowed to have no name. */
 const FILE = new URL('./names-known.json', import.meta.url)
@@ -106,7 +107,7 @@ try {
     await look(`${tag}Lyrics panel`)
     await win.evaluate(() => window.__cp.player.getState().actions.closeDrawer())
     await sleep(700)
-    await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+    await openFullscreen(win)
     await sleep(1800)
     await look(`${tag}fullscreen`)
     await win.keyboard.press('Escape')

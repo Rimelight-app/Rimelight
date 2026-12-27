@@ -6,6 +6,7 @@
 import { _electron as electron } from 'playwright-core'
 import crypto from 'node:crypto'
 import path from 'node:path'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const app = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')
 const rig = process.env.RIG || '/tmp/rimelight-rig'
@@ -381,7 +382,7 @@ await test('queue panel: clear keeps the playing song', async () => {
 await test('fullscreen: open, next, previous, play/pause, close', async () => {
   await playAlbumTrack('Cold Harbour', 'Ember')
   const s = await state()
-  await win.locator('[data-testid=track-fullscreen-button]').click()
+  await clickFullscreen(win)
   await sleep(1300)
   expect((await state()).fullscreen, 'fullscreen did not open')
   const dlg = win.locator('[role=dialog]')
@@ -415,7 +416,7 @@ await test('fullscreen: open, next, previous, play/pause, close', async () => {
 })
 
 await test('fullscreen: lyrics and queue toggles', async () => {
-  await win.locator('[data-testid=track-fullscreen-button]').click()
+  await clickFullscreen(win)
   await sleep(1300)
   const top = win.locator('[role=dialog] .electron-drag button')
   const n = await top.count()
@@ -434,7 +435,7 @@ await test('fullscreen: works with the window in fullscreen mode', async () => {
   })
   await sleep(1200)
   const s = await state()
-  await win.locator('[data-testid=track-fullscreen-button]').click()
+  await clickFullscreen(win)
   await sleep(1300)
   await win.locator('[role=dialog] button:has(svg.lucide-skip-forward)').click()
   await until(async () => (await state()).index === s.index + 1)

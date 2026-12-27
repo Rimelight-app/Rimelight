@@ -4,6 +4,7 @@
 // animations and event listeners. Used to find slowdowns over long sessions.
 import { _electron as electron } from 'playwright-core'
 import path from 'node:path'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const app = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')
 const rig = process.env.RIG || '/tmp/rimelight-rig'
@@ -35,7 +36,7 @@ await win.waitForTimeout(1500)
 // Repeat all, so the queue never ends.
 const loop = win.locator('[data-testid=player-button-loop]')
 if ((await loop.getAttribute('data-state')) !== 'active') await loop.click()
-await win.locator('[data-testid=track-fullscreen-button]').click()
+await clickFullscreen(win)
 await win.waitForTimeout(2000)
 
 async function sample(label) {

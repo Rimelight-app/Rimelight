@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import { api, launch, RIG, sleep } from './lib.mjs'
 import { frameWindow, intervalStats, mainWork, processWork, readMarks, windowFrames } from './panel-trace-analysis.mjs'
+import { FULLSCREEN } from '../lib/open-fullscreen.mjs'
 
 const env = process.env
 const THEME = env.THEME || 'liquid-glass'
@@ -17,7 +18,7 @@ const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'dis
 const s = await launch({ userData: `${RIG}/userdata-fs-trace-${THEME}`, size: (env.SIZE || '1920x1080').split('x').map(Number), fresh: true })
 const { win, cdp } = s
 const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter((x) => x.artist === 'Perf Rig')
-await win.evaluate(({ list, theme, play, cover }) => {
+await win.evaluate(({ list, theme, play, cover, full }) => {
   window.__cp.app.getState().update.setOpenDialog(false)
   const a = window.__cp.player.getState().actions
   a.setSongList(list, 0)
@@ -54,11 +55,11 @@ await win.evaluate(({ list, theme, play, cover }) => {
       this.press = () => {
         mark('input')
         if (sheet()) document.querySelector('[role=dialog] .electron-drag button').click()
-        else document.querySelector('[data-testid=track-fullscreen-button]').click()
+        else document.querySelector(full).click()
       }
     },
   }
-}, { list: songs, theme: THEME, play: env.PLAY === '1', cover: env.COVER !== '0' })
+}, { list: songs, theme: THEME, play: env.PLAY === '1', cover: env.COVER !== '0', full: FULLSCREEN })
 await sleep(4500)
 const rows = []
 for (let i = 0; i < 2 * (N + 1); i++) {

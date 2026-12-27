@@ -20,6 +20,7 @@ import path from 'node:path'
 import { api, cpuByType, findAlbum, findPlaylist, launch, libraryReady, median, repo, RIG, sleep } from './lib.mjs'
 import { browse, memory, plain } from './plain.mjs'
 import { rendererMain } from './trace-frames.mjs'
+import { openFullscreen } from '../lib/open-fullscreen.mjs'
 
 const arg = (k, d) => {
   const i = process.argv.indexOf(`--${k}`)
@@ -255,7 +256,7 @@ const ROWS = {
       await go(s, '/library/albums')
     },
     run: async (s) => {
-      const r = await traced(s, () => s.win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click()), 1500)
+      const r = await traced(s, () => openFullscreen(s.win), 1500)
       await s.win.keyboard.press('Escape')
       await sleep(1500)
       return r.style

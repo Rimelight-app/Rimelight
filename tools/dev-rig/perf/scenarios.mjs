@@ -37,6 +37,7 @@ import {
   sleep,
 } from './lib.mjs'
 import { framesFromTrace } from './trace-frames.mjs'
+import { clickFullscreen } from '../lib/open-fullscreen.mjs'
 
 const THEMES = (process.env.THEMES || 'glass,liquid-glass').split(',')
 const SCALES = (process.env.SCALES || '1,1.5').split(',').map(Number)
@@ -438,10 +439,7 @@ async function runLaunch(theme, scale) {
   await go('/', 2500)
   await measure('4 fullscreen', async () => {
     for (let k = 0; k < 3; k++) {
-      await win
-        .locator('[data-testid="track-fullscreen-button"]')
-        .first()
-        .click()
+      await clickFullscreen(win)
       await sleep(1600)
       await win.evaluate(() =>
         window.__cp.player.getState().fullscreen.setIsFullscreen(false),
@@ -475,7 +473,10 @@ async function runLaunch(theme, scale) {
       'player-lyrics-button',
       'player-queue-button',
       'player-volume-popover-button',
-      'track-fullscreen-button',
+      // Until 0.8.0 this place held the button for the fullscreen player.
+      (await win.locator('[data-testid="track-fullscreen-button"]').count())
+        ? 'track-fullscreen-button'
+        : 'player-mini-button',
     ]
     for (const id of ids) {
       // The mouse itself, as a user would (a disabled button too).

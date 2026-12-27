@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const { BIN, OLD, VERSION } = process.env
 const userData = path.join(RIG, 'userdata-packaged')
@@ -87,7 +88,7 @@ try {
   await sleep(500)
   const back = await read(s.win)
   check('one copy out and back on the old queue', less.queue === was.queue.split('|').slice(0, -1).join('|') && back.queue === was.queue && back.index === was.index && back.playing, `${was.queue} → ${less.queue} → ${back.queue}`)
-  await s.win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+  await openFullscreen(s.win)
   await sleep(1500)
   await s.win.keyboard.press('Escape')
   await sleep(1200)

@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { api, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const rules = await import(pathToFileURL(path.join(here, '../../src/app/components/fullscreen/cover-flight-rules.ts')).href)
@@ -102,7 +103,7 @@ try {
   })
   const read = () => win.evaluate(() => window.__fly.read())
   const log = () => win.evaluate(() => window.__fly.log())
-  const press = () => win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+  const press = () => openFullscreen(win)
   const flying = () =>
     win.waitForFunction(() => window.__fly.layer() && window.__fly.trip().length > 4, null, { ...T, polling: 'raf' }).catch((e) => {
       check('the cover travels', false, 'no cover took off')

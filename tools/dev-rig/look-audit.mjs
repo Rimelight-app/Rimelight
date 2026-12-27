@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { PNG } from 'pngjs'
 import { api, findAlbum, launch, RIG, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const out = process.argv[2] || path.join(RIG, 'look')
 fs.mkdirSync(out, { recursive: true })
@@ -89,7 +90,7 @@ const screens = {
   'lyrics-panel': () => drawer('lyrics'),
   'fullscreen-lyrics': async () => {
     await drawer(null)
-    await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+    await openFullscreen(win)
     await sleep(1600)
   },
   'fullscreen-queue': async () => {

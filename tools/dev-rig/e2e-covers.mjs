@@ -11,6 +11,7 @@
 // Usage: node e2e-covers.mjs   REPORT_ONLY=1 for a baseline of an older build
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, go, launch, RIG, sleep } from './perf/lib.mjs'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const reportOnly = process.env.REPORT_ONLY === '1'
 let failed = 0
@@ -61,7 +62,7 @@ try {
     await go(win, page, 1500)
   await win.locator('[data-testid=player-queue-button]').first().click()
   await sleep(1200)
-  await win.locator('[data-testid=track-fullscreen-button]').first().click()
+  await clickFullscreen(win)
   await sleep(2000)
   await win.keyboard.press('Escape')
   await sleep(800)

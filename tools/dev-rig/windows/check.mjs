@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { openFullscreen } from '../lib/open-fullscreen.mjs'
 
 const { OLD_SETUP, NEW_SETUP } = process.env
 const ND = process.env.ND ?? 'http://127.0.0.1:4533'
@@ -233,7 +234,7 @@ try {
   await s.win.evaluate(() => (window.location.hash = '/library/albums'))
   await sleep(2500)
   await page(s.win, 'albums-glass')
-  await s.win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+  await openFullscreen(s.win)
   await sleep(2500)
   await page(s.win, 'fullscreen-glass')
   await s.win.keyboard.press('Escape')

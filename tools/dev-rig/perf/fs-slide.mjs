@@ -10,6 +10,7 @@
 // Usage (from tools/dev-rig): SIZE=1440x900 perf/xrun.sh node perf/fs-slide.mjs
 //   THEME=glass|liquid-glass   RUNS=6
 import { findAlbum, launch, sleep } from './lib.mjs'
+import { clickFullscreen } from '../lib/open-fullscreen.mjs'
 
 const RUNS = Number(process.env.RUNS || 6)
 const s = await launch({
@@ -87,7 +88,7 @@ for (const dir of ['open', 'close']) {
     }
     const r = await record(
       dir === 'open'
-        ? () => win.locator('[data-testid=track-fullscreen-button]').click()
+        ? () => clickFullscreen(win)
         : () =>
             win.locator('[role=dialog] .electron-drag button').first().click(),
       dir === 'open',

@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { api, findPlaylist, HEIGHT, launch, RIG, sleep, TILED, WIDTH } from './lib.mjs'
 import { memory, plain } from './plain.mjs'
+import { FULLSCREEN } from '../lib/open-fullscreen.mjs'
 
 const BUILDS = (process.env.BUILDS ?? '').split(/\s+/).filter(Boolean).map((b) => b.split('='))
 const ROUNDS = Number(process.env.ROUNDS ?? 8)
@@ -49,7 +50,7 @@ for (const [name, dir] of BUILDS) {
       await go('/library/playlists/${list}', 2500); await wheel(20000)
       for (let i = 0; i < 10; i++) { press(i % 2 ? 'player-lyrics-button' : 'player-queue-button'); await wait(500) }
       for (let i = 0; i < 3; i++) {
-        press('track-fullscreen-button'); await wait(1500)
+        document.querySelector('${FULLSCREEN}').click(); await wait(1500)
         window.__cp.player.getState().fullscreen.setIsFullscreen(false); await wait(700)
         press('player-button-next'); await wait(300)
       }

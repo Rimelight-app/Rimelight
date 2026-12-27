@@ -6,6 +6,7 @@
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-behind-fullscreen.mjs
 import path from 'node:path'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { clickFullscreen, FULLSCREEN } from './lib/open-fullscreen.mjs'
 
 const songs = (await api('search3', { query: 'Perf Song', songCount: 5 })).searchResult3.song
 const s = await launch({ size: [1440, 900], userData: path.join(RIG, 'userdata-behind'), fresh: true })
@@ -46,7 +47,7 @@ const at = () =>
   })
 const open = async (ms) => {
   await win.mouse.move(1391, 850)
-  await win.click('[data-testid=track-fullscreen-button]')
+  await clickFullscreen(win)
   await sleep(ms)
 }
 try {
@@ -121,7 +122,7 @@ try {
   }
   await win.keyboard.press('Escape')
   await sleep(900)
-  check('closed with nothing changed: the keyboard is back on the button', (await win.evaluate(() => document.activeElement?.dataset.testid)) === 'track-fullscreen-button', await win.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)))
+  check('closed with nothing changed: the keyboard is back on the button', (await win.evaluate((s) => document.activeElement?.matches(s), FULLSCREEN)) === true, await win.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)))
   check('no page errors', s.errors.length === 0, s.errors.join(' | ').slice(0, 300))
 } catch (e) {
   failed++

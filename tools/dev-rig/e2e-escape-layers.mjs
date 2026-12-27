@@ -4,6 +4,7 @@
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-escape-layers.mjs
 import path from 'node:path'
 import { api, findAlbum, launch, RIG, sleep } from './perf/lib.mjs'
+import { clickFullscreen, openFullscreen } from './lib/open-fullscreen.mjs'
 
 const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter((x) => x.artist === 'Perf Rig')
 const s = await launch({ size: [1280, 800], userData: path.join(RIG, 'userdata-escape-layers'), fresh: true })
@@ -82,7 +83,7 @@ try {
     x = await state()
     check(`${theme}: Escape closes Settings only`, !x.settings && x.panel)
     // Fullscreen over the panel, a level each.
-    await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+    await openFullscreen(win)
     await sleep(1000)
     await esc()
     x = await state()
@@ -90,7 +91,7 @@ try {
     // The pointer still over a bar, its time bubble open (0.8.0: until then
     // Escape did nothing there).
     for (const bar of ['fullscreen-progress-slider', 'player-volume-slider']) {
-      await win.locator('[data-testid=track-fullscreen-button]').click()
+      await clickFullscreen(win)
       await sleep(900)
       const at = await win.locator(`.cp-fullscreen-drawer [data-testid=${bar}]`).boundingBox()
       const [cx, cy] = [at.x + at.width / 2, at.y + at.height / 2]

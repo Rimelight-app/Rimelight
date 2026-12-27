@@ -8,6 +8,7 @@
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-panel-focus.mjs
 import path from 'node:path'
 import { api, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const reportOnly = process.env.REPORT_ONLY === '1'
 const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter((x) => x.artist === 'Perf Rig')
@@ -186,7 +187,7 @@ try {
     // Escape above the panel: the fullscreen player closes, the panel stays.
     await click('player-lyrics-button')
     await sleep(900)
-    await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+    await openFullscreen(win)
     await sleep(900)
     await win.keyboard.press('Escape')
     await sleep(900)

@@ -9,6 +9,7 @@
 //   REPORT_ONLY=1 prints without failing (0.7.4: pulled back every line).
 import path from 'node:path'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { FULLSCREEN } from './lib/open-fullscreen.mjs'
 
 const reportOnly = process.env.REPORT_ONLY === '1'
 const songs = (await api('search3', { query: 'Perf Song', songCount: 10 })).searchResult3.song.filter((x) => x.artist === 'Perf Rig').sort((a, b) => a.title.localeCompare(b.title))
@@ -64,11 +65,11 @@ try {
   await sleep(1500)
   for (const where of ['panel', 'fullscreen']) {
     if (where === 'fullscreen') {
-      await win.evaluate(() => {
+      await win.evaluate((button) => {
         window.__cp.player.getState().actions.closeDrawer()
         window.__cp.player.getState().actions.setPlayingState(true)
-        document.querySelector('[data-testid=track-fullscreen-button]').click()
-      })
+        document.querySelector(button).click()
+      }, FULLSCREEN)
       await sleep(1500)
       await win.evaluate(() => {
         if (![...document.querySelectorAll('p.origin-left')].some((p) => !p.closest('[inert]')))

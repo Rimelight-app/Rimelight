@@ -21,6 +21,7 @@
 // Usage: node e2e-work.mjs   REPORT_ONLY=1 for a baseline of an older build
 import path from 'node:path'
 import { api, findAlbum, go, launch, RIG, sleep } from './perf/lib.mjs'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const reportOnly = process.env.REPORT_ONLY === '1'
 let failed = 0
@@ -98,15 +99,14 @@ try {
       [theme, songs],
     )
     await go(win, '/library/albums', 3500)
-    const click = (id) => () => win.locator(`[data-testid=${id}]`).first().click()
 
     // Everything once before counting: code and fonts arrive the first time.
-    await click('track-fullscreen-button')()
+    await clickFullscreen(win)
     await sleep(1500)
     await win.keyboard.press('Escape')
     await sleep(1200)
 
-    await none(`${theme}: fullscreen opens`, click('track-fullscreen-button'), { ms: 2000 })
+    await none(`${theme}: fullscreen opens`, () => clickFullscreen(win), { ms: 2000 })
     const behind = await win.evaluate(() => {
       const area = document.querySelector('#main-scroll-area')
       return area?.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true }) &&

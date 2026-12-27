@@ -10,6 +10,7 @@
 //             between, and before each look it is back
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, launch, libraryReady, login, RIG, setWindowSize, sleep, startProxy } from './perf/lib.mjs'
+import { FULLSCREEN } from './lib/open-fullscreen.mjs'
 
 const SEED = Number(process.env.SEED ?? 1)
 const STEPS = Number(process.env.STEPS ?? 400)
@@ -96,7 +97,7 @@ const STEPS_BY_WEIGHT = [
   [4, 'a song of the queue', () => click('aside [data-row-index]', { twice: true })],
   [4, 'out of the queue', async () => { if (await click('aside [data-row-index]')) await key('Delete') }],
   [3, 'undo', () => click('[data-testid=undo-remove]')],
-  [6, 'fullscreen', () => click('[data-testid=track-fullscreen-button]')],
+  [6, 'fullscreen', () => click(FULLSCREEN)],
   [2, 'fullscreen, closed', () => key('Escape')],
   [4, 'seek', () => click('[data-testid=player-progress-slider], [data-testid=fullscreen-progress-slider]')],
   [3, 'like', () => click('[data-testid=player-like-button]')],

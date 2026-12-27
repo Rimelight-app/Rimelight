@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, launch, RIG, sleep } from './lib.mjs'
+import { openFullscreen } from '../lib/open-fullscreen.mjs'
 
 const out = process.argv[2] || path.join(RIG, 'film')
 fs.mkdirSync(out, { recursive: true })
@@ -58,13 +59,13 @@ const acts = {
     await sleep(900)
   },
   cover: async () => {
-    await click('track-fullscreen-button')
+    await openFullscreen(win)
     await sleep(1300)
     await win.keyboard.press('Escape')
     await sleep(1100)
   },
   turn: async () => {
-    await click('track-fullscreen-button')
+    await openFullscreen(win)
     await sleep(260)
     await win.keyboard.press('Escape')
     await sleep(1100)

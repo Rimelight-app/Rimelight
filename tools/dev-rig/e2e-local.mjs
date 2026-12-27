@@ -7,6 +7,7 @@ import { _electron as electron } from 'playwright-core'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const app = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..')
 const rig = process.env.RIG || '/tmp/rimelight-rig'
@@ -180,7 +181,7 @@ await test('lyrics from the .lrc file are shown (synced)', async () => {
   const l = await api('getLyricsBySongId', { id })
   const sl = l.lyricsList.structuredLyrics?.[0]
   expect(sl?.synced && sl.line.length > 2, 'server returned no synced lyrics')
-  await win.locator('[data-testid=track-fullscreen-button]').click()
+  await clickFullscreen(win)
   await sleep(1500)
   const text = await until(() => win.evaluate((t) => document.querySelector('[role=dialog]')?.innerText.includes(t), sl.line[1].value))
   expect(text, `lyric line "${sl.line[1].value}" not on screen`)

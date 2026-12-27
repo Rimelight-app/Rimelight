@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import { api, launch, RIG, sleep } from './lib.mjs'
 import { frameWindow, intervalStats, processWork, readMarks, windowFrames } from './panel-trace-analysis.mjs'
+import { openFullscreen } from '../lib/open-fullscreen.mjs'
 
 const THEME = process.env.THEME || 'liquid-glass'
 const FULL = process.env.WHERE === 'full'
@@ -25,7 +26,7 @@ await win.evaluate(({ list, theme }) => {
 }, { list: songs, theme: THEME })
 await sleep(4000)
 if (FULL) {
-  await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+  await openFullscreen(win)
   await sleep(1500)
 }
 const rows = []

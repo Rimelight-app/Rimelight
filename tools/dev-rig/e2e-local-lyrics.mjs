@@ -8,6 +8,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { _electron as electron } from 'playwright-core'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const app = path.resolve(
   path.dirname(new URL(import.meta.url).pathname),
@@ -187,7 +188,7 @@ await test('fullscreen: every line on screen, the highlight moves line by line',
   await win.evaluate(() =>
     window.__cp.player.getState().actions.setPlayingState(false),
   )
-  await win.locator('[data-testid=track-fullscreen-button]').click()
+  await clickFullscreen(win)
   await sleep(1800)
   const text = await win.evaluate(
     () => document.querySelector('[role=dialog]')?.innerText ?? '',

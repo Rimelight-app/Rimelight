@@ -5,6 +5,7 @@
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-cover-late.mjs
 import path from 'node:path'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { FULLSCREEN } from './lib/open-fullscreen.mjs'
 
 const albums = (await api('getAlbumList2', { type: 'newest', size: 60 })).albumList2.album
 // First the albums with a sharp cover (600 px in the big library; the others
@@ -37,10 +38,10 @@ await win.route(/\/rest\/getCoverArt/, async (route) => {
 })
 /** From the press on, for `ms`: what the listener sees of the cover. */
 const watch = (ms) =>
-  win.evaluate(async (ms) => {
+  win.evaluate(async ([ms, button]) => {
     const out = []
     const t0 = performance.now()
-    document.querySelector('[data-testid=track-fullscreen-button]').click()
+    document.querySelector(button).click()
     while (performance.now() - t0 < ms) {
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
       const ready = (i) => i.complete && i.naturalWidth > 0
@@ -58,7 +59,7 @@ const watch = (ms) =>
       })
     }
     return out
-  }, ms)
+  }, [ms, FULLSCREEN])
 const last = () => win.evaluate(() => window.__cp.coverFlight?.at(-1) ?? {})
 const close = async () => {
   await win.keyboard.press('Escape')

@@ -9,6 +9,7 @@
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const reportOnly = process.env.REPORT_ONLY === '1'
 const crc = (b) => {
@@ -154,7 +155,7 @@ try {
     await play([g0, a, b, c, d, e])
     if (full) {
       await sleep(400)
-      await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+      await openFullscreen(win)
       await sleep(1200)
     }
     await sleep(1800)

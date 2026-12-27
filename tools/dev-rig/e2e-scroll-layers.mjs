@@ -13,6 +13,7 @@
 import path from 'node:path'
 import { scrollFrames, scrollersOnScreen } from './lib/scroll-frames.mjs'
 import { api, findAlbum, findPlaylist, launch, RIG, setWindowSize, sleep } from './perf/lib.mjs'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
 const THEMES = (process.env.THEMES ?? 'glass,liquid-glass').split(',')
@@ -99,7 +100,7 @@ const PLACES = [
 ]
 async function fullscreen(list) {
   await go(`/library/albums/${album.id}`)
-  await win.locator('[data-testid="track-fullscreen-button"]').click()
+  await clickFullscreen(win)
   await sleep(1600)
   const drawer = win.locator('.cp-fullscreen-drawer')
   // Its list may be open from the last time.

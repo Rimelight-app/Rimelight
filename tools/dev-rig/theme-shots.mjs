@@ -19,6 +19,7 @@ import {
   RIG,
   sleep,
 } from './perf/lib.mjs'
+import { clickFullscreen } from './lib/open-fullscreen.mjs'
 
 const out = process.argv[2] || path.join(RIG, 'shots', 'theme')
 fs.mkdirSync(out, { recursive: true })
@@ -751,7 +752,7 @@ await step('t01-toast', async () => {
 // ================================================================ fullscreen
 await step('f01-fullscreen', async () => {
   await go(`/library/albums/${album.id}`, 2000)
-  await win.locator('[data-testid="track-fullscreen-button"]').click()
+  await clickFullscreen(win)
   await sleep(2500)
   await shot('f01-fullscreen')
   await win.mouse.move(700, 800)

@@ -6,6 +6,7 @@
 import path from 'node:path'
 import { PNG } from 'pngjs'
 import { api, launch, RIG, sleep } from './perf/lib.mjs'
+import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 const white = (() => {
   const p = new PNG({ width: 300, height: 300 })
@@ -67,7 +68,7 @@ try {
     await win.evaluate(() => window.__cp.settings.getState().set({ backdrop: 'normal' }))
     await bare(false)
   }
-  await win.evaluate(() => document.querySelector('[data-testid=track-fullscreen-button]').click())
+  await openFullscreen(win)
   await sleep(2500)
   await bare(true)
   await sleep(300)

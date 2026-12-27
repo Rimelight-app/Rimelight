@@ -13,6 +13,7 @@
 //   PROFILE=cpu4 (renderer JavaScript 4x slower), REDUCE=1 (Reduce effects on)
 //   ONLY=panel,settings,... (a subset), RUNS=8, THEME=liquid-glass
 import { findAlbum, launch, sleep, writeResult } from './lib.mjs'
+import { clickFullscreen } from '../lib/open-fullscreen.mjs'
 
 const label = process.argv[2] || 'run'
 const RUNS = Number(process.env.RUNS || 8)
@@ -257,11 +258,11 @@ await series('fullscreen-open', async () => {
     await win.locator('[role=dialog] .electron-drag button').first().click()
     await sleep(1000)
   }
-  return measure(click('[data-testid=track-fullscreen-button]'), { ms: 900 })
+  return measure(() => clickFullscreen(win), { ms: 900 })
 })
 await series('fullscreen-close', async () => {
   if (!(await fsOpen())) {
-    await win.locator('[data-testid=track-fullscreen-button]').click()
+    await clickFullscreen(win)
     await sleep(1300)
   }
   return measure(click('[role=dialog] .electron-drag button'), { ms: 900 })
