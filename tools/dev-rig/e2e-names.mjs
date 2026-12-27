@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, launch, RIG, sleep } from './perf/lib.mjs'
+import { openMini, resizeMini } from './lib/mini.mjs'
 import { openFullscreen } from './lib/open-fullscreen.mjs'
 
 /** "where|role" → how many are allowed to have no name. */
@@ -23,7 +24,7 @@ const check = (name, ok, detail = '') => {
 }
 await cdp.send('Accessibility.enable')
 await cdp.send('DOM.enable')
-const unnamed = async () => {
+const unnamed = async (cdp) => {
   const { nodes } = await cdp.send('Accessibility.getFullAXTree')
   const out = []
   const names = []
@@ -45,8 +46,8 @@ const go = async (hash, ms = 2200) => {
   await win.evaluate((h) => (window.location.hash = h), hash)
   await sleep(ms)
 }
-const look = async (where, least = 4) => {
-  const { controls, out, names } = await unnamed()
+const look = async (where, least = 4, from = cdp) => {
+  const { controls, out, names } = await unnamed(from)
   if (process.env.LIST === 'all') console.log(`   ${where}: ${names.join(', ')}`)
   return { ...(await judge(where, controls, out, least)), where, names }
 }
@@ -230,6 +231,26 @@ try {
     await go(hash, 1200)
     const n = await win.evaluate(() => document.querySelectorAll('main, [role=main]').length)
     check(`${hash}: one main area`, n === 1, String(n))
+  }
+  // The mini player (0.8.1), in each of its layouts
+  if (await win.evaluate(() => Boolean(window.api.mini))) {
+    await win.evaluate((list) => window.__cp.player.getState().actions.setSongList(list, 1), songs)
+    await sleep(800)
+    const mini = await openMini(s)
+    const own = await mini.context().newCDPSession(mini)
+    await own.send('Accessibility.enable')
+    await own.send('DOM.enable')
+    for (const [name, w, h, least] of [['Strip', 340, 72, 6], ['Card', 340, 124, 7], ['large Card', 480, 220, 8], ['Cover', 260, 260, 7], ['Tall', 290, 600, 9]]) {
+      await resizeMini(s, w, h)
+      await sleep(500)
+      const seen = await look(`mini player, ${name}`, least, own)
+      has(seen, 'button "Back to Rimelight"', 'button "Keep on top"', 'button "Pause"', 'button "Next"', 'slider "Playback position"')
+      if (name === 'Tall') has(seen, 'button "Enable shuffle"', 'button "Like ', 'button "Play ')
+    }
+    const n = await mini.evaluate(() => [document.querySelectorAll('main').length, document.title])
+    check('mini player: one main area and a title', n[0] === 1 && n[1] === 'Rimelight Mini Player', n.join(', '))
+    await win.evaluate(() => window.api.mini.toggle())
+    await sleep(800)
   }
   // Signed out
   await win.locator('header button[aria-haspopup="menu"]').last().click()

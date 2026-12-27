@@ -144,7 +144,7 @@ try {
     check('Ctrl+Enter does nothing while a dialog is open', !(await now()).open)
     await win.keyboard.press('Escape')
     await sleep(500)
-    await win.click('#main-scroll-area input')
+    await win.locator('#main-scroll-area input').first().focus()
     await win.keyboard.press('Control+Enter')
     await sleep(900)
     check('Ctrl+Enter does nothing while typing', !(await now()).open)

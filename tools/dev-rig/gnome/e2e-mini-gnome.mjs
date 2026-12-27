@@ -142,9 +142,14 @@ try {
   )
   check('on all workspaces', w.everywhere)
   check('not in Alt+Tab', w.hidden)
+  // Only ours: a fresh system has things of its own to say.
+  const told = await evaluate(
+    'global._main.messageTray.getSources().map((x) => [x.title, ...(x.notifications ?? []).map((y) => y.title)].join(": "))',
+  )
   check(
     'GNOME announces nothing',
-    (await evaluate('global._main.messageTray.getSources().length')) === 0,
+    !told.some((x) => /rimelight|mini player|mira vale/i.test(x)),
+    told,
   )
   check('Rimelight is minimized', (await mainWindow()).minimized)
   check('340x124', near(w.width, 340, 1) && near(w.height, 124, 1), w)

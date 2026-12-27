@@ -54,10 +54,18 @@ export async function prepare() {
   // The pointer starts in the hot corner, which opens the overview: every
   // click would go there and look like a fault of the app.
   for (let i = 0; i < 6; i++) await mouse.move(600 + i, 500)
+  // The shell may still be starting, and Fedora shows the overview first.
   await evaluate(
-    `import('resource:///org/gnome/shell/ui/main.js').then((M) => { global._main = M; M.overview.hide() }); 1`,
+    `import('resource:///org/gnome/shell/ui/main.js').then((M) => { global._main = M }); 1`,
   )
-  await sleep(1200)
+  for (let i = 0; i < 40; i++) {
+    await sleep(400)
+    const [starting, open] = await evaluate(
+      '[Boolean(global._main?.layoutManager._startingUp ?? true), Boolean(global._main?.overview.visible)]',
+    )
+    if (open && !starting) await evaluate('global._main.overview.hide(); 1')
+    if (!starting && !open && i > 2) break
+  }
 }
 
 export const mouse = {

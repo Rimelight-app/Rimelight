@@ -10,6 +10,7 @@
 //             between, and before each look it is back
 import path from 'node:path'
 import { api, findAlbum, findPlaylist, launch, libraryReady, login, RIG, setWindowSize, sleep, startProxy } from './perf/lib.mjs'
+import { resizeMini, shown, until } from './lib/mini.mjs'
 import { FULLSCREEN } from './lib/open-fullscreen.mjs'
 
 const SEED = Number(process.env.SEED ?? 1)
@@ -71,6 +72,8 @@ const click = async (selector, options = {}) => {
 const act = (name, ...args) => win.evaluate(({ name, args }) => {
   window.__cp.player.getState().actions[name](...args)
 }, { name, args })
+/** The mini player's page, while there is one. */
+const miniPage = () => app.windows().findLast((p) => !p.isClosed() && /mini\.html/.test(p.url()))
 const hash = (h) => win.evaluate((v) => (window.location.hash = v), h)
 const key = (k) => win.keyboard.press(k)
 const pages = ['/', '/search', '/library/albums', '/library/artists', '/library/songs', '/library/playlists', '/library/favorites', '/library/genres', '/stats', '/now-playing', `/library/albums/${album.id}`, `/library/artists/${album.artistId}`, `/library/playlists/${p300.id}`, `/library/playlists/${p10k.id}`, '/library/albums?filter=random', '/library/albums?filter=frequent', ...some.slice(0, 6).map((a) => `/library/albums/${a.id}`)]
@@ -131,6 +134,35 @@ const STEPS_BY_WEIGHT = [
   [2, 'play next', () => act('setNextOnQueue', [pick(real)])],
   [1, 'clear the queue', () => act('clearQueue')],
   [2, 'reload', () => win.reload()],
+  // The mini player (0.8.1): open, closed, used, in every layout
+  [6, 'mini player', () => click('[data-testid=player-mini-button]')],
+  [3, 'mini player, from anywhere', () => win.evaluate(() => window.api.mini?.toggle())],
+  [2, 'mini player, a setting', () => win.evaluate(([k, v]) => {
+    const { set, miniPlayer } = window.__cp.settings.getState()
+    if (window.api.mini) set({ miniPlayer: { ...miniPlayer, [k]: v } })
+  }, [pick(['keepOnTop', 'minimizeMain', 'lyrics', 'nextSongs', 'wheelVolume']), random() < 0.5])],
+  [12, 'in the mini player', async () => {
+    const m = miniPage()
+    if (!m) return
+    const what = pick(['button', 'button', 'button', 'key', 'wheel', 'size', 'line'])
+    // It may close under the hand.
+    try {
+      if (what === 'button') await m.evaluate((n) => {
+        const all = [...document.querySelectorAll('button:not(:disabled)')].filter((b) => b.checkVisibility())
+        all[Math.floor(n * all.length)]?.click()
+      }, random())
+      else if (what === 'key') await m.keyboard.press(pick(['Space', 'Control+ArrowRight', 'Control+ArrowLeft', 'Control+s', 'Control+r', 'Control+m', 'Tab']))
+      else if (what === 'size') await resizeMini(s, ...pick([[200, 64], [340, 72], [340, 124], [480, 220], [260, 260], [270, 430], [290, 600]]))
+      else {
+        const { w, h } = await m.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+        await m.mouse.move(w * random(), what === 'line' ? h - 6 : h * random())
+        if (what === 'line') await m.mouse.click(w * random(), h - 6)
+        else await m.mouse.wheel(0, pick([-120, 120]))
+      }
+    } catch (e) {
+      if (!/closed|destroyed|Target|null/i.test(String(e))) throw e
+    }
+  }],
   ...(proxy
     ? [
         [4, 'the server is away', () => proxy.setRules(['*:down'])],
@@ -235,6 +267,16 @@ try {
     check('the queue is in one piece', a.sameSongs && a.inRange && a.isCurrent, `${a.why}; ${JSON.stringify([a.inRange, a.isCurrent, a.length])} ${where()}`)
     check('the player bar shows the song', a.title === null || (a.shown ?? '').includes(a.title), `"${a.shown}" for "${a.title}", ${where()}`)
     check('it sounds when it says so', a.playing === a.sounds || a.length === 0, `says ${a.playing}, sounds ${a.sounds}, ${where()}`)
+    const m = miniPage()
+    if (m) {
+      let b = null
+      const agrees = await until(async () => {
+        const x = await look()
+        b = await shown(m).catch(() => null)
+        return !b || (b.title === x.title && (x.title === null || b.play === (x.playing ? 'Pause' : 'Play')))
+      }, 4000)
+      check('the mini player says the same', Boolean(agrees), `${b?.title} ${b?.play} for ${a.title} ${a.playing}, ${where()}`)
+    }
     check('nothing is left of a slide', a.gliding === 0, where())
     check('the page can be used again', a.open > 0 || (!a.off && a.body !== 'none'), `${a.off} ${a.body}, ${where()}`)
     check('no errors', s.errors.length === 0, s.errors.splice(0).join(' | ').slice(0, 500))
@@ -284,6 +326,11 @@ try {
     window.__cp.app.getState().settings.setOpenDialog(false)
     window.__cp.player.getState().actions.closeDrawer()
   })
+  if (miniPage()) {
+    await win.evaluate(() => window.api.mini.toggle())
+    const gone = await until(() => !miniPage())
+    check('the mini player closes', Boolean(gone))
+  }
   await setWindowSize(app, [1440, 900])
   await sleep(1200)
   await hash('/library/albums')

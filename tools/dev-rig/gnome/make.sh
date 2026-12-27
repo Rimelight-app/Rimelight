@@ -15,8 +15,8 @@ printf '#!/bin/sh\nexit 101\n' > "$D/usr/sbin/policy-rc.d"
 chmod +x "$D/usr/sbin/policy-rc.d"
 mount -t proc proc "$D/proc"
 mount --bind /dev "$D/dev"
-in() { chroot "$D" env DEBIAN_FRONTEND=noninteractive "$@"; }
-in apt-get update -qq
-in apt-get install -y -qq gnome-shell xwayland dbus-x11 python3-dbusmock foot \
+small() { chroot "$D" env DEBIAN_FRONTEND=noninteractive "$@"; }
+small apt-get update -qq
+small apt-get install -y -qq gnome-shell xwayland dbus-x11 python3-dbusmock foot \
   libnss3 libgtk-3-0t64 libgl1-mesa-dri libgbm1 libasound2t64 fonts-dejavu-core procps
-in gnome-shell --version
+small gnome-shell --version

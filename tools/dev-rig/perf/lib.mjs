@@ -171,6 +171,7 @@ export async function setWindowSize(app, [w, h]) {
     ({ BrowserWindow, webContents }, [w, h]) => {
       const bw = webContents
         .getAllWebContents()
+        .filter((c) => !/mini\.html/.test(c.getURL()))
         .map((c) => BrowserWindow.fromWebContents(c))
         .find(Boolean)
       bw.setMinimumSize(400, 300)
