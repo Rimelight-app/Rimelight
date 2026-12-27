@@ -234,14 +234,6 @@ img {
   @apply after:content-['*'] after:text-destructive after:ml-1;
 }
 
-.main-drawer {
-  @apply w-screen;
-  @apply h-content;
-  @apply mb-player;
-  @apply z-30;
-  @apply bg-background-foreground;
-}
-
 #main-command {
   @apply [&_[cmdk-group-heading]]:px-2;
   @apply [&_[cmdk-group-heading]]:font-medium;
@@ -415,8 +407,7 @@ svg#bars .eq-bar--4 {
   }
 }
 
-#sync-lyrics-box,
-.lrc-box {
+#sync-lyrics-box {
   /* webkit */
   &::-webkit-scrollbar {
     width: 0;
@@ -427,19 +418,8 @@ svg#bars .eq-bar--4 {
   scrollbar-width: none;
 }
 
-.default-gradient {
-  @apply bg-gradient-to-b from-background/10 to-background/40;
-}
-
 .secondary-thumb-bar {
   @apply bg-foreground/30 hover:bg-foreground/40;
-}
-
-@media all and (display-mode: picture-in-picture) {
-  body,
-  html {
-    @apply w-full h-full overflow-hidden p-0 m-0;
-  }
 }
 
 div[data-test-id="table-row"][data-state="selected"],
