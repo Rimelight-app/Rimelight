@@ -368,8 +368,8 @@ jobs:
           failed=0
           for scale in 100 125 150 200; do
             echo "::group::$scale %"
-            if [ -n "${{ matrix.suite }}" ]; then sudo -E env "PATH=$PATH" tools/dev-rig/gnome/run.sh ${{ matrix.suite }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
-            else tools/dev-rig/gnome/fedora.sh run ${{ matrix.fedora }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1; fi
+            if [ -n "${{ matrix.suite }}" ]; then sudo env "PATH=$PATH" "RIG=$RIG" SHOW=1 tools/dev-rig/gnome/run.sh ${{ matrix.suite }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
+            else SHOW=1 tools/dev-rig/gnome/fedora.sh run ${{ matrix.fedora }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1; fi
             echo "::endgroup::"
           done
           exit $failed

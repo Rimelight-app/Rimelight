@@ -26,7 +26,7 @@ public static class U {
 Add-Type -AssemblyName System.Windows.Forms
 [void][U]::SetProcessDPIAware()
 [Console]::InputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
-function Say($o) { [Console]::Out.WriteLine((ConvertTo-Json $o -Compress)); [Console]::Out.Flush() }
+function Say($o) { [Console]::Out.WriteLine($(if ($null -eq $o) { 'null' } else { ConvertTo-Json $o -Compress })); [Console]::Out.Flush() }
 Say 'ready'
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $w = $line.Split(' ', 2); $n = if ($w.Length -gt 1) { $w[1] } else { '' }

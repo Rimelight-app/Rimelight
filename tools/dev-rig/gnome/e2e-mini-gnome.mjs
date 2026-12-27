@@ -49,10 +49,19 @@ const folder = (f) => f.startsWith('rimelight-mini-')
 const fromBefore = new Set(fs.readdirSync('/tmp').filter(folder))
 const folders = () =>
   fs.readdirSync('/tmp').filter((f) => folder(f) && !fromBefore.has(f))
-const shot = (name) =>
-  picture(path.join(RIG, 'gnome-shots', `${suite}-${scale}-${name}.png`)).catch(
-    () => {},
-  )
+const shot = async (name) => {
+  const file = path.join(RIG, 'gnome-shots', `${suite}-${scale}-${name}.png`)
+  await picture(file).catch(() => {})
+  // Something is wrong already: a look at it in the log, where it can be read.
+  if (!failed || !process.env.SHOW || !fs.existsSync(file)) return
+  const state = await evaluate(
+    '[global._main.modalCount, global._main.actionMode, global._main.sessionMode.currentMode, global._main.overview.visible]',
+  ).catch(String)
+  console.log(`      GNOME: ${JSON.stringify(state)}`)
+  const text = fs.readFileSync(file).toString('base64')
+  for (let i = 0; i < text.length; i += 6000)
+    console.log(`IMG ${suite}-${scale}-${name} ${text.slice(i, i + 6000)}`)
+}
 
 /** The page inside the helper. */
 async function page() {

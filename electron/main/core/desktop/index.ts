@@ -116,15 +116,25 @@ export async function showAgain(window: BrowserWindow, token?: string) {
     arrived = null
   }
   bring(window)
-  if (minimized && onWayland && !hyprland)
-    setTimeout(() => reappear(window), 700)
+  if (minimized && onWayland && !hyprland && !(await comesBack(window)))
+    reappear(window)
+}
+
+/** Whether it has the keyboard before long. Coming out of the dock takes a
+ * busy computer a moment, and a window that is on its way isn't lost. */
+async function comesBack(window: BrowserWindow) {
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 250))
+    // The main window isn't in Electron's own list, so it is asked itself.
+    if (window.isDestroyed() || window.isFocused()) return true
+    if (BrowserWindow.getFocusedWindow()) return true
+  }
+  return false
 }
 
 /** It didn't work (another desktop, no XWayland): a window that is new to the
  * desktop at least comes back, though maybe somewhere else. */
 function reappear(window: BrowserWindow) {
-  if (window.isDestroyed() || window.isFocused()) return
-  if (BrowserWindow.getFocusedWindow()) return
   const { width, height } = window.getBounds()
   window.hide()
   window.show()

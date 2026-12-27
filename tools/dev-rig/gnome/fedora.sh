@@ -22,7 +22,7 @@ X
     docker run --rm --privileged --network host --shm-size 1g \
       -v "$repo:$repo" -v "$RIG:$RIG" \
       -e SUITE="fedora-$2" -e SCALE="$3" -e SCRIPT="$script" -e RIG="$RIG" -e RIMELIGHT_APP="$repo" \
-      -e ELECTRON_BIN="$repo/node_modules/electron/dist/electron" -e ENGINE=html -e HOME=/root -e LANG=C.UTF-8 \
+      -e ELECTRON_BIN="$repo/node_modules/electron/dist/electron" -e ENGINE=html -e SHOW="$SHOW" -e HOME=/root -e LANG=C.UTF-8 \
       "$image" bash "$here/inside.sh"
     ;;
 esac

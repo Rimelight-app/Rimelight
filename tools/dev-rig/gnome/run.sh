@@ -28,5 +28,5 @@ share "$RIG"
 mkdir -p "$RIG/gnome-shots"
 exec chroot "$D" env -i PATH="/usr/sbin:/usr/bin:/sbin:/bin:$(dirname "$node")" HOME=/root LANG=C.UTF-8 \
   SUITE="$suite" SCALE="$scale" SCRIPT="$script" RIG="$RIG" RIMELIGHT_APP="$app" \
-  ELECTRON_BIN="${ELECTRON_BIN:-$app/node_modules/electron/dist/electron}" ENGINE="${ENGINE:-html}" \
+  ELECTRON_BIN="${ELECTRON_BIN:-$app/node_modules/electron/dist/electron}" ENGINE="${ENGINE:-html}" SHOW="$SHOW" \
   bash "$here/inside.sh"
