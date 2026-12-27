@@ -642,7 +642,7 @@ fun AppIconScreen(current: com.tonihk00.clearplay.icon.IconPreset, onPick: (com.
 fun AppIconSheet(p: com.tonihk00.clearplay.icon.IconPreset, onChange: () -> Unit, onDismiss: () -> Unit) {
     com.tonihk00.clearplay.ui.components.GlassSheet("App icon", onDismiss) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             com.tonihk00.clearplay.ui.components.AdaptiveIcon(p.icon, 96.dp)
@@ -672,7 +672,8 @@ fun RestorePreviewSheet(restore: com.tonihk00.clearplay.data.SettingsBackup.Rest
             Text(restore.question, style = MaterialTheme.typography.titleLarge)
             Text(restore.summary, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 6.dp))
             if (restore.changes.isNotEmpty()) {
-                Column(Modifier.padding(top = 10.dp).heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                // (Where there is little room the list gives way, not the buttons.)
+                Column(Modifier.weight(1f, fill = false).padding(top = 10.dp).heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                     restore.changes.forEach { c ->
                         Text(
                             "${c.label}: ${c.from} → ${c.to}",

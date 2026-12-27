@@ -203,13 +203,32 @@ fun NameSheet(title: String, start: String, library: AppLibrary?, say: (String) 
             runCatching { focus.requestFocus() }
             keyboard?.show()
         }
-        Question(title, null) {
+        val field: @Composable (Modifier) -> Unit = { m ->
             GlassField(
-                name, { name = it; failed = false }, "Name", Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(focus).semantics { contentDescription = "Playlist name" },
+                name, { name = it; failed = false }, "Name", m.focusRequester(focus).semantics { contentDescription = "Playlist name" },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
             )
-            if (failed) Text(PlaylistEditor.FAILED, Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = Danger)
+        }
+        val problem: @Composable (Modifier) -> Unit = { m ->
+            if (failed) Text(PlaylistEditor.FAILED, m.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = Danger)
+        }
+        val window = LocalWindowInfo.current.containerSize
+        if (window.width > window.height && with(LocalDensity.current) { window.height.toDp() } < 480.dp) {
+            // A phone on its side: above the keyboard there is room for the title and one row.
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    problem(Modifier.padding(start = 14.dp))
+                }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    field(Modifier.weight(1f).padding(end = 12.dp))
+                    BothAnswers("Save", onDismiss, enabled = can, onYes = ::save)
+                }
+            }
+        } else Question(title, null) {
+            field(Modifier.fillMaxWidth().padding(top = 12.dp))
+            problem(Modifier.padding(top = 8.dp))
             Answers("Save", onDismiss, enabled = can, onYes = ::save)
         }
     }
@@ -243,10 +262,15 @@ private fun Question(title: String, text: String?, rest: @Composable ColumnScope
 @Composable
 private fun Answers(yes: String, onNo: () -> Unit, enabled: Boolean = true, danger: Boolean = false, onYes: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        Answer("Cancel", Cp.TextSoft, true, onNo)
-        Spacer(Modifier.width(10.dp))
-        Answer(yes, if (danger) Danger else Cp.TextStrong, enabled, onYes)
+        BothAnswers(yes, onNo, enabled, danger, onYes)
     }
+}
+
+@Composable
+private fun BothAnswers(yes: String, onNo: () -> Unit, enabled: Boolean, danger: Boolean = false, onYes: () -> Unit) {
+    Answer("Cancel", Cp.TextSoft, true, onNo)
+    Spacer(Modifier.width(10.dp))
+    Answer(yes, if (danger) Danger else Cp.TextStrong, enabled, onYes)
 }
 
 @Composable

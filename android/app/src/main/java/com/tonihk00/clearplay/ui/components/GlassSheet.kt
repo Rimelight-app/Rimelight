@@ -2,11 +2,17 @@ package com.tonihk00.clearplay.ui.components
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -366,7 +372,9 @@ fun GlassSheetLayout(
         val frame = Modifier
                 .align(Alignment.BottomCenter)
                 .then(if (keyboard) Modifier.imePadding() else Modifier)
-                .then(if (liquid) Modifier.navigationBarsPadding().padding(sheetGap) else Modifier)
+                // Below the clock, however much is in it; on its side also clear of the camera and the buttons.
+                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top))
+                .then(if (liquid) Modifier.sideInsets().navigationBarsPadding().padding(sheetGap) else Modifier)
                 .fillMaxWidth()
                 .onSizeChanged { heightPx = it.height }
                 .offset { IntOffset(0, (hidden.value * heightPx).roundToInt()) }
@@ -451,7 +459,7 @@ fun GlassSheetLayout(
                 Column(Modifier.liquidSurface(menuPiece, sheetShape, menuFill, minFill), content = body)
             }
         } else {
-            Column(frame.then(material).then(keys), content = body)
+            Column(frame.then(material).then(keys).then(if (liquid) Modifier else Modifier.sideInsets()), content = body)
         }
     }
 }
