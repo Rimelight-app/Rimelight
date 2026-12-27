@@ -142,10 +142,11 @@ def screenshot(path):
 def media_state(package):
     """The app's media session as dumpsys reports it: state, position (ms, now), queue item id, title."""
     out = shell("dumpsys media_session")
-    i = out.find(f"package={package}")
-    if i < 0:
+    # (The whole name: a second Rimelight, .rtest or .debug, begins with the same one.)
+    found = re.search(rf"package={re.escape(package)}\s", out)
+    if found is None:
         return None
-    block = out[i:i + 4000]
+    block = out[found.start():found.start() + 4000]
     # Android 10+: "state=PLAYING(3)", "metadata: size=…"; Android 8/9: "state=3", "metadata:size=…".
     m = re.search(r"state=PlaybackState \{state=(\w+)(?:\(\d+\))?, position=(\d+), buffered position=\d+, speed=([\d.]+), updated=(\d+).*?active item id=(-?\d+)", block, re.S)
     d = re.search(r"metadata: ?size=\d+, description=(.*?), ", block)
