@@ -117,6 +117,15 @@
       "desktop": null
     },
     {
+      "key": "android.appearance.theme",
+      "values": [
+        "glass",
+        "liquid-glass"
+      ],
+      "android": "theme",
+      "desktop": null
+    },
+    {
       "key": "android.liveBlur",
       "values": "bool",
       "android": "liveBlur",
@@ -522,6 +531,7 @@
     "shared.liveCovers.fullPlayer": true,
     "android.downloadMaxBitRate": 0,
     "android.downloadWifiOnly": true,
+    "android.appearance.theme": "glass",
     "android.liveBlur": true,
     "android.phoneMusic": true,
     "android.playbackSource": "auto",
@@ -663,6 +673,9 @@
         "android": {
           "downloadMaxBitRate": 192,
           "downloadWifiOnly": false,
+          "appearance": {
+            "theme": "glass"
+          },
           "liveBlur": false,
           "phoneMusic": false,
           "playbackSource": "downloads",
@@ -5592,9 +5605,6 @@
     },
     {
       "name": "import: version 1.0 is version 1",
-      "appliesTo": [
-        "desktop"
-      ],
       "device": {
         "signedIn": true
       },
@@ -5659,13 +5669,6 @@
           "desktop.system.minimizeToTray": false,
           "desktop.system.taskbarProgress": true,
           "desktop.system.keepAwake": true,
-          "desktop.miniPlayer.keepOnTop": true,
-          "desktop.miniPlayer.minimizeMain": true,
-          "desktop.miniPlayer.lyrics": true,
-          "desktop.miniPlayer.nextSongs": true,
-          "desktop.miniPlayer.wheelVolume": true,
-          "desktop.miniPlayer.snap": true,
-          "desktop.miniPlayer.allWorkspaces": true,
           "desktop.liveCovers.customUrlEnabled": false,
           "desktop.liveCovers.baseUrl": "https://artwork.m8tec.top",
           "desktop.lrclib.enabled": false,
@@ -5677,6 +5680,135 @@
         ],
         "skipped": [],
         "prefill": null
+      }
+    },
+    {
+      "name": "Android appearance, Liquid Glass",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "liquid-glass"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [
+          "android.appearance.theme"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "Android appearance, return to Glass",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "glass"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "glass"
+        },
+        "changed": [
+          "android.appearance.theme"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "Android appearance, unknown theme",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": "blue"
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [],
+        "skipped": [
+          "android.appearance.theme"
+        ]
+      }
+    },
+    {
+      "name": "Android appearance, wrong theme type",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "appearance": {
+            "theme": true
+          }
+        }
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "glass"
+        },
+        "changed": [],
+        "skipped": [
+          "android.appearance.theme"
+        ]
+      }
+    },
+    {
+      "name": "Android appearance, legacy file keeps theme",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.appearance.theme": "liquid-glass"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {}
+      },
+      "expect": {
+        "values": {
+          "android.appearance.theme": "liquid-glass"
+        },
+        "changed": [],
+        "skipped": []
       }
     }
   ]
