@@ -389,6 +389,15 @@ body,
 .mini-desk-drag :is(.mini-art, .mini-title, .mini-artist) {
   app-region: drag;
 }
+/* Only their own boxes: a moving title has a copy of itself beside it, which
+   is cut off for the eye but not for the desktop. (`none` would not do: here
+   Chromium reads it as no-drag.) */
+.mini-desk-drag :is(.mini-art, .mini-title, .mini-artist) * {
+  app-region: initial;
+}
+.mini-handle {
+  app-region: no-drag;
+}
 
 /* ---------------------------------------------------------------- Strip */
 

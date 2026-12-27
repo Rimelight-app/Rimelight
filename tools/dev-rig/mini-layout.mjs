@@ -140,6 +140,22 @@ try {
         apart(one.corner, one.corner)
         const hides = layout === 'Strip' && w < 216 && !has.desk
         if (!hides) apart(one.corner, text)
+        // Hyprland: what moves the window is the cover and the title and
+        // nothing else. Counted as Chromium does it, also where it is cut off.
+        if (has.drags) {
+          const areas = [...root.querySelectorAll('*')].map((e) => [getComputedStyle(e).webkitAppRegion, e]).filter(([k, e]) => (k === 'drag' || k === 'no-drag') && e.checkVisibility()).map(([k, e]) => [k === 'drag', box(e)])
+          const moves = (x, y) => areas.reduce((on, [drag, r]) => (x >= r.left && x < r.right && y >= r.top && y < r.bottom ? drag : on), false)
+          for (let y = 8; y < h - 14; y += 8) if (moves(w - 3, y)) say(`the right edge moves it at ${y}`)
+          for (let x = 8; x < w - 14; x += 8) if (moves(x, h - 2)) say(`the bottom edge moves it at ${x}`)
+          if (moves(w - 5, h - 5)) say('the corner moves it')
+          for (const { r } of one.title) for (let x = r.right + 2; x < w; x += 6) if (moves(x, r.top + r.height / 2)) say(`${Math.round(x - r.right)} px beside the title it moves`)
+          const middle = ({ r }) => [r.left + r.width / 2, r.top + r.height / 2]
+          for (const b of [...one.buttons, ...one.corner, ...one.rows]) if (moves(...middle(b))) say(`${b.name} moves it`)
+          for (const b of [...one.title, ...(layout === 'Cover' ? [] : one.art)]) {
+            const [x, y] = middle(b)
+            if (!moves(x, y) && !one.corner.some(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) say(`${b.name} doesn't move it`)
+          }
+        }
         // The buttons are under the pointer, not under something else.
         for (const { name, e, r } of [...one.buttons, ...one.corner, ...one.rows]) {
           const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
@@ -189,6 +205,12 @@ try {
     const { bad, seen, n } = await measure(sizes, has)
     check(`${name}: ${n} sizes`, bad, Object.entries(seen).map(([k, v]) => `${k} ${v}`).join(', '))
   }
+
+  // Every ninth size is enough for what the desktop may take hold of.
+  await put({ song: { id: 'y', title: 'An Unusually Long Title That Goes On and On '.repeat(3), artist: 'The Extremely Long Named Orchestra of Somewhere '.repeat(3), cover: null } }, {}, { ownDrag: false, ownResize: true, snap: false })
+  await sleep(500)
+  const held = await measure(sizes.filter((_, i) => i % 9 === 0), { ...full, desk: true, drags: true })
+  check(`Hyprland: only the cover and the title move it, every edge resizes: ${held.n} sizes`, held.bad)
 
   // The few words after the wheel are always whole.
   await put({ volumeFixed: true })
