@@ -56,6 +56,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
         type="button"
         className="cp-player-cover group relative shrink-0 cursor-pointer rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         onClick={() => setIsFullscreen(true)}
+        data-testid="track-cover-button"
         aria-label={t('rimelight.openNowPlaying')}
         title={t('rimelight.openNowPlaying')}
       >

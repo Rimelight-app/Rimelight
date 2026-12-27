@@ -123,6 +123,32 @@ try {
   await win.keyboard.press('Escape')
   await sleep(900)
   check('closed with nothing changed: the keyboard is back on the button', (await win.evaluate((s) => document.activeElement?.matches(s), FULLSCREEN)) === true, await win.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)))
+  // Ctrl+Enter (0.8.1): opens it from anywhere on the page, not over a dialog,
+  // and the keyboard goes back to where it was.
+  if (await win.locator('[data-testid=track-cover-button]').count()) {
+    await win.evaluate(() => document.querySelector('[data-testid=player-queue-button]').focus())
+    await win.keyboard.press('Control+Enter')
+    await sleep(1200)
+    check('Ctrl+Enter opens the player', (await now()).open)
+    await win.keyboard.press('Control+Enter')
+    await sleep(600)
+    check('Ctrl+Enter again changes nothing', (await now()).open)
+    await win.keyboard.press('Escape')
+    await sleep(900)
+    check('closed: the keyboard is back where it was', !(await now()).open && (await win.evaluate(() => document.activeElement?.dataset.testid)) === 'player-queue-button')
+    await win.keyboard.press('Control+/')
+    await sleep(600)
+    check('the list of shortcuts names it', await win.evaluate(() => /Fullscreen player\s*Ctrl\s*Enter/.test(document.querySelector('[role=dialog]')?.textContent ?? '')))
+    await win.keyboard.press('Control+Enter')
+    await sleep(900)
+    check('Ctrl+Enter does nothing while a dialog is open', !(await now()).open)
+    await win.keyboard.press('Escape')
+    await sleep(500)
+    await win.click('#main-scroll-area input')
+    await win.keyboard.press('Control+Enter')
+    await sleep(900)
+    check('Ctrl+Enter does nothing while typing', !(await now()).open)
+  }
   check('no page errors', s.errors.length === 0, s.errors.join(' | ').slice(0, 300))
 } catch (e) {
   failed++

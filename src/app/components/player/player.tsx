@@ -6,7 +6,6 @@ import { useAppStore } from '@/store/app.store'
 import { useIsMpvSession } from '@/store/bitperfect.store'
 import { usePlayerSonglist } from '@/store/player.store'
 import { PlayerControls } from './controls'
-import { PlayerExpandButton } from './expand-button'
 import { PlayerLikeButton } from './like-button'
 import { PlayerLyricsButton } from './lyrics-button'
 import { MediaSessionKeeper } from './media-session-keeper'
@@ -21,7 +20,6 @@ const MemoPlayerProgress = memo(PlayerProgress)
 const MemoPlayerLikeButton = memo(PlayerLikeButton)
 const MemoPlayerQueueButton = memo(PlayerQueueButton)
 const MemoPlayerVolume = memo(PlayerVolume)
-const MemoPlayerExpandButton = memo(PlayerExpandButton)
 const MemoLyricsButton = memo(PlayerLyricsButton)
 
 /** The player bar. The sound itself is playback/engine.ts. */
@@ -65,7 +63,6 @@ export function Player() {
             <MemoPlayerQueueButton disabled={!song} />
             <SleepTimerButton />
             <MemoPlayerVolume disabled={!song} />
-            <MemoPlayerExpandButton disabled={!song} />
           </div>
         </div>
       </div>

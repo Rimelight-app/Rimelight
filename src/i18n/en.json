@@ -396,7 +396,8 @@
       "lowerVolume": "Lower volume"
     },
     "navigation": {
-      "label": "Navigation"
+      "label": "Navigation",
+      "fullscreen": "Fullscreen player"
     }
   },
   "songInfo": {

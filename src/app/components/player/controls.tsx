@@ -8,6 +8,7 @@ import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { usePlayerHotkeys } from '@/app/hooks/use-audio-hotkeys'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { setFullscreen } from '@/store/panels.store'
 import {
   usePlayerActions,
   usePlayerIsPlaying,
@@ -44,6 +45,11 @@ export function PlayerControls({ song }: PlayerControlsProps) {
   useAudioHotkeys('mod+right', playNextSong)
   useAudioHotkeys('mod+s', toggleShuffle)
   useAudioHotkeys('mod+r', toggleLoop)
+  // Not over an open dialog or menu: the cover can't be clicked then, either.
+  useAudioHotkeys('mod+enter', () => {
+    if (!document.documentElement.hasAttribute('data-page-off'))
+      setFullscreen(true)
+  })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: isPlaying needed to trigger
   useEffect(() => {

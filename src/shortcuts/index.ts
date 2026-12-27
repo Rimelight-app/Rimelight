@@ -48,6 +48,10 @@ const playbackShortcuts: IShortcut[] = [
 
 const navigationShortcuts: IShortcut[] = [
   {
+    label: 'shortcuts.navigation.fullscreen',
+    shortcuts: [META_KEY, 'Enter'],
+  },
+  {
     label: 'settings.label',
     shortcuts: [META_KEY, ','],
   },
