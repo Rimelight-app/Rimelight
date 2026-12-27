@@ -49,5 +49,7 @@ value.
 
 A shadow can't be written as a Tailwind class with a value
 (`shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)]`): the plugin for layered shadows
-takes it for a colour, and nothing shows. Nine places had one until 0.7.5. They
-were taken out, so that nothing looks different.
+takes it for a colour, and nothing shows. Nine places had one until 0.7.5:
+covers, Play buttons, a row while it is dragged. 0.8.1 brought these shadows
+back as names in `shadows` (`cover-card`, `play-page`, `row-lifted` and so on).
+Text beside such a cover needs `relative`, or the shadow lies over it.

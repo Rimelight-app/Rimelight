@@ -150,6 +150,17 @@ try {
     list.filter((x) => x.focus),
   )
   check('on all workspaces', w.everywhere)
+  const lines = execFileSync('ps', ['-ww', '-eo', 'args'])
+    .toString()
+    .split('\n')
+    .filter((l) => /--mini-helper/.test(l) && !/--type=/.test(l))
+  check(
+    'the helper can reach no server',
+    lines.length === 1 &&
+      lines[0].includes('--no-proxy-server') &&
+      lines[0].includes('MAP * ~NOTFOUND'),
+    lines,
+  )
   check('not in Alt+Tab', w.hidden)
   // Only ours: a fresh system has things of its own to say.
   const told = await evaluate(
@@ -364,13 +375,15 @@ try {
   process.kill(helpers()[0], 'SIGKILL')
   const simple = await until(async () => {
     const x = await mini()
-    return x && !x.x11 && x
+    return x && !x.x11 && x.width > 0 && x
   }, 10_000)
   check(
     'killed again: a normal window in its place',
     Boolean(simple) && !simple.above,
     simple,
   )
+  await sleep(600)
+  check('Rimelight stays minimized', (await mainWindow()).minimized)
   const here = await until(() =>
     s.app.windows().findLast((x) => /mini\.html/.test(x.url())),
   )

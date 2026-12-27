@@ -96,6 +96,8 @@ export type MiniAbilities = {
   ownDrag: boolean
   /** The page has its own handles for the size (Hyprland). */
   ownResize: boolean
+  /** How round the desktop cuts the window's corners, in px. */
+  corners: number
 }
 
 export type MiniCommand =

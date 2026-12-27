@@ -68,8 +68,10 @@ export async function checkMini({ s, check, until, desktop, act, now }) {
     check('mini player: on top, also of a fullscreen app', w.top && w.z < full.z, JSON.stringify([w, full]))
     check('mini player: that app keeps the keyboard', (await ask('foreground')) === OTHER, await ask('foreground'))
     check('mini player: Rimelight is minimized', (await until(async () => (await ask(`window ${title}`))?.minimized, 5000)) === true, title)
-    check('mini player: 340x124 at the bottom right', near(w.width, 340) && near(w.height, 124) && near(w.x + w.width, area.x + area.width - 12, 2) && near(w.y + w.height, area.y + area.height - 12, 2), JSON.stringify([w, area]))
     const page = s.app.windows().find((x) => /mini\.html/.test(x.url()))
+    // Windows draws a line of its own around it, 1 px at each side.
+    const inside = await page.evaluate(() => [innerWidth, innerHeight])
+    check('mini player: 340x124 at the bottom right', inside[0] === 340 && inside[1] === 124 && near(w.width, 340, 2) && near(w.height, 124, 2) && near(w.x + w.width, area.x + area.width - 12, 2) && near(w.y + w.height, area.y + area.height - 12, 2), JSON.stringify([w, area, inside]))
     const says = await until(async () => {
       const x = await shown(page)
       return x.covers > 0 && x

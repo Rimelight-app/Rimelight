@@ -233,6 +233,12 @@ export function connectHyprland(env: Env) {
       return now ? now.workspace.name === PARKING : asked
     },
 
+    /** How round it cuts the corners of windows, in px. null: no answer. */
+    async rounding() {
+      const all = await json<{ int?: number }>('getoption decoration:rounding')
+      return typeof all?.int === 'number' && all.int >= 0 ? all.int : null
+    },
+
     isParked: (w: HyprWindow) => w.workspace.name === PARKING,
 
     /** Back to the workspace it came from, which is shown, with the keyboard. */

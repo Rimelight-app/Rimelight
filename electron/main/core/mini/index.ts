@@ -91,7 +91,6 @@ const toMain = (channel: IpcChannels, value: unknown) => {
   if (main && !main.isDestroyed()) main.webContents.send(channel, value)
 }
 const wanted = () => mini !== null || opening
-export const miniIsOpen = wanted
 
 const savePlace = (r: Place) => {
   const s = sizeOf(r)
@@ -203,11 +202,13 @@ async function openHere(
   const saved = place.get('place')
   const settings = settingsOf(state)
   let bounds: Rect
+  let corners: number | undefined
   if (kind === 'hyprland' && hyprland) {
     const area = await hyprland.area()
     if (mine !== turn) return null
     const free = area ?? { ...screen.getPrimaryDisplay().workArea, x: 0, y: 0 }
     bounds = openAt(saved, [free])
+    corners = (await hyprland.rounding()) ?? undefined
     // Right before it opens: a theme change of Omarchy's reads Hyprland's
     // files again and forgets it.
     await hyprland.rule(MINI_TITLE, bounds, onTopThere(settings))
@@ -230,6 +231,7 @@ async function openHere(
     kind,
     bounds,
     settings,
+    corners,
     told: {
       command,
       shown: () => shown(mine),
@@ -328,6 +330,11 @@ async function startHelper(scale: number) {
       '--ozone-platform=x11',
       `--force-device-scale-factor=${scale}`,
       `--user-data-dir=${dir}`,
+      // It gets all it shows from the app and needs no network. Without this
+      // Chromium fetches a spelling dictionary from Google at every start,
+      // because the folder is always new.
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost',
       // The checks read what it shows (tools/dev-rig/gnome).
       ...(process.env.RIMELIGHT_E2E === '1'
         ? ['--remote-debugging-port=0']
@@ -510,8 +517,13 @@ export async function closeMini({
   pictures = null
   if (open) toMain(IpcChannels.MiniWanted, false)
   // The main window first: nobody waits for the small one to go.
-  if (back && main && !main.isDestroyed()) showAgain(main, token)
+  const coming =
+    back && main && !main.isDestroyed() ? showAgain(main, token) : null
   state = null
+  // Except the normal window on GNOME: its keyboard is the proof that lets
+  // the main window come back, so it goes after that.
+  if (was?.kind === 'plain' && coming)
+    await Promise.race([coming, new Promise((r) => setTimeout(r, 1000))])
   await was?.close()
 }
 

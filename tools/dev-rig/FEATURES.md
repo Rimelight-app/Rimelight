@@ -1,7 +1,7 @@
 # What Rimelight desktop can do
 
-The checklist for 0.8.0: every line has to work after every part of the
-rebuild. Taken from the code of 0.7.5, without podcasts and internet radio
+The checklist: every line has to work after every change. Started for the
+rebuild of 0.8.0 from the code of 0.7.5, without podcasts and internet radio
 (removed in 0.8.0). "Checked by" names the script that notices when it breaks;
 **hand** means nothing does and a person has to look.
 
@@ -82,8 +82,24 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The travelling cover | `e2e-cover-flight`, `e2e-cover-late`, `cover-flight-unit` |
 | Moving background at 30 pictures a second | `perf/fullscreen` |
 | The background follows the song; bright covers are darkened | `e2e-backdrop-race`, `e2e-bright-cover` |
+| Opened with the cover in the bar or Ctrl+Enter; the keyboard goes back to the cover (0.8.1) | `e2e-behind-fullscreen` |
 | Queue and lyrics beside the cover | pictures |
 | Live covers | `e2e-live-covers`, `artwork-artists-unit` |
+
+## Mini player (0.8.1)
+
+| Feature | Checked by |
+|---|---|
+| Every size from 200x64 to 700x700, both themes, lyrics and next songs on and off, long titles, no song: nothing cut off, squeezed or covered | `mini-layout`, pictures |
+| It and Rimelight always agree: play, skip, seek, like, shuffle, repeat, volume, end of a song, empty queue, server away, sign-out | `e2e-mini` (both engines) |
+| Ctrl+M, its button, Back, double-click on the cover, starting Rimelight again | `e2e-mini` |
+| Its settings: at once, after a restart, in the backup | `e2e-mini`, `settings-backup-unit` |
+| Fast opening and closing, no process and no folder left | `e2e-mini`, `e2e-random-walk` |
+| Rules: size and place, snapping, what a message may hold, the wheel's steps | `mini-unit` |
+| On top of other windows and of a fullscreen app, drag, resize, snap, all workspaces, minimize and back: GNOME 46, 50 and 51 at 100, 125, 150 and 200 %, Ubuntu's and Fedora's packages | `gnome/e2e-mini-gnome` (job `GNOME`) |
+| The same on Windows, installed | `windows/mini.mjs` (called by `windows/check.mjs`) |
+| Hyprland: the rule for its window, its place, minimizing Rimelight and back | `hyprland-unit`; `hyprland/e2e-mini-hypr` in a virtual machine, by hand (`hyprland/README.md`) |
+| KDE, two screens, a real screen | **hand** |
 
 ## Library
 
@@ -146,7 +162,9 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The page's process ends: the window loads again with the queue and the place (0.8.0) | `e2e-lost-page` |
 | Own title bar | pictures |
 | Updates | `e2e-frost` (the window); a real one, 0.7.5 → this version through the app's own window: `windows/check.mjs` on GitHub (Windows), by hand before a release (Linux, AppImage) |
-| Keyboard shortcuts | `e2e`, `e2e-features` |
+| The bar without a song and with one, cards of the pages: names, buttons, links | `e2e-bar-and-cards` |
+| The minimize button on Hyprland (0.8.1) | `hyprland-unit`; `hyprland/e2e-mini-hypr`, by hand |
+| Keyboard shortcuts | `e2e`, `e2e-features`, `e2e-mini` (Ctrl+M), `e2e-behind-fullscreen` (Ctrl+Enter) |
 
 ## Other
 

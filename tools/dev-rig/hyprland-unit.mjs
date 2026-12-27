@@ -39,6 +39,7 @@ async function stand({ lua = true, version = '0.57.0', refuse = null, silent = f
         { focused: false, x: -1, y: 0, width: 1, height: 1, scale: 1, transform: 0, reserved: [0, 0, 0, 0] },
         { focused: true, x: 0, y: 0, width: 1920, height: 1080, scale: 1.25, transform: 0, reserved: [0, 26, 0, 0] },
       ])
+    if (q === 'j/getoption decoration:rounding') return JSON.stringify(refuse ? { error: 'no such option' } : { option: 'decoration:rounding', int: 5, set: true })
     if (q.startsWith('/eval') !== lua) return lua ? 'invalid' : 'eval is only supported with the lua config manager'
     if (refuse?.test(q)) return 'no'
     if (q.startsWith('[[BATCH]]')) return 'ok\n\n\nok'
@@ -63,6 +64,14 @@ const main = async (h) => (await h.windows(7)).find((w) => w.title !== 'Rimeligh
 await t('another desktop: nothing to connect to', () => {
   assert.equal(connectHyprland({ XDG_RUNTIME_DIR: run }), null)
   assert.equal(connectHyprland({ HYPRLAND_INSTANCE_SIGNATURE: 'x' }), null)
+})
+await t('how round it cuts the corners; no answer is not a number', async () => {
+  const s = await stand()
+  assert.equal(await s.h.rounding(), 5)
+  s.close()
+  const other = await stand({ refuse: /./ })
+  assert.equal(await other.h.rounding(), null)
+  other.close()
 })
 await t('only the windows of this program', async () => {
   const s = await stand()

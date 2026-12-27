@@ -55,7 +55,7 @@ try {
     await s.app.evaluate(({ BrowserWindow }, messages) => {
       const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && /mini\.html/.test(x.webContents.getURL()))
       for (const m of messages) w.webContents.send('mini', m)
-    }, [{ state }, { abilities: { onTop: true, snap: true, workspaces: true, ownDrag: true, ownResize: false, ...abilities } }])
+    }, [{ state }, { abilities: { onTop: true, snap: true, workspaces: true, ownDrag: true, ownResize: false, corners: 8, ...abilities } }])
     await sleep(500)
   }
 

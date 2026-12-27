@@ -49,12 +49,12 @@ body,
 
 /* Liquid Glass: one pane over the whole window, with the lit rim. It bends
    what is under it: the background, and in Cover the picture itself.
-   The corners are as round as Windows 11 and GNOME cut the window's. */
+   The corners are as round as the desktop cuts the window's. */
 .mini-pane {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: 8px;
+  border-radius: var(--mini-round);
   pointer-events: none;
 }
 :root.liquid-glass .mini-pane.lg-glass.lg-clear,

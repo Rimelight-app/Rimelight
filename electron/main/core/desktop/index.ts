@@ -44,15 +44,25 @@ export const isAway = (window: BrowserWindow) =>
 const ours = async () =>
   (await hyprland?.windows(process.pid))?.find((w) => w.title !== MINI_TITLE)
 
+/** What was asked for last, away or back. Coming back takes a moment on
+ * GNOME; whoever puts the window away meanwhile wants it away. */
+let wish = 0
+let wanted: 'away' | 'back' | null = null
+/** The wish somebody is working on, so that two clicks do it once. */
+let coming = 0
+
 /** Out of the way, as the minimize button does it. */
 export async function putAway(window: BrowserWindow) {
   if (window.isDestroyed()) return
+  const mine = ++wish
+  wanted = 'away'
+  arrived?.()
   if (!hyprland) {
     window.minimize()
     return
   }
   const w = await ours()
-  if (window.isDestroyed()) return
+  if (window.isDestroyed() || mine !== wish) return
   if (w && !hyprland.isParked(w) && (await hyprland.park(w))) {
     // Its place on the screen: when it gets the keyboard again it is back.
     setParked(w)
@@ -89,9 +99,27 @@ const bring = (window: BrowserWindow) => {
  */
 export async function showAgain(window: BrowserWindow, token?: string) {
   if (window.isDestroyed()) return
+  if (coming !== 0 && coming === wish) return
+  const mine = ++wish
+  wanted = 'back'
+  coming = mine
+  try {
+    await comeBack(window, () => mine !== wish, token)
+  } finally {
+    if (coming === mine) coming = 0
+  }
+}
+
+/** `over`: it was put away again meanwhile. */
+async function comeBack(
+  window: BrowserWindow,
+  over: () => boolean,
+  token?: string,
+) {
   if (hyprland) {
     const was = parked
     const w = await ours()
+    if (over()) return
     if (w && hyprland.isParked(w)) {
       await hyprland.unpark(w, was?.workspace ?? { id: 1, name: '1' })
       setParked(null)
@@ -103,31 +131,29 @@ export async function showAgain(window: BrowserWindow, token?: string) {
   // A window of ours that has the keyboard is proof enough.
   const known = BrowserWindow.getFocusedWindow() !== null
   if (minimized && onWayland && !hyprland && !known) {
-    if (arrived) return
     const wait = new Promise<void>((resolve) => {
       arrived = resolve
       setTimeout(resolve, ARRIVES_MS)
     })
     const proof = token ?? (await clickToken().catch(() => null))
-    if (proof) {
+    if (proof && !over()) {
       handOver(proof)
       await wait
     }
     arrived = null
   }
+  if (over()) return
   bring(window)
-  if (minimized && onWayland && !hyprland && !(await comesBack(window)))
-    reappear(window)
+  if (!minimized || !onWayland || hyprland) return
+  if (!(await comesBack(window, over))) reappear(window)
 }
 
 /** Whether it has the keyboard before long. Coming out of the dock takes a
  * busy computer a moment, and a window that is on its way isn't lost. */
-async function comesBack(window: BrowserWindow) {
-  for (let i = 0; i < 10; i++) {
-    await new Promise((r) => setTimeout(r, 250))
-    // The main window isn't in Electron's own list, so it is asked itself.
-    if (window.isDestroyed() || window.isFocused()) return true
-    if (BrowserWindow.getFocusedWindow()) return true
+async function comesBack(window: BrowserWindow, over: () => boolean) {
+  for (let i = 0; i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 100))
+    if (over() || window.isDestroyed() || window.isFocused()) return true
   }
   return false
 }
@@ -153,6 +179,7 @@ function reappear(window: BrowserWindow) {
 
 /** Our second start is here, and with it the proof: now or never. */
 export function handedOver(window: BrowserWindow) {
+  if (wanted !== 'back') return
   bring(window)
   arrived?.()
 }

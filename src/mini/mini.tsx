@@ -116,7 +116,12 @@ export function Mini() {
         next.length > 0 && 'mini-has-next',
         !abilities.ownDrag && 'mini-desk-drag',
       )}
-      style={{ '--mini-next': next.length } as CSSProperties}
+      style={
+        {
+          '--mini-next': next.length,
+          '--mini-round': `${abilities.corners}px`,
+        } as CSSProperties
+      }
       // Anywhere on the cover, which is the whole window in one layout.
       onDoubleClick={(e) => {
         const under = document.elementsFromPoint(e.clientX, e.clientY)

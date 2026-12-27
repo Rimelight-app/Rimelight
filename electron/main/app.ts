@@ -8,7 +8,7 @@ import { HAND_OVER, handedOver, showAgain } from './core/desktop'
 import { setKeepAwake } from './core/keep-awake'
 import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
-import { closeMini, miniIsOpen } from './core/mini'
+import { closeMini } from './core/mini'
 import { decideEngineAtLaunch } from './core/mpv/config'
 import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
@@ -47,8 +47,7 @@ if (!instanceLock || process.argv.includes(HAND_OVER)) {
   app.on('second-instance', (_, argv) => {
     if (!mainWindow) return
     if (argv.includes(HAND_OVER)) {
-      // Ours (showAgain). Too late if the mini player was opened again.
-      if (!miniIsOpen()) handedOver(mainWindow)
+      handedOver(mainWindow)
       return
     }
     // Started again: Rimelight itself, not its mini player.

@@ -44,6 +44,7 @@ export const usePage = create<Page>()(() => ({
     workspaces: true,
     ownDrag: true,
     ownResize: false,
+    corners: 8,
   },
   pictures: {},
   notOnTop: false,

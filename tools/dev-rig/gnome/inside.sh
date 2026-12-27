@@ -31,6 +31,12 @@ done
 export WAYLAND_DISPLAY=wayland-9
 export DISPLAY=$(grep -oE "display .?:[0-9]+" /tmp/shell.log | grep -oE ":[0-9]+" | head -1)
 export XAUTHORITY=$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2>/dev/null | head -1)
+# After a real sign-in the keyring is open. Here it would ask for a password in
+# a window that covers everything (seen on Fedora 44, whose keyring is there).
+if command -v gnome-keyring-daemon > /dev/null; then
+  echo -n password | gnome-keyring-daemon --unlock --components=secrets > /dev/null 2>&1
+  sleep 1
+fi
 cd "$(dirname "$SCRIPT")" && node "$SCRIPT"
 code=$?
 kill $shell

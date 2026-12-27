@@ -1,3 +1,4 @@
+import { release } from 'node:os'
 import { is, platform } from '@electron-toolkit/utils'
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'path'
@@ -31,12 +32,20 @@ import {
  */
 export type MiniKind = 'windows' | 'x11' | 'helper' | 'hyprland' | 'plain'
 
-export const abilitiesOf = (kind: MiniKind): MiniAbilities => ({
+/** Windows 11 and GNOME; Windows 10 (before build 22000) has square ones. */
+const CORNERS =
+  platform.isWindows && Number(release().split('.')[2]) < 22000 ? 0 : 8
+
+export const abilitiesOf = (
+  kind: MiniKind,
+  corners = CORNERS,
+): MiniAbilities => ({
   onTop: kind !== 'plain',
   snap: kind === 'windows' || kind === 'x11' || kind === 'helper',
   workspaces: platform.isLinux && kind !== 'plain',
   ownDrag: kind !== 'hyprland' && kind !== 'plain',
   ownResize: kind === 'hyprland',
+  corners,
 })
 
 /** The page draws its first state before it is shown, but not for ever. */
@@ -62,14 +71,16 @@ export function openMiniWindow({
   kind,
   bounds,
   settings,
+  corners,
   told,
 }: {
   kind: MiniKind
   bounds: Rect
   settings: MiniSettings
+  corners?: number
   told: MiniTold
 }) {
-  const abilities = abilitiesOf(kind)
+  const abilities = abilitiesOf(kind, corners)
   let now = settings
   const above = abilities.ownDrag
   const win = new BrowserWindow({
