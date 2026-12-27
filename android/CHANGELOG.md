@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.8.0] - unreleased
+## [1.8.0] - 2026-12-27
 
 ### Your library is on the phone
 - **Without your server you now see your whole library, not only what is downloaded:** every album, artist, genre and playlist and every song. What isn't downloaded is grey and says why when you tap it; Play and Shuffle take what plays. Only the lists are saved, the music itself stays on your server.
