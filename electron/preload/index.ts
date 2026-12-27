@@ -110,13 +110,6 @@ const api: IRimelightAPI = {
     recordTrace: () => ipcRenderer.invoke(IpcChannels.PerfRecordTrace),
     showTrace: (file) => ipcRenderer.invoke(IpcChannels.PerfShowTrace, file),
   },
-  onOpenAbout: (func) => {
-    const listener = () => func()
-    ipcRenderer.on(IpcChannels.OpenAbout, listener)
-    return () => {
-      ipcRenderer.removeListener(IpcChannels.OpenAbout, listener)
-    }
-  },
   settingsBackup: {
     save: (text) => ipcRenderer.invoke(IpcChannels.SettingsBackupSave, text),
     open: () => ipcRenderer.invoke(IpcChannels.SettingsBackupOpen),

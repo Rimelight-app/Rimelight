@@ -3,7 +3,6 @@ import { BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electron } from '../../package.json'
 import { colorsState } from './core/colors'
-import { updateDockMenu } from './core/dockMenu'
 import { setupDownloads } from './core/downloads'
 import { setupEvents, setupIpcEvents } from './core/events'
 import { appIcon } from './core/icon'
@@ -31,11 +30,9 @@ export function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    visualEffectState: 'followWindow',
     roundedCorners: true,
     frame: false,
     ...(platform.isWindows ? { titleBarOverlay } : {}),
-    trafficLightPosition: { x: 15, y: 14 },
     icon: appIcon(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
@@ -52,7 +49,6 @@ export function createWindow(): void {
   })
 
   createTray()
-  updateDockMenu()
   setupEvents(mainWindow)
   setupIpcEvents(mainWindow)
   setupMpvIpc(mainWindow)

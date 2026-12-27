@@ -1,7 +1,6 @@
 import os from 'node:os'
 import { ipcMain } from 'electron'
 import { type AppVersions, IpcChannels } from '../../preload/types'
-import { mainWindow } from '../window'
 import { testBuild } from './test-build'
 
 /**
@@ -22,13 +21,4 @@ export function appVersions(): AppVersions {
 export function initAboutIpc() {
   ipcMain.removeHandler(IpcChannels.AppVersions)
   ipcMain.handle(IpcChannels.AppVersions, () => appVersions())
-}
-
-/** The app menu's "About Rimelight": Settings → About in the window. */
-export function openAboutInApp() {
-  if (!mainWindow || mainWindow.isDestroyed()) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  if (!mainWindow.isVisible()) mainWindow.show()
-  mainWindow.focus()
-  mainWindow.webContents.send(IpcChannels.OpenAbout)
 }

@@ -3,7 +3,7 @@ import { RimelightLogo } from '@/app/components/glass/logo'
 import { NavigationButtons } from '@/app/components/header/navigation-buttons'
 import { UserDropdown } from '@/app/components/header/user-dropdown'
 import { useAppWindow } from '@/app/hooks/use-app-window'
-import { isLinux, isMacOS, isWindows } from '@/utils/desktop'
+import { isLinux, isWindows } from '@/utils/desktop'
 
 export function Header() {
   const { isFullscreen } = useAppWindow()
@@ -11,7 +11,6 @@ export function Header() {
   return (
     <header className="w-full grid grid-cols-[1fr_auto_1fr] items-center h-header pr-3 fixed top-0 right-0 left-0 z-20 bg-transparent electron-drag">
       <div className="flex items-center">
-        {isMacOS && !isFullscreen && <div className="w-[70px]" />}
         <div className="w-[calc(var(--rail-width)+12px)] pl-3 mr-3 flex justify-center">
           <RimelightLogo className="size-[26px] drop-shadow-logo" />
         </div>

@@ -105,9 +105,7 @@ export function perfSystemInfo(): PerfSystemInfo {
     displayEstimated,
     displayServer: server,
     platform:
-      process.platform === 'linux' ||
-      process.platform === 'win32' ||
-      process.platform === 'darwin'
+      process.platform === 'linux' || process.platform === 'win32'
         ? process.platform
         : 'other',
     os: `${type()} ${process.getSystemVersion()}`,

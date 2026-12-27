@@ -16,8 +16,6 @@ import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
 import { useTranslation } from '@/i18n'
 import { useAppUpdate } from '@/store/app.store'
-import { getAppInfo } from '@/utils/appName'
-import { isMacOS } from '@/utils/desktop'
 import { sanitizeHtml } from '@/utils/sanitize'
 import type { UpdateCheckResult } from './update-observer'
 
@@ -107,29 +105,13 @@ export function UpdateDialog({
             >
               {t('update.dialog.remindLater')}
             </Button>
-            {!isMacOS ? (
-              <Button
-                variant="default"
-                disabled={updateHasStarted}
-                type="submit"
-              >
-                {updateHasStarted ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  t('update.dialog.install')
-                )}
-              </Button>
-            ) : (
-              <Button variant="default" asChild>
-                <a
-                  href={getAppInfo().releaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('update.dialog.macOS')}
-                </a>
-              </Button>
-            )}
+            <Button variant="default" disabled={updateHasStarted} type="submit">
+              {updateHasStarted ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                t('update.dialog.install')
+              )}
+            </Button>
           </form>
         </AlertDialogFooter>
       </AlertDialogContent>

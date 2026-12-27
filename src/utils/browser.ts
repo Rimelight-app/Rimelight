@@ -1,4 +1,4 @@
-import { engineName, isMacOs } from 'react-device-detect'
+import { engineName } from 'react-device-detect'
 import i18n from '@/i18n'
 import { usePlayerStore } from '@/store/player.store'
 import { isDesktop } from './desktop'
@@ -106,17 +106,7 @@ export function exitFullscreen() {
   }
 }
 
-function setFontSmoothing() {
-  if (isMacOs) {
-    document.body.classList.add('mac')
-  } else {
-    document.body.classList.add('windows-linux')
-  }
-}
-
 export function blockFeatures() {
-  setFontSmoothing()
-
   if (isDev) return
 
   preventContextMenu()

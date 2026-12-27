@@ -19,7 +19,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { isMacOs } from 'react-device-detect'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useLocation } from 'react-router-dom'
 import { AlbumDiscNumber } from '@/app/components/album/disc-number'
@@ -213,7 +212,7 @@ export function Table<T>({
   const pressRow = (e: MouseEvent, place: number) => {
     if (onOpen) return onOpen(data[place])
     if (!selectable) return
-    if (isMacOs ? e.metaKey : e.ctrlKey) {
+    if (e.ctrlKey) {
       const next = new Set(selected)
       if (!next.delete(place)) next.add(place)
       setSelected(next)

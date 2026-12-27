@@ -1,18 +1,12 @@
-import { isMacOs } from 'react-device-detect'
 import { IShortcut } from '@/types/shortcuts'
 
-const JOIN_SHORTCUTS_KEY = !isMacOs ? '+' : ''
+const CTRL = 'Ctrl'
 
-const META_KEY = isMacOs ? '⌘' : 'Ctrl'
-const CTRL_KEY = isMacOs ? '⌃' : 'Ctrl'
-const SHIFT_KEY = isMacOs ? '⇧' : 'Shift'
-// const ALT_KEY = isMacOs ? '⌥' : 'Alt'
-
-export const shortcutDialogKeys = [META_KEY, '/']
-export const logoutKeys = [SHIFT_KEY, CTRL_KEY, 'Q']
+export const shortcutDialogKeys = [CTRL, '/']
+export const logoutKeys = ['Shift', CTRL, 'Q']
 
 export function stringifyShortcut(keys: string[]) {
-  return keys.join(JOIN_SHORTCUTS_KEY)
+  return keys.join('+')
 }
 
 const playbackShortcuts: IShortcut[] = [
@@ -22,38 +16,38 @@ const playbackShortcuts: IShortcut[] = [
   },
   {
     label: 'shortcuts.playback.shuffle',
-    shortcuts: [META_KEY, 'S'],
+    shortcuts: [CTRL, 'S'],
   },
   {
     label: 'shortcuts.playback.repeat',
-    shortcuts: [META_KEY, 'R'],
+    shortcuts: [CTRL, 'R'],
   },
   {
     label: 'shortcuts.playback.previous',
-    shortcuts: [META_KEY, '←'],
+    shortcuts: [CTRL, '←'],
   },
   {
     label: 'shortcuts.playback.next',
-    shortcuts: [META_KEY, '→'],
+    shortcuts: [CTRL, '→'],
   },
   {
     label: 'shortcuts.playback.raiseVolume',
-    shortcuts: [META_KEY, '↑'],
+    shortcuts: [CTRL, '↑'],
   },
   {
     label: 'shortcuts.playback.lowerVolume',
-    shortcuts: [META_KEY, '↓'],
+    shortcuts: [CTRL, '↓'],
   },
 ]
 
 const navigationShortcuts: IShortcut[] = [
   {
     label: 'shortcuts.navigation.fullscreen',
-    shortcuts: [META_KEY, 'Enter'],
+    shortcuts: [CTRL, 'Enter'],
   },
   {
     label: 'settings.label',
-    shortcuts: [META_KEY, ','],
+    shortcuts: [CTRL, ','],
   },
 ]
 

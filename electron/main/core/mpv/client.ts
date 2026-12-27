@@ -134,7 +134,7 @@ export class MpvClient extends EventEmitter {
 
   async start(): Promise<void> {
     if (this.running) return
-    // Linux/macOS: talk over an inherited socket (fd 3). mpv quits when it
+    // Linux: talk over an inherited socket (fd 3). mpv quits when it
     // closes, so it never outlives Rimelight, even after a crash. Windows:
     // a named pipe (fd passing works differently there).
     const useFd = process.platform !== 'win32'

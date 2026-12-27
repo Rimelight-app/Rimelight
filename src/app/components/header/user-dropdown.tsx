@@ -17,7 +17,6 @@ import { LogoutObserver } from '@/app/observers/logout-observer'
 import { useTranslation } from '@/i18n'
 import { logoutKeys, shortcutDialogKeys, stringifyShortcut } from '@/shortcuts'
 import { openSettingsAbout, useAppData, useAppStore } from '@/store/app.store'
-import { isMacOS } from '@/utils/desktop'
 
 export function UserDropdown() {
   const { username, url } = useAppData()
@@ -30,7 +29,6 @@ export function UserDropdown() {
   useHotkeys('shift+ctrl+q', () => setLogoutDialogState(true))
   useHotkeys('mod+/', () => setShortcutsOpen((prev) => !prev))
 
-  const alignPosition = isMacOS ? 'end' : 'center'
 
   return (
     <Fragment>
@@ -49,7 +47,7 @@ export function UserDropdown() {
             </AvatarFallback>
           </Avatar>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={alignPosition} className="min-w-64">
+        <DropdownMenuContent align="center" className="min-w-64">
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-2">
               <p className="text-sm font-medium leading-none">{username}</p>

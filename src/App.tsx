@@ -2,7 +2,6 @@ import { isDesktop } from 'react-device-detect'
 import { RouterProvider } from 'react-router-dom'
 import { Linux } from '@/app/components/controls/linux'
 import { SettingsDialog } from '@/app/components/settings/dialog'
-import { AboutObserver } from '@/app/observers/about-observer'
 import { EffectsObserver } from '@/app/observers/effects-observer'
 import { HandoffObserver } from '@/app/observers/handoff-observer'
 import { KeepAwakeObserver } from '@/app/observers/keep-awake-observer'
@@ -30,7 +29,6 @@ function App() {
       {isElectron() && <LocalLibraryObserver />}
       {isElectron() && <TaskbarProgressObserver />}
       {isElectron() && <KeepAwakeObserver />}
-      {isElectron() && <AboutObserver />}
       <MediaSessionObserver />
       <ThemeObserver />
       <EffectsObserver />

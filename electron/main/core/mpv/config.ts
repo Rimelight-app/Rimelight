@@ -41,7 +41,7 @@ export function findMpvBinary(): string | null {
 
 function platformName(): MpvEngineStatus['platform'] {
   const p = process.platform
-  return p === 'linux' || p === 'win32' || p === 'darwin' ? p : 'other'
+  return p === 'linux' || p === 'win32' ? p : 'other'
 }
 
 type Probe = Pick<MpvEngineStatus, 'available' | 'version' | 'problem'>

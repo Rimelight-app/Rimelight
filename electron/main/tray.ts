@@ -3,7 +3,6 @@ import { app, Menu, NativeImage, nativeImage, Tray } from 'electron'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { productName } from '../../package.json'
-import { getMacOsMediaIcon } from './core/macMedia'
 import {
   getDisplaysMaxScaleFactor,
   getVariantForScaleFactor,
@@ -19,12 +18,7 @@ const traySpacer = Array.from({ length: 30 }).join(' ')
 export let tray: Tray | null = null
 
 function getTrayIconPath(size: number): string {
-  let dirName = 'other'
-  const fileName = `icon-${size}x${size}.png`
-
-  if (platform.isMacOS) dirName = 'mac'
-
-  return join(resourcesPath, 'assets', 'tray', dirName, fileName)
+  return join(resourcesPath, 'assets', 'tray', `icon-${size}x${size}.png`)
 }
 
 function getTrayIcon(): NativeImage {
@@ -45,7 +39,7 @@ function getTrayIcon(): NativeImage {
       height: variant.size,
     })
   } else {
-    // Windows/macOS: Responsive tray icons
+    // Windows: one icon for every scale
     image = nativeImage.createEmpty()
 
     for (const variant of NativeIconVariants) {
@@ -58,9 +52,6 @@ function getTrayIcon(): NativeImage {
         scaleFactor: variant.scaleFactor,
       })
     }
-
-    // Set image as a Template Image for macOS.
-    if (platform.isMacOS) image.setTemplateImage(true)
   }
 
   return image
@@ -70,9 +61,7 @@ export function createTray() {
   const trayIcon = getTrayIcon()
   tray = new Tray(trayIcon)
 
-  if (!platform.isMacOS) {
-    tray.setToolTip(productName)
-  }
+  tray.setToolTip(productName)
 
   updateTray()
 
@@ -87,8 +76,6 @@ export function updateTray(title?: string) {
   // by then, and touching them ended in an error message (0.7.5).
   if (mainWindow.isDestroyed() || tray.isDestroyed()) return
 
-  const trayIcon = getTrayIcon()
-
   const isVisible = mainWindow.isVisible()
   const trayTooltip = title ?? mainWindow.title
 
@@ -98,7 +85,6 @@ export function updateTray(title?: string) {
     {
       label: productName + traySpacer,
       ...(trayTooltip !== productName ? { sublabel: trayTooltip } : {}),
-      ...(platform.isMacOS ? { icon: trayIcon } : {}),
       type: 'normal',
       enabled: false,
     },
@@ -109,12 +95,6 @@ export function updateTray(title?: string) {
       label: 'Previous',
       type: 'normal',
       enabled: hasPrevious,
-      ...(platform.isMacOS
-        ? {
-            icon: getMacOsMediaIcon('previous'),
-            accelerator: 'Cmd+Left',
-          }
-        : {}),
       click: () => {
         sendPlayerEvents('skipBackwards')
       },
@@ -123,12 +103,6 @@ export function updateTray(title?: string) {
       label: isPlaying ? 'Pause' : 'Play',
       type: 'normal',
       enabled: hasSonglist,
-      ...(platform.isMacOS
-        ? {
-            icon: getMacOsMediaIcon(isPlaying ? 'pause' : 'play'),
-            accelerator: 'Space',
-          }
-        : {}),
       click: () => {
         sendPlayerEvents('togglePlayPause')
       },
@@ -137,12 +111,6 @@ export function updateTray(title?: string) {
       label: 'Next',
       type: 'normal',
       enabled: hasNext,
-      ...(platform.isMacOS
-        ? {
-            icon: getMacOsMediaIcon('next'),
-            accelerator: 'Cmd+Right',
-          }
-        : {}),
       click: () => {
         sendPlayerEvents('skipForward')
       },
@@ -172,8 +140,6 @@ export function updateTray(title?: string) {
     },
   ])
 
-  if (!platform.isMacOS) {
-    tray.setToolTip(trayTooltip)
-  }
+  tray.setToolTip(trayTooltip)
   tray.setContextMenu(contextMenu)
 }

@@ -16,7 +16,7 @@ import { useServersStore } from '@/store/servers.store'
 import { useThemeStore } from '@/store/theme.store'
 import type { Theme } from '@/types/themeContext'
 import { getAppInfo } from '@/utils/appName'
-import { isLinux, isMacOS } from '@/utils/desktop'
+import { isLinux } from '@/utils/desktop'
 import {
   type AppInfo,
   type Capabilities,
@@ -336,7 +336,7 @@ export function hasSavedServer(): boolean {
 export function appInfo(): AppInfo {
   return {
     version: getAppInfo().version,
-    platform: isMacOS ? 'macos' : isLinux ? 'linux' : 'windows',
+    platform: isLinux ? 'linux' : 'windows',
   }
 }
 

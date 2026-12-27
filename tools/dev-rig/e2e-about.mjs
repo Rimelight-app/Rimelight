@@ -412,17 +412,6 @@ await t("the user menu's About opens Settings → About", async () => {
   assert(await win.locator('[data-testid="about-page"]').isVisible(), 'page not shown')
 })
 
-await t("the app menu's About (main process) opens Settings → About", async () => {
-  await openSettings('privacy')
-  await closeSettings()
-  // The menu item (macOS menu bar) runs openAboutInApp(): it sends this.
-  await app.evaluate(({ webContents }) => {
-    for (const wc of webContents.getAllWebContents()) wc.send('open-about')
-  })
-  await sleep(900)
-  assert((await isOpen()) && (await currentPage()) === 'about', `${await isOpen()} ${await currentPage()}`)
-})
-
 // ---- offline ----
 // (with the server stopped the app logs its failed requests: expected)
 const errorsBeforeOffline = s.errors.length

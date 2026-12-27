@@ -411,8 +411,7 @@
     "dialog": {
       "title": "New Version Available!",
       "remindLater": "Remind Me Later",
-      "install": "Install and Restart",
-      "macOS": "Download on GitHub"
+      "install": "Install and Restart"
     },
     "toasts": {
       "started": "The update process has started.",

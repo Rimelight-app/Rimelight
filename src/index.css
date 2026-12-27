@@ -7,13 +7,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
-  }
-  body.windows-linux {
-    @apply antialiased;
-  }
-  body.mac {
-    @apply subpixel-antialiased;
+    @apply bg-background text-foreground antialiased;
   }
   :lang(ja) {
     font-family: "Inter Variable", "Noto Sans JP", sans-serif;

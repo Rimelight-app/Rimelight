@@ -7,7 +7,7 @@ import { GlassPiece } from '@/app/components/liquid/glass-piece'
 import { useAppWindow } from '@/app/hooks/use-app-window'
 import useNavigationHistory from '@/app/hooks/use-navigation-history'
 import i18n from '@/i18n'
-import { isLinux, isMacOS, isWindows } from '@/utils/desktop'
+import { isLinux, isWindows } from '@/utils/desktop'
 
 /** Back and forward as one small glass capsule (Liquid Glass, 0.7.0). */
 function NavCapsule() {
@@ -59,7 +59,6 @@ export function LiquidHeader() {
   return (
     <header className="lg-header fixed inset-x-0 top-0 z-20 grid h-header grid-cols-[1fr_auto_1fr] items-center pr-3 electron-drag">
       <div className="flex items-center">
-        {isMacOS && !isFullscreen && <div className="w-[70px]" />}
         <div className="mr-3 flex w-[calc(var(--rail-width)+12px)] justify-center pl-3">
           <RimelightLogo className="size-[26px] drop-shadow-logo-liquid" />
         </div>

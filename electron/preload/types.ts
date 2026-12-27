@@ -66,8 +66,6 @@ export enum IpcChannels {
   SaveQueueNow = 'save-queue-now',
   /** Settings → About: Electron, Chromium, Node and OS versions (read-only). */
   AppVersions = 'app-versions',
-  /** Main → renderer: open Settings → About (the app menu's About). */
-  OpenAbout = 'open-about',
   /** Settings backup: the renderer's JSON text in; main asks where and writes it. */
   SettingsBackupSave = 'settings-backup-save',
   /** Settings backup: main asks which file, checks its size, returns its text. */
@@ -103,7 +101,7 @@ export type PerfSystemInfo = {
   displayEstimated: boolean
   /** Linux only: how the window is shown. */
   displayServer: 'wayland' | 'x11' | null
-  platform: 'linux' | 'win32' | 'darwin' | 'other'
+  platform: 'linux' | 'win32' | 'other'
   /** e.g. "Linux 6.12.4" / "Windows 10.0.26100". */
   os: string
   electron: string
@@ -134,7 +132,7 @@ export type MpvEngineStatus = {
    * launch (see probe()). available/version/problem mean nothing until then.
    */
   checked: boolean
-  platform: 'linux' | 'win32' | 'darwin' | 'other'
+  platform: 'linux' | 'win32' | 'other'
 }
 
 /**
@@ -412,8 +410,6 @@ export interface IRimelightAPI {
     recordTrace: () => Promise<string>
     showTrace: (file: string) => Promise<void>
   }
-  /** The app menu's About: open Settings → About. Returns an unsubscribe. */
-  onOpenAbout: (func: () => void) => () => void
   settingsBackup: {
     /** Asks where to keep the file and writes the text there. */
     save: (text: string) => Promise<BackupSaveResult>

@@ -7,7 +7,6 @@ export function appIcon() {
   let icon = 'icon.png'
 
   if (platform.isWindows) icon = 'icon.ico'
-  if (platform.isMacOS) icon = 'icon.icns'
 
   const iconImage = join(resourcesPath, 'icons', icon)
 

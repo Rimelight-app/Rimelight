@@ -15,7 +15,6 @@ import {
 import { isQuitting } from '../index'
 import { tray, updateTray } from '../tray'
 import { colorsState } from './colors'
-import { updateDockMenu } from './dockMenu'
 import { appEntryUrl, openExternalIfSafe } from './external'
 import { setKeepAwake } from './keep-awake'
 import { reloadLostPage } from './lost-page'
@@ -41,7 +40,6 @@ export function setupEvents(window: BrowserWindow | null) {
   window.on('show', () => {
     setTaskbarButtons()
     updateTray()
-    updateDockMenu()
   })
 
   window.on('hide', () => {
@@ -137,7 +135,7 @@ let nativeRefresh: ReturnType<typeof setTimeout> | null = null
 
 /**
  * Queue handoff: on system sleep and screen lock the renderer saves the queue
- * right away. Electron has lock-screen on Windows and macOS only; on Linux
+ * right away. Electron has lock-screen on Windows only; on Linux
  * only sleep is seen.
  */
 function watchSleepAndLock(window: BrowserWindow) {
@@ -255,7 +253,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
       colorsState.set('bgColor', bgColor)
     }
 
-    if (platform.isMacOS || platform.isLinux) return
+    if (platform.isLinux) return
 
     window.setTitleBarOverlay({
       color,
@@ -281,8 +279,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
         nativeRefresh = null
         setTaskbarButtons()
         updateTray()
-        updateDockMenu()
-      }, 150)
+          }, 150)
     },
   )
 

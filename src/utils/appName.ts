@@ -20,7 +20,6 @@ export function getAppInfo() {
     version,
     url: repository.url,
     websiteUrl,
-    releaseUrl: `${repository.url}/releases/latest`,
   }
 }
 

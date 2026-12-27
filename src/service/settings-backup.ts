@@ -213,7 +213,7 @@ export type Server = { url: string; username: string }
 
 export type AppInfo = {
   version: string
-  platform: 'windows' | 'linux' | 'macos'
+  platform: 'windows' | 'linux'
 }
 
 /** What this computer can do: a key it can't use is skipped. */

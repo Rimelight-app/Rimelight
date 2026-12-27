@@ -7,7 +7,6 @@ import { initAboutIpc } from './core/about'
 import { setKeepAwake } from './core/keep-awake'
 import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
-import { createAppMenu } from './core/menu'
 import { decideEngineAtLaunch } from './core/mpv/config'
 import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
@@ -34,7 +33,6 @@ const instanceLock = app.requestSingleInstanceLock()
 if (!instanceLock) {
   app.quit()
 } else {
-  createAppMenu()
   initLocalLibrary()
   initLibraryIpc()
   initAboutIpc()
@@ -65,21 +63,6 @@ if (!instanceLock) {
     initAutoUpdater()
     traceAtStartIfAsked()
     createWindow()
-  })
-
-  app.on('activate', function () {
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      createWindow()
-      return
-    }
-
-    if (mainWindow.isMinimized()) {
-      mainWindow.restore()
-    } else if (!mainWindow.isVisible()) {
-      mainWindow.show()
-    }
-
-    mainWindow.focus()
   })
 
   app.on('browser-window-created', (_, window) => {
@@ -115,9 +98,5 @@ if (!instanceLock) {
     })
   })
 
-  app.on('window-all-closed', () => {
-    if (!platform.isMacOS) {
-      app.quit()
-    }
-  })
+  app.on('window-all-closed', () => app.quit())
 }
