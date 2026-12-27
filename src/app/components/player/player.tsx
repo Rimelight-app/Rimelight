@@ -9,6 +9,7 @@ import { PlayerControls } from './controls'
 import { PlayerLikeButton } from './like-button'
 import { PlayerLyricsButton } from './lyrics-button'
 import { MediaSessionKeeper } from './media-session-keeper'
+import { PlayerMiniButton } from './mini-button'
 import { PlayerProgress } from './progress'
 import { PlayerQueueButton } from './queue-button'
 import { SleepTimerButton } from './sleep-timer'
@@ -62,6 +63,7 @@ export function Player() {
             <MemoLyricsButton disabled={!song} />
             <MemoPlayerQueueButton disabled={!song} />
             <SleepTimerButton />
+            <PlayerMiniButton disabled={!song} />
             <MemoPlayerVolume disabled={!song} />
           </div>
         </div>

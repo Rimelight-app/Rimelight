@@ -6,6 +6,7 @@ import { colorsState } from './core/colors'
 import { setupDownloads } from './core/downloads'
 import { setupEvents, setupIpcEvents } from './core/events'
 import { appIcon } from './core/icon'
+import { setupMiniIpc } from './core/mini'
 import { setupMpvIpc } from './core/mpv/engine'
 import { playerState } from './core/playerState'
 import { titleBarOverlay } from './core/titleBarOverlay'
@@ -52,6 +53,7 @@ export function createWindow(): void {
   setupEvents(mainWindow)
   setupIpcEvents(mainWindow)
   setupMpvIpc(mainWindow)
+  setupMiniIpc(mainWindow)
   setupDownloads(mainWindow)
   setUpdaterWindow(mainWindow)
 

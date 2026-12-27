@@ -82,8 +82,21 @@ export const useVolumeFixed = () => {
   const list = useMpvRuntime((s) => s.deviceList)
   const key = useBitPerfect((s) => s.device)
   const prefs = useBitPerfect((s) => s.devices[s.device])
-  if (!mpv) return false
+  return mpv && isFixed(list, key, prefs)
+}
+
+/** The same, asked once. */
+export const volumeIsFixed = () => {
+  const { device, devices } = useBitPerfect.getState()
+  const { deviceList } = useMpvRuntime.getState()
+  return isMpvSession() && isFixed(deviceList, device, devices[device])
+}
+
+function isFixed(
+  list: MpvDevice[],
+  key: string,
+  prefs: Parameters<typeof effectiveVolumeMode>[0],
+) {
   const device = list.find((d) => d.key === key)
-  if (!device) return false
-  return effectiveVolumeMode(prefs, device.kind) === 'fixed'
+  return Boolean(device && effectiveVolumeMode(prefs, device.kind) === 'fixed')
 }

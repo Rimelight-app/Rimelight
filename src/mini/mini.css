@@ -1,0 +1,747 @@
+/*
+ * The mini player's four layouts (0.8.1). The window's size decides, by
+ * container queries alone; the page never measures anything (mini.tsx).
+ *
+ *  Strip  under 96 px high
+ *  Card   wider than 3:2
+ *  Cover  about square: the picture is the window
+ *  Tall   narrower than 4:5, from 280 px high
+ *
+ * tools/dev-rig/mini-layout.mjs goes through every size from 200x64 to
+ * 700x700 and fails when something is cut off, squeezed or covered.
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.mini {
+  container: mini / size;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+  /* Width of the two window buttons, which the title keeps free. */
+  --mini-corner: 60px;
+}
+.mini,
+.mini * {
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- behind */
+
+.mini-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mini-back .lg-backdrop {
+  position: absolute;
+  z-index: 0;
+}
+
+/* Liquid Glass: one pane over the whole window, with the lit rim. It bends
+   what is under it: the background, and in Cover the picture itself. */
+.mini-pane {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+:root.liquid-glass .mini-pane.lg-glass.lg-clear,
+:root.liquid-glass.lg-frosted .mini-pane.lg-glass.lg-clear {
+  background-color: transparent;
+  box-shadow: var(--lg-inner);
+}
+:root.liquid-glass.lg-frosted .mini-pane.lg-glass.lg-clear {
+  backdrop-filter: none !important;
+}
+:root.liquid-glass .mini-pane.lg-glass::after {
+  z-index: 0;
+}
+/* Glass: the hairline of its panels. */
+:root:not(.liquid-glass) .mini-pane {
+  box-shadow: inset 0 0 0 1px var(--glass-stroke);
+}
+.mini-shade {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- parts */
+
+/* No z-index here: the cover lies above the pane, or in Cover under it. */
+.mini-parts {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+}
+
+.mini-art {
+  grid-area: art;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 11px;
+}
+.mini-art > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mini-in {
+  animation: cp-page-in var(--time-cover-in) var(--ease-out) backwards;
+}
+.mini-no-cover {
+  display: grid;
+  place-items: center;
+  background: var(--plain-backdrop);
+}
+.mini-no-cover svg {
+  width: 36%;
+  max-width: 48px;
+  height: auto;
+}
+
+.mini-text,
+.mini-controls,
+.mini-next {
+  position: relative;
+  z-index: 3;
+}
+.mini-text {
+  grid-area: text;
+  line-height: 1.25;
+}
+.mini-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mini-artist {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mini-times {
+  display: none;
+  margin-top: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-lyrics {
+  display: none;
+  margin-top: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: cp-page-in var(--time-cover-in) var(--ease-out) backwards;
+}
+.mini-lyrics-to-come {
+  opacity: 0.55;
+}
+
+.mini-controls {
+  grid-area: controls;
+}
+.mini-box {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.mini-buttons {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.mini-capsule {
+  display: none;
+}
+.mini .mini-button {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9999px;
+}
+.mini .mini-play {
+  width: 36px;
+  height: 36px;
+}
+.mini-button svg {
+  width: 17px;
+  height: 17px;
+}
+.mini .mini-shuffle,
+.mini .mini-like {
+  display: none;
+}
+
+.mini-next {
+  display: none;
+  grid-area: next;
+}
+.mini-next button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 36px;
+  padding: 0 6px;
+  border-top-width: 1px;
+  font-size: 12.5px;
+  text-align: left;
+}
+.mini-row-cover {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.mini-row-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mini-row-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------- time line */
+
+.mini-line {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  display: flex;
+  align-items: flex-end;
+}
+.mini-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mini-line:not([data-disabled]):hover .mini-track,
+.mini-line:focus-within .mini-track {
+  height: 5px;
+}
+.mini-line input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mini-line input:disabled {
+  cursor: default;
+}
+/* Without a width of its own the handle is exactly where the pointer is. */
+.mini-line input,
+.mini-line input::-webkit-slider-thumb {
+  appearance: none;
+}
+.mini-line input::-webkit-slider-thumb {
+  width: 1px;
+  height: 100%;
+}
+.mini-line:has(input:focus-visible) .mini-track {
+  box-shadow: var(--progress-ring);
+  overflow: visible;
+}
+.mini-over {
+  position: absolute;
+  bottom: 14px;
+  left: clamp(27px, calc(var(--mini-at) * 100%), calc(100% - 27px));
+  translate: -50% 0;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* -------------------------------------------------- back, pin, a few words */
+
+.mini-window {
+  position: absolute;
+  z-index: 5;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--time-release) var(--ease-press);
+}
+.mini:hover .mini-window,
+.mini:has(:focus-visible) .mini-window,
+.mini-desk-drag .mini-window {
+  opacity: 1;
+}
+.mini-window button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background-color: var(--mini-fill);
+  outline: none;
+}
+.mini-window button:hover {
+  background-color: var(--mini-fill-over);
+}
+.mini-window button:focus-visible {
+  box-shadow: inset 0 0 0 2px hsl(var(--ring) / 0.8);
+}
+.mini-window button:disabled {
+  opacity: 0.5;
+}
+.mini-window svg {
+  width: 13px;
+  height: 13px;
+}
+.mini-said {
+  position: absolute;
+  z-index: 6;
+  top: 6px;
+  right: 6px;
+  max-width: calc(100cqw - 12px);
+  min-height: 26px;
+  padding: 5px 11px;
+  border-radius: 13px;
+  background: var(--face-fill);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  transition: opacity var(--time-release) var(--ease-press);
+}
+.mini-said[data-shown="false"] {
+  opacity: 0;
+}
+
+.mini-handle {
+  position: absolute;
+  z-index: 7;
+}
+.mini-handle[data-handle="right"] {
+  top: 0;
+  right: 0;
+  bottom: 14px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.mini-handle[data-handle="bottom"] {
+  left: 0;
+  right: 14px;
+  bottom: 0;
+  height: 4px;
+  cursor: ns-resize;
+}
+.mini-handle[data-handle="corner"] {
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+/* Where the desktop moves the window (Hyprland): such a part gets no wheel,
+   no double-click and no pointer, so it is only the cover and the title. */
+.mini-desk-drag :is(.mini-art, .mini-title, .mini-artist) {
+  app-region: drag;
+}
+
+/* ---------------------------------------------------------------- Strip */
+
+@container mini (max-height: 95px) {
+  .mini-parts {
+    grid: "art text controls" 1fr / auto minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 8px 10px 8px 8px;
+  }
+  .mini-art {
+    width: calc(100cqh - 16px);
+    height: calc(100cqh - 16px);
+  }
+  /* Over the cover: there is no free corner. */
+  .mini-window {
+    top: 8px;
+    left: 8px;
+    right: auto;
+    width: calc(100cqh - 16px);
+    height: calc(100cqh - 16px);
+    border-radius: 11px;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    background-color: var(--mini-over-cover);
+  }
+  .mini-window button {
+    width: 24px;
+    height: 24px;
+    background-color: transparent;
+  }
+  .mini-said {
+    top: 50%;
+    right: 50%;
+    width: max-content;
+    translate: 50% -50%;
+  }
+}
+@container mini (max-height: 95px) and (min-width: 400px) {
+  .mini .mini-like {
+    display: inline-flex;
+  }
+}
+@container mini (max-height: 95px) and (max-width: 259px) {
+  .mini .mini-previous {
+    display: none;
+  }
+}
+@container mini (max-height: 95px) and (max-width: 215px) {
+  .mini-art {
+    display: none;
+  }
+  .mini-parts {
+    padding-left: 14px;
+  }
+  .mini-window {
+    background-color: var(--mini-solid);
+  }
+}
+
+/* ---------------------------------------------------------------- Card */
+
+@container mini (min-height: 96px) and (aspect-ratio > 3 / 2) {
+  .mini-parts {
+    --mini-art: min(100cqh - 26px, 100cqw - 112px);
+    /* The cover beside the two, all three in the middle of the height. */
+    grid:
+      "art text" auto
+      "art controls" auto / var(--mini-art) minmax(0, 1fr);
+    align-content: center;
+    gap: 8px 14px;
+    padding: 10px 14px 16px 10px;
+  }
+  .mini-art {
+    width: var(--mini-art);
+    height: var(--mini-art);
+  }
+  .mini-text {
+    align-self: end;
+  }
+  .mini-controls {
+    align-self: start;
+  }
+  .mini-title,
+  .mini-artist {
+    margin-right: var(--mini-corner);
+  }
+  .mini-box {
+    justify-content: flex-start;
+    margin-left: -8px;
+  }
+  .mini-line {
+    left: 14px;
+    right: 14px;
+    bottom: 3px;
+  }
+  .mini-track {
+    border-radius: 3px;
+  }
+}
+@container mini (min-height: 96px) and (max-width: 229px) and (
+  aspect-ratio > 3 / 2
+) {
+  .mini .mini-previous {
+    display: none;
+  }
+}
+@container mini (min-height: 96px) and (min-width: 230px) and (
+  aspect-ratio > 3 / 2
+) {
+  .mini-parts {
+    --mini-art: min(100cqh - 26px, 100cqw - 144px);
+  }
+}
+@container mini (min-height: 96px) and (min-width: 290px) and (
+  aspect-ratio > 3 / 2
+) {
+  .mini-parts {
+    --mini-art: min(100cqh - 26px, 100cqw - 178px);
+  }
+  .mini .mini-like {
+    display: inline-flex;
+  }
+}
+@container mini (min-height: 180px) and (min-width: 350px) and (
+  aspect-ratio > 3 / 2
+) {
+  .mini-parts {
+    --mini-art: min(100cqh - 26px, 100cqw - 262px);
+  }
+  .mini-title {
+    font-size: 19px;
+  }
+  .mini-artist {
+    font-size: 14px;
+  }
+  .mini-times,
+  .mini-lyrics {
+    display: block;
+  }
+  .mini .mini-button {
+    width: 42px;
+    height: 42px;
+  }
+  .mini .mini-play {
+    width: 46px;
+    height: 46px;
+  }
+  .mini-button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mini .mini-shuffle {
+    display: inline-flex;
+  }
+}
+
+/* ---------------------------------------------------------------- Cover */
+
+@container mini (min-height: 96px) and (aspect-ratio <= 3 / 2) {
+  .mini-art {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: 0;
+  }
+  .mini-shade {
+    display: block;
+    position: absolute;
+    inset: 40% 0 0;
+    z-index: 2;
+    pointer-events: none;
+    background: var(--mini-shade);
+  }
+  .mini-parts {
+    display: block;
+  }
+  .mini-text {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 16px;
+    text-shadow: var(--frost-clear-halo);
+  }
+  .mini-controls {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .mini-box {
+    padding: 5px;
+  }
+  /* The fade is on the two themselves: a parent that fades would take the
+     cover away from the glass, which then has nothing to bend. */
+  .mini-buttons,
+  .mini-capsule {
+    opacity: 0;
+    transition: opacity var(--time-release) var(--ease-press);
+  }
+  .mini:hover :is(.mini-buttons, .mini-capsule),
+  .mini:has(:focus-visible) :is(.mini-buttons, .mini-capsule) {
+    opacity: 1;
+  }
+  .mini-capsule {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+  }
+  /* Glass darkens the cover under its buttons. */
+  :root:not(.liquid-glass) .mini-capsule {
+    background: var(--mini-capsule);
+    box-shadow: inset 0 0 0 1px var(--glass-stroke);
+    backdrop-filter: blur(14px);
+  }
+  .mini .mini-button {
+    width: 40px;
+    height: 40px;
+  }
+  .mini .mini-play {
+    width: 44px;
+    height: 44px;
+  }
+  .mini-line {
+    left: 14px;
+    right: 14px;
+    bottom: 3px;
+  }
+  .mini-track {
+    border-radius: 3px;
+  }
+}
+@container mini (min-height: 96px) and (max-width: 219px) and (
+  aspect-ratio <= 3 / 2
+) {
+  .mini .mini-previous {
+    display: none;
+  }
+}
+@container mini (min-height: 96px) and (max-height: 159px) and (
+  aspect-ratio <= 3 / 2
+) {
+  .mini-title {
+    font-size: 12px;
+  }
+  .mini-artist {
+    display: none;
+  }
+  .mini-box {
+    padding: 3px;
+    margin-bottom: 14px;
+  }
+  .mini .mini-button {
+    width: 34px;
+    height: 34px;
+  }
+  .mini .mini-play {
+    width: 36px;
+    height: 36px;
+  }
+}
+@container mini (min-width: 280px) and (min-height: 200px) and (
+  aspect-ratio <= 3 / 2
+) {
+  .mini-title {
+    font-size: 17px;
+  }
+  .mini-artist {
+    font-size: 13px;
+  }
+  .mini .mini-shuffle,
+  .mini .mini-like {
+    display: inline-flex;
+  }
+}
+
+/* ---------------------------------------------------------------- Tall */
+
+@container mini (min-height: 280px) and (aspect-ratio < 4 / 5) {
+  .mini-parts {
+    /* The room under the cover, with all distances. */
+    --mini-under: 150px;
+    --mini-art: min(100cqw - 24px, 100cqh - var(--mini-under));
+    display: grid;
+    grid:
+      "art" auto
+      "text" auto
+      "controls" auto / minmax(0, 1fr);
+    align-content: space-evenly;
+    justify-items: center;
+    gap: 10px;
+    padding: 12px 12px 20px;
+  }
+  .mini-art {
+    position: relative;
+    z-index: 2;
+    inset: auto;
+    width: var(--mini-art);
+    height: var(--mini-art);
+    border-radius: 13px;
+  }
+  .mini-shade {
+    display: none;
+  }
+  .mini-text {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    padding: 0 4px;
+    text-align: center;
+    text-shadow: none;
+  }
+  .mini-title,
+  .mini-title > div > div > div {
+    justify-content: center;
+  }
+  .mini-times {
+    display: block;
+    margin-top: 4px;
+  }
+  .mini-controls {
+    position: relative;
+    inset: auto;
+  }
+  .mini-box {
+    padding: 0;
+  }
+  .mini-buttons {
+    opacity: 1;
+  }
+  .mini .mini-capsule {
+    display: none;
+  }
+  .mini-line {
+    left: 16px;
+    right: 16px;
+    bottom: 8px;
+  }
+}
+@container mini (min-height: 330px) and (aspect-ratio < 4 / 5) {
+  .mini-has-lyrics .mini-lyrics {
+    display: block;
+  }
+  .mini-has-lyrics .mini-parts {
+    --mini-under: 180px;
+  }
+}
+@container mini (min-height: 500px) and (aspect-ratio < 4 / 5) {
+  .mini-has-next .mini-parts {
+    grid:
+      "art" auto
+      "text" auto
+      "controls" auto
+      "next" auto / minmax(0, 1fr);
+    --mini-under: calc(166px + var(--mini-next) * 36px);
+  }
+  .mini-has-next.mini-has-lyrics .mini-parts {
+    --mini-under: calc(196px + var(--mini-next) * 36px);
+  }
+  .mini-has-next .mini-next {
+    display: block;
+    width: 100%;
+  }
+}

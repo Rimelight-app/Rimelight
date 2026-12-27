@@ -47,6 +47,19 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'electron/main/index.ts'),
         },
+        // index.ts loads the app or the mini player's helper; both find the
+        // pages and preloads from their own folder, so it has to be the same.
+        output: {
+          chunkFileNames: '[name]-[hash].js',
+          // What both use has a file of its own. Otherwise it is part of the
+          // app's, and the helper would start a second Rimelight with it.
+          manualChunks: (id) =>
+            /electron\/main\/core\/(mini\/(window|rules)|desktop\/|icon)|src\/design\/tokens|@electron-toolkit/.test(
+              id,
+            )
+              ? 'shared'
+              : undefined,
+        },
       },
       externalizeDeps: {
         exclude: [
@@ -65,6 +78,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'electron/preload/index.ts'),
+          // Nothing may be shared by the two but types: a sandboxed preload
+          // can't load a second file.
+          mini: resolve(__dirname, 'electron/preload/mini.ts'),
         },
         // Sandboxed preloads run as plain scripts, not ES modules, and
         // package.json's "type": "module" would make this one ESM.
@@ -97,6 +113,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'index.html'),
+          mini: resolve(__dirname, 'mini.html'),
         },
         output: {
           manualChunks: createManualChunks,

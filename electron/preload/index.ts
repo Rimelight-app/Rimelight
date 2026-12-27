@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { giveBack } from '../main/core/library/bytes'
+import type { MiniCommand } from './mini-types'
 import {
   IpcChannels,
   IRimelightAPI,
@@ -10,6 +11,23 @@ import {
 
 // Custom APIs for renderer
 const api: IRimelightAPI = {
+  mini: {
+    toggle: () => ipcRenderer.send(IpcChannels.MiniToggle),
+    onWanted: (func) => {
+      ipcRenderer.on(IpcChannels.MiniWanted, (_, wanted: boolean) =>
+        func(wanted),
+      )
+    },
+    state: (state, pictures) =>
+      ipcRenderer.send(IpcChannels.MiniState, state, pictures),
+    onCommand: (func) => {
+      ipcRenderer.on(IpcChannels.MiniCommand, (_, command: MiniCommand) =>
+        func(command),
+      )
+    },
+    abilities: () => ipcRenderer.invoke(IpcChannels.MiniAbilities),
+    reset: () => ipcRenderer.send(IpcChannels.MiniReset),
+  },
   enterFullScreen: () => ipcRenderer.send(IpcChannels.ToggleFullscreen, true),
   exitFullScreen: () => ipcRenderer.send(IpcChannels.ToggleFullscreen, false),
   isFullScreen: () => ipcRenderer.invoke(IpcChannels.IsFullScreen),

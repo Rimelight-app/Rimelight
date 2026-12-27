@@ -11,7 +11,7 @@ import {
 } from './core/nativeIcons'
 import { sendPlayerEvents } from './core/playerEvents'
 import { playerState } from './core/playerState'
-import { resourcesPath } from './core/taskbar'
+import { resourcesPath } from './core/resources'
 import { mainWindow } from './window'
 
 const traySpacer = Array.from({ length: 30 }).join(' ')

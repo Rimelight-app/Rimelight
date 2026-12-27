@@ -46,6 +46,10 @@ const navigationShortcuts: IShortcut[] = [
     shortcuts: [CTRL, 'Enter'],
   },
   {
+    label: 'shortcuts.navigation.mini',
+    shortcuts: [CTRL, 'M'],
+  },
+  {
     label: 'settings.label',
     shortcuts: [CTRL, ','],
   },

@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { MINI_DEFAULTS } from '../../electron/main/core/mini/rules'
+import type { MiniSettings } from '../../electron/preload/mini-types'
 
 export type StreamFormat = 'opus' | 'mp3' | 'aac'
 export type LyricsSize = 's' | 'm' | 'l'
@@ -35,6 +37,8 @@ interface RimelightSettings {
   gapless: boolean
   /** Keep the computer from sleeping while music plays (the screen may sleep). */
   keepAwake: boolean
+  /** Settings → Desktop → Mini player (0.8.1). */
+  miniPlayer: Partial<MiniSettings>
   set: (patch: Partial<Omit<RimelightSettings, 'set'>>) => void
 }
 
@@ -54,8 +58,26 @@ export const useRimelightSettings = create<RimelightSettings>()(
       taskbarProgress: true,
       gapless: true,
       keepAwake: true,
+      miniPlayer: {},
       set: (patch) => set(patch),
     }),
     { name: 'clearplay_settings' },
   ),
 )
+
+/** What isn't saved yet is as it starts: on. */
+const withDefaults = (saved: Partial<MiniSettings>): MiniSettings => ({
+  ...MINI_DEFAULTS,
+  ...saved,
+})
+
+export const miniSettings = () =>
+  withDefaults(useRimelightSettings.getState().miniPlayer)
+
+export const useMiniSettings = () =>
+  withDefaults(useRimelightSettings((s) => s.miniPlayer))
+
+export const setMiniSettings = (patch: Partial<MiniSettings>) => {
+  const { miniPlayer, set } = useRimelightSettings.getState()
+  set({ miniPlayer: { ...miniPlayer, ...patch } })
+}

@@ -36,6 +36,10 @@ export const playbackClock = {
       listeners.delete(l)
     }
   },
+  /** The mini player has no engine: its clock is the main window's. */
+  show(next: Omit<ClockSegment, 'jumped' | 'seq'>) {
+    publish({ ...next, jumped: true, seq: segment.seq + 1 })
+  },
   /** For the tests and the song-change path: go to `time` at once. */
   jump(time: number, playing: boolean, rate = 1) {
     publish(

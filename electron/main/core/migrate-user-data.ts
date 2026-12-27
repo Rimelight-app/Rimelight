@@ -14,7 +14,7 @@ import { TEST_DATA_FOLDER, testBuild } from './test-build'
  * for this session and try again on the next start. Nothing is ever deleted
  * except an empty folder.
  *
- * Imported first in main/index.ts: every store and the single-instance lock
+ * Imported first in main/app.ts: every store and the single-instance lock
  * read the data folder, so this must run before any of them.
  */
 const LEGACY_NAME = 'ClearPlay'

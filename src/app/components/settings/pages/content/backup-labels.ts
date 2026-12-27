@@ -203,6 +203,41 @@ const BACKUP_LABELS: Record<
     label: 'rimelight.keepAwake.label',
     value: 'onOff',
   },
+  'desktop.miniPlayer.keepOnTop': {
+    label: 'rimelight.mini.settings.keepOnTop.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.minimizeMain': {
+    label: 'rimelight.mini.settings.minimizeMain.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.lyrics': {
+    label: 'rimelight.mini.settings.lyrics.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.nextSongs': {
+    label: 'rimelight.mini.settings.nextSongs.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.wheelVolume': {
+    label: 'rimelight.mini.settings.wheelVolume.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.snap': {
+    label: 'rimelight.mini.settings.snap.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
+  'desktop.miniPlayer.allWorkspaces': {
+    label: 'rimelight.mini.settings.allWorkspaces.label',
+    group: 'rimelight.mini.settings.group',
+    value: 'onOff',
+  },
   'shared.liveCovers.albumPage': {
     label: 'settings.privacy.services.animatedCover.screens.album.label',
     group: 'settings.privacy.services.animatedCover.enabled.label',

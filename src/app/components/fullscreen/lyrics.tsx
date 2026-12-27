@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useCallback, useEffect, useRef } from 'react'
 import {
@@ -6,12 +6,11 @@ import {
   scrollAreaViewportSelector,
 } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
+import { lyricsQuery } from '@/service/lyrics-query'
 import { problemText } from '@/service/server-message'
-import { subsonic } from '@/service/subsonic'
 import { usePlayerRef, usePlayerSonglist } from '@/store/player.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { ILyric } from '@/types/responses/song'
-import { queryKeys } from '@/utils/queryKeys'
 import { isSyncedLrc } from './lrc'
 import { SmoothLyrics } from './smooth-lyrics'
 
@@ -31,31 +30,11 @@ export function LyricsTab({ compact = false }: { compact?: boolean }) {
 
   const { id, artist, title, duration } = currentSong
 
-  const queryClient = useQueryClient()
-  const queryKey = [queryKeys.song.lyrics, artist, title, duration]
-
   const {
     data: lyrics,
     error,
     isLoading,
-  } = useQuery({
-    queryKey,
-    queryFn: () =>
-      subsonic.lyrics.getLyrics(
-        {
-          id,
-          artist,
-          title,
-          duration,
-        },
-        {
-          // A cached copy is shown at once; if the server's lyrics turn out
-          // different (added or fixed later), show those instead (0.6.8).
-          onUpdate: (fresh) =>
-            queryClient.setQueryData<ILyric | undefined>(queryKey, fresh),
-        },
-      ),
-  })
+  } = useQuery(lyricsQuery({ id, artist, title, duration }))
 
   const noLyricsFound = t('fullscreen.noLyrics')
   const loadingLyrics = t('fullscreen.loadingLyrics')

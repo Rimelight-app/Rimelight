@@ -1,95 +1,10 @@
-// Must stay the first import: it moves the ClearPlay data folder before any
-// store or the single-instance lock reads it.
-import './core/migrate-user-data'
-import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
-import { app } from 'electron'
-import { initAboutIpc } from './core/about'
-import { showAgain } from './core/desktop'
-import { setKeepAwake } from './core/keep-awake'
-import { initLibraryIpc } from './core/library'
-import { initLocalLibrary } from './core/local-library'
-import { decideEngineAtLaunch } from './core/mpv/config'
-import { mpvEngine } from './core/mpv/engine'
-import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
-import { initProgressFileIpc } from './core/progress-file'
-import { initSettingsBackupIpc } from './core/settings-backup'
-import { initSignInsIpc } from './core/sign-ins'
-import { TEST_APP_ID, testBuild } from './core/test-build'
-import { initAutoUpdater } from './core/updater'
-import { createWindow, mainWindow } from './window'
+/**
+ * The one file Electron starts, for two programs (0.8.1): Rimelight, or, on
+ * GNOME and other Wayland desktops, the mini player's helper, which only has
+ * that one window. The helper must not touch the profile, the tray, mpv or
+ * the single-instance lock, so nothing of the app is even loaded for it.
+ */
+if (process.argv.includes('--mini-helper')) await import('./core/mini/helper')
+else await import('./app')
 
-export let isQuitting = false
-
-const currentDesktop = process.env.XDG_CURRENT_DESKTOP ?? ''
-
-if (platform.isLinux && currentDesktop.toLowerCase().includes('gnome')) {
-  process.env.XDG_CURRENT_DESKTOP = 'Unity'
-}
-
-// The audio engine is fixed for the session (see core/mpv/config.ts).
-decideEngineAtLaunch()
-
-const instanceLock = app.requestSingleInstanceLock()
-
-if (!instanceLock) {
-  app.quit()
-} else {
-  initLocalLibrary()
-  initLibraryIpc()
-  initAboutIpc()
-  initPerfIpc()
-  initProgressFileIpc()
-  initSignInsIpc()
-  initSettingsBackupIpc()
-
-  app.on('second-instance', () => {
-    if (mainWindow) showAgain(mainWindow)
-  })
-
-  app.whenReady().then(() => {
-    // Same ID as ClearPlay (electron-builder appId): keeps taskbar pins,
-    // notifications and the Windows installer's update-in-place working.
-    electronApp.setAppUserModelId(
-      testBuild ? TEST_APP_ID : 'com.tonihk00.clearplay',
-    )
-
-    initAutoUpdater()
-    traceAtStartIfAsked()
-    createWindow()
-  })
-
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-
-    window.webContents.on('before-input-event', (event, input) => {
-      if (input.key === 'F11') {
-        event.preventDefault()
-      }
-    })
-  })
-
-  // Quitting: first close mpv (and give a held audio device back), at most
-  // 1.5 s, and the sleep blocker; then quit for real. This runs in the first
-  // before-quit, while the app still runs normally. (In will-quit, with every
-  // window gone, the main loop could stop running tasks while it waited for
-  // mpv: the app then never exited and kept its sleep blocker.)
-  let mpvClosed = false
-  let closingMpv = false
-  app.on('before-quit', (event) => {
-    isQuitting = true
-    if (mpvClosed) return
-    event.preventDefault()
-    if (closingMpv) return
-    closingMpv = true
-    setKeepAwake(false, true)
-    Promise.race([
-      mpvEngine.shutdown().catch(() => {}),
-      new Promise((r) => setTimeout(r, 1500)),
-    ]).finally(() => {
-      mpvClosed = true
-      app.quit()
-    })
-  })
-
-  app.on('window-all-closed', () => app.quit())
-}
+export {}

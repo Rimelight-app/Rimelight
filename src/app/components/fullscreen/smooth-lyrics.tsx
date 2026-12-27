@@ -14,7 +14,7 @@ import { times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { playbackClock } from '@/service/playback-clock'
 import { positionAt, timeToReach } from '@/service/playback-clock-rules'
-import { lyricTravelMs, parseLrc } from './lrc'
+import { lineAt, lyricTravelMs, parseLrc } from './lrc'
 
 /** How long after the last scroll the lyrics follow the song again. */
 const BROWSE_PAUSE_MS = 2500
@@ -77,24 +77,11 @@ export function SmoothLyrics({
   useEffect(() => {
     let last = -2
     let timer = 0
-    const lineAt = (ms: number) => {
-      let lo = 0
-      let hi = lines.length - 1
-      let idx = -1
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1
-        if (lines[mid].time <= ms) {
-          idx = mid
-          lo = mid + 1
-        } else hi = mid - 1
-      }
-      return idx
-    }
     const update = () => {
       window.clearTimeout(timer)
       const seg = playbackClock.segment()
       const now = performance.now()
-      const idx = lineAt(positionAt(seg, now) * 1000)
+      const idx = lineAt(lines, positionAt(seg, now) * 1000)
       if (idx !== last) {
         const gap = lines[idx + 1]?.time - lines[idx]?.time
         // The last line at a shared timestamp wins. Crossing such a group

@@ -32,6 +32,17 @@ export type HyprWindow = {
 
 export type HyprArea = { x: number; y: number; width: number; height: number }
 
+type HyprScreen = {
+  focused: boolean
+  x: number
+  y: number
+  width: number
+  height: number
+  scale: number
+  transform: number
+  reserved: [number, number, number, number]
+}
+
 type Env = Record<string, string | undefined>
 
 export type Hyprland = ReturnType<typeof connectHyprland>
@@ -98,27 +109,41 @@ export function connectHyprland(env: Env) {
     return all?.filter((w) => w.pid === pid) ?? null
   }
 
+  const screens = () => json<HyprScreen[]>('monitors')
+  /** In the app's units, the way it is turned. */
+  const sizeOf = (s: HyprScreen) => {
+    const [w, h] = [s.width / s.scale, s.height / s.scale]
+    return s.transform % 2 === 1 ? [h, w] : [w, h]
+  }
+
+  /** Where the screen under a point begins; windows count from the first. */
+  const origin = async ([px, py]: [number, number]) => {
+    const m = (await screens())?.find((s) => {
+      const [w, h] = sizeOf(s)
+      return px >= s.x && px < s.x + w && py >= s.y && py < s.y + h
+    })
+    return m ? [m.x, m.y] : null
+  }
+
+  const resize = async (w: HyprWindow, width: number, height: number) => {
+    if (!isAddress(w.address)) return false
+    const [x, y] = [Math.round(width), Math.round(height)]
+    return dispatch(
+      `hl.dsp.window.resize({ window = "address:${w.address}", x = ${x}, y = ${y} })`,
+      `resizewindowpixel exact ${x} ${y},address:${w.address}`,
+    )
+  }
+
   return {
     windows,
+    origin,
+    resize,
 
     /** The part of the current screen that is free, in the app's own units. */
     async area(): Promise<HyprArea | null> {
-      const screens =
-        await json<
-          {
-            focused: boolean
-            width: number
-            height: number
-            scale: number
-            transform: number
-            reserved: [number, number, number, number]
-          }[]
-        >('monitors')
-      const m = screens?.find((s) => s.focused)
+      const m = (await screens())?.find((s) => s.focused)
       if (!m) return null
-      const turned = m.transform % 2 === 1
-      const width = (turned ? m.height : m.width) / m.scale
-      const height = (turned ? m.width : m.height) / m.scale
+      const [width, height] = sizeOf(m)
       const [left, top, right, bottom] = m.reserved
       return {
         x: left,
@@ -179,13 +204,17 @@ export function connectHyprland(env: Env) {
       )
     },
 
-    async resize(w: HyprWindow, width: number, height: number) {
+    /** `to` is on the screen that has the window. */
+    async place(w: HyprWindow, to: HyprArea) {
       if (!isAddress(w.address)) return false
-      const [x, y] = [Math.round(width), Math.round(height)]
-      return dispatch(
-        `hl.dsp.window.resize({ window = "address:${w.address}", x = ${x}, y = ${y} })`,
-        `resizewindowpixel exact ${x} ${y},address:${w.address}`,
+      const [left, top] = (await origin(w.at)) ?? [0, 0]
+      const [x, y] = [Math.round(left + to.x), Math.round(top + to.y)]
+      const sized = await resize(w, to.width, to.height)
+      const moved = await dispatch(
+        `hl.dsp.window.move({ window = "address:${w.address}", x = ${x}, y = ${y}, relative = false })`,
+        `movewindowpixel exact ${x} ${y},address:${w.address}`,
       )
+      return sized && moved
     },
 
     /** Out of the way. false: Hyprland said that it is still where it was. */

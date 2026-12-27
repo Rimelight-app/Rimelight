@@ -759,7 +759,7 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 }
 
 /* Player bar buttons give a small press response. */
-.cp-player-bar button {
+:is(.cp-player-bar, .mini) button {
   transition-property:
     color, background-color, border-color, opacity, transform;
   transition-duration: var(--time-release);
@@ -771,10 +771,10 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
 /* An SVG can't be moved by the compositor alone. The buttons that open the
    right-hand panel have their icon in a .cp-press, which can: the page would
    be kept awake during the slide (0.8.0). */
-:is(.cp-player-bar, .cp-fullscreen-drawer) button :is(svg, .cp-press) {
+:is(.cp-player-bar, .cp-fullscreen-drawer, .mini) button :is(svg, .cp-press) {
   transition: transform var(--time-release) var(--ease-press);
 }
-:is(.cp-player-bar, .cp-fullscreen-drawer)
+:is(.cp-player-bar, .cp-fullscreen-drawer, .mini)
   button:not(:disabled):active
   :is(svg, .cp-press) {
   transform: scale(0.95);
@@ -810,17 +810,19 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   transform: none !important;
   transition: none;
 }
-:is(.cp-player-bar, .cp-fullscreen-drawer)
+:is(.cp-player-bar, .cp-fullscreen-drawer, .mini)
   button:not(:disabled, .bg-primary, .bg-white, .cp-face):active {
   background-color: var(--press-fill);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.cp-player-bar, .cp-fullscreen-drawer) button:active :is(svg, .cp-press) {
+  :is(.cp-player-bar, .cp-fullscreen-drawer, .mini)
+    button:active
+    :is(svg, .cp-press) {
     transform: none !important;
   }
 }
 .reduce-effects
-  :is(.cp-player-bar, .cp-fullscreen-drawer)
+  :is(.cp-player-bar, .cp-fullscreen-drawer, .mini)
   button:active
   :is(svg, .cp-press) {
   transform: none !important;

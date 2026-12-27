@@ -396,7 +396,8 @@
     },
     "navigation": {
       "label": "Navigation",
-      "fullscreen": "Fullscreen player"
+      "fullscreen": "Fullscreen player",
+      "mini": "Mini player"
     }
   },
   "songInfo": {
@@ -1088,6 +1089,59 @@
     "songs": {
       "failed": "Couldn't load songs",
       "moreFailed": "Couldn't load more songs"
+    },
+    "mini": {
+      "open": "Mini player",
+      "back": "Back to Rimelight",
+      "keepOnTop": "Keep on top",
+      "notOnTop": "This desktop can't keep it on top",
+      "volume": "Volume {{volume}}",
+      "volumeFixed": "Fixed volume",
+      "shuffleOn": "Shuffle on",
+      "shuffleOff": "Shuffle off",
+      "repeat0": "Repeat off",
+      "repeat1": "Repeat all",
+      "repeat2": "Repeat one",
+      "next": "Next songs",
+      "playNow": "Play {{song}} by {{artist}}",
+      "settings": {
+        "group": "Mini player",
+        "description": "A small player that stays above your other windows. Open it with its button in the player bar or with Ctrl+M.",
+        "keepOnTop": {
+          "label": "Keep on top",
+          "info": "It stays above other windows, also above fullscreen ones.",
+          "unavailable": "This desktop doesn't let an app keep a window on top."
+        },
+        "minimizeMain": {
+          "label": "Minimize Rimelight when it opens",
+          "info": "Rimelight comes back when you close the mini player."
+        },
+        "lyrics": {
+          "label": "Lyrics",
+          "info": "The line that is being sung, for songs with synced lyrics. It shows when the mini player is large enough."
+        },
+        "nextSongs": {
+          "label": "Next songs",
+          "info": "The next three songs, when the mini player is tall enough."
+        },
+        "wheelVolume": {
+          "label": "Scroll wheel changes the volume",
+          "info": "With the pointer over the mini player."
+        },
+        "snap": {
+          "label": "Snap to screen edges",
+          "info": "Close to an edge or a corner it goes there by itself."
+        },
+        "allWorkspaces": {
+          "label": "Show on all workspaces",
+          "info": "It stays where it is when you change the workspace."
+        },
+        "place": {
+          "label": "Size and place",
+          "info": "Small and at the bottom right, as on the first day.",
+          "reset": "Reset"
+        }
+      }
     },
     "names": {
       "back": "Back",

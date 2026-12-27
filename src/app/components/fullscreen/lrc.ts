@@ -39,6 +39,21 @@ export function parseLrc(lrc: string): LrcLine[] {
   return out.sort((a, b) => a.time - b.time)
 }
 
+/** The line that is being sung at `ms`; -1 before the first one. */
+export function lineAt(lines: readonly LrcLine[], ms: number) {
+  let lo = 0
+  let hi = lines.length - 1
+  let idx = -1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (lines[mid].time <= ms) {
+      idx = mid
+      lo = mid + 1
+    } else hi = mid - 1
+  }
+  return idx
+}
+
 const LINE_STAMP = /^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/
 const META_TAG = /^\[[a-z#]+:[^\]]*\]$/i
 

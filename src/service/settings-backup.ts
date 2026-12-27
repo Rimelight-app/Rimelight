@@ -158,6 +158,13 @@ export const DESKTOP_KEYS: readonly { key: string; rule: Rule }[] = [
   { key: 'desktop.system.minimizeToTray', rule: { t: 'bool' } },
   { key: 'desktop.system.taskbarProgress', rule: { t: 'bool' } },
   { key: 'desktop.system.keepAwake', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.keepOnTop', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.minimizeMain', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.lyrics', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.nextSongs', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.wheelVolume', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.snap', rule: { t: 'bool' } },
+  { key: 'desktop.miniPlayer.allWorkspaces', rule: { t: 'bool' } },
   // Privacy & Security
   { key: 'desktop.liveCovers.customUrlEnabled', rule: { t: 'bool' } },
   { key: 'desktop.liveCovers.baseUrl', rule: { t: 'url' } },

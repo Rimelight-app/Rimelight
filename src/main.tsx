@@ -19,6 +19,7 @@ import { startLibrary, watchSongChanges } from '@/library'
 import { songsChangedElsewhere } from '@/playback/commands'
 import { initMpvEngine } from '@/playback/mpv-player'
 import { startPlayer, startSound } from '@/playback/start'
+import { startMiniPlayer } from '@/service/mini-player'
 import { forgetRatings } from '@/store/ratings.store'
 import { startSignIns } from '@/store/sign-ins'
 import { blockFeatures } from '@/utils/browser'
@@ -30,6 +31,7 @@ installTestHook()
 installFrameOverlay()
 startSignIns()
 startPlayer()
+startMiniPlayer()
 watchSongChanges((songs) => {
   songsChangedElsewhere(songs)
   forgetRatings(songs.map((s) => s.id))

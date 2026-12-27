@@ -6,6 +6,12 @@ import {
 } from 'electron-updater'
 import { IDownloadPayload } from '../main/core/downloads'
 import { ISettingPayload } from '../main/core/settings'
+import type {
+  MiniAbilities,
+  MiniCommand,
+  MiniPictureSources,
+  MiniState,
+} from './mini-types'
 
 export enum IpcChannels {
   FullscreenStatus = 'fullscreen-status',
@@ -85,6 +91,17 @@ export enum IpcChannels {
   SignInsSave = 'sign-ins-save',
   /** A keyring that was locked at the start has been opened. */
   SignInsOpened = 'sign-ins-opened',
+  /** The mini player (0.8.1, mini-types.ts): open it, or close it. */
+  MiniToggle = 'mini-toggle',
+  /** Main → renderer: it is open and needs the state, or no longer. */
+  MiniWanted = 'mini-wanted',
+  MiniState = 'mini-state',
+  /** Main → renderer: what somebody did in it. */
+  MiniCommand = 'mini-command',
+  /** What this desktop makes possible. */
+  MiniAbilities = 'mini-abilities',
+  /** Its size and place as on the first day. */
+  MiniReset = 'mini-reset',
 }
 
 /** Settings → About → Performance info (0.7.1), read-only. */
@@ -347,6 +364,16 @@ export type PlayerStateListenerActions =
   | 'toggleRepeat'
 
 export interface IRimelightAPI {
+  mini: {
+    /** Opens the mini player, or closes it. */
+    toggle: () => void
+    /** Whether it needs the state: told at once when it does already. */
+    onWanted: (func: (wanted: boolean) => void) => void
+    state: (state: MiniState, pictures: MiniPictureSources) => void
+    onCommand: (func: (command: MiniCommand) => void) => void
+    abilities: () => Promise<MiniAbilities>
+    reset: () => void
+  }
   enterFullScreen: () => void
   exitFullScreen: () => void
   isFullScreen: () => Promise<boolean>

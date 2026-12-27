@@ -10,7 +10,11 @@ import { useAudioFx } from '@/store/audio-fx.store'
 import { useBitPerfect } from '@/store/bitperfect.store'
 import { useEffectsStore } from '@/store/effects.store'
 import { usePlayerStore } from '@/store/player.store'
-import { useRimelightSettings } from '@/store/rimelight-settings.store'
+import {
+  miniSettings,
+  setMiniSettings,
+  useRimelightSettings,
+} from '@/store/rimelight-settings.store'
 import { useScrobbleStore } from '@/store/scrobble.store'
 import { useServersStore } from '@/store/servers.store'
 import { useThemeStore } from '@/store/theme.store'
@@ -37,6 +41,11 @@ const app = () => useAppStore.getState()
 const player = () => usePlayerStore.getState()
 const rl = () => useRimelightSettings.getState()
 const fx = () => useAudioFx.getState()
+
+const mini = (name: keyof ReturnType<typeof miniSettings>): Access => ({
+  get: () => miniSettings()[name],
+  set: (v: boolean) => setMiniSettings({ [name]: v }),
+})
 
 /** Each desktop key: where it lives and the setter that changes it by hand. */
 const DESKTOP: Record<string, Access> = {
@@ -202,6 +211,13 @@ const DESKTOP: Record<string, Access> = {
     get: () => rl().keepAwake,
     set: (v: boolean) => rl().set({ keepAwake: v }),
   },
+  'desktop.miniPlayer.keepOnTop': mini('keepOnTop'),
+  'desktop.miniPlayer.minimizeMain': mini('minimizeMain'),
+  'desktop.miniPlayer.lyrics': mini('lyrics'),
+  'desktop.miniPlayer.nextSongs': mini('nextSongs'),
+  'desktop.miniPlayer.wheelVolume': mini('wheelVolume'),
+  'desktop.miniPlayer.snap': mini('snap'),
+  'desktop.miniPlayer.allWorkspaces': mini('allWorkspaces'),
   'desktop.liveCovers.customUrlEnabled': {
     get: () => app().artwork.customUrlEnabled,
     set: (v: boolean) => app().artwork.setCustomUrlEnabled(v),

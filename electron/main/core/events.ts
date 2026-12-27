@@ -12,7 +12,7 @@ import {
   PlayerStatePayload,
   SaveQueueReason,
 } from '../../preload/types'
-import { isQuitting } from '../index'
+import { isQuitting } from '../app'
 import { tray, updateTray } from '../tray'
 import { colorsState } from './colors'
 import { putAway } from './desktop'
