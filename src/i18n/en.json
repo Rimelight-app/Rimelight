@@ -19,7 +19,6 @@
     "emptyPlaylist": "No playlists created yet"
   },
   "menu": {
-    "server": "Server",
     "about": "About",
     "serverLogout": "Logout"
   },
@@ -942,8 +941,7 @@
       "scanning": "Scanning… {{count}} files read",
       "use": "Use this library",
       "inUse": "In use",
-      "failed": "Couldn't start the local library",
-      "scanDone": "Local library updated"
+      "failed": "Couldn't start the local library"
     },
     "queuePill": {
       "next_one": "Playing next",
@@ -982,7 +980,6 @@
         "restart": "Restart Rimelight to switch to {{engine}}.",
         "restartNow": "Restart now",
         "missing": "mpv can't be used: {{problem}}",
-        "running": "Using mpv {{version}}.",
         "checking": "Checking…"
       },
       "info": {
