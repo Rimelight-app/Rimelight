@@ -1,8 +1,7 @@
 name: Test build
 
-# A build to try next to the installed Rimelight (0.8.0): its own app ID, name
-# and data folder, no updates (electron-builder.test.yml). Made for every
-# checkpoint, a branch such as checkpoint-0.8.0-B. Never publishes a release.
+# Only on the branch checkpoint-0.8.1-A: the small test program of step A
+# (tools/mini-test) instead of the app. Never publishes a release.
 on:
   push:
     branches: ['checkpoint-*']
@@ -11,13 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  mini-test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, name: linux, script: 'build:test:linux', files: 'dist/*.AppImage' }
-          - { os: windows-2022, name: windows, script: 'build:test:win', files: 'dist/*.exe' }
+          - { os: ubuntu-latest, name: linux, flag: '--linux', files: 'tools/mini-test/dist/*.AppImage' }
+          - { os: windows-2022, name: windows, flag: '--win', files: 'tools/mini-test/dist/Rimelight-Mini-Test-win.exe' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -29,19 +28,16 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Bundle mpv (Windows)
+      - name: Package
+        run: pnpm exec electron-builder --projectDir tools/mini-test --config builder.yml ${{ matrix.flag }} --x64 --publish never
+      - name: Use it with a real pointer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./tools/fetch-mpv-windows.ps1
-      - run: pnpm electron:build
-      - name: Package
-        shell: bash
-        run: |
-          export TEST_NAME="${GITHUB_REF_NAME##*-}"
-          pnpm ${{ matrix.script }}
+        run: ./tools/mini-test/windows-check.ps1 -Exe "$PWD/tools/mini-test/dist/win-unpacked/Rimelight Mini Test.exe"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Rimelight-Test-${{ matrix.name }}
+          name: Rimelight-Mini-Test-${{ matrix.name }}
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 60

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rimelight Mini Test</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#17131a;color:#f4f1f3;font:16px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:26px 24px 60px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}p{margin:0 0 14px;color:#c9c1c8}
+button{font:inherit;color:inherit;border:0;border-radius:20px;min-height:40px;padding:0 18px;background:#38303e;cursor:pointer}
+button:hover{background:#4a4051}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.go{background:#f4f1f3;color:#17131a;font-weight:600}.go:hover{background:#dcd7db}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 22px}
+ol{list-style:none;margin:0;padding:0;counter-reset:n}
+li{padding:14px 0;border-top:1px solid #ffffff1f}
+li b{display:block}li b::before{counter-increment:n;content:counter(n) ". "}
+li span{color:#c9c1c8;display:block;margin:2px 0 8px}
+.a{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.a button{min-height:34px;padding:0 14px;font-size:14px}.a [aria-pressed=true]{background:#f4f1f3;color:#17131a}
+input{flex:1;min-width:180px;height:34px;border-radius:10px;border:1px solid #ffffff30;background:#0004;color:inherit;font:inherit;font-size:14px;padding:0 10px}
+#said{white-space:pre-wrap;color:#c9c1c8;font-size:14px}
+</style></head><body><main>
+<h1>Mini player test</h1>
+<p>No music and no server here, and the look isn't the real one. This is only about how the small window behaves. When you are through, press “Copy my answers” and paste them in the chat.</p>
+<div class="bar"><button class="go" id="open">Open the mini player</button><button id="later">Open it in 5 seconds</button></div>
+<ol id="list"></ol>
+<div class="bar"><button class="go" id="copy">Copy my answers</button><span id="said" role="status"></span></div>
+</main><script>
+const win = [
+  ['Press “Open the mini player”.', 'A small window appears at the bottom right, and this window goes down to the taskbar.'],
+  ['Drag it around by any place except the buttons, slowly and fast.', 'It stays under the pointer, is smooth at 200 Hz, and its size stays the same.'],
+  ['Drag it close to an edge or a corner of the screen.', 'It snaps to a small distance from the edge.'],
+  ['Turn the mouse wheel over it.', 'The second line shows “Volume …”.'],
+  ['Pull at its edges and corners.', 'It gets larger and smaller without jumping. The corners are round on Windows 11.'],
+  ['Open a video in fullscreen in the browser (and a borderless game, if you like).', 'The small window stays above it.'],
+  ['Press “On top” in it once, then click another window. Press it again.', 'Off: other windows cover it. On: it is above them again.'],
+  ['Press “Back”. Open it again and double-click the picture.', 'Both times this window comes back and the small one closes.'],
+  ['Press “Open it in 5 seconds”, click into Notepad and keep typing.', 'Your typing isn’t interrupted when the small window appears.'],
+]
+const hypr = [
+  ['Press “Open the mini player”.', 'A small floating window appears at the bottom right, and this window disappears.'],
+  ['Go to another workspace and back.', 'The small window comes along.'],
+  ['Make another window fullscreen (Super+F).', 'The small window stays above it.'],
+  ['Drag it by the picture or the title. Then Super + left mouse button anywhere on it.', 'Both move it.'],
+  ['Turn the wheel (or two fingers) beside the buttons.', 'The second line shows “Volume …”.'],
+  ['Pull at its edges, and Super + right mouse button.', 'It gets larger and smaller.'],
+  ['Press “On top” once and change the workspace. Go back and press it again.', 'Off: it stays behind on its workspace. On: it comes along again.'],
+  ['Go to another workspace and press “Back”.', 'This window comes back, on the workspace where it was.'],
+  ['Press “Open it in 5 seconds”, click into a terminal and keep typing.', 'Your typing isn’t interrupted when the small window appears. (If your desktop gives the keyboard to the window under the pointer, keep the pointer on the terminal.)'],
+  ['In your normal Rimelight 0.8.0: press its minimize button.', 'Tell me what happens: nothing, or does it disappear?'],
+]
+const gnome = win.map((s) => s.map((t) => t.replace('goes down to the taskbar', 'is minimized').replace(', is smooth at 200 Hz,', ', is smooth,').replace(' The corners are round on Windows 11.', '').replace('Notepad', 'a text editor')))
+const $ = (i) => document.getElementById(i)
+const seen = (t) => { $('said').textContent = t }
+window.test.main('kind').then((kind) => {
+  const steps = kind === 'hyprland' ? hypr : kind === 'windows' ? win : gnome
+  $('list').innerHTML = steps.map(([a, b], i) => `<li><b>${a}</b><span>${b}</span><div class="a"><button data-i="${i}" data-v="yes" aria-pressed="false">Yes, like that</button><button data-i="${i}" data-v="NO" aria-pressed="false">No</button><input data-n="${i}" aria-label="Note for step ${i + 1}" placeholder="What was different?"></div></li>`).join('')
+  const answers = {}
+  $('list').onclick = (e) => {
+    const { i, v } = e.target.dataset; if (!v) return
+    answers[i] = v
+    for (const b of document.querySelectorAll(`[data-i="${i}"]`)) b.setAttribute('aria-pressed', b.dataset.v === v)
+  }
+  $('copy').onclick = async () => {
+    await window.test.main('copy', steps.map(([a], i) => `${i + 1}. ${answers[i] || 'not answered'}  ${document.querySelector(`[data-n="${i}"]`).value}  [${a}]`))
+    seen('Copied. Paste it in the chat.')
+  }
+})
+$('open').onclick = () => window.test.main('open')
+$('later').onclick = () => { seen('It opens in 5 seconds.'); window.test.main('open-later') }
+</script></body></html>

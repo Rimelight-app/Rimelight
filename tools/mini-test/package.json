@@ -1,0 +1,9 @@
+{
+  "name": "rimelight-mini-test",
+  "productName": "Rimelight Mini Test",
+  "version": "0.8.1-A",
+  "description": "Test program for the mini player of 0.8.1 (step A). No music, no server.",
+  "author": "tonihk00",
+  "main": "main.cjs",
+  "private": true
+}

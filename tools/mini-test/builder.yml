@@ -1,0 +1,18 @@
+# The test program of step A (0.8.1): an app ID, a name and a folder of its own.
+appId: com.tonihk00.rimelight.minitest
+productName: Rimelight Mini Test
+electronVersion: 45.8.2
+npmRebuild: false
+directories:
+  output: dist
+files: ['*.cjs', '*.html', 'package.json']
+artifactName: 'Rimelight-Mini-Test-${os}.${ext}'
+win:
+  icon: ../../build/icon.ico
+  target: [{ target: portable, arch: [x64] }]
+linux:
+  icon: ../../build/icon.png
+  category: AudioVideo
+  executableName: rimelight-mini-test
+  target: [{ target: AppImage, arch: [x64] }]
+publish: null
