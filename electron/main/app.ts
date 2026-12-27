@@ -4,11 +4,11 @@ import './core/migrate-user-data'
 import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
 import { initAboutIpc } from './core/about'
-import { showAgain } from './core/desktop'
+import { HAND_OVER, showAgain } from './core/desktop'
 import { setKeepAwake } from './core/keep-awake'
 import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
-import { closeMini } from './core/mini'
+import { closeMini, miniIsOpen } from './core/mini'
 import { decideEngineAtLaunch } from './core/mpv/config'
 import { mpvEngine } from './core/mpv/engine'
 import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
@@ -32,7 +32,8 @@ decideEngineAtLaunch()
 
 const instanceLock = app.requestSingleInstanceLock()
 
-if (!instanceLock) {
+// Ours, and the app it was for has gone: nobody asked for a new one.
+if (!instanceLock || process.argv.includes(HAND_OVER)) {
   app.quit()
 } else {
   initLocalLibrary()
@@ -43,8 +44,13 @@ if (!instanceLock) {
   initSignInsIpc()
   initSettingsBackupIpc()
 
-  app.on('second-instance', () => {
+  app.on('second-instance', (_, argv) => {
     if (!mainWindow) return
+    if (argv.includes(HAND_OVER)) {
+      // Ours (showAgain). Too late if the mini player was opened again.
+      if (!miniIsOpen()) showAgain(mainWindow)
+      return
+    }
     // Started again: Rimelight itself, not its mini player.
     closeMini()
     showAgain(mainWindow)

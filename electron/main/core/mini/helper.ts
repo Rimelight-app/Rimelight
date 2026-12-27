@@ -23,6 +23,7 @@ export type FromHelper =
   | { shown: true }
   | { bounds: Rect }
   | { command: unknown; token?: string }
+  | { closed: true }
 
 const say = (message: FromHelper) => {
   if (process.connected) process.send?.(message)
@@ -31,11 +32,22 @@ const say = (message: FromHelper) => {
 /** Its data folder is only for this run. */
 function leave() {
   try {
-    fs.rmSync(app.getPath('userData'), { recursive: true, force: true })
+    fs.rmSync(app.getPath('userData'), {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+    })
   } catch {
     // The app clears it away, too.
   }
-  app.exit(0)
+  // Not app.exit(): Chromium would write its files once more.
+  process.kill(process.pid, 'SIGKILL')
+}
+
+/** Closed by hand (Alt+F4), or because the app asked for it. */
+const closed = () => {
+  if (!process.connected) leave()
+  else process.send?.({ closed: true } satisfies FromHelper, leave)
 }
 
 /** The free part of every screen; X11 programs don't know the current one. */
@@ -62,7 +74,7 @@ process.on('message', (message: ToHelper) => {
         shown: () => say({ shown: true }),
         bounds: (bounds) => say({ bounds }),
         resize: () => {},
-        closed: leave,
+        closed,
       },
     })
     mini.win.webContents.on('did-finish-load', () => {

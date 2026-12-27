@@ -115,10 +115,17 @@ export async function showAgain(window: BrowserWindow, token?: string) {
   window.focus()
 }
 
+/** Marks the second start as ours, not somebody's click on the icon. */
+export const HAND_OVER = '--hand-over'
+
 function handOver(token: string) {
   const child = spawn(
     process.execPath,
-    [...(app.isPackaged ? [] : [app.getAppPath()]), ...ownSwitches()],
+    [
+      ...(app.isPackaged ? [] : [app.getAppPath()]),
+      ...ownSwitches(),
+      HAND_OVER,
+    ],
     {
       stdio: 'ignore',
       detached: true,

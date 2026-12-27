@@ -75,22 +75,23 @@ let stateArrived = () => {}
 let sources: MiniPictureSources = {}
 let pictures: ReturnType<typeof createPictures> | null = null
 let size = FIRST
-/** This desktop didn't let the helper run: a normal window from then on. */
+/** The helper didn't run the last time: a normal window took its place. */
 let helperFailed = false
 let saidSo = false
 
 const kindHere = (): MiniKind => {
   if (platform.isWindows) return 'windows'
   if (hyprland) return 'hyprland'
-  if (onWayland) return helperFailed ? 'plain' : 'helper'
-  return 'x11'
+  return onWayland ? 'helper' : 'x11'
 }
-const abilities = (): MiniAbilities => abilitiesOf(mini?.kind ?? kindHere())
+const abilities = (): MiniAbilities =>
+  abilitiesOf(mini?.kind ?? (helperFailed ? 'plain' : kindHere()))
 
 const toMain = (channel: IpcChannels, value: unknown) => {
   if (main && !main.isDestroyed()) main.webContents.send(channel, value)
 }
 const wanted = () => mini !== null || opening
+export const miniIsOpen = wanted
 
 const savePlace = (r: Place) => {
   const s = sizeOf(r)
@@ -157,22 +158,25 @@ export async function openMini() {
   }
   if (state) mini.send({ state })
   wantPictures()
+  // Also those that came while there was nobody to have them.
+  pictures?.all()
 }
 
 async function open(
   mine: number,
   window: BrowserWindow,
-  tries = 0,
 ): Promise<Shown | null> {
   const kind = kindHere()
-  if (kind === 'helper') {
-    const helper = await openHelper(mine)
-    if (helper || mine !== turn) return helper
-    if (tries === 0) return open(mine, window, 1)
-    helperFailed = true
-    return open(mine, window, 2)
+  if (kind !== 'helper') return openHere(kind, mine, window)
+  for (let tries = 0; tries < 2; tries++) {
+    const helper = await openHelper(mine, window)
+    if (helper || mine !== turn) {
+      helperFailed = false
+      return helper
+    }
   }
-  return openHere(kind, mine, window)
+  helperFailed = true
+  return openHere('plain', mine, window)
 }
 
 /** The main window gives way, once the small one is there. */
@@ -323,12 +327,21 @@ async function startHelper(scale: number) {
       '--ozone-platform=x11',
       `--force-device-scale-factor=${scale}`,
       `--user-data-dir=${dir}`,
+      // The checks read what it shows (tools/dev-rig/gnome).
+      ...(process.env.RIMELIGHT_E2E === '1'
+        ? ['--remote-debugging-port=0']
+        : []),
     ],
     { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: process.env },
   )
-  child.once('exit', () =>
-    fs.rm(dir, { recursive: true, force: true }, () => {}),
-  )
+  child.once('exit', () => {
+    // Its other processes may still write for a moment.
+    for (const ms of [0, 500, 3000])
+      setTimeout(
+        () => fs.rm(dir, { recursive: true, force: true }, () => {}),
+        ms,
+      ).unref()
+  })
   const ready = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), HELPER_MS)
     const end = (good: boolean) => {
@@ -344,7 +357,10 @@ async function startHelper(scale: number) {
   return null
 }
 
-async function openHelper(mine: number): Promise<Shown | null> {
+async function openHelper(
+  mine: number,
+  window: BrowserWindow,
+): Promise<Shown | null> {
   let scale = await drawScale(desktopWidth()).catch(() => null)
   // Without an X server (XWayland can be missing) it can't run at all.
   if (scale === null || mine !== turn) return null
@@ -370,37 +386,61 @@ async function openHelper(mine: number): Promise<Shown | null> {
         if (asks) command(asks, typeof token === 'string' ? token : undefined)
       } else if ('bounds' in message) savePlace(message.bounds)
       else if ('shown' in message) shown(mine)
+      else if ('closed' in message && !asked) {
+        asked = true
+        gone(mine)
+      }
     })
     c.on('exit', async () => {
       if (c !== child || asked || mine !== turn) return
-      // Closed by hand (Alt+F4) ends well; anything else gets one more try.
-      if (c.exitCode === 0 || restarted > 0) {
-        if (c.exitCode !== 0) helperFailed = Date.now() - since < STEADY_MS
-        gone(mine)
-        return
-      }
-      restarted++
-      await again()
+      if (Date.now() - since > STEADY_MS) restarted = 0
+      if (restarted++ === 0) again()
+      else instead()
     })
     say({ open: { saved: place.get('place'), settings: settingsOf(state) } })
   }
 
   /** A new one in its place: also when the scale or the screens change, for
-   * an X11 window that lives through that doubles its size. */
+   * an X11 window that lives through that doubles its size. One at a time. */
+  let starting = false
+  let onceMore = false
   async function again() {
-    const old = child
+    onceMore = starting
+    if (starting) return
+    starting = true
     const fresh = await startHelper(scale ?? 1)
-    if (!fresh || mine !== turn) {
-      fresh?.kill()
-      if (mine === turn) gone(mine)
+    starting = false
+    if (mine !== turn || asked) {
+      fresh?.kill('SIGKILL')
       return
     }
+    const old = child
     child = fresh
-    old?.kill()
+    old?.kill('SIGKILL')
+    if (!fresh) {
+      instead()
+      return
+    }
     listen(fresh)
     if (last.state) say({ page: { state: last.state } })
     pictures?.all()
+    if (onceMore) again()
   }
+
+  /** It doesn't run here: a normal window, that says so. */
+  async function instead() {
+    end()
+    helperFailed = true
+    const next = await openHere('plain', mine, window)
+    if (mine !== turn) {
+      next?.close()
+      return
+    }
+    mini = next
+    if (last.state) next?.send({ state: last.state })
+    pictures?.all()
+  }
+
   let timer: ReturnType<typeof setTimeout> | undefined
   const changed = () => {
     clearTimeout(timer)
@@ -410,6 +450,13 @@ async function openHelper(mine: number): Promise<Shown | null> {
       scale = now
       await again()
     }, 700)
+  }
+  const end = () => {
+    asked = true
+    clearTimeout(timer)
+    screen.off('display-metrics-changed', changed)
+    screen.off('display-added', changed)
+    screen.off('display-removed', changed)
   }
   screen.on('display-metrics-changed', changed)
   screen.on('display-added', changed)
@@ -425,13 +472,9 @@ async function openHelper(mine: number): Promise<Shown | null> {
     apply: (settings) => say({ apply: settings }),
     reset: () => say({ reset: true }),
     close: async () => {
-      asked = true
-      clearTimeout(timer)
-      screen.off('display-metrics-changed', changed)
-      screen.off('display-added', changed)
-      screen.off('display-removed', changed)
+      end()
       const c = child
-      if (!c || c.exitCode !== null) return
+      if (!c || c.exitCode !== null || c.signalCode !== null) return
       say({ close: true })
       await new Promise<void>((resolve) => {
         const force = setTimeout(() => {
