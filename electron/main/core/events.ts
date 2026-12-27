@@ -15,6 +15,7 @@ import {
 import { isQuitting } from '../index'
 import { tray, updateTray } from '../tray'
 import { colorsState } from './colors'
+import { putAway } from './desktop'
 import { appEntryUrl, openExternalIfSafe } from './external'
 import { setKeepAwake } from './keep-awake'
 import { reloadLostPage } from './lost-page'
@@ -42,9 +43,10 @@ export function setupEvents(window: BrowserWindow | null) {
     updateTray()
   })
 
-  window.on('hide', () => {
-    updateTray()
-  })
+  window.on('hide', () => updateTray())
+  // Its menu says Show for a window that is minimized, too (0.8.1).
+  window.on('minimize', () => updateTray())
+  window.on('restore', () => updateTray())
 
   // Named so a closed window takes it along (0.7.4: each new window added
   // one more listener to the app-wide nativeTheme).
@@ -239,7 +241,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
   })
 
   ipcMain.on(IpcChannels.ToggleMinimize, () => {
-    window.minimize()
+    putAway(window)
   })
 
   ipcMain.on(IpcChannels.CloseWindow, () => {

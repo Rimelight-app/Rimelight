@@ -3,6 +3,7 @@ import { app, Menu, NativeImage, nativeImage, Tray } from 'electron'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { productName } from '../../package.json'
+import { isAway, onParked, showAgain } from './core/desktop'
 import {
   getDisplaysMaxScaleFactor,
   getVariantForScaleFactor,
@@ -64,6 +65,7 @@ export function createTray() {
   tray.setToolTip(productName)
 
   updateTray()
+  onParked(() => updateTray())
 
   tray.on('click', () => {
     tray?.popUpContextMenu()
@@ -76,7 +78,7 @@ export function updateTray(title?: string) {
   // by then, and touching them ended in an error message (0.7.5).
   if (mainWindow.isDestroyed() || tray.isDestroyed()) return
 
-  const isVisible = mainWindow.isVisible()
+  const away = isAway(mainWindow)
   const trayTooltip = title ?? mainWindow.title
 
   const { isPlaying, hasPrevious, hasNext, hasSonglist } = playerState.value()
@@ -119,15 +121,12 @@ export function updateTray(title?: string) {
       type: 'separator',
     },
     {
-      label: isVisible ? 'Hide' : 'Show',
+      label: away ? 'Show' : 'Hide',
       click: () => {
         if (!mainWindow || mainWindow.isDestroyed()) return
 
-        if (isVisible) {
-          mainWindow.hide()
-        } else {
-          mainWindow.show()
-        }
+        if (away) showAgain(mainWindow)
+        else mainWindow.hide()
 
         updateTray()
       },

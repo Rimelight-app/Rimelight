@@ -1,0 +1,222 @@
+import net from 'node:net'
+import path from 'node:path'
+
+/**
+ * Hyprland, a tiling desktop on Linux (0.8.1). It places every window itself
+ * and ignores an app that wants to be minimized, kept on top or put somewhere.
+ * It does all of that when it is asked through its own socket, the one
+ * `hyprctl` uses. Only the running session changes, never the user's files.
+ *
+ * No Electron in here: tools/dev-rig/hyprland-unit.mjs runs it with Node.
+ */
+
+/** Where minimized windows wait; Omarchy uses the same place. */
+const PARKING = 'special:minimized'
+
+/**
+ * A busy computer may take long to answer. No answer is never taken for a
+ * "no" (step A: a window that had been parked was hidden as well).
+ */
+const ANSWER_MS = 8000
+
+export type HyprWindow = {
+  address: string
+  pid: number
+  title: string
+  at: [number, number]
+  size: [number, number]
+  floating: boolean
+  pinned: boolean
+  workspace: { id: number; name: string }
+}
+
+export type HyprArea = { x: number; y: number; width: number; height: number }
+
+type Env = Record<string, string | undefined>
+
+export type Hyprland = ReturnType<typeof connectHyprland>
+
+/** Lua and Hyprland's older language both take these without quoting. */
+const isAddress = (a: string) => /^0x[0-9a-f]+$/i.test(a)
+const luaText = (s: string) =>
+  `"${s.replace(/[\\"]/g, '\\$&').replace(/[\r\n]/g, ' ')}"`
+
+/** null: this isn't Hyprland. */
+export function connectHyprland(env: Env) {
+  const { HYPRLAND_INSTANCE_SIGNATURE: signature, XDG_RUNTIME_DIR: run } = env
+  if (!signature || !run) return null
+  const socket = path.join(run, 'hypr', signature, '.socket.sock')
+
+  /** The answer's text; null when there was none. */
+  const ask = (request: string) =>
+    new Promise<string | null>((resolve) => {
+      let answer = ''
+      const c = net.connect(socket)
+      const done = (text: string | null) => {
+        c.destroy()
+        resolve(text)
+      }
+      c.setTimeout(ANSWER_MS, () => done(null))
+      c.on('connect', () => c.write(request))
+      c.on('data', (d) => {
+        answer += d
+      })
+      c.on('end', () => done(answer))
+      c.on('error', () => done(null))
+    })
+
+  const json = async <T>(what: string): Promise<T | null> => {
+    try {
+      return JSON.parse((await ask(`j/${what}`)) ?? '') as T
+    } catch {
+      return null
+    }
+  }
+
+  // Since 0.55 its settings can be Lua, and commands are then Lua, too. Asked
+  // instead of taken from the version: both can still be in use. Asked again
+  // until there was an answer.
+  let lua: boolean | null = null
+  const speaksLua = async () => {
+    if (lua !== null) return lua
+    const answer = await ask('/eval local x = 1')
+    if (answer === null) return true
+    lua = answer.trim() === 'ok'
+    return lua
+  }
+
+  const dispatch = async (luaCall: string, old: string) => {
+    const answer = (await speaksLua())
+      ? await ask(`/eval hl.dispatch(${luaCall})`)
+      : await ask(`/dispatch ${old}`)
+    return answer?.trim() === 'ok'
+  }
+
+  /** The windows of this program. null: no answer. */
+  const windows = async (pid: number) => {
+    const all = await json<HyprWindow[]>('clients')
+    return all?.filter((w) => w.pid === pid) ?? null
+  }
+
+  return {
+    windows,
+
+    /** The part of the current screen that is free, in the app's own units. */
+    async area(): Promise<HyprArea | null> {
+      const screens =
+        await json<
+          {
+            focused: boolean
+            width: number
+            height: number
+            scale: number
+            transform: number
+            reserved: [number, number, number, number]
+          }[]
+        >('monitors')
+      const m = screens?.find((s) => s.focused)
+      if (!m) return null
+      const turned = m.transform % 2 === 1
+      const width = (turned ? m.height : m.width) / m.scale
+      const height = (turned ? m.width : m.height) / m.scale
+      const [left, top, right, bottom] = m.reserved
+      return {
+        x: left,
+        y: top,
+        width: width - left - right,
+        height: height - top - bottom,
+      }
+    },
+
+    /**
+     * What one window of ours, known by its title, is to be. Counts only when
+     * the window opens, so it comes first. The place is on the current
+     * screen. The same rule again replaces the last one.
+     */
+    async rule(
+      title: string,
+      { x, y, width, height }: HyprArea,
+      pinned: boolean,
+    ) {
+      const only = `^${title}$`
+      if (await speaksLua()) {
+        const answer = await ask(
+          `/eval hl.window_rule({ name = "rimelight-mini", match = { title = ${luaText(only)} }, float = true, pin = ${pinned}, size = { ${width}, ${height} }, move = { ${x}, ${y} }, no_initial_focus = true })`,
+        )
+        return answer?.trim() === 'ok'
+      }
+      const version = (await json<{ version?: string }>('version'))?.version
+      const [, major, minor] = /(\d+)\.(\d+)/.exec(version ?? '') ?? []
+      // 0.53 changed how rules are written.
+      const now = Number(major) > 0 || Number(minor) >= 53
+      const parts = now
+        ? [
+            'float on',
+            `pin ${pinned ? 'on' : 'off'}`,
+            `size ${width} ${height}`,
+            `move ${x} ${y}`,
+            'no_initial_focus on',
+          ].map((p) => `windowrule ${p}, match:title ${only}`)
+        : [
+            'float',
+            ...(pinned ? ['pin'] : []),
+            `size ${width} ${height}`,
+            `move ${x} ${y}`,
+            'noinitialfocus',
+          ].map((p) => `windowrulev2 ${p}, title:${only}`)
+      let good = true
+      for (const p of parts)
+        if ((await ask(`/keyword ${p}`))?.trim() !== 'ok') good = false
+      return good
+    },
+
+    /** Stays on top and comes along to every workspace, or not. */
+    async pin(w: HyprWindow, on: boolean) {
+      if (w.pinned === on || !isAddress(w.address)) return true
+      return dispatch(
+        `hl.dsp.window.pin({ window = "address:${w.address}", action = "${on ? 'on' : 'off'}" })`,
+        `pin address:${w.address}`,
+      )
+    },
+
+    async resize(w: HyprWindow, width: number, height: number) {
+      if (!isAddress(w.address)) return false
+      const [x, y] = [Math.round(width), Math.round(height)]
+      return dispatch(
+        `hl.dsp.window.resize({ window = "address:${w.address}", x = ${x}, y = ${y} })`,
+        `resizewindowpixel exact ${x} ${y},address:${w.address}`,
+      )
+    },
+
+    /** Out of the way. false: Hyprland said that it is still where it was. */
+    async park(w: HyprWindow) {
+      if (!isAddress(w.address)) return false
+      const asked = await dispatch(
+        `hl.dsp.window.move({ window = "address:${w.address}", workspace = "${PARKING}", follow = false })`,
+        `movetoworkspacesilent ${PARKING},address:${w.address}`,
+      )
+      const now = (await windows(w.pid))?.find((o) => o.address === w.address)
+      return now ? now.workspace.name === PARKING : asked
+    },
+
+    isParked: (w: HyprWindow) => w.workspace.name === PARKING,
+
+    /** Back to the workspace it came from, which is shown, with the keyboard. */
+    async unpark(w: HyprWindow, workspace: HyprWindow['workspace']) {
+      if (!isAddress(w.address)) return false
+      // A number may have a name of its own; without a number the name counts.
+      const { id, name } = workspace
+      const to =
+        id > 0 ? String(id) : name.startsWith('special') ? name : `name:${name}`
+      const moved = await dispatch(
+        `hl.dsp.window.move({ window = "address:${w.address}", workspace = ${luaText(to)}, follow = false })`,
+        `movetoworkspacesilent ${to},address:${w.address}`,
+      )
+      const shown = await dispatch(
+        `hl.dsp.focus({ window = "address:${w.address}" })`,
+        `focuswindow address:${w.address}`,
+      )
+      return moved && shown
+    },
+  }
+}

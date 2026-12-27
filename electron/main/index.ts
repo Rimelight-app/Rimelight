@@ -4,6 +4,7 @@ import './core/migrate-user-data'
 import { electronApp, optimizer, platform } from '@electron-toolkit/utils'
 import { app } from 'electron'
 import { initAboutIpc } from './core/about'
+import { showAgain } from './core/desktop'
 import { setKeepAwake } from './core/keep-awake'
 import { initLibraryIpc } from './core/library'
 import { initLocalLibrary } from './core/local-library'
@@ -42,15 +43,7 @@ if (!instanceLock) {
   initSettingsBackupIpc()
 
   app.on('second-instance', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-
-    if (mainWindow.isMinimized()) {
-      mainWindow.restore()
-    } else if (!mainWindow.isVisible()) {
-      mainWindow.show()
-    }
-
-    mainWindow.focus()
+    if (mainWindow) showAgain(mainWindow)
   })
 
   app.whenReady().then(() => {
