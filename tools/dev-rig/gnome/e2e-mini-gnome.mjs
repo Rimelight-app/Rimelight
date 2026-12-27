@@ -432,7 +432,8 @@ try {
   await start()
   await press()
   await settled()
-  s.app.process().kill('SIGKILL')
+  // Not s.app.process(): an AppImage starts the program behind itself.
+  process.kill((await mainWindow()).pid, 'SIGKILL')
   check(
     'Rimelight is killed: the mini player goes, too',
     (await until(
