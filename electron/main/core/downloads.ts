@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { app, BrowserWindow, type DownloadItem, ipcMain } from 'electron'
 import { download } from 'electron-dl'
 import { IpcChannels } from '../../preload/types'
@@ -6,6 +7,9 @@ export interface IDownloadPayload {
   url: string
   fileId: string
 }
+
+/** Words instead of music: the server says what is wrong ("not found"). */
+const isWords = (mimeType: string) => /json|xml|html/i.test(mimeType)
 
 /** A line that breaks is picked up again this often, then it has failed. */
 const TRIES = 3
@@ -18,8 +22,7 @@ const TRIES = 3
 function giveUpInTime(item: DownloadItem) {
   // Not from inside its own events: Chromium doesn't allow that.
   const giveUp = () => setTimeout(() => item.cancel(), 0)
-  // Words instead of music: the server says what is wrong ("not found").
-  if (/json|xml|html/i.test(item.getMimeType())) {
+  if (isWords(item.getMimeType())) {
     giveUp()
     return
   }
@@ -47,8 +50,14 @@ export function setupDownloads(window: BrowserWindow | null) {
         await download(window, url, {
           directory: downloadsPath,
           onStarted: giveUpInTime,
-          onCompleted: () => {
-            tell(IpcChannels.DownloadCompleted)
+          onCompleted: ({ mimeType, path }) => {
+            if (!isWords(mimeType)) {
+              tell(IpcChannels.DownloadCompleted)
+              return
+            }
+            // So short that it was there before it could be cancelled.
+            fs.rm(path, { force: true }, () => {})
+            tell(IpcChannels.DownloadFailed)
           },
         })
       } catch {
