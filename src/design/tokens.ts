@@ -169,6 +169,23 @@ const sizes = {
 export const shadows = {
   /** Small covers in the command menu's lists. */
   'cover-list': `0 0 5px ${white(0.05)}`,
+  // Under covers and round buttons (0.8.1). They were always meant to be
+  // there, but were written in a way that draws nothing.
+  /** Cards: Home, Albums, Search, Statistics. */
+  'cover-card': `0 16px 36px -18px ${black(0.7)}`,
+  /** The large one on an album's page and on Now playing. */
+  'cover-page': `0 28px 60px -24px ${black(0.75)}`,
+  /** The large picture at the top of Home. */
+  'cover-home': `0 20px 40px -20px ${black(0.7)}`,
+  'cover-fullscreen': `0 40px 80px -30px ${black(0.8)}`,
+  'cover-bar': `0 8px 20px -8px ${black(0.6)}`,
+  /** Play on a card, on a page and in the fullscreen player. */
+  'play-card': `0 10px 24px -8px ${black(0.6)}`,
+  'play-page': `0 10px 28px -12px ${white(0.45)}`,
+  'play-fullscreen': `0 14px 36px -12px ${black(0.6)}`,
+  'play-fullscreen-over': `0 14px 40px -10px ${black(0.75)}`,
+  /** A song of the queue in the hand. */
+  'row-lifted': `0 12px 32px -12px ${black(0.8)}`,
 }
 
 /** Tailwind's `drop-shadow-…`: the logo in the title bar. */

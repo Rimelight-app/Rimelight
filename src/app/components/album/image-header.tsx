@@ -70,7 +70,7 @@ export default function ImageHeader({
           className={clsx(
             'relative shrink-0 overflow-hidden rounded-[20px] bg-white/5',
             'size-[200px] 2xl:size-[232px]',
-            'ring-1 ring-white/10',
+            'shadow-cover-page ring-1 ring-white/10',
             'transition-transform duration-300 ease-out hover:scale-[1.015]',
           )}
         >
@@ -122,7 +122,7 @@ export default function ImageHeader({
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3 pb-1">
+        <div className="relative flex min-w-0 flex-col gap-3 pb-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
             {type}
           </p>

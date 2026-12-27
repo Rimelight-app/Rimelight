@@ -374,7 +374,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
         <div className="mx-auto flex w-full max-w-[min(540px,45vh)] flex-col gap-5">
           <div
             ref={setFullCover}
-            className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 ring-1 ring-white/10"
+            className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-white/5 shadow-cover-fullscreen ring-1 ring-white/10"
             data-testid="fullscreen-cover"
           >
             <ImageLoader id={song.coverArt} type="song" size={COVER_SIZE.full}>
@@ -395,7 +395,8 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          <div>
+          {/* Positioned, as the cover is: else its shadow would lie over it. */}
+          <div className="relative">
             <div className="flex items-start justify-between gap-4">
               <h2 className="min-w-0 flex-1 truncate text-3xl font-bold tracking-tight 2xl:text-4xl">
                 {song.title}

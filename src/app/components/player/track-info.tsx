@@ -62,7 +62,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
       >
         <div
           ref={setBarCover}
-          className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden relative"
+          className="cp-player-cover min-w-[54px] max-w-[54px] aspect-square bg-cover bg-center bg-white/5 rounded-[14px] overflow-hidden shadow-cover-bar relative"
         >
           <div
             data-cover-hover
@@ -94,7 +94,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
           />
         </div>
       </button>
-      <div className="flex flex-col justify-center w-full overflow-hidden">
+      <div className="relative flex flex-col justify-center w-full overflow-hidden">
         <MarqueeTitle gap="mr-2">
           <Link to={ROUTES.ALBUM.PAGE(song.albumId)} tabIndex={-1}>
             <span

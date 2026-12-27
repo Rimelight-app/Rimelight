@@ -26,7 +26,7 @@ function Container({ children, className, ...rest }: ActionsContainerProps) {
   return (
     <div
       {...rest}
-      className={cn('w-full mb-5 flex items-center gap-2', className)}
+      className={cn('relative w-full mb-5 flex items-center gap-2', className)}
     >
       {children}
     </div>
@@ -57,7 +57,7 @@ function Button({
       className={cn(
         'relative rounded-full transition-[background-color,color,transform] duration-200 ease-out active:scale-95',
         isPrimary
-          ? 'h-10 gap-2 px-5 mr-1 bg-white/90 text-ink hover:bg-white text-sm font-semibold'
+          ? 'h-10 gap-2 px-5 mr-1 bg-white/90 text-ink hover:bg-white text-sm font-semibold shadow-play-page'
           : 'glass-chip size-10 p-0 text-white/80 hover:text-white hover:bg-white/[0.14]',
         className,
         isActive && 'text-white bg-white/[0.2] action-button-active',

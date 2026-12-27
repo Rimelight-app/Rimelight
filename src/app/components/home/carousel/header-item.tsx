@@ -70,7 +70,7 @@ export function HeaderItem({ song }: { song: ISong }) {
                 }
               >
                 <div
-                  className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden"
+                  className="h-full aspect-square relative group bg-white/5 rounded-2xl overflow-hidden shadow-cover-home"
                   data-testid="header-image-container"
                 >
                   <Cover
@@ -97,7 +97,7 @@ export function HeaderItem({ song }: { song: ISong }) {
                     </Button>
                   </div>
                 </div>
-                <div className="flex flex-1 h-full flex-col justify-end gap-1 pb-1">
+                <div className="relative flex flex-1 h-full flex-col justify-end gap-1 pb-1">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50 mb-1">
                     {t('rimelight.featured')}
                   </p>

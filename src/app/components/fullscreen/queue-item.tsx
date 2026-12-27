@@ -60,7 +60,7 @@ export const QueueItem = memo(function QueueItem({
         'text-white/85 hover:bg-white/[0.08]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70',
         'data-[state=active]:bg-white/[0.14] data-[state=active]:text-white data-[state=active]:ring-1 data-[state=active]:ring-white/10',
-        'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15',
+        'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15 data-[dragging]:shadow-row-lifted',
       ])}
       style={
         {

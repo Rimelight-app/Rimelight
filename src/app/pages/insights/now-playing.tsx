@@ -131,7 +131,7 @@ function Hero() {
         type="button"
         onClick={() => setIsFullscreen(true)}
         aria-label={t('fullscreen.switchButton')}
-        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] ring-1 ring-white/10 2xl:size-[260px]"
+        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] shadow-cover-page ring-1 ring-white/10 2xl:size-[260px]"
       >
         <img
           key={song.id}
@@ -144,7 +144,7 @@ function Hero() {
         </span>
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+      <div className="relative flex min-w-0 flex-1 flex-col justify-center gap-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/50">
           {t('rimelight.np.kicker')}
         </p>

@@ -350,7 +350,7 @@ export default function StatsPage() {
                       alt=""
                       loading="lazy"
                       data-stretch
-                      className="aspect-square w-full rounded-2xl object-cover ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                      className="aspect-square w-full rounded-2xl object-cover shadow-cover-card ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                     />
                     <p className="mt-2 truncate text-[13px] font-medium">
                       {a.label}
