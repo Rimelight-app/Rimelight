@@ -56,6 +56,7 @@ function ArtistImage({ id, name }: AlbumArtistProps) {
         {(src) => (
           <Cover
             src={src}
+            of="artist"
             alt={name}
             className="w-full h-full rounded-full aspect-square object-cover shadow-md"
           />

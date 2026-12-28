@@ -46,7 +46,9 @@ function ArtistCard({ artist }: ArtistCardProps) {
         name={artist.name}
       >
         <ImageLoader id={artist.coverArt} type="artist">
-          {(src) => <PreviewCard.Image src={src} alt={artist.name} />}
+          {(src) => (
+            <PreviewCard.Image src={src} alt={artist.name} of="artist" />
+          )}
         </ImageLoader>
         {isArtistPlaying ? (
           <PreviewCard.PauseButton onClick={handlePlayButton} />

@@ -64,11 +64,13 @@ function PlaylistItem({ playlist }: { playlist: Playlist }) {
     <div className="truncate flex items-center gap-2">
       <ImageLoader id={playlist.coverArt} type="playlist" size={COVER_SIZE.row}>
         {(src) => (
-          <Cover
-            src={src}
-            alt={playlist.name}
-            className="bg-accent w-12 min-w-12 h-12 aspect-square rounded shadow-cover-list text-transparent"
-          />
+          <div className="size-12 min-w-12 overflow-hidden rounded bg-accent shadow-cover-list">
+            <Cover
+              src={src}
+              alt={playlist.name}
+              className="size-full object-cover text-transparent"
+            />
+          </div>
         )}
       </ImageLoader>
       <div className="truncate">

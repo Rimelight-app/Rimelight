@@ -1,5 +1,5 @@
-import defaultAlbumArt from '@/assets/default_album_art.png'
-import defaultArtistArt from '@/assets/default_artist_art.png'
+import noCover from '@/assets/no-cover.svg'
+import noCoverArtist from '@/assets/no-cover-artist.svg'
 import {
   classifyPageError,
   PageErrorKind,
@@ -230,8 +230,8 @@ export function getSimpleCoverArtUrl(
   size: CoverSize = COVER_SIZE.card,
 ): string {
   if (!id) {
-    // everything except artists uses the same default cover art
-    return type === 'artist' ? defaultArtistArt : defaultAlbumArt
+    // The server knows of no picture: a quiet icon (see NoCover).
+    return type === 'artist' ? noCoverArtist : noCover
   }
 
   return getUrl('getCoverArt', { id, size })

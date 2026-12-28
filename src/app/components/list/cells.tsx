@@ -134,6 +134,7 @@ export function CoverCell({
             : undefined
         }
         alt={name}
+        of={type}
         width={40}
         height={40}
         className="aspect-square object-cover bg-center"

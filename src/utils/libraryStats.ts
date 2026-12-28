@@ -202,20 +202,3 @@ export function computeStats(songs: StatsSong[]): LibraryStats {
     recent,
   }
 }
-
-/** 12 345 style grouping (space as thousands separator). */
-export const fmtInt = (n: number) =>
-  Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
-
-/** "1.8 h", "312 h", or "26 min" for less than an hour. */
-export function fmtHours(seconds: number) {
-  const h = seconds / 3600
-  if (h >= 100) return `${fmtInt(h)} h`
-  if (h >= 1) return `${h.toFixed(1)} h`
-  return `${Math.round(seconds / 60)} min`
-}
-
-export function fmtBytes(bytes: number) {
-  const gb = bytes / 1024 ** 3
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
-}

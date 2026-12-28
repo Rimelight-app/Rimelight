@@ -11,7 +11,8 @@ import { goodFor } from '@/library/keys'
 import { ROUTES } from '@/routes/routesList'
 import { stats as statsService } from '@/service/stats'
 import { COVER_SIZE } from '@/utils/cover-size'
-import { fmtBytes, fmtHours, fmtInt, Ranked } from '@/utils/libraryStats'
+import type { Ranked } from '@/utils/libraryStats'
+import { fmtBytes, fmtHours, fmtInt, fmtShare } from '@/utils/numbers'
 import { queryKeys } from '@/utils/queryKeys'
 
 function Tile({
@@ -208,9 +209,13 @@ export default function StatsPage() {
               icon={<Clock />}
               label={t('rimelight.stats.hours')}
               value={fmtHours(data.listenSeconds)}
-              note={t('rimelight.stats.hoursNote', {
-                days: (data.listenSeconds / 86400).toFixed(1),
-              })}
+              note={
+                data.listenSeconds < 86400 / 10
+                  ? t('rimelight.stats.hoursNoteLow')
+                  : t('rimelight.stats.hoursNote', {
+                      days: (data.listenSeconds / 86400).toFixed(1),
+                    })
+              }
             />
             <Tile
               icon={<Headphones />}
@@ -225,7 +230,7 @@ export default function StatsPage() {
             <Tile
               icon={<Disc3 />}
               label={t('rimelight.stats.discovered')}
-              value={`${data.songs ? Math.round((data.songsPlayed / data.songs) * 100) : 0}%`}
+              value={fmtShare(data.songsPlayed, data.songs)}
               note={t('rimelight.stats.discoveredNote', {
                 played: fmtInt(data.songsPlayed),
                 total: fmtInt(data.songs),
@@ -284,7 +289,7 @@ export default function StatsPage() {
                         )}
                         alt=""
                         loading="lazy"
-                        className="size-9 rounded-[10px] object-cover"
+                        className="size-9 rounded-[10px] bg-white/5 object-cover"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium">
@@ -350,7 +355,7 @@ export default function StatsPage() {
                       alt=""
                       loading="lazy"
                       data-stretch
-                      className="aspect-square w-full rounded-2xl object-cover shadow-cover-card ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                      className="aspect-square w-full rounded-2xl bg-white/5 object-cover shadow-cover-card ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                     />
                     <p className="mt-2 truncate text-[13px] font-medium">
                       {a.label}

@@ -294,13 +294,13 @@ export default function SearchPage() {
                 >
                   <img
                     src={getSimpleCoverArtUrl(
-                      a.coverArt ?? a.id,
+                      a.coverArt,
                       'artist',
                       COVER_SIZE.card,
                     )}
                     alt=""
                     loading="lazy"
-                    className="size-28 rounded-full object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="size-28 rounded-full bg-white/5 object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                   <p className="mt-2 truncate text-[13px] font-medium">
                     {a.name}
@@ -364,7 +364,7 @@ export default function SearchPage() {
                     alt=""
                     loading="lazy"
                     data-stretch
-                    className="aspect-square w-full rounded-2xl object-cover shadow-cover-card ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
+                    className="aspect-square w-full rounded-2xl bg-white/5 object-cover shadow-cover-card ring-1 ring-white/[0.06] transition-transform duration-300 group-hover:-translate-y-0.5"
                   />
                   <p className="mt-2 truncate text-[13px] font-medium">
                     {album.name}

@@ -45,8 +45,7 @@ export default function Genre() {
     return <PageLoadError error={error} onRetry={() => refetch()} />
   }
   if (!data) return <GenreFallback />
-  if (!data.list.length)
-    return <ErrorPage status={404} statusText="Not Found" />
+  if (!data.list.length) return <ErrorPage />
 
   const albums = data.list
 

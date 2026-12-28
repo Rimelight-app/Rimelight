@@ -42,7 +42,7 @@ export default function Artist() {
     return <PageLoadError error={artistError} onRetry={() => refetchArtist()} />
   }
   if (isFetched && !artist) {
-    return <ErrorPage status={404} statusText="Not Found" />
+    return <ErrorPage />
   }
   if (!artist) return <AlbumFallback />
 

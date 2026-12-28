@@ -7,6 +7,7 @@ import i18n from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { Playlist } from '@/types/responses/playlist'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
+import { fmtInt } from '@/utils/numbers'
 
 export const playlistColumns: Column<Playlist>[] = [
   {
@@ -53,7 +54,7 @@ export const playlistColumns: Column<Playlist>[] = [
     style: { width: 190, maxWidth: 190 },
     header: i18n.t('table.columns.songCount'),
     sort: byNumber((playlist) => playlist.songCount),
-    cell: (playlist) => playlist.songCount,
+    cell: (playlist) => fmtInt(playlist.songCount),
   },
   {
     id: 'duration',

@@ -27,13 +27,16 @@ export function ResultItem({
       <div className="flex gap-2 w-[420px]">
         <ImageLoader id={coverArt} type={coverArtType} size={COVER_SIZE.row}>
           {(src) => (
-            <Cover
-              src={src}
-              width={40}
-              height={40}
-              className="aspect-square object-cover rounded shadow"
-              alt={`${artist} - ${title}`}
-            />
+            <div className="size-10 shrink-0 overflow-hidden rounded bg-white/5 shadow">
+              <Cover
+                src={src}
+                of={coverArtType}
+                width={40}
+                height={40}
+                className="aspect-square object-cover"
+                alt={`${artist} - ${title}`}
+              />
+            </div>
           )}
         </ImageLoader>
         <div className="flex flex-col justify-center w-full">

@@ -39,6 +39,7 @@ import {
   convertSecondsToTime,
 } from '@/utils/convertSecondsToTime'
 import { COVER_SIZE, headerCoverSize } from '@/utils/cover-size'
+import { fmtInt } from '@/utils/numbers'
 
 const chip =
   'glass-chip inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium text-white/80'
@@ -122,7 +123,7 @@ function Hero() {
     <section
       className={
         liquid
-          ? 'relative flex gap-7 rounded-[24px] p-6'
+          ? 'relative flex gap-7 py-6'
           : 'glass-panel cp-frame flex gap-7 rounded-[24px] p-6'
       }
     >
@@ -131,7 +132,7 @@ function Hero() {
         type="button"
         onClick={() => setIsFullscreen(true)}
         aria-label={t('fullscreen.switchButton')}
-        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] shadow-cover-page ring-1 ring-white/10 2xl:size-[260px]"
+        className="group relative size-[220px] shrink-0 overflow-hidden rounded-[20px] bg-white/5 shadow-cover-page ring-1 ring-white/10 2xl:size-[260px]"
       >
         <img
           key={song.id}
@@ -234,7 +235,7 @@ function Hero() {
             <Headphones className="size-4" />
             {t('rimelight.stats.playsCount', {
               count: song.playCount ?? 0,
-              n: song.playCount ?? 0,
+              n: fmtInt(song.playCount ?? 0),
             })}
           </span>
         </div>
@@ -376,11 +377,14 @@ function AboutArtist() {
         <div className="flex gap-4">
           <img
             src={
-              info?.largeImageUrl ||
-              getSimpleCoverArtUrl(artist.id, 'artist', COVER_SIZE.card)
+              // Without a picture the server would send its own star.
+              full && !full.coverArt
+                ? getSimpleCoverArtUrl(undefined, 'artist')
+                : info?.largeImageUrl ||
+                  getSimpleCoverArtUrl(artist.id, 'artist', COVER_SIZE.card)
             }
             alt=""
-            className="size-28 shrink-0 rounded-2xl object-cover ring-1 ring-white/10"
+            className="size-28 shrink-0 rounded-2xl bg-white/5 object-cover ring-1 ring-white/10"
           />
           <div className="min-w-0">
             <p className="text-lg font-semibold">{artist.name}</p>
@@ -446,7 +450,8 @@ function AboutArtist() {
             </PanelLink>
           }
         >
-          <div className="flex gap-3 overflow-x-auto pb-1">
+          {/* Room for the ring and the lift: what scrolls cuts them off. */}
+          <div className="-mx-1 -mt-1 flex gap-3 overflow-x-auto px-1 pb-1 pt-1">
             {albums.map((a) => (
               <Link
                 key={a.id}
@@ -463,7 +468,7 @@ function AboutArtist() {
                   alt=""
                   loading="lazy"
                   className={cn(
-                    'size-24 rounded-xl object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:-translate-y-0.5',
+                    'size-24 rounded-xl bg-white/5 object-cover ring-1 ring-white/10 transition-transform duration-300 group-hover:-translate-y-0.5',
                     a.id === song.albumId && 'ring-2 ring-white/80',
                   )}
                 />

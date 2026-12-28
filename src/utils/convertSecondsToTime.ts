@@ -1,45 +1,38 @@
 import i18n from '@/i18n'
-import dateTime from './dateTime'
 
+/** Whole seconds, and nothing strange when a server sends none. */
+const whole = (seconds: number) =>
+  Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
+const two = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * "03:20", "01:02:03". The hours go on past a day: until 0.8.0 a playlist of
+ * 30 hours said "06:00:00".
+ */
 export function convertSecondsToTime(seconds: number): string {
-  const duration = dateTime.duration(seconds, 'seconds')
-  const hours = duration.hours()
-
-  if (hours > 0) {
-    return duration.format('HH:mm:ss')
-  } else {
-    return duration.format('mm:ss')
-  }
+  const all = whole(seconds)
+  const hours = Math.floor(all / 3600)
+  const rest = `${two(Math.floor(all / 60) % 60)}:${two(all % 60)}`
+  return hours > 0 ? `${two(hours)}:${rest}` : rest
 }
 
-export function convertSecondsToHumanRead(time: number, showExact = false) {
+/** "3 min 20 s", "1 hr 2 min", "2 days 3 hr 5 min". */
+export function convertSecondsToHumanRead(time: number) {
   const { t } = i18n
-  const dur = dateTime.duration(time, 'seconds')
+  const all = whole(time)
+  const days = Math.floor(all / 86_400)
+  const hours = Math.floor(all / 3600) % 24
+  const minutes = Math.floor(all / 60) % 60
+  const seconds = all % 60
 
-  const numberOfDays = Math.floor(dur.days())
-  const numberOfHours = dur.hours()
-  const numberOfMinutes = dur.minutes()
-  const numberOfSeconds = dur.seconds()
-
-  const days = t('time.days', { days: dur.format('DD'), count: numberOfDays })
-  const hours = t('time.hour', { hour: dur.format('HH') })
-  const minutes = t('time.minutes', { minutes: dur.format('mm') })
-  const seconds = t('time.seconds', { seconds: dur.format('ss') })
-
-  const finalText: string[] = []
-
-  if (numberOfDays > 0) finalText.push(days)
-  if (numberOfHours > 0) finalText.push(hours)
-
-  if (showExact) {
-    finalText.push(minutes)
-    finalText.push(seconds)
-  } else {
-    if (!(numberOfHours > 0 && numberOfMinutes === 0)) finalText.push(minutes)
-    if (numberOfHours === 0 && numberOfSeconds !== 0) finalText.push(seconds)
-  }
-
-  return finalText.join(' ')
+  const text: string[] = []
+  if (days > 0) text.push(t('time.days', { days, count: days }))
+  if (hours > 0) text.push(t('time.hour', { hour: hours }))
+  if (days === 0 && hours === 0) {
+    if (minutes > 0) text.push(t('time.minutes', { minutes }))
+    if (seconds > 0 || minutes === 0) text.push(t('time.seconds', { seconds }))
+  } else if (minutes > 0) text.push(t('time.minutes', { minutes }))
+  return text.join(' ')
 }
 
 export function convertMinutesToMs(minutes: number): number {

@@ -6,6 +6,7 @@ import {
   AlbumArtistInfo,
   AlbumMultipleArtistsInfo,
 } from '@/app/components/album/artists'
+import { NoCover } from '@/app/components/cover'
 import { BadgesData, HeaderInfoGenerator } from '@/app/components/header-info'
 import { ImageLoader } from '@/app/components/image-loader'
 import { CustomLightBox } from '@/app/components/lightbox'
@@ -115,6 +116,7 @@ export default function ImageHeader({
               </>
             )}
           </ImageLoader>
+          {!coverArtId && <NoCover of={coverArtType} />}
           <AnimatedCoverVideo
             artists={animatedArtworkArtists ?? []}
             album={animatedArtworkAlbum}

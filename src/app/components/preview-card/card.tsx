@@ -5,6 +5,7 @@ import { ListLink } from '@/app/components/list/list-link'
 import { Button } from '@/app/components/ui/button'
 import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
+import type { CoverArt } from '@/types/coverArtType'
 
 interface Children {
   children: React.ReactNode
@@ -47,13 +48,15 @@ function ImageWrapper({ children, link, name }: ImageWrapperProps) {
 interface ImageProps {
   src?: string
   alt: string
+  of?: CoverArt
 }
 
-function Image({ src, alt }: ImageProps) {
+function Image({ src, alt, of }: ImageProps) {
   return (
     <Cover
       src={src}
       alt={alt}
+      of={of}
       className="aspect-square object-cover w-full h-full absolute inset-0 z-0"
       data-testid="card-image"
       lazy

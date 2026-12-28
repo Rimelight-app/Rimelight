@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ComponentPropsWithoutRef, useLayoutEffect, useRef } from 'react'
-import { Cover } from '@/app/components/cover'
+import { Cover, NoCover } from '@/app/components/cover'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -198,7 +198,9 @@ export function StickyHeaderImage({
               }}
               className="w-full h-full object-cover"
             />
-          ) : null}
+          ) : (
+            <NoCover of={type} />
+          )}
         </div>
       )}
     </ImageLoader>

@@ -3,6 +3,7 @@ import { byNumber, byText, type Column } from '@/app/components/list/records'
 import i18n from '@/i18n'
 import { ROUTES } from '@/routes/routesList'
 import { Genre } from '@/types/responses/genre'
+import { fmtInt } from '@/utils/numbers'
 
 export const genreColumns: Column<Genre>[] = [
   {
@@ -26,13 +27,13 @@ export const genreColumns: Column<Genre>[] = [
     style: { width: '20%', maxWidth: '20%' },
     header: i18n.t('table.columns.albumCount'),
     sort: byNumber((genre) => genre.albumCount),
-    cell: (genre) => genre.albumCount,
+    cell: (genre) => fmtInt(genre.albumCount),
   },
   {
     id: 'songCount',
     style: { width: '20%', maxWidth: '20%' },
     header: i18n.t('table.columns.songCount'),
     sort: byNumber((genre) => genre.songCount),
-    cell: (genre) => genre.songCount,
+    cell: (genre) => fmtInt(genre.songCount),
   },
 ]

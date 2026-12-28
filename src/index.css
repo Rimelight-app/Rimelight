@@ -265,33 +265,6 @@ img {
   @apply overflow-hidden;
 }
 
-/* Native Scroll Bar */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 0px;
-}
-::-webkit-scrollbar-button {
-  width: 7px;
-  height: 0px;
-}
-::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
-  border-radius: 7px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 7px;
-}
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Firefox scrollbar styling */
-* {
-  scrollbar-width: auto;
-  scrollbar-color: hsl(var(--border)) transparent;
-}
-
 .default-ring {
   @apply focus-visible:outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
 }
@@ -667,7 +640,9 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   transform-origin: 0 0;
 }
 
-/* Soft scrollbars everywhere */
+/* Soft scrollbars everywhere. Never `scrollbar-color` or `scrollbar-width` for
+   all elements: Chromium then draws its own bar, bright and with arrows, and
+   all of this is ignored (until 0.8.0). */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;

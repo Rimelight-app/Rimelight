@@ -683,7 +683,7 @@ const Titles = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="px-0 h-8 group hover:bg-transparent transition-colors duration-150"
+                className="px-0 h-8 text-[12px] group hover:bg-transparent transition-colors duration-150"
                 onClick={() => setSort(column.id)}
               >
                 {typeof title === 'string' ? (

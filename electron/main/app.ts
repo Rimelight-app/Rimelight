@@ -15,6 +15,7 @@ import { initPerfIpc, traceAtStartIfAsked } from './core/perf'
 import { initProgressFileIpc } from './core/progress-file'
 import { initSettingsBackupIpc } from './core/settings-backup'
 import { initSignInsIpc } from './core/sign-ins'
+import { noSpellCheck } from './core/spell-check'
 import { TEST_APP_ID, testBuild } from './core/test-build'
 import { initAutoUpdater } from './core/updater'
 import { createWindow, mainWindow } from './window'
@@ -43,6 +44,8 @@ if (!instanceLock || process.argv.includes(HAND_OVER)) {
   initProgressFileIpc()
   initSignInsIpc()
   initSettingsBackupIpc()
+
+  noSpellCheck()
 
   app.on('second-instance', (_, argv) => {
     if (!mainWindow) return

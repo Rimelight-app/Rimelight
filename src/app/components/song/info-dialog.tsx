@@ -22,6 +22,7 @@ import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 import dateTime from '@/utils/dateTime'
 import { formatBytes } from '@/utils/formatBytes'
 import { RECORD_LABELS_MAX_NUMBER } from '@/utils/multipleArtists'
+import { fmtInt } from '@/utils/numbers'
 import { queryKeys } from '@/utils/queryKeys'
 
 export function SongInfoDialog() {
@@ -194,11 +195,15 @@ export function SongInfoDialog() {
                 </InfoGridItem>
               )}
 
-              <InfoGridItem title="year">{song.year}</InfoGridItem>
+              {!!song.year && (
+                <InfoGridItem title="year">{song.year}</InfoGridItem>
+              )}
               <InfoGridItem title="discNumber">
                 {song.discNumber ?? 1}
               </InfoGridItem>
-              <InfoGridItem title="track">{song.track}</InfoGridItem>
+              {!!song.track && (
+                <InfoGridItem title="track">{song.track}</InfoGridItem>
+              )}
 
               {album && !albumLoading && (
                 <>
@@ -236,7 +241,9 @@ export function SongInfoDialog() {
               <InfoGridItem title="size">
                 {formatBytes(song.size ?? 0)}
               </InfoGridItem>
-              <InfoGridItem title="bpm">{song.bpm ?? 0}</InfoGridItem>
+              {!!song.bpm && (
+                <InfoGridItem title="bpm">{song.bpm}</InfoGridItem>
+              )}
               <InfoGridItem title="bitrate">
                 {formatBitrate(song.bitRate)}
               </InfoGridItem>
@@ -244,7 +251,9 @@ export function SongInfoDialog() {
                 <Badge variant="secondary">{song.suffix.toUpperCase()}</Badge>
               </InfoGridItem>
 
-              <InfoGridItem title="plays">{song.playCount ?? 0}</InfoGridItem>
+              <InfoGridItem title="plays">
+                {fmtInt(song.playCount ?? 0)}
+              </InfoGridItem>
               <InfoGridItem title="lastPlayed">
                 {song.played ? (
                   <>{formatLastPlayed()}</>

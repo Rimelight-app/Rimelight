@@ -664,6 +664,7 @@
       "loading": "Reading your library… {{n}} songs",
       "hours": "Hours listened",
       "hoursNote": "{{days}} days of music",
+      "hoursNoteLow": "less than a day of music",
       "plays": "Total plays",
       "playsNote": "{{avg}} plays per played song",
       "discovered": "Library explored",
@@ -1037,6 +1038,10 @@
       "mpvStopped": "mpv keeps stopping. Press Play to try again, or choose the built-in engine in Settings."
     },
     "pageErrors": {
+      "notFoundTitle": "Not found",
+      "notFoundText": "It may have been moved or removed from your library.",
+      "brokenTitle": "Something went wrong",
+      "brokenText": "This page ran into a problem. Go back to home and try again.",
       "loadTitle": "Couldn't load this page",
       "loadText": "The server didn't answer properly. Check that it's running, then try again.",
       "retry": "Retry",

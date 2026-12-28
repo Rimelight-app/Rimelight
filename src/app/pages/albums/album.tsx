@@ -54,7 +54,7 @@ export default function Album() {
     return <PageLoadError error={albumError} onRetry={() => refetchAlbum()} />
   }
   if (isFetched && !album) {
-    return <ErrorPage status={404} statusText="Not Found" />
+    return <ErrorPage />
   }
   if (!album) return <AlbumFallback />
 

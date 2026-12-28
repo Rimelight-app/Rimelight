@@ -8,35 +8,36 @@ import { useAppStore } from '@/store/app.store'
 
 interface IError {
   status?: number
-  statusText?: string
-  internal?: boolean
   data?: string
+  message?: string
 }
 
-export default function ErrorPage({ status, statusText }: IError) {
-  const error = useRouteError() as IError
+/** The page itself broke (the router has the error), or it isn't there. */
+export default function ErrorPage() {
+  const { t } = useTranslation()
+  const error = useRouteError() as IError | undefined
+  const kind = error && error.status !== 404 ? 'broken' : 'notFound'
+  const k = 'rimelight.pageErrors'
+  // For a report: what broke, in the app's own words.
+  const detail = kind === 'broken' && (error?.data ?? error?.message)
 
   return (
-    <div className="w-full h-content flex flex-col justify-center items-center">
+    <div
+      className="w-full h-content flex flex-col justify-center items-center px-8 text-center"
+      data-testid={kind === 'broken' ? 'page-error' : 'page-not-found'}
+      data-kind={kind}
+    >
       <h1 className="scroll-m-20 text-4xl font-bold tracking-tight lg:text-5xl">
-        Oops!
+        {t(`${k}.${kind}Title`)}
       </h1>
-
-      <p className="leading-7 text-left mt-6">
-        Status Code:{' '}
-        <strong className="font-semibold">
-          {(error?.status ?? status) || 'None'}
-        </strong>
-      </p>
-      <p className="leading-7 mt-2 text-left">
-        Description:{' '}
-        <strong className="font-semibold">
-          {(error?.data ?? statusText) || 'Unhandled Error'}
-        </strong>
-      </p>
-
+      <p className="leading-7 mt-6">{t(`${k}.${kind}Text`)}</p>
+      {detail && (
+        <p className="mt-2 max-w-xl select-text break-words text-[12px] text-white/50">
+          {detail}
+        </p>
+      )}
       <Link to={ROUTES.LIBRARY.HOME}>
-        <Button className="mt-6">Back to home</Button>
+        <Button className="mt-6">{t(`${k}.home`)}</Button>
       </Link>
     </div>
   )
@@ -60,7 +61,7 @@ export function PageLoadError({
   const kind = error instanceof ServerError ? error.kind : 'server'
 
   if (kind === 'notFound') {
-    return <ErrorPage status={404} statusText="Not Found" />
+    return <ErrorPage />
   }
 
   const k = 'rimelight.pageErrors'

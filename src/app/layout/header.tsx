@@ -16,7 +16,11 @@ export function Header() {
         </div>
         <NavigationButtons />
       </div>
-      <LibraryTabs />
+      {/* The centre column stays (empty off the library pages), so the
+          account button keeps its place on the right. */}
+      <div className="flex justify-center">
+        <LibraryTabs />
+      </div>
       <div className="flex justify-end items-center gap-2">
         <UserDropdown />
         {isWindows && !isFullscreen && <div className="w-[122px]" />}

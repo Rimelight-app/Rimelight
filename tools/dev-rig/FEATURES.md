@@ -50,6 +50,8 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Streaming quality, bitrate cap | `e2e-features`, `m4a-unit` |
 | Songs that can't play: message, next song | `perf/break`, `playback-errors-unit` |
 | The connection breaks in the middle of a song, goes silent, or never answers: on from there, a message, one more try, both engines (0.8.1) | `e2e-broken-stream`, `ended-early-unit` |
+| Nothing goes to an address outside without being asked: no spell check, so no dictionary from Google (0.8.1) | `e2e-no-outside` |
+| Numbers and times: 50 543, 30:00:00, 1 min 40 s, < 1% (0.8.1) | `numbers-unit` |
 
 ## Queue
 

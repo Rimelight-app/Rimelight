@@ -4,6 +4,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { songArtworkArtists } from '@/api/artworkArtists'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { AnimatedCoverVideo } from '@/app/components/album/animated-cover-video'
+import { NoCover } from '@/app/components/cover'
 import { ImageLoader } from '@/app/components/image-loader'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { SongRating } from '@/app/components/rating/song-rating'
@@ -386,6 +387,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
                 />
               )}
             </ImageLoader>
+            {!song.coverArt && <NoCover />}
             {/* Live cover over the static one once it has a frame; the same
                 shared player as the album page and player bar. */}
             <AnimatedCoverVideo

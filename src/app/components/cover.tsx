@@ -4,7 +4,10 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
+import noCover from '@/assets/no-cover.svg'
+import noCoverArtist from '@/assets/no-cover-artist.svg'
 import { cn } from '@/lib/utils'
+import type { CoverArt } from '@/types/coverArtType'
 import { flyingPast, whenCalm } from '@/utils/scroll-top'
 import { rowInView } from './list/use-rows'
 
@@ -61,6 +64,28 @@ interface CoverProps
   alt: string
   /** Loads when it comes into view. For cards beside or below what is seen. */
   lazy?: boolean
+  /** Whose picture it is: the icon that stands there when there is none. */
+  of?: CoverArt
+}
+
+/** Where the server knows of no picture: an icon, not an empty box. */
+export function NoCover({
+  of,
+  className,
+}: {
+  of?: CoverArt
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden
+      data-testid="no-cover"
+      className={cn('block size-full bg-cover bg-center', className)}
+      style={{
+        backgroundImage: `url("${of === 'artist' ? noCoverArtist : noCover}")`,
+      }}
+    />
+  )
 }
 
 /**
@@ -68,7 +93,7 @@ interface CoverProps
  * its row, so it hides as soon as it gets another address: a browser goes on
  * showing the old picture until the new one is there.
  */
-export function Cover({ src, alt, className, lazy, ...props }: CoverProps) {
+export function Cover({ src, alt, className, lazy, of, ...props }: CoverProps) {
   const ref = useRef<HTMLImageElement>(null)
   // After the address has changed and before anything is drawn. A picture
   // that comes from memory reports itself later than this, too.
@@ -92,7 +117,7 @@ export function Cover({ src, alt, className, lazy, ...props }: CoverProps) {
     img.removeAttribute('src')
     return whenNear(img, load)
   }, [src, lazy])
-  if (!src) return null
+  if (!src) return <NoCover of={of} />
   return (
     <img
       {...props}

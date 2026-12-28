@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/app/components/ui/badge'
+import { fmtInt } from '@/utils/numbers'
 
 interface HeaderTitleProps {
   title: string
@@ -21,7 +22,7 @@ export function HeaderTitle({
         </Badge>
       )}
       {!loading && count !== undefined && count > 0 && (
-        <Badge variant="secondary">{count}</Badge>
+        <Badge variant="secondary">{fmtInt(count)}</Badge>
       )}
     </div>
   )

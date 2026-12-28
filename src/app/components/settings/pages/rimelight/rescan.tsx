@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 import { readAgain, useLibraryStore } from '@/library'
 import { rescanLibrary } from '@/service/rescan'
 import dateTime from '@/utils/dateTime'
-import { fmtBytes, fmtInt } from '@/utils/libraryStats'
+import { fmtBytes, fmtInt } from '@/utils/numbers'
 
 const pill =
   'glass-chip inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white disabled:opacity-40'

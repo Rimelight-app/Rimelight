@@ -45,7 +45,7 @@ export default function Playlist() {
   if (error && !playlist) {
     return <PageLoadError error={error} onRetry={() => refetch()} />
   }
-  if (!playlist) return <ErrorPage status={404} statusText="Not Found" />
+  if (!playlist) return <ErrorPage />
 
   const hasSongs = playlist.songCount > 0
   const duration = convertSecondsToHumanRead(playlist.duration)

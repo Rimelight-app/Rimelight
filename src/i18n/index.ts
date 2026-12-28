@@ -1,9 +1,10 @@
+import { fmtInt } from '@/utils/numbers'
 import en from './en.json'
 
 /**
  * The app's texts (0.8.0). English is the only language, so this small
  * module replaces i18next: a key's text from en.json, {{placeholders}}
- * filled in, and "_one" / "_other" chosen by `count`. A key without a text
+ * filled in, and "_one" / "_other" chosen by `count` (written 12 345). A key without a text
  * shows itself, so a missing one is seen.
  */
 type TextValues = Record<string, unknown> & { count?: number }
@@ -27,11 +28,13 @@ export function t(key: string, values?: TextValues): string {
     texts.get(key) ??
     key
   if (!values || !text.includes('{{')) return text
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, name: string) =>
-    values[name] === undefined || values[name] === null
-      ? ''
-      : String(values[name]),
-  )
+  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, name: string) => {
+    const value = values[name]
+    if (value === undefined || value === null) return ''
+    return name === 'count' && Number.isInteger(value)
+      ? fmtInt(value as number)
+      : String(value)
+  })
 }
 
 export type TFunction = typeof t
