@@ -15,8 +15,9 @@ import { builtinSongUrl } from '@/utils/song-stream-url'
 import { setPlayingState } from './commands'
 import type { Driver } from './engine'
 import { HtmlSongElement } from './html-song-player'
+import { watchSilence } from './silence-watch'
 import { SongGraph } from './song-graph'
-import { usePlaybackStore } from './stores'
+import { usePlaybackStore, usePositionStore } from './stores'
 
 const TEST_ID = 'player-song-audio'
 
@@ -44,6 +45,11 @@ export class HtmlDriver implements Driver {
   private readonly song: HtmlSongElement
   private readonly graph: SongGraph
   private readonly host = document.createElement('span')
+  private readonly unwatch: () => void
+  /** Nothing comes on this connection any more: Play has to ask again. */
+  private silent = false
+  /** Where that happened last, and how often in a row. */
+  private stuck = { songId: '', at: 0, times: 0 }
 
   constructor() {
     // Cross-origin audio for the graph, unless the server refuses it.
@@ -73,6 +79,7 @@ export class HtmlDriver implements Driver {
     this.mark()
     this.song.addEventListener('loadedmetadata', () => this.mark())
     this.song.addEventListener('error', () => this.failed())
+    this.unwatch = watchSilence(this.song, () => this.wentSilent())
     // The elements' own volume; the slider moves the graph.
     this.song.addEventListener('loadstart', () => {
       this.song.volume = usePlaybackStore.getState().volume / 100
@@ -96,6 +103,7 @@ export class HtmlDriver implements Driver {
   }
 
   setSong(song: ISong, url: string, playing: boolean) {
+    this.silent = false
     this.song.setSong(song, url)
     if (playing) this.start()
     else if (!this.song.paused) this.song.pause()
@@ -113,8 +121,37 @@ export class HtmlDriver implements Driver {
     // Its source failed (the server was away) and it was paused: an element
     // never plays a failed source, it has to be asked for again. Until 0.7.5
     // Play said "playing" and nothing was heard. It goes on where it was.
-    if (this.song.error) this.song.reload()
+    if (this.song.error || this.silent) this.reload()
     this.start()
+  }
+
+  private reload() {
+    this.silent = false
+    this.song.reload()
+  }
+
+  /** The server says nothing any more: one more try, then the next song. */
+  private wentSilent() {
+    const song = this.song.song
+    if (!song) return
+    const at = usePositionStore.getState().progress
+    const again =
+      this.stuck.songId === song.id && Math.abs(at - this.stuck.at) < 1.5
+    const tries = again ? this.stuck.times : 0
+    this.stuck = { songId: song.id, at, times: tries + 1 }
+    this.silent = true
+    logger.error('[playback] the server went silent', { songId: song.id, at })
+    handleSongError(song.id, () => this.retry(), { silent: true, tries })
+  }
+
+  private retry() {
+    // load() pauses a playing element (and the store with it).
+    const wasPlaying = usePlaybackStore.getState().isPlaying
+    this.reload()
+    if (wasPlaying) {
+      setPlayingState(true)
+      this.song.play().catch(() => undefined)
+    }
   }
 
   private async start() {
@@ -178,18 +215,11 @@ export class HtmlDriver implements Driver {
     }
     const failed = this.song.song
     if (!failed) return
-    handleSongError(failed.id, () => {
-      // load() pauses a playing element (and the store with it).
-      const wasPlaying = usePlaybackStore.getState().isPlaying
-      this.song.reload()
-      if (wasPlaying) {
-        setPlayingState(true)
-        this.song.play().catch(() => undefined)
-      }
-    })
+    handleSongError(failed.id, () => this.retry())
   }
 
   close() {
+    this.unwatch()
     this.song.detach()
     this.graph.close()
     this.host.remove()

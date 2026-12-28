@@ -2,6 +2,38 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.8.1] - Unreleased
+
+### New: the mini player
+
+A small player that stays above your other windows, also above fullscreen ones. Open it with its button in the player bar or with **Ctrl+M**. Rimelight goes out of the way meanwhile, and comes back to its place when you press *Back*, double-click the cover, press Ctrl+M again or start Rimelight again.
+
+- **Make it any size.** From a thin strip to a tall window with the cover on top. The layout follows the size: cover, title and buttons first, then the time line, Shuffle, Repeat and the like button.
+- **The line being sung**, for songs with synced lyrics, and **the next three songs** when there is room. A click plays one of them.
+- **The scroll wheel changes the volume**, in the same steps as in the player bar.
+- **It snaps to the edges and corners** of your screen, and remembers its size and place.
+- The pin button lets it go under other windows again.
+- It looks like the rest of Rimelight: Glass or Liquid Glass, with your background setting.
+- **Settings → Desktop Application** has a switch for each of these. They are part of the settings backup.
+
+On Linux it was tested with GNOME 46, 50 and 51, on Ubuntu's and Fedora's own packages, and with Hyprland. On Hyprland, drag it by the cover or the title; Hyprland places it, so nothing snaps. Where a desktop can't keep a window on top, it opens as a normal window and says so.
+
+### Changed
+
+- **The button with the two arrows in the player bar is gone.** Click the cover to open the fullscreen player, or press **Ctrl+Enter**.
+- Covers and Play buttons have the soft shadows they were always meant to have. A mistake in the styles had hidden them.
+
+### When the connection breaks
+
+- **Bit-perfect engine: a connection that breaks in the middle of a song no longer ends it.** Rimelight took it for the end of the song and went on to the next one. Now it loads the song again and goes on from there. If the server is away, it stops at that place and says so.
+- **A server that never answers no longer leaves a song "playing" at 0:00.** After 20 seconds Rimelight says so and tries once more, then goes on to the next song.
+
+### Fixed
+
+- **Hyprland (Omarchy):** Rimelight's own minimize button did nothing. It now goes to the workspace for minimized windows and comes back to where it was.
+- On GNOME and Hyprland, *Show* in the tray's menu brings back a minimized window.
+- A very short error answer from the server could be saved as a song and called *downloaded*.
+
 ## [0.8.0] - 2026-12-26
 
 Large parts of Rimelight are new underneath in 0.8.0. It looks the same, but it keeps your library on your computer, gives the processor and the graphics card much less to do, and tells you when the server doesn't answer. To get there, a few things from the time before Rimelight had to go. Please read the next section first.

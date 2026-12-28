@@ -99,7 +99,7 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 - Sleep timer (minutes or end of song), ReplayGain
 - Keep playing similar music when the queue runs out (uses Navidrome's Last.fm data, or the same genre)
 - Start radio from a song, an album or an artist (right-click, the "…" menu or `Ctrl+K`): a new queue of similar music that keeps going
-- A song that can't be played is tried once more, then skipped with a short message; if the server can't be reached, Rimelight pauses and says so instead of skipping. When the queue ends, it stays
+- A song that can't be played is tried once more, then skipped with a short message; if the server can't be reached, Rimelight pauses and says so instead of skipping. A connection that breaks in the middle of a song is picked up at that place. When the queue ends, it stays
 - Optional spectrum visualizer on the Now Playing page (Settings → Appearance)
 - Optional live album covers: animated covers from an outside service on the album page, the player bar and the fullscreen player, each with its own switch, all showing the same frame (Settings → Privacy & Security; off by default)
 
@@ -122,7 +122,8 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 
 **Desktop**
 - System media controls: MPRIS on Linux; media keys and SMTC on Windows (not yet confirmed on Windows)
-- Tray icon, keyboard shortcuts (`Ctrl+K` quick search and commands)
+- Mini player that stays above other windows, also fullscreen ones (its button in the player bar, or `Ctrl+M`): any size from a thin strip to a tall window, with the line being sung, the next three songs, the scroll wheel for volume and snapping to the screen's edges, each with its own switch. Tested on Windows, GNOME (Ubuntu and Fedora) and Hyprland
+- Tray icon, keyboard shortcuts (`Ctrl+K` quick search and commands, `Ctrl+Enter` fullscreen player, `Ctrl+/` shows them all)
 - Song progress on the taskbar button (Windows): green while playing, yellow when paused, red when a song couldn't play
 - Reduce-effects mode for older GPUs; adjustable background strength
 - Checks GitHub for a new version at start and offers to install it

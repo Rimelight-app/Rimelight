@@ -14,6 +14,7 @@ import { localLibraryOrigin } from '../local-library'
 import { httpOrigin, isAllowedMpvUrl } from '../safe-url'
 import { MpvClient, MpvEvent, stopLeftoverMpv } from './client'
 import { engineStatus, findMpvBinary, probeMpv, saveEngine } from './config'
+import { endedEarly } from './ended-early'
 import {
   findVolumeControl,
   getMixerPercent,
@@ -126,13 +127,18 @@ function toNextRequest(v: unknown): MpvNextRequest | null | undefined {
     rate > 1_536_000
   )
     return undefined
+  const length = Number(o.length)
   return {
     songId: o.songId,
     url: o.url,
     samplerate: rate,
     afterUrl: o.afterUrl,
+    length: length > 0 ? length : 0,
   }
 }
+
+/** How long a server may be silent in the middle of a song. */
+const SILENCE_S = 20
 
 /** How long mpv may take from one file's end to the next one's start. */
 const ADVANCE_TIMEOUT_MS = 4000
@@ -177,6 +183,11 @@ class MpvEngine {
   /** The file mpv is playing (URL) and its playlist entry. */
   private playingUrl = ''
   private playingEntryId: number | null = null
+  /** Its length as the server says, as mpv says, and where it is. */
+  private playingLength = 0
+  private playingDuration = 0
+  private at = 0
+  private loop = false
   /** The current file ended with a next one queued; waiting for it. */
   private transition = false
   private transitionTimer: NodeJS.Timeout | null = null
@@ -213,6 +224,8 @@ class MpvEngine {
         '--audio-pitch-correction=yes',
         '--cache=yes',
         '--demuxer-max-bytes=64MiB',
+        // A server that says nothing for so long has gone (mpv: 60 s).
+        `--network-timeout=${SILENCE_S}`,
         '--msg-level=all=warn',
         // Gapless: the next file starts on the sample after the last one when
         // the output format stays the same; a changed format reopens the
@@ -274,7 +287,9 @@ class MpvEngine {
         id === undefined ||
         this.playingEntryId === null ||
         id === this.playingEntryId
-      if (current && ev.reason === 'eof') {
+      if (current && ev.reason === 'eof' && this.endedEarly()) {
+        this.broken()
+      } else if (current && ev.reason === 'eof') {
         if (this.queued || this.appending) {
           // The next song takes over: its start-file follows.
           this.transition = true
@@ -305,6 +320,26 @@ class MpvEngine {
     }
   }
 
+  private endedEarly() {
+    return endedEarly({
+      at: this.at,
+      duration: this.playingDuration,
+      length: this.playingLength,
+    })
+  }
+
+  /**
+   * The connection broke. The page decides what happens (it knows whether the
+   * server answers); until then mpv must not go on to the next song.
+   */
+  private broken() {
+    const time = this.at
+    this.loaded = false
+    this.resetGapless()
+    this.client?.command('stop').catch(() => {})
+    this.emit({ type: 'broken', time })
+  }
+
   /** A playlist entry started: a fresh load, or the queued next song. */
   private onStartFile(id: number | undefined) {
     const q = this.queued
@@ -323,6 +358,7 @@ class MpvEngine {
     this.appending = null
     this.playingEntryId = id as number
     this.playingUrl = req.url
+    this.follow(req.length)
     this.advancedEntry = { id: id as number, req }
     this.outputPending = true
     this.lastTimeSent = 0
@@ -335,8 +371,9 @@ class MpvEngine {
     this.client
       ?.tryGet<number>('duration')
       .then((d) => {
-        if (gen === this.gen && typeof d === 'number')
-          this.emit({ type: 'duration', duration: d })
+        if (gen !== this.gen || typeof d !== 'number') return
+        this.playingDuration = d
+        this.emit({ type: 'duration', duration: d })
       })
       .catch(() => {})
     // A next song asked for while the step was on its way.
@@ -508,14 +545,29 @@ class MpvEngine {
     }
   }
 
+  /** From here on the place and the length are this song's. */
+  private follow(length: number, at = 0, duration: unknown = 0) {
+    this.playingLength = length
+    this.playingDuration = typeof duration === 'number' ? duration : 0
+    this.at = at
+  }
+
   private onProperty(name: string, data: unknown) {
     if (!this.loaded) return
     if (name === 'time-pos' && typeof data === 'number') {
+      // One song on repeat starts again without a word (loop-file). If that
+      // was not at its end, the connection broke.
+      if (this.loop && data < 1 && this.at > 1 && this.endedEarly()) {
+        this.broken()
+        return
+      }
+      this.at = Math.max(0, data)
       const now = Date.now()
       if (now - this.lastTimeSent < 200) return
       this.lastTimeSent = now
       this.emit({ type: 'time', time: data })
     } else if (name === 'duration' && typeof data === 'number') {
+      this.playingDuration = data
       this.emit({ type: 'duration', duration: data })
     } else if (name === 'pause' && typeof data === 'boolean') {
       this.emit({ type: 'pause', paused: data })
@@ -835,6 +887,7 @@ class MpvEngine {
     // commands could arrive last, and it played instead of the second).
     if (token !== this.gen) return token
     this.loaded = false
+    this.loop = req.loop
     // loadfile replace (and stop) clear mpv's playlist: nothing is queued.
     this.resetGapless()
 
@@ -904,6 +957,7 @@ class MpvEngine {
     if (typeof duration === 'number') this.emit({ type: 'duration', duration })
     this.loaded = true
     this.playingUrl = req.url
+    this.follow(req.length, req.start, duration)
     this.emit({ type: 'loaded', token })
     if (!req.paused) await client.set('pause', false)
     else this.emit({ type: 'pause', paused: true })
@@ -974,10 +1028,11 @@ class MpvEngine {
       if (token !== this.gen) return 'stale'
     }
     this.logs = []
+    const since = Date.now()
 
     const outcome = new Promise<'ok' | 'failed'>((resolve) => {
       let settled = false
-      const timer = setTimeout(() => finish('failed'), 20000)
+      const timer = setTimeout(() => finish('failed'), SILENCE_S * 1000)
       const finish = (v: 'ok' | 'failed') => {
         if (settled) return
         settled = true
@@ -1019,7 +1074,12 @@ class MpvEngine {
     // A stream that fails for other reasons (network, file) is reported as is.
     const kind = classifyFailure(this.logs)
     if (kind === 'other' && !this.logs.some((l) => /\[ao/.test(l))) {
-      this.emit({ type: 'error', message: this.logs.at(-1) ?? 'load failed' })
+      this.emit({
+        type: 'error',
+        message: this.logs.at(-1) ?? 'load failed',
+        // mpv's own time limit may be a moment before ours.
+        silent: Date.now() - since > (SILENCE_S - 2) * 1000,
+      })
       return 'stream'
     }
     return kind
@@ -1113,6 +1173,8 @@ class MpvEngine {
 
   async seek(seconds: number) {
     if (!this.client?.running || !this.loaded) return
+    // The place to judge an end by, before mpv has said it.
+    this.at = Math.max(0, seconds)
     await this.client
       .command('seek', Math.max(0, seconds), 'absolute+exact')
       .catch(() => {})
@@ -1169,6 +1231,7 @@ class MpvEngine {
   }
 
   async setLoop(loop: boolean) {
+    this.loop = loop
     await this.client?.set('loop-file', loop ? 'inf' : 'no').catch(() => {})
   }
 

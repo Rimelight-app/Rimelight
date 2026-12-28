@@ -26,11 +26,15 @@ export class MpvDriver implements Driver {
       // The shared error path: retry once, then skip.
       const failed = this.mpv.song
       if (!failed) return
-      handleSongError(failed.id, () => {
-        const wasPlaying = usePlaybackStore.getState().isPlaying
-        this.mpv.load()
-        if (wasPlaying) this.mpv.play()
-      })
+      handleSongError(
+        failed.id,
+        () => {
+          const wasPlaying = usePlaybackStore.getState().isPlaying
+          this.mpv.retry()
+          if (wasPlaying) this.mpv.play()
+        },
+        { silent: this.mpv.silent },
+      )
     })
   }
 

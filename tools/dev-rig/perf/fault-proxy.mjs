@@ -26,6 +26,8 @@
 //             delay=MS     wait, then pass the request on
 //             cut=BYTES    pass the answer on, but the connection breaks after
 //                          that many bytes (a song that stops in the middle)
+//             stall=BYTES  the same, but the connection stays open and silent
+//             short=BYTES  the file really ends there, whatever its tags say
 //             down         like the server being off: every request is dropped
 //   times=N   apply to the first N matching requests only
 //   after=N   let the first N matching requests through first
@@ -92,7 +94,7 @@ export function parseRule(rule) {
     const [k, v] = p.split('=')
     if (k === 'times') r.times = Number(v)
     else if (k === 'after') r.after = Number(v)
-    else if (k === 'delay' || k === 'cut') r.action = `${k}=${v}`
+    else if (['delay', 'cut', 'stall', 'short'].includes(k)) r.action = `${k}=${v}`
     else if (v !== undefined && r.action === null) r.query[k] = v
     else r.action = p
   }
@@ -187,7 +189,20 @@ async function applyFault(rule, url, req, res) {
     return true
   }
   if (a === 'hang') return true
-  if (/^cut=\d+$/.test(a)) return false // while the answer is passed on
+  if (/^(cut|stall)=\d+$/.test(a)) return false // while the answer is passed on
+  const short = a.match(/^short=(\d+)$/)
+  if (short) {
+    const all = await fetch(new URL(url.pathname + url.search, UPSTREAM))
+    const file = Buffer.from(await all.arrayBuffer()).subarray(0, Number(short[1]))
+    const from = Number(req.headers.range?.match(/bytes=(\d+)-/)?.[1] ?? 0)
+    const type = { 'content-type': all.headers.get('content-type') ?? 'audio/mpeg', 'accept-ranges': 'bytes' }
+    if (from >= file.length) res.writeHead(416, { ...type, 'content-range': `bytes */${file.length}` })
+    else if (req.headers.range)
+      res.writeHead(206, { ...type, 'content-length': file.length - from, 'content-range': `bytes ${from}-${file.length - 1}/${file.length}` })
+    else res.writeHead(200, { ...type, 'content-length': file.length })
+    res.end(file.subarray(from))
+    return true
+  }
   if (a.startsWith('delay=')) {
     await new Promise((r) => setTimeout(r, Number(a.slice(6))))
     return false
@@ -276,15 +291,15 @@ const server = http.createServer(async (req, res) => {
     },
     (upRes) => {
       res.writeHead(upRes.statusCode ?? 502, upRes.headers)
-      const cut = rule?.action.match(/^cut=(\d+)$/)
+      const cut = rule?.action.match(/^(cut|stall)=(\d+)$/)
       if (!cut) return upRes.pipe(res)
-      let left = Number(cut[1])
+      let left = Number(cut[2])
       upRes.on('data', (piece) => {
         if (left <= 0) return
         res.write(piece.subarray(0, left))
         left -= piece.length
         // What was passed on arrives first, then the line is dead.
-        if (left <= 0) setTimeout(() => req.socket.destroy(), 50)
+        if (left <= 0 && cut[1] === 'cut') setTimeout(() => req.socket.destroy(), 50)
       })
       upRes.on('end', () => left > 0 && res.end())
     },

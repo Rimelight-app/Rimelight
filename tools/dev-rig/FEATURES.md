@@ -49,6 +49,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | ALAC and M4A | `e2e-m4a`, `e2e-local-alac`, `m4a-unit` |
 | Streaming quality, bitrate cap | `e2e-features`, `m4a-unit` |
 | Songs that can't play: message, next song | `perf/break`, `playback-errors-unit` |
+| The connection breaks in the middle of a song, goes silent, or never answers: on from there, a message, one more try, both engines (0.8.1) | `e2e-broken-stream`, `ended-early-unit` |
 
 ## Queue
 

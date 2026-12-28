@@ -49,6 +49,8 @@ export type GaplessNext = {
   url: string
   samplerate: number
   afterUrl: string
+  /** How long it is, as the server says; 0 = unknown. */
+  length: number
 }
 
 export const sameNext = (a: GaplessNext | null, b: GaplessNext | null) =>

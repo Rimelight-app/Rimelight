@@ -17,7 +17,8 @@ import { isLocalSongId } from './queue-sync'
  * engines (HTML audio's `error` event, mpv's load failure or `end-file` with
  * an error). Rules in playback-errors-rules.ts:
  *  - server unreachable: pause on the song with "Can't reach <server>"
- *  - first failure: load the same song once more
+ *  - first failure: load the same song once more (a message only if the
+ *    server was silent: that took a while)
  *  - again: "Couldn't play <title>", next song (playbackError is set until
  *    the next song plays)
  *  - 3 songs in a row, or the last song: stop (the queue stays)
@@ -59,8 +60,14 @@ async function alacMessage(song: ISong): Promise<string | null> {
  * Call when the current song failed to load or play.
  * @param songId the song that failed (ignored if it is no longer current)
  * @param retry loads the same song again in the engine
+ * @param how silent: the server never answered (0.8.1). tries: how often this
+ *   place was tried again already, when the engine knows better.
  */
-export async function handleSongError(songId: string, retry: () => void) {
+export async function handleSongError(
+  songId: string,
+  retry: () => void,
+  how: { silent?: boolean; tries?: number } = {},
+) {
   const store = usePlayerStore.getState()
   const current = store.songlist.currentList[store.songlist.currentSongIndex]
   if (!current || current.id !== songId) return
@@ -71,7 +78,7 @@ export async function handleSongError(songId: string, retry: () => void) {
     const { loopState } = usePlayerStore.getState().playerState
     const decision = decideOnError({
       reachable,
-      retries: retried.has(songId) ? 1 : 0,
+      retries: Math.max(retried.has(songId) ? 1 : 0, how.tries ?? 0),
       failuresInARow,
       hasNext:
         usePlayerStore.getState().actions.hasNextSong() ||
@@ -91,6 +98,11 @@ export async function handleSongError(songId: string, retry: () => void) {
         return
       case 'retry':
         retried.add(songId)
+        // It took long already, and may again: say what is going on.
+        if (how.silent)
+          showMessagePill(t('notLoading', { title: current.title }), {
+            kind: 'error',
+          })
         // An .m4a played as the original (AAC) that fails may be ALAC:
         // the retry asks the server to convert it (built-in engine).
         if (convertM4aOnRetry(current)) {

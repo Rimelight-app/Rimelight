@@ -196,6 +196,8 @@ export type MpvLoadRequest = {
   quietStart: boolean
   loop: boolean
   speed: number
+  /** How long the song is, as the server says; 0 = unknown. */
+  length: number
 }
 
 /**
@@ -210,6 +212,8 @@ export type MpvNextRequest = {
   samplerate: number
   /** Only after this file; a message about another file is ignored. */
   afterUrl: string
+  /** As in MpvLoadRequest. */
+  length: number
 }
 
 export type MpvAudioParams = {
@@ -248,10 +252,13 @@ export type MpvEventPayload =
   | { type: 'pause'; paused: boolean }
   | { type: 'loaded'; token: number }
   | { type: 'ended' }
+  /** It ended before its end: the connection broke at `time`. */
+  | { type: 'broken'; time: number }
   /** Gapless: the next song (MpvNextRequest.songId) took over from the last. */
   | { type: 'advanced'; token: number; songId: string }
   /** songId: a song that started gaplessly and then failed. */
-  | { type: 'error'; message: string; songId?: string }
+  /** silent: the server never answered. */
+  | { type: 'error'; message: string; songId?: string; silent?: boolean }
   | { type: 'output'; output: MpvOutputState }
   | { type: 'caps'; key: string; caps: MpvDeviceCaps }
   | { type: 'devices' }

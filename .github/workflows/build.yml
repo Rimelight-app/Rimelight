@@ -91,6 +91,9 @@ jobs:
       - name: Unit checks (songs that can't play, page errors)
         run: node tools/dev-rig/playback-errors-unit.mjs
 
+      - name: Check when the end of a file is no end
+        run: node tools/dev-rig/ended-early-unit.mjs
+
       - name: Unit checks (listens that wait for the server)
         run: node tools/dev-rig/scrobble-unit.mjs
 

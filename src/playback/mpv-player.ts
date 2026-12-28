@@ -227,6 +227,7 @@ async function buildRequest(o: LoadOptions): Promise<MpvLoadRequest> {
     quietStart,
     loop: o.loop,
     speed: o.speed,
+    length: o.song?.duration ?? 0,
   }
 }
 
@@ -371,6 +372,7 @@ function computeNext(): GaplessNext | null | undefined {
     url: mpvSongUrl(next.id),
     samplerate: outputRateFor(next),
     afterUrl: el.src,
+    length: next.duration ?? 0,
   }
 }
 
@@ -456,7 +458,11 @@ export class MpvMediaElement extends EventTarget {
   private metaPending = false
   /** setupDuration rewinds to the saved progress: not after a gapless step. */
   private ignoreSeek = false
+  /** Where the connection last broke: a second time there is the end. */
+  private brokeAt = Number.NEGATIVE_INFINITY
   song: ISong | null = null
+  /** The last failure: the server never answered. */
+  silent = false
   /** Where a new source starts (resumed progress). */
   getStart: () => number = () => 0
 
@@ -467,6 +473,7 @@ export class MpvMediaElement extends EventTarget {
   set src(url: string) {
     if (url === this._src) return
     this._src = url
+    this.brokeAt = Number.NEGATIVE_INFINITY
     this.load()
   }
 
@@ -589,10 +596,41 @@ export class MpvMediaElement extends EventTarget {
    * on with: Play asks for it again, from where it was (until 0.7.5 nothing
    * was heard after the server had been away).
    */
-  private failed() {
+  private failed(silent = false) {
+    this.silent = silent
     this.released = true
     this.loaded = false
     this.dispatchEvent(new Event('error'))
+  }
+
+  /**
+   * It ended before its end: the connection broke, and the error path asks
+   * for the rest. If it ends in the same place again, there is no more: a
+   * file that is shorter than its tags say.
+   */
+  private broken(at: number) {
+    if (Math.abs(at - this.brokeAt) < 1.5) {
+      this.brokeAt = Number.NEGATIVE_INFINITY
+      this.ended()
+      return
+    }
+    this.brokeAt = at
+    this._time = at
+    this.failed()
+  }
+
+  private ended() {
+    this.loaded = false
+    // mpv is idle now: if this song stays (end of the queue), Play loads
+    // it again from the start.
+    this.released = true
+    this._time = 0
+    this.dispatchEvent(new Event('ended'))
+  }
+
+  /** Loads the song once more, from where it was. */
+  retry() {
+    this.load(this.pendingSeek ?? this._time)
   }
 
   /** Same song, same position, current device and settings. */
@@ -695,18 +733,15 @@ export class MpvMediaElement extends EventTarget {
         break
       }
       case 'ended':
-        if (!this.loaded) return
-        this.loaded = false
-        // mpv is idle now: if this song stays (end of the queue), Play loads
-        // it again from the start.
-        this.released = true
-        this._time = 0
-        this.dispatchEvent(new Event('ended'))
+        if (this.loaded) this.ended()
+        break
+      case 'broken':
+        if (this.loaded) this.broken(ev.time)
         break
       case 'error':
         // A song that started gaplessly and failed is the element's song.
         if (ev.songId && this.song && ev.songId !== this.song.id) return
-        this.failed()
+        this.failed(ev.silent)
         break
       case 'released':
         this.released = true
@@ -743,6 +778,7 @@ export class MpvMediaElement extends EventTarget {
       // The player computes the same URL for it: setting src is no reload.
       this._src = mpvSongUrl(next.id)
       this._time = 0
+      this.brokeAt = Number.NEGATIVE_INFINITY
       this._duration = Number.NaN
       this.metaPending = true
       playNextSong()

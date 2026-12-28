@@ -31,6 +31,7 @@ const FORWARDED = [
   'seeked',
   'canplay',
   'waiting',
+  'progress',
   'ratechange',
   'error',
 ] as const
