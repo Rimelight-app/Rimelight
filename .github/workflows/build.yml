@@ -339,7 +339,7 @@ jobs:
           - { on: 'Fedora 45', fedora: 45 }
     name: GNOME (${{ matrix.on }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       RIG: /tmp/rig
       NO_PROXY: 127.0.0.1,localhost
@@ -375,6 +375,37 @@ jobs:
             else SHOW=1 tools/dev-rig/gnome/fedora.sh run ${{ matrix.fedora }} $scale tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1; fi
             echo "::endgroup::"
           done
+          exit $failed
+      # As people have it: the deb and the AppImage on Ubuntu, the rpm on Fedora,
+      # installed with the desktop's own package manager (0.8.1).
+      - name: The mini player of the installed packages
+        run: |
+          failed=0; rm -rf dist
+          if [ -n "${{ matrix.suite }}" ]; then
+            root=/var/tmp/rimelight-gnome/${{ matrix.suite }}
+            npx electron-builder --linux deb AppImage --publish never > /tmp/pack.log 2>&1 || { tail -30 /tmp/pack.log; exit 1; }
+            sudo cp dist/*.deb $root/tmp/rimelight.deb
+            sudo chroot $root env DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/rimelight.deb > /tmp/apt.log 2>&1 || { tail -30 /tmp/apt.log; exit 1; }
+            tail -3 /tmp/apt.log
+            echo "::group::deb"
+            sudo env "PATH=$PATH" "RIG=$RIG" ELECTRON_BIN=/opt/Rimelight/rimelight SHOW=1 tools/dev-rig/gnome/run.sh ${{ matrix.suite }} 125 tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
+            echo "::endgroup::"
+            # No FUSE in there: the AppImage unpacks itself.
+            cp dist/*.AppImage $RIG/rimelight.AppImage
+            printf '#!/bin/bash\nexport APPIMAGE_EXTRACT_AND_RUN=1\nexec %s/rimelight.AppImage "$@"\n' "$RIG" > $RIG/rimelight.sh
+            chmod +x $RIG/rimelight.*
+            echo "::group::AppImage"
+            sudo env "PATH=$PATH" "RIG=$RIG" ELECTRON_BIN=$RIG/rimelight.sh SHOW=1 tools/dev-rig/gnome/run.sh ${{ matrix.suite }} 125 tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
+            echo "::endgroup::"
+          else
+            sudo apt-get install -y rpm > /dev/null
+            npx electron-builder --linux rpm --publish never > /tmp/pack.log 2>&1 || { tail -30 /tmp/pack.log; exit 1; }
+            tools/dev-rig/gnome/fedora.sh install ${{ matrix.fedora }} dist/*.rpm > /tmp/dnf.log 2>&1 || { tail -40 /tmp/dnf.log; exit 1; }
+            tail -5 /tmp/dnf.log
+            echo "::group::rpm"
+            INSTALLED=1 SHOW=1 tools/dev-rig/gnome/fedora.sh run ${{ matrix.fedora }} 125 tools/dev-rig/gnome/e2e-mini-gnome.mjs || failed=1
+            echo "::endgroup::"
+          fi
           exit $failed
       - uses: actions/upload-artifact@v4
         if: always()
