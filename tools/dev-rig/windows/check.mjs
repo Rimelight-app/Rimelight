@@ -1,5 +1,5 @@
 // The real thing on a real Windows (0.8.0; until then the Windows version was
-// only built): the released 0.7.5 is installed, set up and used; it updates
+// only built): a released version (0.7.5, 0.8.0) is installed, set up and used; it updates
 // itself to this build's installer; then this version is used, with both
 // engines, closed, opened again. Pictures go into the log (IMG lines).
 // Runs in the job "windows" of build.yml. Environment:
@@ -15,6 +15,7 @@ import { openFullscreen } from '../lib/open-fullscreen.mjs'
 import { checkMini } from './mini.mjs'
 
 const { OLD_SETUP, NEW_SETUP } = process.env
+const OLD = path.basename(OLD_SETUP).match(/v(\d+\.\d+\.\d+)/)[1]
 const ND = process.env.ND ?? 'http://127.0.0.1:4533'
 const VERSION = JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -109,13 +110,13 @@ async function close(app, how = 'window') {
 }
 
 try {
-  // ---------------------------------------------------------------- 0.7.5
+  // ---------------------------------------------------------------- the old version
   const t = Date.now()
   spawnSync(OLD_SETUP, ['/S'], { stdio: 'inherit' })
   await until(() => installed().length && fs.existsSync(exe()), 120_000)
   let list = installed()
-  check('the released 0.7.5 is installed', list.length === 1 && list[0].DisplayVersion === '0.7.5', `${JSON.stringify(list[0])} ${Date.now() - t} ms`)
-  // How an update looked until now: 0.7.5's own installer, called the same way.
+  check(`the released ${OLD} is installed`, list.length === 1 && list[0].DisplayVersion === OLD, `${JSON.stringify(list[0])} ${Date.now() - t} ms`)
+  // How an update looked until now: the old version's own installer, called the same way.
   const like = spawn(OLD_SETUP, ['--updated'], { stdio: 'ignore' })
   await sleep(9000)
   desktop('installer-075-as-an-update')
@@ -146,7 +147,7 @@ try {
   fs.writeFileSync(updateFrom, 'provider: generic\nurl: http://127.0.0.1:8899/\nuseMultipleRangeRequest: false\nupdaterCacheDirName: rimelight-updater\n')
 
   let s = await start()
-  check('0.7.5 starts', (await s.app.evaluate(({ app }) => app.getVersion())) === '0.7.5')
+  check(`${OLD} starts`, (await s.app.evaluate(({ app }) => app.getVersion())) === OLD)
   await quiet(s.win)
   await s.win.fill('input[name="url"]', ND)
   await s.win.fill('input[name="username"]', 'admin')
@@ -171,13 +172,13 @@ try {
   await act(s.win, 'setPlayingState', false)
   await sleep(6000)
   const was = await now(s.win)
-  check('0.7.5: signed in, plays, paused at 20 s', was.signedIn && was.at >= 20 && was.index === 2, JSON.stringify({ ...was, token: 'hidden' }))
+  check(`${OLD}: signed in, plays, paused at 20 s`, was.signedIn && was.at >= 20 && was.index === 2, JSON.stringify({ ...was, token: 'hidden' }))
   await page(s.win, '075-home')
 
   // ---------------------------------------------------------------- the update, as a user does it
   await s.win.evaluate(() => window.__cp.app.getState().update.setOpenDialog(true))
   const dialog = s.win.locator('.cp-update-dialog')
-  check('0.7.5 offers this version', await dialog.waitFor({ timeout: 20_000 }).then(() => true, () => false), (await dialog.innerText().catch(() => '')).replaceAll('\n', ' ').slice(0, 80))
+  check(`${OLD} offers this version`, await dialog.waitFor({ timeout: 20_000 }).then(() => true, () => false), (await dialog.innerText().catch(() => '')).replaceAll('\n', ' ').slice(0, 80))
   const old = s.app.process()
   const ended = new Promise((r) => old.once('exit', () => r(true)))
   await dialog.locator('button[type=submit]').click()
@@ -210,7 +211,7 @@ try {
   const info = await s.app.evaluate(({ app, safeStorage }) => [app.getVersion(), app.isPackaged, app.getPath('userData'), safeStorage.isEncryptionAvailable()])
   check('this version starts on the same folder', info[0] === VERSION && info[1] && path.normalize(info[2]) === path.normalize(data), info.join(' '))
   let x = await now(s.win)
-  check('signed in, queue, position, volume, theme, background as in 0.7.5', x.signedIn && x.songs === was.songs && x.index === was.index && Math.abs(x.at - was.at) <= 1 && !x.playing && ['volume', 'theme', 'backdrop'].every((k) => x[k] === was[k]), JSON.stringify({ ...x, token: 'hidden' }))
+  check(`signed in, queue, position, volume, theme, background as in ${OLD}`, x.signedIn && x.songs === was.songs && x.index === was.index && Math.abs(x.at - was.at) <= 1 && !x.playing && ['volume', 'theme', 'backdrop'].every((k) => x[k] === was[k]), JSON.stringify({ ...x, token: 'hidden' }))
   const file = path.join(data, 'store/sign-ins.json')
   const saved = await s.win.evaluate(() => JSON.stringify([localStorage.getItem('app_store'), localStorage.getItem('clearplay_servers')]))
   check('the sign-in is in the safe storage of Windows and nowhere else', fs.existsSync(file) && /^[0-9a-f]{32}$/.test(x.token) && !fs.readFileSync(file, 'utf8').includes(x.token) && !saved.includes(x.token))

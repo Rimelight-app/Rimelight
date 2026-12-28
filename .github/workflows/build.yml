@@ -414,10 +414,15 @@ jobs:
           path: /tmp/rig/gnome-shots
           retention-days: 7
 
-  # The installer on a real Windows (0.8.0): the released 0.7.5 updates itself
+  # The installer on a real Windows (0.8.0): released versions update themselves
   # to this build, and this build is used. tools/dev-rig/windows/check.mjs
   windows:
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.8.0', '0.7.5']
+    name: windows (update from ${{ matrix.from }})
     runs-on: windows-2022
     timeout-minutes: 30
     env:
@@ -433,11 +438,11 @@ jobs:
           path: new
       - run: npm install --no-audit --no-fund
         working-directory: tools/dev-rig
-      - name: The released 0.7.5
+      - name: The released version before
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.7.5 --pattern '*-win-x64.exe' --dir old
+        run: gh release download v${{ matrix.from }} --pattern '*-win-x64.exe' --dir old
       - name: A Navidrome with a few songs
         shell: bash
         run: |
@@ -470,7 +475,7 @@ jobs:
     # Publishes a GitHub release for the version in package.json, once per
     # version: on a v* tag, or on a push to main whose version has no tag yet.
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [build, e2e, speed, windows]
+    needs: [build, e2e, speed, gnome, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
