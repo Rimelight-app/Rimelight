@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
 import { resolve } from 'path'
 import type { Plugin } from 'vite'
-import { createManualChunks } from './src/manual-chunks'
+import { createManualChunks, isBase } from './src/manual-chunks'
 
 /**
  * Content-Security-Policy of the packaged app. Build only: Vite's dev server
@@ -116,7 +116,12 @@ export default defineConfig({
           mini: resolve(__dirname, 'mini.html'),
         },
         output: {
-          manualChunks: createManualChunks,
+          codeSplitting: {
+            groups: [
+              { name: 'base', test: isBase, priority: 1 },
+              { name: createManualChunks },
+            ],
+          },
         },
       },
     },

@@ -204,10 +204,28 @@ export async function drawScale(desktop: number) {
   return Math.max(1, Math.round((x.width / desktop) * 4) / 4)
 }
 
-/** `handle`: win.getNativeWindowHandle(); `show` puts it on the screen. */
-export async function showQuietly(handle: Buffer, show: () => void) {
+/**
+ * `handle`: win.getNativeWindowHandle(); `show` puts it on the screen;
+ * `colour` ("#rrggbb") is what the X server fills it with until the first
+ * picture is there. That was white, for one frame.
+ */
+export async function showQuietly(
+  handle: Buffer,
+  colour: string,
+  show: () => void,
+) {
   const x = await connect()
   const win = handle.readUInt32LE(0)
+  const rgb = Number.parseInt(colour.slice(1, 7), 16)
+  if (Number.isFinite(rgb)) {
+    const b = Buffer.alloc(16)
+    b[0] = 2
+    b.writeUInt16LE(4, 2)
+    b.writeUInt32LE(win, 4)
+    b.writeUInt32LE(2, 8)
+    b.writeUInt32LE((0xff000000 | rgb) >>> 0, 12)
+    x.send(b)
+  }
   const property = async (
     window: number,
     name: string,

@@ -1,3 +1,14 @@
+/**
+ * What nearly everything stands on, in files of its own (0.8.1). Without this
+ * the bundler counted React to the first library that uses it, the carousel:
+ * whoever needs React then loaded that, and the start of the app and the mini
+ * player loaded libraries that nothing on the screen used.
+ */
+export const isBase = (id: string) =>
+  /[\\/]node_modules[\\/](?!.*[\\/]node_modules[\\/])(react|react-dom|scheduler|use-sync-external-store|zustand|clsx|class-variance-authority|tailwind-merge|react-fast-marquee|@radix-ui[\\/]react-(slot|compose-refs))[\\/]/.test(
+    id,
+  )
+
 export function createManualChunks(id: string) {
   const vendor = ['react-dom', 'react-router-dom']
 

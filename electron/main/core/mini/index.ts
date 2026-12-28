@@ -335,6 +335,8 @@ async function startHelper(scale: number) {
       // because the folder is always new.
       '--no-proxy-server',
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost',
+      // So the network needs no program of its own either (15 MB).
+      '--enable-features=NetworkServiceInProcess2',
       // The checks read what it shows (tools/dev-rig/gnome).
       ...(process.env.RIMELIGHT_E2E === '1'
         ? ['--remote-debugging-port=0']

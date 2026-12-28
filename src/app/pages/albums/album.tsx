@@ -120,6 +120,7 @@ export default function Album() {
         title={album.name}
         subtitle={album.artist}
         artistId={album.artistId}
+        artistHasNoPicture={!!artist && !artist.coverArt}
         artists={album.artists}
         coverArtId={album.coverArt}
         coverArtType="album"

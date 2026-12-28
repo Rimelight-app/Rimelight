@@ -57,7 +57,7 @@ function SettingsPage() {
   )
 }
 
-export function SettingsDialog() {
+export default function SettingsDialog() {
   const { t } = useTranslation()
   const { openDialog, setOpenDialog } = useAppSettings()
   // Liquid Glass (follow-up 2): the window itself is a big piece of glass,

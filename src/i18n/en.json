@@ -78,6 +78,7 @@
       },
       "delete": {
         "title": "Are you sure you want to delete this playlist?",
+        "confirm": "Delete",
         "description": "This action cannot be undone.",
         "toast": {
           "success": "Playlist removed successfully!",
@@ -90,6 +91,7 @@
       "removeSong": {
         "title_one": "Are you sure you want to remove the selected song?",
         "title_other": "Are you sure you want to remove the selected songs?",
+        "confirm": "Remove",
         "description": "This action cannot be undone.",
         "toast": {
           "success_one": "Song removed successfully!",
@@ -250,14 +252,14 @@
     "loadingLyrics": "Searching for lyrics…",
     "queue": "Queue",
     "lyrics": "Lyrics",
-    "switchButton": "Switch to Big Player"
+    "switchButton": "Switch to the fullscreen player"
   },
   "logout": {
     "dialog": {
       "title": "Ready to say goodbye for now?",
-      "description": "Confirm to logout.",
+      "description": "You'll be back at the login page.",
       "cancel": "Cancel",
-      "confirm": "Continue"
+      "confirm": "Log out"
     }
   },
   "login": {
@@ -409,9 +411,9 @@
   },
   "update": {
     "dialog": {
-      "title": "New Version Available!",
-      "remindLater": "Remind Me Later",
-      "install": "Install and Restart"
+      "title": "New version available",
+      "remindLater": "Remind me later",
+      "install": "Install and restart"
     },
     "toasts": {
       "started": "The update process has started.",
@@ -486,17 +488,17 @@
         "description": "Customize the app's look and display behaviors.",
         "fullscreen": {
           "label": "Enable automatic fullscreen",
-          "info": "If enabled, when accessing the big player, the app will automatically enter fullscreen mode."
+          "info": "If enabled, when you open the fullscreen player, the app will automatically enter fullscreen mode."
         }
       },
       "colors": {
         "group": "Dynamic Colors",
         "queue": {
-          "intensity": "Color Intensity Level"
+          "intensity": "Color intensity"
         },
         "bigPlayer": {
-          "label": "Big Player",
-          "blurSize": "Image Blur Size"
+          "label": "Fullscreen player",
+          "blurSize": "Image blur"
         }
       }
     },
@@ -516,7 +518,7 @@
         },
         "preAmp": "PreAmp (dB)",
         "defaultGain": {
-          "label": "Default Gain (dB)",
+          "label": "Default gain (dB)",
           "info": "This gain level is applied to songs that do not include ReplayGain metadata, ensuring consistent audio volume. The recommended range for gain is between -10 dB and -1 dB."
         }
       },
@@ -535,7 +537,7 @@
         "description": "Manage the external services that Rimelight can access.",
         "lrclib": {
           "info": "LRCLIB is used to find song lyrics.",
-          "label": "LRCLIB",
+          "label": "Lyrics from LRCLIB",
           "customUrl": {
             "toggle": "Use a custom URL",
             "info": "Use a custom URL for LRCLIB instead of the default one.",
@@ -545,7 +547,7 @@
         },
         "animatedCover": {
           "enabled": {
-            "label": "Enable Animated Covers",
+            "label": "Animated covers",
             "info": "When enabled, animated covers will be loaded from an external service when available."
           },
           "customUrl": {
@@ -556,15 +558,15 @@
           },
           "screens": {
             "album": {
-              "label": "Album Page",
+              "label": "On the album page",
               "info": "Enable animated covers in album header view."
             },
             "fullscreen": {
-              "label": "Big Player",
-              "info": "Enable animated covers for the current song cover in the Big Player."
+              "label": "In the fullscreen player",
+              "info": "Enable animated covers for the current song cover in the fullscreen player."
             },
             "playerBar": {
-              "label": "Bottom Player Bar",
+              "label": "In the player bar",
               "info": "Enable animated covers for the current song cover in the player bar."
             }
           }
@@ -584,17 +586,17 @@
         "group": "Caches",
         "description": "Control what the app caches locally.",
         "lyrics": {
-          "label": "Enable Lyrics Cache",
+          "label": "Enable lyrics cache",
           "info": "When enabled, fetched lyrics are stored locally so they load instantly on repeat views."
         },
         "media": {
-          "label": "Enable Media Cache",
+          "label": "Enable media cache",
           "info": "When enabled, the browser may cache streamed audio. Disable to force the browser to fetch media each time."
         },
         "clearAll": {
-          "label": "Clear Caches",
+          "label": "Clear caches",
           "info": "Removes lyrics and animated artwork addresses kept on this computer.",
-          "button": "Clear All",
+          "button": "Clear all",
           "success": "Caches cleared successfully.",
           "error": "Failed to clear some caches."
         }
@@ -603,11 +605,11 @@
         "group": "Home",
         "description": "Customize the home page content.",
         "autoScroll": {
-          "label": "Enable Carousel Auto Scroll",
+          "label": "Enable carousel auto scroll",
           "info": "When enabled, the home page carousel will automatically scroll after 10 seconds."
         },
         "loop": {
-          "label": "Enable Carousel Loop",
+          "label": "Enable carousel loop",
           "info": "When enabled, the home page carousel will loop back to the first song after reaching the end."
         }
       }
@@ -617,7 +619,7 @@
         "group": "General",
         "description": "Customize preferences for the desktop application.",
         "tray": {
-          "label": "Minimize to Tray",
+          "label": "Minimize to tray",
           "info": "When enabled, the app will minimize to the system tray instead of closing when you click the close button."
         }
       }
@@ -1060,7 +1062,7 @@
       "info": "The Rimelight button on the taskbar fills up as the song plays: green while playing, yellow when paused, red when a song couldn't be played."
     },
     "keepAwake": {
-      "label": "Keep the computer awake while music plays",
+      "label": "Stay awake while music plays",
       "info": "The screen can still turn off."
     },
     "liquidGlass": {

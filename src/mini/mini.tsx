@@ -49,6 +49,9 @@ import { type Layer, useCover } from './use-cover'
  * always here, so nothing can lag behind while the window is resized.
  */
 
+/** As long as it waits for its first frame before it is shown. */
+const FRAME_MS = 40
+
 /** Until the main window has said something. */
 const NOTHING: MiniState = {
   song: null,
@@ -100,8 +103,18 @@ export function Mini() {
   const there = known !== null && layers.length > 0
   useEffect(() => {
     if (!there) return
-    const frame = requestAnimationFrame(() => send({ window: 'ready' }))
-    return () => cancelAnimationFrame(frame)
+    let said = false
+    const ready = () => {
+      if (!said) send({ window: 'ready' })
+      said = true
+    }
+    const frame = requestAnimationFrame(ready)
+    // A window that isn't on the screen yet may get one frame a second only.
+    const timer = window.setTimeout(ready, FRAME_MS)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
   }, [there])
 
   const liquid = look.theme === 'liquid-glass'
@@ -120,6 +133,8 @@ export function Mini() {
         {
           '--mini-next': next.length,
           '--mini-round': `${abilities.corners}px`,
+          // Never an empty player for one frame when the window comes.
+          visibility: there ? undefined : 'hidden',
         } as CSSProperties
       }
       // Anywhere on the cover, which is the whole window in one layout.

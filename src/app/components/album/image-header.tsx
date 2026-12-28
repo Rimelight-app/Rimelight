@@ -22,6 +22,7 @@ interface ImageHeaderProps {
   title: string
   subtitle?: string
   artistId?: string
+  artistHasNoPicture?: boolean
   artists?: IFeaturedArtist[]
   coverArtId?: string
   coverArtType: CoverArt
@@ -42,6 +43,7 @@ export default function ImageHeader({
   title,
   subtitle,
   artistId,
+  artistHasNoPicture,
   artists,
   coverArtId,
   coverArtType,
@@ -144,7 +146,11 @@ export default function ImageHeader({
             subtitle &&
             !hasMultipleArtists &&
             (artistId ? (
-              <AlbumArtistInfo id={artistId} name={subtitle} />
+              <AlbumArtistInfo
+                id={artistId}
+                name={subtitle}
+                noPicture={artistHasNoPicture}
+              />
             ) : (
               <p className="text-[15px] font-medium text-white/75">
                 {subtitle}

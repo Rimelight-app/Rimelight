@@ -48,6 +48,10 @@ export const abilitiesOf = (
   corners,
 })
 
+/** Electron only reads colours written with commas; it takes any other for
+ * white, and that showed when the window came and while it grew. */
+const PAGE = palette.page.replaceAll(' ', ', ')
+
 /** The page draws its first state before it is shown, but not for ever. */
 const PAGE_MS = 1500
 /** XWayland's pointer can be a step behind while the window moves. */
@@ -97,7 +101,7 @@ export function openMiniWindow({
     alwaysOnTop: above && settings.keepOnTop,
     skipTaskbar: true,
     show: false,
-    backgroundColor: palette.page,
+    backgroundColor: PAGE,
     icon: appIcon(),
     webPreferences: {
       preload: join(__dirname, '../preload/mini.cjs'),
@@ -137,9 +141,13 @@ export function openMiniWindow({
     asked = true
     // The app somebody is typing in keeps the keyboard.
     if (kind === 'helper' || kind === 'x11')
-      await showQuietly(win.getNativeWindowHandle(), () => {
-        if (!win.isDestroyed()) win.showInactive()
-      }).catch(() => {})
+      await showQuietly(
+        win.getNativeWindowHandle(),
+        win.getBackgroundColor(),
+        () => {
+          if (!win.isDestroyed()) win.showInactive()
+        },
+      ).catch(() => {})
     if (win.isDestroyed()) return
     if (!win.isVisible()) win.showInactive()
     applyPlace()

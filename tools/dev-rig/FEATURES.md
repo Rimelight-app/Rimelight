@@ -52,6 +52,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The connection breaks in the middle of a song, goes silent, or never answers: on from there, a message, one more try, both engines (0.8.1) | `e2e-broken-stream`, `ended-early-unit` |
 | Nothing goes to an address outside without being asked: no spell check, so no dictionary from Google (0.8.1) | `e2e-no-outside` |
 | Numbers and times: 50 543, 30:00:00, 1 min 40 s, < 1% (0.8.1) | `numbers-unit` |
+| The mini player comes as fast every time, dark from its first moment; quick clicks on its line all count (0.8.1) | `e2e-mini-open`, `e2e-mini` |
 
 ## Queue
 

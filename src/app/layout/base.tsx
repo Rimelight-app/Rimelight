@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FullscreenMode } from '@/app/components/fullscreen/page'
 import { useFullscreenStage } from '@/app/components/fullscreen/stage'
@@ -9,13 +9,14 @@ import { SidePanel } from '@/app/components/glass/side-panel'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Player } from '@/app/components/player/player'
 import { QueuePill } from '@/app/components/player/queue-pill'
-import { CreatePlaylistDialog } from '@/app/components/playlist/form-dialog'
 import { RemovePlaylistDialog } from '@/app/components/playlist/remove-dialog'
 import { SongInfoDialog } from '@/app/components/song/info-dialog'
 import { Header } from '@/app/layout/header'
 import { LiquidHeader } from '@/app/layout/liquid-header'
 import { cn } from '@/lib/utils'
+import { page } from '@/routes/page'
 import { usePlayerFullscreen } from '@/store/player.store'
+import { usePlaylists } from '@/store/playlists.store'
 import { useRimelightSettings } from '@/store/rimelight-settings.store'
 import { MainRoutes } from './main'
 import { PageInset, Shell } from './shell'
@@ -32,6 +33,17 @@ const MemoMainRoutes = memo(MainRoutes)
 const MemoNavRail = memo(NavRail)
 const MemoQueuePill = memo(QueuePill)
 const MemoAppBackdrop = memo(AppBackdrop)
+
+const PlaylistForm = page(() => import('@/app/components/playlist/form-dialog'))
+
+/** Create and edit a playlist. Its forms library is large and isn't loaded
+ * before the window is asked for the first time (0.8.1). */
+function PlaylistDialog() {
+  const { playlistDialogState: open } = usePlaylists()
+  const asked = useRef(false)
+  asked.current ||= open
+  return asked.current ? <PlaylistForm /> : null
+}
 
 let startPageApplied = false
 
@@ -99,7 +111,7 @@ export default function BaseLayout() {
       </Shell>
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />
-      <CreatePlaylistDialog />
+      <PlaylistDialog />
       <MemoFullscreenMode />
     </div>
   )

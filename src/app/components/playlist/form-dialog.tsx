@@ -44,7 +44,7 @@ const defaultValues: PlaylistSchema = {
   isPublic: true,
 }
 
-export function CreatePlaylistDialog() {
+export default function CreatePlaylistDialog() {
   const { t } = useTranslation()
   const { data, setData, playlistDialogState, setPlaylistDialogState } =
     usePlaylists()

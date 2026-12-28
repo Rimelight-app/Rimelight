@@ -12,10 +12,17 @@ type AlbumArtistProps = {
   name: string
 }
 
-export function AlbumArtistInfo({ id, name }: AlbumArtistProps) {
+export function AlbumArtistInfo({
+  id,
+  name,
+  noPicture,
+}: AlbumArtistProps & {
+  /** The server knows of no picture (it would send its own star). */
+  noPicture?: boolean
+}) {
   return (
     <div className="flex items-center gap-2">
-      <ArtistImage id={id} name={name} />
+      <ArtistImage id={noPicture ? undefined : id} name={name} />
       <ArtistLink id={id} name={name} />
     </div>
   )
@@ -49,7 +56,7 @@ export function AlbumMultipleArtistsInfo({
   )
 }
 
-function ArtistImage({ id, name }: AlbumArtistProps) {
+function ArtistImage({ id, name }: { id?: string; name: string }) {
   return (
     <div className="size-6 min-w-6 min-h-6 rounded-full bg-accent">
       <ImageLoader id={id} type="artist" size={COVER_SIZE.row}>

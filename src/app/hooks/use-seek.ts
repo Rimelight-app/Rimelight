@@ -53,8 +53,10 @@ export function useSeek(element: () => { currentTime: number } | null) {
     )
     state.current = next
     setPreview(next.phase === 'active' ? next.value : null)
-    if (next.phase !== 'active') {
-      window.clearTimeout(keyTimer.current)
+    if (next.phase !== 'active') window.clearTimeout(keyTimer.current)
+    // Not while it is only cancelled: the button is still down, and until it
+    // comes up the keys on the bar would do nothing (0.8.1).
+    if (next.phase === 'idle') {
       stopWatching.current?.()
       stopWatching.current = null
     }
@@ -111,6 +113,9 @@ export function useSeek(element: () => { currentTime: number } | null) {
     bind: {
       onPointerDown: (e: PointerEvent) => {
         if (!seekable || e.button !== 0) return
+        // The one before may have ended where nobody saw it.
+        stopWatching.current?.()
+        stopWatching.current = null
         send({ type: 'press', token: playingToken() })
         watch()
       },

@@ -120,51 +120,62 @@ export function AnimatedCoversSettings() {
         </ContentItem>
       )}
 
-      <ContentItem>
-        <ContentItemTitle
-          info={t('settings.privacy.services.animatedCover.screens.album.info')}
-        >
-          {t('settings.privacy.services.animatedCover.screens.album.label')}
-        </ContentItemTitle>
-        <ContentItemForm>
-          <Switch checked={screens.album} onCheckedChange={screens.setAlbum} />
-        </ContentItemForm>
-      </ContentItem>
+      {/* Where they show: only a question while there are any. */}
+      {enabled && (
+        <>
+          <ContentItem>
+            <ContentItemTitle
+              info={t(
+                'settings.privacy.services.animatedCover.screens.album.info',
+              )}
+            >
+              {t('settings.privacy.services.animatedCover.screens.album.label')}
+            </ContentItemTitle>
+            <ContentItemForm>
+              <Switch
+                checked={screens.album}
+                onCheckedChange={screens.setAlbum}
+              />
+            </ContentItemForm>
+          </ContentItem>
 
-      <ContentItem>
-        <ContentItemTitle
-          info={t(
-            'settings.privacy.services.animatedCover.screens.fullscreen.info',
-          )}
-        >
-          {t(
-            'settings.privacy.services.animatedCover.screens.fullscreen.label',
-          )}
-        </ContentItemTitle>
-        <ContentItemForm>
-          <Switch
-            checked={screens.fullscreen}
-            onCheckedChange={screens.setFullscreen}
-          />
-        </ContentItemForm>
-      </ContentItem>
+          <ContentItem>
+            <ContentItemTitle
+              info={t(
+                'settings.privacy.services.animatedCover.screens.fullscreen.info',
+              )}
+            >
+              {t(
+                'settings.privacy.services.animatedCover.screens.fullscreen.label',
+              )}
+            </ContentItemTitle>
+            <ContentItemForm>
+              <Switch
+                checked={screens.fullscreen}
+                onCheckedChange={screens.setFullscreen}
+              />
+            </ContentItemForm>
+          </ContentItem>
 
-      <ContentItem>
-        <ContentItemTitle
-          info={t(
-            'settings.privacy.services.animatedCover.screens.playerBar.info',
-          )}
-        >
-          {t('settings.privacy.services.animatedCover.screens.playerBar.label')}
-        </ContentItemTitle>
-        <ContentItemForm>
-          <Switch
-            checked={screens.playerBar}
-            onCheckedChange={screens.setPlayerBar}
-          />
-        </ContentItemForm>
-      </ContentItem>
-
+          <ContentItem>
+            <ContentItemTitle
+              info={t(
+                'settings.privacy.services.animatedCover.screens.playerBar.info',
+              )}
+            >
+              {t(
+                'settings.privacy.services.animatedCover.screens.playerBar.label',
+              )}
+            </ContentItemTitle>
+            <ContentItemForm>
+              <Switch
+                checked={screens.playerBar}
+                onCheckedChange={screens.setPlayerBar}
+              />
+            </ContentItemForm>
+          </ContentItem>
+        </>
+      )}
       <ContentSeparator className="!mt-3" />
     </>
   )

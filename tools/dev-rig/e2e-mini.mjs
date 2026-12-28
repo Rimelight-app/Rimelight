@@ -185,6 +185,25 @@ try {
   })
   check('a drag seeks once, when it is let go', held.progress > held.duration * 0.4 && Boolean(quarter), { held, now: await app() })
 
+  // Quick clicks: pressed and let go within 2 ms, as a tap on a touchpad.
+  const missed = []
+  for (let i = 0; i < 30; i++) {
+    const part = i % 2 ? 0.25 : 0.6
+    await mini.mouse.click(b.x + b.width * part, b.y + b.height / 2)
+    const there = await until(async () => {
+      const a = await app()
+      return Math.abs(a.progress - a.duration * part) <= 2
+    }, 1200)
+    if (!there) missed.push([i, part, await app()])
+    await sleep(200)
+    if (i === 9 || i === 19) {
+      // Another song in between: it once took a stuck line with it.
+      await player('setSongList', songs, i === 19 ? 3 : 2)
+      await until(async () => (await app()).index === (i === 19 ? 3 : 2))
+      await sleep(500)
+    }
+  }
+  check('30 quick clicks on the line: 30 seeks', missed.length === 0, missed.map(([i, part, a]) => [i, part, a.index, a.progress, a.duration]))
   // Keys.
   await mini.locator('body').press('Space')
   check('Space pauses', Boolean(await until(async () => !(await app()).playing)))
@@ -328,6 +347,8 @@ try {
   await setting({ minimizeMain: false })
   mini = watch(await openMini(s))
   await sleep(500)
+  const page = await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => /mini\.html/.test(x.webContents.getURL()))?.getBackgroundColor())
+  check('its window is dark before anything is drawn, not white', Number.parseInt(page?.slice(1, 3), 16) < 0x30, page)
   check('without "Minimize Rimelight" it stays', !(await mainWindow(s)).minimized)
   check('the button in the bar says that it is open', (await win.getAttribute(at('player-mini-button'), 'aria-pressed')) === 'true')
   await win.keyboard.press('Control+m')

@@ -83,6 +83,7 @@ export const SCRIPTS = [
   { f: 'e2e-account-scope.mjs', rig: 'big', min: 4 },
   { f: 'e2e-bright-cover.mjs', rig: 'big', min: 4 },
   { f: 'e2e-no-outside.mjs', rig: 'small' },
+  { f: 'e2e-mini-open.mjs', rig: 'small', min: 3 },
   { f: 'e2e-names.mjs', rig: 'big', min: 6 },
   { f: 'e2e-album-panel.mjs', rig: 'big', min: 4 },
   { f: 'e2e-backdrop-race.mjs', rig: 'big', min: 4 },

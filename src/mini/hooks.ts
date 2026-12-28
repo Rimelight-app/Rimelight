@@ -93,6 +93,7 @@ export function useSeeking(duration: number, seekable: boolean) {
   const [preview, setPreview] = useState<number | null>(null)
   const state = useRef<SeekState>(IDLE)
   const timer = useRef(0)
+  const unwatch = useRef(() => {})
   const song = usePage((s) => s.state?.song?.id)
 
   const step = (e: SeekEvent) => {
@@ -100,6 +101,8 @@ export function useSeeking(duration: number, seekable: boolean) {
     state.current = next
     setPreview(next.phase === 'active' ? next.value : null)
     if (next.phase !== 'active') window.clearTimeout(timer.current)
+    // Not while it is only cancelled: the button is still down.
+    if (next.phase === 'idle') unwatch.current()
     if (commit !== undefined) send({ do: 'seek', seconds: commit })
     // It shows the new place at once; the main window says the same soon.
     if (commit !== undefined)
@@ -108,19 +111,23 @@ export function useSeeking(duration: number, seekable: boolean) {
   const latest = useRef(step)
   latest.current = step
 
-  // The button can come up anywhere, also outside of the window.
-  const pressed = preview !== null || state.current.phase !== 'idle'
-  useEffect(() => {
-    if (!pressed) return
+  /**
+   * The button can come up anywhere, also outside of the window. Listened for
+   * from the press itself: an effect comes later than the end of a quick
+   * click or a tap on the touchpad.
+   */
+  const watch = () => {
+    unwatch.current()
     const up = () => latest.current({ type: 'release', token: playing() })
     const cancel = () => latest.current({ type: 'cancel' })
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
-    return () => {
+    unwatch.current = () => {
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
     }
-  }, [pressed])
+  }
+  useEffect(() => () => unwatch.current(), [])
 
   // Another song, or the window loses the keyboard: nothing was decided.
   // biome-ignore lint/correctness/useExhaustiveDependencies: for every song
@@ -141,6 +148,7 @@ export function useSeeking(duration: number, seekable: boolean) {
       onPointerDown: (e: React.PointerEvent) => {
         if (!seekable || e.button !== 0) return
         step({ type: 'press', token: playing() })
+        watch()
       },
       onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
         step({ type: 'move', value: Number(e.currentTarget.value) }),

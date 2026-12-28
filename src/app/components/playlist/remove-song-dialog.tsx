@@ -63,7 +63,7 @@ export function RemoveSongFromPlaylistDialog() {
         <AlertDialogFooter>
           <AlertDialogCancel>{t('logout.dialog.cancel')}</AlertDialogCancel>
           <AlertDialogAction onClick={handleRemoveFromPlaylist}>
-            {t('logout.dialog.confirm')}
+            {t('playlist.form.removeSong.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

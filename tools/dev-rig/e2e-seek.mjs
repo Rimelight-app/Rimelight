@@ -93,6 +93,9 @@ try {
     got = await seeks()
     const x = await st()
     check(`${where}: Escape: no seek${fs ? ', and the player stays open' : ''}`, got.length === 0 && (!fs || x.fs), JSON.stringify(got))
+    await win.keyboard.press('ArrowRight')
+    got = await seeks()
+    check(`${where}: the arrow keys work right after a cancelled drag`, got.length === 1, JSON.stringify(got))
     // The window loses the focus.
     await go(0.3)
     await win.mouse.down()

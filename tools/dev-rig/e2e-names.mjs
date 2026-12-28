@@ -217,7 +217,7 @@ try {
   has(await look('Settings, audio, ReplayGain on'), 'combobox "Audio engine"', 'button "PreAmp (dB) Lower"', 'textbox "PreAmp (dB)"')
   await settings('privacy')
   await sleep(1000)
-  await turnOn(['Enable Animated Covers', 'Use a custom URL'])
+  await turnOn(['Animated covers', 'Use a custom URL'])
   await look('Settings, privacy, own addresses')
   await settings('servers')
   await sleep(1000)
