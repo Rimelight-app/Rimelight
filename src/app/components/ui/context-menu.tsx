@@ -51,6 +51,7 @@ const ContextMenuSubContent = React.forwardRef<
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
+        collisionPadding={8}
         ref={mergedRef}
         className={cn(
           // Not cut off: "Add to playlist" has a list in it (ui/scroll-area.tsx).
@@ -82,6 +83,7 @@ const ContextMenuContent = React.forwardRef<
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
+        collisionPadding={8}
         ref={mergedRef}
         className={cn(
           'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md cp-surface',

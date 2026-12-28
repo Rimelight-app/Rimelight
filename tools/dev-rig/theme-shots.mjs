@@ -772,7 +772,7 @@ await step('z01-login', async () => {
     .click()
   await sleep(800)
   await win
-    .getByRole('button', { name: /^Continue$/ })
+    .getByRole('button', { name: /^Log out$/ })
     .last()
     .click()
   await sleep(3000)

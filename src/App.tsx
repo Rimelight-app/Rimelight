@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { isDesktop } from 'react-device-detect'
 import { RouterProvider } from 'react-router-dom'
 import { Linux } from '@/app/components/controls/linux'
+import { loadSettings } from '@/app/components/settings/load'
 import { EffectsObserver } from '@/app/observers/effects-observer'
 import { HandoffObserver } from '@/app/observers/handoff-observer'
 import { KeepAwakeObserver } from '@/app/observers/keep-awake-observer'
@@ -22,10 +23,8 @@ import { router } from '@/routes/router'
 import { useAppSettings } from '@/store/app.store'
 import { isDesktop as isElectron, isLinux } from '@/utils/desktop'
 
-const SettingsDialog = page(() => import('@/app/components/settings/dialog'))
+const SettingsDialog = page(loadSettings)
 
-/** With all its pages a sixth of the app's code: loaded when it is opened for
- * the first time, not at every start (0.8.1). */
 function Settings() {
   const { openDialog } = useAppSettings()
   const asked = useRef(false)

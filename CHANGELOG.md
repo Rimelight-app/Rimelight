@@ -8,7 +8,9 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 A small player that stays above your other windows, also above fullscreen ones. Open it with its button in the player bar or with **Ctrl+M**. Rimelight goes out of the way meanwhile, and comes back to its place when you press *Back*, double-click the cover, press Ctrl+M again or start Rimelight again.
 
-- **Make it any size.** From a thin strip to a tall window with the cover on top. The layout follows the size: cover, title and buttons first, then the time line, Shuffle, Repeat and the like button.
+The idea came from [@dimovvv1](https://github.com/dimovvv1). Thank you!
+
+- **Make it any size.** From a thin strip to a tall window with the cover on top. The layout follows the size: cover, title and buttons first, then the like button, Shuffle and the times.
 - **The line being sung**, for songs with synced lyrics, and **the next three songs** when there is room. A click plays one of them.
 - **The scroll wheel changes the volume**, in the same steps as in the player bar.
 - **It snaps to the edges and corners** of your screen, and remembers its size and place.
@@ -20,8 +22,18 @@ On Linux it was tested with GNOME 46, 50 and 51, on Ubuntu's and Fedora's own pa
 
 ### Changed
 
-- **The button with the two arrows in the player bar is gone.** Click the cover to open the fullscreen player, or press **Ctrl+Enter**.
+- **The button with the two arrows in the player bar is gone.** Click the cover to open the fullscreen player, or press **Ctrl+Enter**. Also an idea of [@dimovvv1](https://github.com/dimovvv1).
 - Covers and Play buttons have the soft shadows they were always meant to have. A mistake in the styles had hidden them.
+- **The same quiet scrollbar everywhere.** The song list on Now playing, the artists in Search and a few other places had the bright one of the system.
+- An icon stands where an artist or album has no picture, instead of an empty box or the server's star.
+- Large numbers are easier to read: 50 543 songs. In Statistics, a little is no longer shown as 0 %.
+- Settings and questions say more clearly what a switch or button does: *Delete*, *Remove* and *Log out* instead of *Continue*.
+- A page that can't be found, or that breaks, says so in plain words.
+- **The app starts with a third less code to load.** Settings and other parts are loaded when you open them.
+
+### Private
+
+- **No spell check, and nothing sent to Google.** Chromium, which Rimelight is built on, fetched a spelling dictionary from a Google server at the first start. It no longer does, and the old file is deleted.
 
 ### When the connection breaks
 
@@ -33,6 +45,9 @@ On Linux it was tested with GNOME 46, 50 and 51, on Ubuntu's and Fedora's own pa
 - **Hyprland (Omarchy):** Rimelight's own minimize button did nothing. It now goes to the workspace for minimized windows and comes back to where it was.
 - On GNOME and Hyprland, *Show* in the tray's menu brings back a minimized window.
 - A very short error answer from the server could be saved as a song and called *downloaded*.
+- Playlists longer than a day showed a wrong length: 30 hours were *06:00:00*.
+- The account button jumped to the middle of the title bar on Home, Search, Now playing and Statistics (Glass).
+- After a cancelled drag on the time line, the arrow keys on it did nothing until the next click.
 
 ## [0.8.0] - 2026-12-26
 

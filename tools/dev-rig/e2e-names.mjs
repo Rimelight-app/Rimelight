@@ -257,7 +257,7 @@ try {
   await sleep(600)
   await win.getByRole('menuitem', { name: /log ?out/i }).first().click()
   await sleep(800)
-  await win.getByRole('button', { name: /^Continue$/ }).last().click()
+  await win.getByRole('button', { name: /^Log out$/ }).last().click()
   await win.locator('#username').waitFor({ timeout: 15_000 })
   await sleep(800)
   has(await look('sign-in'), 'textbox "URL', 'textbox "Username', 'textbox "Password')

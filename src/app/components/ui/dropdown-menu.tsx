@@ -52,6 +52,7 @@ const DropdownMenuSubContent = React.forwardRef<
   )
   return (
     <DropdownMenuPrimitive.SubContent
+      collisionPadding={8}
       ref={mergedRef}
       className={cn(
         // Not cut off: "Add to playlist" has a list in it (ui/scroll-area.tsx).
@@ -83,6 +84,7 @@ const DropdownMenuContent = React.forwardRef<
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
+        collisionPadding={8}
         ref={mergedRef}
         sideOffset={sideOffset}
         className={cn(

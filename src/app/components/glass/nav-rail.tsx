@@ -12,6 +12,7 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import { Link, useLocation } from 'react-router-dom'
 import CommandMenu from '@/app/components/command/command-menu'
 import { glassClass, useGlass } from '@/app/components/liquid/use-glass'
+import { loadSettings } from '@/app/components/settings/load'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { curve, times } from '@/design/tokens'
@@ -28,6 +29,7 @@ function RailButton({
   active = false,
   to,
   onClick,
+  onNear,
   liquid = false,
 }: {
   icon: LucideIcon
@@ -35,6 +37,8 @@ function RailButton({
   active?: boolean
   to?: string
   onClick?: () => void
+  /** The pointer or the keyboard has come to it. */
+  onNear?: () => void
   liquid?: boolean
 }) {
   const className = liquid
@@ -73,7 +77,13 @@ function RailButton({
           {content}
         </Link>
       ) : (
-        <button type="button" onClick={onClick} className={className}>
+        <button
+          type="button"
+          onClick={onClick}
+          onPointerEnter={onNear}
+          onFocus={onNear}
+          className={className}
+        >
           {content}
         </button>
       )}
@@ -230,6 +240,7 @@ export function NavRail() {
         icon={Settings}
         label={t('settings.label')}
         onClick={() => setOpenDialog(true)}
+        onNear={loadSettings}
         liquid={liquid}
       />
 
