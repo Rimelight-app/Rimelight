@@ -14,12 +14,12 @@ readline.createInterface({ input: py.stdout }).on('line', (l) => q.shift()(JSON.
 const vm = async (w, a) => { const r = await new Promise((s) => { q.push(s); py.stdin.write(JSON.stringify([w, a]) + '\n') }); if (r.error) throw new Error(r.error); return r.ok }
 let failed = 0
 const check = (n, ok, d = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? `  (${typeof d === 'string' ? d : JSON.stringify(d)})` : ''}`); if (!ok) failed++ }
-const clients = async () => { for (let i = 0; i < 5; i++) { const r = await vm('hc', 'clients'); if (Array.isArray(r)) return r; console.log('clients?', JSON.stringify(r).slice(0, 200)); await sleep(700) } return [] }
+const clients = async () => { for (let i = 0; i < 20; i++) { const r = await vm('hc', 'clients'); if (Array.isArray(r)) return r; await sleep(700) } return [] }
 const TITLE = 'Rimelight Mini Player'
 const brief = (c) => c && { title: c.title, at: c.at, size: c.size, pinned: c.pinned, floating: c.floating, ws: c.workspace.name }
 const mini = async () => (await clients()).find((c) => c.title === TITLE)
 const main = async () => (await clients()).find((c) => /rimelight/.test(c.class) && c.title !== TITLE)
-const active = async () => { for (let i = 0; i < 4; i++) { const r = await vm('hc', 'activewindow'); if (r && typeof r === 'object') return r; await sleep(500) } return {} }
+const active = async () => { for (let i = 0; i < 16; i++) { const r = await vm('hc', 'activewindow'); if (r && typeof r === 'object') return r; await sleep(500) } return {} }
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9333')
 const pages = () => browser.contexts().flatMap((c) => c.pages())
 const win = pages().find((p) => /index\.html/.test(p.url()))

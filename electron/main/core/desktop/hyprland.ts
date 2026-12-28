@@ -18,6 +18,11 @@ const PARKING = 'special:minimized'
  * "no" (step A: a window that had been parked was hidden as well).
  */
 const ANSWER_MS = 8000
+/** Asked again this often, before a window counts as lost and is hidden. */
+const TRIES = 3
+/** A window that moves may be listed at its old place for a moment. */
+const MOVES_MS = 100
+const MOVES_FOR_MS = 5000
 
 export type HyprWindow = {
   address: string
@@ -96,16 +101,20 @@ export function connectHyprland(env: Env) {
     return lua
   }
 
-  const dispatch = async (luaCall: string, old: string) => {
+  /** null: no answer. */
+  const tell = async (luaCall: string, old: string) => {
     const answer = (await speaksLua())
       ? await ask(`/eval hl.dispatch(${luaCall})`)
       : await ask(`/dispatch ${old}`)
-    return answer?.trim() === 'ok'
+    return answer === null ? null : answer.trim() === 'ok'
   }
+  const dispatch = async (luaCall: string, old: string) =>
+    (await tell(luaCall, old)) === true
 
   /** The windows of this program. null: no answer. */
   const windows = async (pid: number) => {
-    const all = await json<HyprWindow[]>('clients')
+    let all: HyprWindow[] | null = null
+    for (let i = 0; i < TRIES && !all; i++) all = await json('clients')
     return all?.filter((w) => w.pid === pid) ?? null
   }
 
@@ -225,12 +234,22 @@ export function connectHyprland(env: Env) {
     /** Out of the way. false: Hyprland said that it is still where it was. */
     async park(w: HyprWindow) {
       if (!isAddress(w.address)) return false
-      const asked = await dispatch(
+      const asked = await tell(
         `hl.dsp.window.move({ window = "address:${w.address}", workspace = "${PARKING}", follow = false })`,
         `movetoworkspacesilent ${PARKING},address:${w.address}`,
       )
-      const now = (await windows(w.pid))?.find((o) => o.address === w.address)
-      return now ? now.workspace.name === PARKING : asked
+      const there = async () => {
+        const now = (await windows(w.pid))?.find((o) => o.address === w.address)
+        return now ? now.workspace.name === PARKING : asked === true
+      }
+      const until = Date.now() + MOVES_FOR_MS
+      for (let looks = 1; ; looks++) {
+        if (await there()) return true
+        // It said no, or time is up; one slow answer isn't all of it.
+        if (asked === false || (looks >= TRIES && Date.now() > until))
+          return false
+        await new Promise((next) => setTimeout(next, MOVES_MS))
+      }
     },
 
     /** How round it cuts the corners of windows, in px. null: no answer. */

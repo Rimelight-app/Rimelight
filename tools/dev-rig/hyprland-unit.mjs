@@ -22,7 +22,7 @@ const t = async (name, fn) => {
 const run = fs.mkdtempSync(path.join(os.tmpdir(), 'hypr-'))
 let n = 0
 /** A Hyprland that speaks Lua or not; `refuse`: what it says no to. */
-async function stand({ lua = true, version = '0.57.0', refuse = null, silent = false } = {}) {
+async function stand({ lua = true, version = '0.57.0', refuse = null, silent = false, deaf = 0, slow = 0 } = {}) {
   const signature = `s${n++}`
   fs.mkdirSync(path.join(run, 'hypr', signature), { recursive: true })
   const heard = []
@@ -31,8 +31,13 @@ async function stand({ lua = true, version = '0.57.0', refuse = null, silent = f
     { address: '0xbb', pid: 7, title: 'Rimelight Mini Player', at: [9, 9], size: [340, 124], floating: true, pinned: true, workspace: { id: 3, name: '3' } },
     { address: '0xcc', pid: 8, title: 'Terminal', at: [0, 0], size: [9, 9], floating: false, pinned: false, workspace: { id: 1, name: '1' } },
   ]
+  let moving = null
   const answer = (q) => {
-    if (q === 'j/clients') return JSON.stringify(windows)
+    if (q === 'j/clients') {
+      if (deaf-- > 0) return ''
+      if (moving && slow-- <= 0) moving()
+      return JSON.stringify(windows)
+    }
     if (q === 'j/version') return JSON.stringify({ version })
     if (q === 'j/monitors')
       return JSON.stringify([
@@ -47,7 +52,12 @@ async function stand({ lua = true, version = '0.57.0', refuse = null, silent = f
     if (to) {
       const [address, name] = lua ? [to[1], to[2]] : [to[2], to[1]]
       const w = windows.find((x) => x.address === address)
-      w.workspace = { id: Number(name) || -98, name: name.replace(/^name:/, '') }
+      const move = () => {
+        w.workspace = { id: Number(name) || -98, name: name.replace(/^name:/, '') }
+        moving = null
+      }
+      if (slow > 0) moving = move
+      else move()
     }
     return 'ok'
   }
@@ -118,6 +128,14 @@ await t('back to a workspace with a name, and to a special one', async () => {
   assert.ok(s.heard.some((q) => q.includes('workspace = "name:web \\"2\\""')), s.heard.join('\n'))
   await s.h.unpark(w, { id: -99, name: 'special:notes' })
   assert.ok(s.heard.some((q) => q.includes('workspace = "special:notes"')))
+  s.close()
+})
+await t('a busy one: asked again when it says nothing, and waited for while the window is on its way', async () => {
+  const s = await stand({ deaf: 2, slow: 3 })
+  const w = await main(s.h)
+  assert.ok(w)
+  assert.equal(await s.h.park(w), true)
+  assert.equal((await main(s.h)).workspace.name, 'special:minimized')
   s.close()
 })
 await t('it says no: that isn\'t taken for parked', async () => {
