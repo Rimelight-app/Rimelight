@@ -342,6 +342,46 @@ async function look(
   }
 }
 
+// ---------------------------------------------------------------- one playlist
+
+/**
+ * What getPlaylist and createPlaylist answer: which songs, in order. Looked
+ * into outside the window, because a long one is megabytes. `keep`: the
+ * library has it from now on.
+ */
+export async function playlistAnswer(body: Uint8Array) {
+  if (isStored()) {
+    try {
+      const answer = await write('readPlaylist', body, true)
+      const { list } = answer
+      return {
+        ...answer,
+        keep: () =>
+          follow(async () => {
+            if (list)
+              await write('putPlaylists', {
+                lists: [list],
+                songs: { [list.id]: body },
+                only: true,
+              })
+          }),
+      }
+    } catch (error) {
+      failed(error)
+    }
+  }
+  const data = JSON.parse(new TextDecoder().decode(body))['subsonic-response']
+  const playlist = data?.playlist
+  return {
+    ok: data?.status === 'ok',
+    code: (data?.error?.code as number | undefined) ?? 0,
+    serverVersion: (data?.serverVersion as string | undefined) ?? null,
+    ids: ((playlist?.entry ?? []) as { id: string }[]).map((song) => song.id),
+    readonly: playlist?.readonly === true,
+    keep: async () => {},
+  }
+}
+
 // ---------------------------------------------------------------- following
 
 /** Something was changed here and the server has it: the library follows. */

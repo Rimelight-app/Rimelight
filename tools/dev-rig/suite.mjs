@@ -37,7 +37,8 @@ export const SCRIPTS = [
   { f: 'e2e-features.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-library.mjs', rig: 'small', min: 10, size: '1440x900' },
   { f: 'library-server.mjs', rig: 'small', min: 4, env: { OWN: '1' } },
-  { f: 'e2e-playlist-order.mjs', rig: 'small', min: 8, size: '1440x900' },
+  { f: 'e2e-playlist-order.mjs', rig: 'small', min: 10, size: '1440x900' },
+  { f: 'e2e-playlist-order.mjs', rig: 'small', min: 10, size: '1440x900', env: { THEME: 'liquid-glass', ONLY: 'move|drag|long' } },
   { f: 'e2e-song-menu.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-song-menu.mjs', rig: 'small', min: 8, size: '1440x900', env: { THEME: 'liquid-glass' } },
   { f: 'e2e-sign-in.mjs', rig: 'small', min: 5, size: '1440x900' },
@@ -81,7 +82,7 @@ export const SCRIPTS = [
   { f: 'e2e-panel-idle.mjs', rig: 'big', min: 6, size: '1720x1000' },
   { f: 'e2e-covers.mjs', rig: 'big', min: 3, size: '1440x900' },
   // Waits until the server has named the covers of 5 000 albums.
-  { f: 'library-server.mjs', rig: 'big', min: 10 },
+  { f: 'library-server.mjs', rig: 'big', min: 10, env: { SPREAD: '1' } },
   { f: 'e2e-071.mjs', rig: 'big', min: 6 },
   { f: 'e2e-account-scope.mjs', rig: 'big', min: 4 },
   { f: 'e2e-bright-cover.mjs', rig: 'big', min: 4 },

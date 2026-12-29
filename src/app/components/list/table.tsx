@@ -24,7 +24,10 @@ import { useLocation } from 'react-router-dom'
 import { AlbumDiscNumber } from '@/app/components/album/disc-number'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { PlaylistOptions } from '@/app/components/playlist/options'
-import { SongMenuOptions } from '@/app/components/song/menu-options'
+import {
+  SongMenuOptions,
+  type SongsFrom,
+} from '@/app/components/song/menu-options'
 import { SelectedSongsMenuOptions } from '@/app/components/song/selected-options'
 import { Button } from '@/app/components/ui/button'
 import { Input } from '@/app/components/ui/input'
@@ -33,6 +36,7 @@ import {
   scrollAreaViewportSelector,
 } from '@/app/components/ui/scroll-area'
 import { useEntryState } from '@/app/hooks/use-entry-state'
+import { curve } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { shortcuts } from '@/shortcuts'
 import {
@@ -44,6 +48,7 @@ import {
 import type { Playlist } from '@/types/responses/playlist'
 import type { ISong } from '@/types/responses/song'
 import { scrolledTo } from '@/utils/scroll-top'
+import { moveItem } from '@/utils/songListFunctions'
 import {
   claimScroll,
   findSpot,
@@ -53,7 +58,10 @@ import {
 import { QualityTip } from './cells'
 import {
   type Column,
+  type Entry,
+  entriesOf,
   nextSort,
+  placesAfter,
   type RowInfo,
   type TableSort,
   tableOrder,
@@ -62,6 +70,7 @@ import {
 import { type MoreMenu, RowContextMenu, RowMoreMenu } from './row-menus'
 import { TablePages } from './table-pages'
 import { Tips } from './tips'
+import { GLIDE_MS, useRowDrag } from './use-row-drag'
 import { type Rows, useRows } from './use-rows'
 
 /** What the records are: decides the menus and what "in the player" means. */
@@ -91,6 +100,12 @@ interface TableProps<T> {
   footer?: ReactNode
   /** The songs are this playlist's: their menu can take them out of it. */
   playlist?: string
+  /**
+   * The rows can be dragged into another order (0.8.2), while the table shows
+   * the page's own: not sorted, not searched. `data` changes after it, or it
+   * says false.
+   */
+  onMove?: (from: number, to: number) => boolean
   /** Names this list, so Back returns to the same row (0.7.5). */
   viewKey?: string
   /** There is more to load: loads it. */
@@ -101,6 +116,8 @@ interface TableProps<T> {
 interface Clicked<T> {
   place: number
   record: T
+  /** In a list that can be put in another order. */
+  entry?: Entry
   chosen: { place: number; record: T }[]
 }
 
@@ -112,6 +129,20 @@ const AHEAD = 14
 const BEHIND = 3
 
 const idOf = (record: unknown) => String((record as { id?: string })?.id ?? '')
+
+/** What lies over a page where it scrolls: the pieces of glass, or its own bar. */
+function coveredIn(scroller: HTMLElement | null) {
+  const page = scroller?.querySelector('.lg-page')
+  if (!page) {
+    const bar = scroller?.querySelector<HTMLElement>('[data-page-bar]')
+    return { top: bar?.offsetHeight ?? 0, bottom: 0 }
+  }
+  const { paddingTop, paddingBottom } = getComputedStyle(page)
+  return {
+    top: Number.parseFloat(paddingTop),
+    bottom: Number.parseFloat(paddingBottom),
+  }
+}
 
 const placeOf = (target: EventTarget | null) => {
   const row = (target as Element | null)?.closest?.<HTMLElement>('[data-place]')
@@ -138,6 +169,7 @@ export function Table<T>({
   emptyText = 'No results.',
   footer,
   playlist,
+  onMove,
   viewKey,
   more: loadMore,
 }: TableProps<T>) {
@@ -201,19 +233,58 @@ export function Table<T>({
   })
   useRemembered({ viewKey, size, data, order, scroller, drawn })
 
+  // ---- another order, by hand
+
+  const canMove =
+    Boolean(onMove) && !sort && !(searchIn && search) && !paged && !discs
+  const entriesRef = useRef<Entry[]>([])
+  const movedEntries = useRef<Entry[] | undefined>(undefined)
+  const entries = useMemo(() => {
+    if (!onMove) return entriesRef.current
+    const now = entriesOf(
+      data.map(idOf),
+      entriesRef.current,
+      movedEntries.current,
+    )
+    entriesRef.current = now
+    movedEntries.current = undefined
+    return now
+  }, [data, onMove])
+  const move = useCallback(
+    (from: number, to: number) => {
+      movedEntries.current = moveItem(entriesRef.current, from, to)
+      return onMove?.(from, to) ?? false
+    },
+    [onMove],
+  )
+  const covered = useCallback(() => coveredIn(scroller()), [scroller])
+  const placeAt = (index: number) =>
+    (lines[index] as { place: number } | undefined)?.place ?? -1
+  const { dragging, press, elements, place, isDragsClick } = useRowDrag({
+    list: entries,
+    keyOf: (index) => entries[placeAt(index)],
+    size,
+    scroller,
+    start: drawn.start,
+    covered,
+    onDrop: move,
+  })
+
   // ---- the selected rows, by their places in the page's list
 
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const lastSelected = useRef<number | null>(null)
   const clear = useCallback(() => setSelected(new Set()), [])
   // The list has changed under them: at these places stand other songs now.
-  const chosenFrom = useRef(data)
-  if (chosenFrom.current !== data) {
+  const chosenFrom = useRef({ data, entries })
+  if (chosenFrom.current.data !== data) {
     const was = chosenFrom.current
-    chosenFrom.current = data
-    if ([...selected].some((i) => idOf(data[i]) !== idOf(was[i]))) {
+    chosenFrom.current = { data, entries }
+    if ([...selected].some((i) => idOf(data[i]) !== idOf(was.data[i]))) {
+      // Only another order: the same songs stay the selected ones.
+      const now = onMove && placesAfter(selected, was.entries, entries)
       lastSelected.current = null
-      clear()
+      setSelected(new Set(now ?? []))
     }
   }
   const inOrder = useMemo(
@@ -262,14 +333,45 @@ export function Table<T>({
   const more = useRef<MoreMenu>(null)
   /** What was clicked. The list may change while the menu is open. */
   const [menuFor, setMenuFor] = useState<Clicked<T> | null>(null)
-  const moreFor = useRef<T | undefined>(undefined)
+  const moreFor = useRef<Omit<Clicked<T>, 'chosen'> | null>(null)
   const songMenu = kind === 'song'
-  const from = playlist ? { playlist } : undefined
+  /** For the entry that was clicked, wherever it stands by now. */
+  const fromList = (entry?: Entry): SongsFrom | undefined => {
+    if (!playlist) return undefined
+    if (!canMove || !entry) return { playlist }
+    const go = (toEnd: boolean) => () => {
+      const now = entriesRef.current
+      const from = now.indexOf(entry)
+      if (from < 0) return
+      movedBy.current = from
+      move(from, toEnd ? now.length - 1 : 0)
+    }
+    const at = entries.indexOf(entry)
+    return {
+      playlist,
+      toTop: at > 0 ? go(false) : undefined,
+      toEnd: at >= 0 && at < entries.length - 1 ? go(true) : undefined,
+    }
+  }
+  /** The place that the menu has just moved a song from. */
+  const movedBy = useRef<number | null>(null)
+  /** The keyboard stays there; its song may be far away by now. */
+  const onMenuClosed = (e: Event) => {
+    const at = movedBy.current
+    movedBy.current = null
+    if (at === null) return
+    const more = box.current?.querySelector<HTMLElement>(
+      `[data-row-index="${at}"] [data-act=more]`,
+    )
+    if (!more) return
+    e.preventDefault()
+    more.focus({ preventScroll: true })
+  }
   const buildMenu =
     songMenu || kind === 'playlist'
       ? () => {
           if (!menuFor) return null
-          const { record, place, chosen } = menuFor
+          const { record, place, entry, chosen } = menuFor
           if (!songMenu)
             return (
               <PlaylistOptions
@@ -281,7 +383,7 @@ export function Table<T>({
           if (chosen.length)
             return (
               <SelectedSongsMenuOptions
-                from={from}
+                from={fromList(entry)}
                 songs={chosen.map((c) => c.record as unknown as ISong)}
                 places={chosen.map((c) => c.place)}
                 clear={clear}
@@ -290,7 +392,7 @@ export function Table<T>({
           return (
             <SongMenuOptions
               variant="context"
-              from={from}
+              from={fromList(entry)}
               songs={[record as unknown as ISong]}
               places={[place]}
             />
@@ -308,13 +410,13 @@ export function Table<T>({
     (e.target as Element).closest<HTMLElement>('[data-act]')
   const openMore = (button: HTMLElement) => {
     const place = placeOf(button)
-    moreFor.current = data[place]
+    moreFor.current = { place, record: data[place], entry: entries[place] }
     more.current?.open(button, place)
   }
 
   const onClick = (e: MouseEvent) => {
     const place = placeOf(e.target)
-    if (place < 0) return
+    if (place < 0 || isDragsClick()) return
     const button = actOf(e)
     if (!button) return pressRow(e, place)
     const act = button.dataset.act
@@ -325,7 +427,11 @@ export function Table<T>({
   }
   const onContextMenu = (e: MouseEvent) => {
     const place = placeOf(e.target)
-    if (place < 0 || (e.target as Element).closest('[data-no-menu]')) {
+    if (
+      place < 0 ||
+      dragging ||
+      (e.target as Element).closest('[data-no-menu]')
+    ) {
       // Neither ours nor the browser's.
       e.preventDefault()
       return
@@ -335,6 +441,7 @@ export function Table<T>({
     setMenuFor({
       place,
       record: data[place],
+      entry: entries[place],
       chosen: selectable
         ? order
             .filter((i) => now.has(i))
@@ -348,10 +455,18 @@ export function Table<T>({
   }
   const onPointerDown = (e: PointerEvent) => {
     const button = actOf(e)
-    if (button?.dataset.act !== 'more' || e.button !== 0 || e.ctrlKey) return
-    // The menu takes the focus, not the button.
-    e.preventDefault()
-    openMore(button)
+    if (button?.dataset.act === 'more' && e.button === 0 && !e.ctrlKey) {
+      // The menu takes the focus, not the button.
+      e.preventDefault()
+      openMore(button)
+      return
+    }
+    // A finger scrolls, and with these keys a press selects.
+    if (!canMove || e.pointerType === 'touch') return
+    if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
+    const place = placeOf(e.target)
+    if (place >= 0 && !(e.target as Element).closest('button, a'))
+      press(e, place)
   }
   const onKeyDown = (e: KeyboardEvent) => {
     const button = actOf(e)
@@ -387,10 +502,14 @@ export function Table<T>({
     selected.has(line(index)?.place ?? Number.NaN)
 
   const rows = lines.length ? (
-    <RowContextMenu build={buildMenu}>
+    <RowContextMenu build={buildMenu} onClosed={onMenuClosed}>
       <div
         ref={box}
-        className="relative w-full"
+        // Nothing under the pointer answers while a row is dragged.
+        className={clsx(
+          'relative w-full',
+          dragging && 'cursor-grabbing *:pointer-events-none',
+        )}
         style={
           {
             height: lines.length * size,
@@ -404,18 +523,25 @@ export function Table<T>({
         onKeyDown={onKeyDown}
         {...touch}
       >
-        {drawn.rows.map((index) => {
+        {(onMove
+          ? elements(drawn.rows)
+          : drawn.rows.map((index) => ({
+              element: index % drawn.pool,
+              index,
+              fresh: false,
+            }))
+        ).map(({ element, index, fresh }) => {
           const at = lines[index]
-          const key = index % drawn.pool
           if ('disc' in at)
-            return <DiscLine key={key} index={index} disc={at.disc} />
+            return <DiscLine key={element} index={index} disc={at.disc} />
           const record = data[at.place]
           const active = activeId !== undefined && idOf(record) === activeId
           const chosen = selected.has(at.place)
           return (
             <TableRow
-              key={key}
+              key={element}
               index={index}
+              {...(onMove && place(index, fresh))}
               place={at.place}
               record={record}
               columns={shown as Column<unknown>[]}
@@ -456,17 +582,19 @@ export function Table<T>({
         }}
       />
       {(songMenu || kind === 'playlist') && (
-        <RowMoreMenu menu={more}>
+        <RowMoreMenu menu={more} onClosed={onMenuClosed}>
           {(place) =>
             songMenu ? (
               <SongMenuOptions
                 variant="dropdown"
-                from={from}
-                songs={[moreFor.current as ISong]}
+                from={fromList(moreFor.current?.entry)}
+                songs={[moreFor.current?.record as ISong]}
                 places={[place]}
               />
             ) : (
-              <PlaylistMore playlist={moreFor.current as Playlist} />
+              <PlaylistMore
+                playlist={moreFor.current?.record as unknown as Playlist}
+              />
             )
           }
         </RowMoreMenu>
@@ -585,6 +713,10 @@ function PlaylistMore({ playlist }: { playlist: Playlist }) {
 interface TableRowProps extends RowInfo {
   /** Its line in the table; `place`: its record in the page's list. */
   place: number
+  /** Where it is drawn, in a list that can be put in another order. */
+  y?: number
+  glide?: boolean
+  isDragged?: boolean
   record: unknown
   columns: Column<unknown>[]
   look: 'page' | 'library'
@@ -600,6 +732,9 @@ interface TableRowProps extends RowInfo {
 const TableRow = memo(function TableRow({
   index,
   place,
+  y,
+  glide,
+  isDragged,
   record,
   columns,
   look,
@@ -621,6 +756,7 @@ const TableRow = memo(function TableRow({
       data-row-index={index}
       data-place={place}
       data-state={chosen && 'selected'}
+      data-dragging={isDragged ? '' : undefined}
       className={
         look === 'library'
           ? clsx(
@@ -636,9 +772,15 @@ const TableRow = memo(function TableRow({
               'hover:bg-white/[0.06] data-[state=selected]:bg-white/[0.11]',
               clickable && 'cursor-pointer',
               highlighted && 'row-active bg-white/[0.08]',
+              isDragged &&
+                'z-10 rounded-xl !bg-white/[0.16] ring-1 ring-inset ring-white/15 shadow-row-lifted',
             )
       }
-      style={rowStyle(index, size)}
+      style={
+        y === undefined
+          ? rowStyle(index, size)
+          : movingStyle(index, size, y, glide)
+      }
     >
       {columns.map((column) => (
         <div
@@ -661,6 +803,18 @@ const rowStyle = (index: number, size: number) =>
   ({
     top: index * size,
     height: size,
+    readingOrder: `${index}`,
+  }) as CSSProperties
+
+/** The same place by `transform`: it can glide to another one. */
+const movingStyle = (index: number, size: number, y: number, glide = false) =>
+  ({
+    top: 0,
+    height: size,
+    transform: `translateY(${y}px)`,
+    transition: glide
+      ? `transform ${GLIDE_MS}ms ${curve('press')}, background-color 150ms`
+      : undefined,
     readingOrder: `${index}`,
   }) as CSSProperties
 

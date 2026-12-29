@@ -24,9 +24,12 @@ export interface MoreMenu {
 /** The menu behind the three dots, one for the whole table. */
 export function RowMoreMenu({
   menu,
+  onClosed,
   children,
 }: {
   menu: RefObject<MoreMenu | null>
+  /** It has closed and would give the keyboard back to the button. */
+  onClosed?: (event: Event) => void
   children: (place: number) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -49,7 +52,11 @@ export function RowMoreMenu({
       <DropdownMenuTrigger asChild>
         <StandIn el={at.button} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+      <DropdownMenuContent
+        align="end"
+        onClick={(e) => e.stopPropagation()}
+        onCloseAutoFocus={onClosed}
+      >
         {children(at.place)}
       </DropdownMenuContent>
     </DropdownMenu>

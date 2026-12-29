@@ -1241,13 +1241,16 @@ export class LibraryDb {
     }
   }
 
-  /** getPlaylist, as one of readPlaylists' lists. */
-  readPlaylist(body: Uint8Array) {
+  /** getPlaylist, as one of readPlaylists' lists; with `songs`, their ids. */
+  readPlaylist(body: Uint8Array, songs = false) {
     const { data, ...answer } = this.open(body)
-    if (!answer.ok || !data.playlist) return { ...answer, list: null }
-    const { entry: _, ...p } = data.playlist as Json
+    const none = { ids: [] as string[], readonly: false, list: null }
+    if (!answer.ok || !data.playlist) return { ...answer, ...none }
+    const { entry, ...p } = data.playlist as Json
     return {
       ...answer,
+      ids: songs ? list(entry).map((s) => String(s.id)) : [],
+      readonly: p.readonly === true,
       list: {
         id: String(p.id),
         changed: text(p.changed),

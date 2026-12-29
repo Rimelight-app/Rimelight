@@ -1190,6 +1190,8 @@
       "address": "Server address"
     },
     "playlistEdit": {
+      "toTop": "Move to top",
+      "toEnd": "Move to end",
       "added": "Added to \"{{playlist}}\"",
       "already": {
         "title": "Already in this playlist",
@@ -1205,6 +1207,12 @@
         "readonly": "Nothing was removed: this playlist can't be changed here.",
         "missing": "Nothing was removed: a song's file is missing on the server, and this Navidrome would remove the wrong song.",
         "changed": "Nothing was removed: this playlist has changed. Please try again."
+      },
+      "move": {
+        "readonly": "Nothing was moved: this playlist can't be changed here.",
+        "long": "Nothing was moved: Navidrome can't save another order for more than 9,900 songs.",
+        "missing": "Nothing was moved: a song's file is missing on the server, and saving another order now would delete that song from the playlist.",
+        "changed": "Nothing was moved: this playlist has changed. Please try again."
       }
     },
     "problem": {

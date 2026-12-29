@@ -114,6 +114,7 @@ export function StickyHeader({
           className,
         )}
         ref={barRef}
+        data-page-bar=""
         // Starts hidden; the effect above writes the fade from then on.
         style={{ ...style, opacity: 0, pointerEvents: 'none' }}
         inert

@@ -9,8 +9,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const load = (f) =>
   import(pathToFileURL(path.join(root, 'src/app/components/list', f)).href)
 const { moveRows, poolSize, rowsInView } = await load('rows.ts')
-const { byNumber, byText, nextSort, tableOrder, withDiscs } =
-  await load('records.ts')
+const {
+  byNumber,
+  byText,
+  entriesOf,
+  nextSort,
+  placesAfter,
+  tableOrder,
+  withDiscs,
+} = await load('records.ts')
+const { queueAutoScroll, queueDragPosition } = await load(
+  '../fullscreen/queue-drag.ts',
+)
 let n = 0
 const t = (name, fn) => {
   try {
@@ -197,5 +207,67 @@ t('several discs have titles, one disc has none', () => {
     { place: 1 },
   ])
   assert.deepEqual(withDiscs([{}, {}], [0, 1]), [{ place: 0 }, { place: 1 }])
+})
+
+// ---- a list that can be put in another order (0.8.2)
+const split = (s) => s.split('')
+t(
+  'entries stay the same while the list says the same, and go with a move',
+  () => {
+    const a = entriesOf(split('abcb'), [])
+    assert.equal(entriesOf(split('abcb'), a), a)
+    // The first b dragged behind the second one: each keeps its own.
+    const moved = [a[0], a[2], a[3], a[1]]
+    assert.equal(entriesOf(split('acbb'), a, moved), moved)
+    // The move didn't come: something else did.
+    const other = entriesOf(split('cabb'), a, moved)
+    assert.deepEqual(
+      other.map((e) => a.indexOf(e)),
+      [2, 0, 1, 3],
+    )
+    const more = entriesOf(split('abxb'), a)
+    assert.deepEqual(
+      more.map((e) => a.indexOf(e)),
+      [0, 1, -1, 3],
+    )
+  },
+)
+t('the selected places after another order; after other songs: none', () => {
+  const a = entriesOf(split('abcb'), [])
+  const b = [a[3], a[0], a[2], a[1]]
+  assert.deepEqual(placesAfter([0, 3], a, b), [1, 0])
+  assert.deepEqual(placesAfter([], a, b), [])
+  assert.equal(placesAfter([0], a, entriesOf(split('abc'), a)), null)
+  assert.equal(placesAfter([0], a, entriesOf(split('abcx'), a)), null)
+})
+t('dragging in a list further down a page', () => {
+  const list = { count: 20, row: 56, viewportHeight: 500 }
+  const end = 20 * 56 - 500
+  const step = (scrollTop, speed) =>
+    queueAutoScroll({ ...list, scrollTop, speed })
+  // The list still begins 200 px below the free part: down, never up.
+  assert.equal(step(-200, 30), -170)
+  assert.equal(step(-200, -30), -200)
+  assert.equal(step(10, -30), 0)
+  assert.equal(step(end - 10, 30), end)
+  // A short one ends before the free part does.
+  const short = { ...list, count: 5 }
+  assert.equal(queueAutoScroll({ ...short, scrollTop: -400, speed: 30 }), -370)
+  assert.equal(
+    queueAutoScroll({ ...short, scrollTop: -230, speed: 30 }),
+    5 * 56 - 500,
+  )
+  // The dragged row stays between the first song and the last one in view.
+  const drag = (clientY, scrollTop) =>
+    queueDragPosition({
+      ...list,
+      from: 2,
+      clientY,
+      startY: 300,
+      scrollTop,
+      startScroll: scrollTop,
+    })
+  assert.deepEqual(drag(-500, -200), { offset: -112, to: 0 })
+  assert.deepEqual(drag(2000, -200), { offset: 300 - 56 - 112, to: 4 })
 })
 console.log(`${n} passed`)

@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { replaceEqualDeep, useQuery } from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import ImageHeader from '@/app/components/album/image-header'
 import { PlaylistFallback } from '@/app/components/fallbacks/playlist-fallbacks'
@@ -13,8 +13,10 @@ import { useLookAt } from '@/app/hooks/use-look-at'
 import ErrorPage, { PageLoadError } from '@/app/pages/error-page'
 import { songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
+import { moveSong } from '@/service/playlist-order'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
+import type { PlaylistWithEntries } from '@/types/responses/playlist'
 import type { ISong } from '@/types/responses/song'
 import { convertSecondsToHumanRead } from '@/utils/convertSecondsToTime'
 import { queryKeys } from '@/utils/queryKeys'
@@ -22,11 +24,25 @@ import { queryKeys } from '@/utils/queryKeys'
 const COLUMNS = ['index', 'title', 'album', 'duration', 'select']
 const NO_SONGS: ISong[] = []
 
+/**
+ * Put in another order here, the songs are the same objects: nothing to
+ * compare. In a long playlist that would hold up the drop.
+ */
+const shareSongs = (was: unknown, now: unknown) => {
+  const [a, b] = [was, now] as (PlaylistWithEntries | undefined)[]
+  const first = b?.entry?.[0]
+  return first && a?.entry?.includes(first) ? now : replaceEqualDeep(was, now)
+}
+
 export default function Playlist() {
   const { playlistId } = useParams() as { playlistId: string }
   const { t } = useTranslation()
   const { setSongList } = usePlayerActions()
   const [searchActive, setSearchActive] = useState(false)
+  const move = useCallback(
+    (from: number, to: number) => moveSong(playlistId, from, to),
+    [playlistId],
+  )
 
   useLookAt('playlist', playlistId)
   const {
@@ -37,6 +53,7 @@ export default function Playlist() {
   } = useQuery({
     queryKey: [queryKeys.playlist.single, playlistId],
     queryFn: () => subsonic.playlists.getOne(playlistId),
+    structuralSharing: shareSongs,
   })
 
   // Only while there is nothing to show yet: a background refetch keeps the
@@ -94,6 +111,7 @@ export default function Playlist() {
           show={COLUMNS}
           data={playlist.entry ?? NO_SONGS}
           playlist={playlist.id}
+          onMove={playlist.readonly ? undefined : move}
           onPlay={(place) => {
             setSongList(playlist.entry, place, false, {
               id: playlist.id,

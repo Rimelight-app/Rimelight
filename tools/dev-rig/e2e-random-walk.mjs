@@ -1,7 +1,8 @@
 // The app used at random, like somebody who clicks before anything is ready:
 // pages, cards, rows, menus, the queue, the panels, fullscreen, search, the
-// command menu, Settings, themes, window sizes, seeking, skipping. After every
-// few steps the app has to make sense (0.8.0, before the release).
+// command menu, Settings, themes, window sizes, seeking, skipping, dragging in
+// the queue and in a playlist of its own (0.8.2). After every few steps the app
+// has to make sense, and no song may be lost (0.8.0, before the release).
 //
 // The same SEED gives the same steps. A failure prints the last ones.
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-random-walk.mjs
@@ -49,6 +50,30 @@ const p10k = await findPlaylist('Big Playlist 10000')
 const some = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 30, offset: 900 })).albumList2.album
 const real = (await api('search3', { query: 'Perf Song', songCount: 5 })).searchResult3.song
 const long = (await api('getAlbum', { id: (await findAlbum('Three Hours')).id })).album.song
+// One that may be put in another order: a playlist of the rig comes from a file.
+const mine = (await api('search3', { query: 'Cold', songCount: 40, albumCount: 0, artistCount: 0 })).searchResult3.song.map((s) => s.id)
+const walk = (await api('createPlaylist', { name: 'Walk' })).playlist.id
+for (const id of mine) await api('updatePlaylist', { playlistId: walk, songIdToAdd: id })
+const held = async () => ((await api('getPlaylist', { id: walk })).playlist.entry ?? []).map((s) => s.id)
+
+/** Takes a row that can be seen, somewhere else, and lets go or changes its mind. */
+const drag = async (rows) => {
+  const seen = await win.evaluate((q) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.top > 130 && r.bottom < innerHeight - 110).map((r) => [r.x + r.width * 0.55, r.y + r.height / 2]), rows)
+  if (!seen.length) return
+  const [x, y] = pick(seen)
+  await win.mouse.move(x, y)
+  await win.mouse.down()
+  // Now and then past the edge of the list.
+  const to = between(40, 880)
+  await win.mouse.move(x + between(-30, 30), to, { steps: pick([2, 6, 20]) })
+  await sleep(pick([0, 0, 150, 600]))
+  const end = pick(['drop', 'drop', 'drop', 'wheel', 'escape', 'page', 'panel'])
+  if (end === 'wheel') await win.mouse.wheel(0, between(-400, 400))
+  if (end === 'escape') await key('Escape')
+  if (end === 'page') await hash('/')
+  if (end === 'panel') await key('Control+j')
+  await win.mouse.up()
+}
 
 /** A real click in the middle of something that can be clicked now. */
 const click = async (selector, options = {}) => {
@@ -99,6 +124,15 @@ const STEPS_BY_WEIGHT = [
   [6, 'Lyrics', () => click('[data-testid=player-lyrics-button]')],
   [4, 'a song of the queue', () => click('aside [data-row-index]', { twice: true })],
   [4, 'out of the queue', async () => { if (await click('aside [data-row-index]')) await key('Delete') }],
+  [4, 'drag in the queue', () => drag('aside [data-row-index]')],
+  [4, 'the menu of a song in the queue', () => click('aside [data-row-index]', { button: 'right' })],
+  [4, 'the playlist to drag in', () => hash(`/library/playlists/${walk}`)],
+  [9, 'drag in the playlist', async () => {
+    if (!(await win.evaluate(() => location.hash)).includes(walk)) await hash(`/library/playlists/${walk}`)
+    await sleep(pick([200, 900]))
+    for (let n = pick([1, 1, 3]); n; n--) await drag('#main-scroll-area [data-place]')
+  }],
+  [5, 'a shortcut', () => key(pick(['Control+j', 'Control+l', 'Control+d', 'Control+Shift+M', 'Control+Shift+M']))],
   [3, 'undo', () => click('[data-testid=undo-remove]')],
   [6, 'fullscreen', () => click(FULLSCREEN)],
   [2, 'fullscreen, closed', () => key('Escape')],
@@ -213,6 +247,7 @@ const look = () =>
       off: document.documentElement.hasAttribute('data-page-off'),
       body: getComputedStyle(document.body).pointerEvents,
       gliding: document.querySelectorAll('[data-gliding]').length,
+      dragged: document.querySelectorAll('[data-dragging]').length,
       nodes: document.getElementsByTagName('*').length,
       hash: location.hash,
     }
@@ -278,6 +313,7 @@ try {
       check('the mini player says the same', Boolean(agrees), `${b?.title} ${b?.play} for ${a.title} ${a.playing}, ${where()}`)
     }
     check('nothing is left of a slide', a.gliding === 0, where())
+    check('no row is still held', a.dragged === 0, where())
     check('the page can be used again', a.open > 0 || (!a.off && a.body !== 'none'), `${a.off} ${a.body}, ${where()}`)
     check('no errors', s.errors.length === 0, s.errors.splice(0).join(' | ').slice(0, 500))
     if (a.playing) {
@@ -335,6 +371,23 @@ try {
   await sleep(1200)
   await hash('/library/albums')
   await sleep(2500)
+  // The playlist: every song is still there, and the page shows what the server has.
+  const has = await held()
+  const left = [...has]
+  const lost = mine.filter((id) => {
+    const n = left.indexOf(id)
+    if (n >= 0) left.splice(n, 1)
+    return n < 0
+  })
+  check('no song of the playlist is lost', lost.length === 0, `${lost.length} of ${mine.length}`)
+  await hash(`/library/playlists/${walk}`)
+  await sleep(2500)
+  const titles = await win.evaluate(() => [...document.querySelectorAll('#main-scroll-area [data-place]')].map((r) => [Number(r.dataset.place), r.querySelector('span.font-medium')?.textContent]).sort((x, y) => x[0] - y[0]).map((x) => x[1]))
+  const want = (await api('getPlaylist', { id: walk })).playlist.entry.slice(0, titles.length).map((s) => s.title)
+  check('the page shows the order the server has', titles.length > 5 && titles.join() === want.join(), `${titles.slice(0, 5).join(', ')} for ${want.slice(0, 5).join(', ')}`)
+  console.log(`      the playlist was put in another order: ${has.join() !== mine.join()}`)
+  await hash('/library/albums')
+  await sleep(1500)
   const a = await look()
   console.log(`${failed ? 'FAIL' : 'PASS'}  ${STEPS} steps with seed ${SEED}: ${looks} looks, ${failed} things wrong`)
   if (process.env.SHOT) await win.screenshot({ path: process.env.SHOT })
@@ -349,6 +402,7 @@ try {
   failed++
   console.log(`FAIL  stopped after: ${last.slice(-12).join(' → ')}\n${e.stack}`)
 } finally {
+  await api('deletePlaylist', { id: walk })
   await s.close()
   await proxy?.stop()
 }

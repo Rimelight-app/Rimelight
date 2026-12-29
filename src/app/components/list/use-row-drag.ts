@@ -48,7 +48,8 @@ interface UseRowDrag {
   /** Where the first row is while that is at its top (use-rows.ts). */
   start?: () => number
   covered?: () => Covered
-  onDrop: (from: number, to: number) => void
+  /** False: it stays where it was. */
+  onDrop: (from: number, to: number) => unknown
 }
 
 /**
@@ -251,8 +252,8 @@ export function useRowDrag({
       pressRef.current = null
       if (current) setDrag(null)
       if (commit && press?.active && current && current.from !== current.to) {
-        setDropped({ from: current.from, to: current.to, list })
-        onDrop(current.from, current.to)
+        const { from, to } = current
+        if (onDrop(from, to) !== false) setDropped({ from, to, list })
       }
       if (press?.active) {
         // The release also fires a click on the row; don't act on it.

@@ -97,6 +97,7 @@ read with every check, and artists when their page is opened.
 | The disk is full | the app works as without a copy |
 | A server is removed in Settings, or the last sign-in of an account is gone | its database is deleted |
 | Something was changed here (like, rating, playlist) | first on the server, as always; then in the copy. If the copy can't follow, pages ask the server until it can |
+| Songs were taken out of a playlist or dragged into another order here | the server is asked first what it has; if that isn't what is on screen, nothing is written (`playlist-order.ts`). The answer to a new order goes straight into the copy |
 
 ### Until the first read is done
 

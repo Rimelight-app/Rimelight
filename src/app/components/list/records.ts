@@ -111,3 +111,48 @@ export function withDiscs<T extends { discNumber?: number }>(
   }
   return seen.size > 1 ? lines : order.map((place) => ({ place }))
 }
+
+/** A place in a list that people can put in order: known by itself, because
+ * the same song may be in it twice. */
+export interface Entry {
+  id: string
+}
+
+const says = (entries: Entry[] | undefined, ids: string[]) =>
+  entries?.length === ids.length && entries.every((e, i) => e.id === ids[i])
+
+/**
+ * The list's entries. They stay the same objects while it says the same, and
+ * go with their songs when it is put in another order. `moved`: how they stand
+ * after a move made here.
+ */
+export function entriesOf(
+  ids: string[],
+  was: Entry[],
+  moved?: Entry[],
+): Entry[] {
+  if (says(was, ids)) return was
+  if (moved && says(moved, ids)) return moved
+  const left = new Map<string, Entry[]>()
+  for (let i = was.length - 1; i >= 0; i--) {
+    const same = left.get(was[i].id)
+    if (same) same.push(was[i])
+    else left.set(was[i].id, [was[i]])
+  }
+  return ids.map((id) => left.get(id)?.pop() ?? { id })
+}
+
+/**
+ * Where these places of `was` are now, if it is only another order of the same
+ * entries. Null: something came or went.
+ */
+export function placesAfter(
+  places: Iterable<number>,
+  was: Entry[],
+  now: Entry[],
+): number[] | null {
+  if (was.length !== now.length) return null
+  const at = new Map(now.map((entry, i) => [entry, i]))
+  if (was.some((entry) => !at.has(entry))) return null
+  return [...places].map((place) => at.get(was[place]) as number)
+}

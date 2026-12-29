@@ -117,6 +117,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The song menu (0.8.2): its entries in every place, Go to album, Go to artist (several, on their own pages), Like for one and for all | `e2e-song-menu`, both themes |
 | Playlists: create, edit, delete, add songs | `e2e-features` |
 | "Already in this playlist" (0.8.2): none, some or all of the songs, a new playlist, no answer; the message after adding, also over the fullscreen player | `e2e-features`, `e2e-song-menu` |
+| Dragging songs into another order in a playlist, and Move to top / Move to end (0.8.2): at once on the page, one after the other on the server, only over the very list that was on screen; a song that is in it twice, 9 900 songs, edges, Escape, a missing file, a change on the phone, no answer, playlists that aren't ours, sorted or searched | `e2e-playlist-order` (both Navidrome versions, both themes), `playlist-order-unit`, `list-rows-unit`, `e2e-random-walk` |
 | Songs are removed from a playlist only if the server has the list that is on screen: a missing file, a change on the phone, no answer (0.8.2) | `e2e-playlist-order` (both Navidrome versions), `playlist-order-unit`, `e2e-local` |
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
 | Single file downloads | `e2e-features` (the saved files, two at once, a server that is away) |

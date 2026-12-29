@@ -11,6 +11,10 @@ import {
 } from '@/types/responses/playlist'
 import { ISong } from '@/types/responses/song'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
+import { createOrders } from './playlist-order-rules'
+
+/** New orders on their way to the server (playlist-order.ts). */
+export const orders = createOrders()
 
 const getAll = () =>
   stored(
@@ -28,7 +32,7 @@ const getAll = () =>
  * The songs go in the body: hundreds of them in the address are too long for
  * many servers in front of Navidrome (nginx stops at 8 kB).
  */
-const post = (query: URLSearchParams) => ({
+export const post = (query: URLSearchParams) => ({
   method: 'POST',
   body: query,
   headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -37,7 +41,7 @@ const post = (query: URLSearchParams) => ({
 
 const pause = () => new Promise((r) => setTimeout(r, 0))
 
-const getOne = (id: string) =>
+const readOne = (id: string) =>
   stored(
     async () => {
       const found = await read('playlist', id)
@@ -61,6 +65,16 @@ const getOne = (id: string) =>
     'playlists',
   )
 
+async function getOne(id: string): Promise<PlaylistWithEntries> {
+  const saves = orders.saves(id)
+  const playlist = await readOne(id)
+  // A new order was written while the old one was being read.
+  if (saves !== orders.saves(id)) return getOne(id)
+  return playlist.entry
+    ? { ...playlist, entry: orders.arrange(id, playlist.entry) }
+    : playlist
+}
+
 /**
  * Which songs are in it, from the copy on this computer; null without one.
  * No request: whoever asks has just looked whether the copy is up to date.
@@ -73,12 +87,12 @@ const idsHere = (id: string) =>
   )
 
 async function remove(id: string) {
-  await httpClientOrThrow<SubsonicResponse>('/deletePlaylist', {
-    method: 'DELETE',
-    query: {
-      id,
-    },
-  })
+  await orders.inTurn(id, () =>
+    httpClientOrThrow<SubsonicResponse>('/deletePlaylist', {
+      method: 'DELETE',
+      query: { id },
+    }),
+  )
   await playlistsChanged(id)
 }
 
@@ -105,11 +119,12 @@ async function create(name: string, songs?: string[]) {
 }
 
 async function update(params: UpdateParams) {
-  await change(params)
+  await orders.inTurn(params.playlistId, () => change(params))
   await playlistsChanged()
 }
 
-async function change({
+/** Without waiting for its turn, and without telling the library. */
+export async function change({
   playlistId,
   name,
   comment,

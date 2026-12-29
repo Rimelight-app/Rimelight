@@ -16,7 +16,14 @@ import { GoTo } from './go-to'
  * opened in, and never looks at the open page: behind the queue that may be a
  * playlist, too.
  */
-export type SongsFrom = { playlist: string } | { queue: () => void }
+export type SongsFrom =
+  | {
+      playlist: string
+      /** It is shown in its own order; without one the song is there already. */
+      toTop?: () => void
+      toEnd?: () => void
+    }
+  | { queue: () => void }
 
 interface SongMenuOptionsProps {
   variant: 'context' | 'dropdown'
@@ -96,6 +103,20 @@ export function SongMenuOptions({
             }}
           />
         </OptionsButtons.AddToPlaylistOption>
+      )}
+      {one && from && 'toTop' in from && (
+        <>
+          <OptionsButtons.MoveToTop
+            variant={variant}
+            disabled={!from.toTop}
+            onClick={on(() => from.toTop?.())}
+          />
+          <OptionsButtons.MoveToEnd
+            variant={variant}
+            disabled={!from.toEnd}
+            onClick={on(() => from.toEnd?.())}
+          />
+        </>
       )}
       {from && 'queue' in from && (
         <OptionsButtons.RemoveFromQueue

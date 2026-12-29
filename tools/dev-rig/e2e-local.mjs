@@ -267,6 +267,28 @@ await test('removing a song from a playlist while the file of another one is mis
   await api('deletePlaylist', { id })
 })
 
+await test('dragging songs into another order works here, too (0.8.2)', async () => {
+  const album = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 10 })).albumList2.album.find((x) => x.name === 'Neon Tides')
+  const songs = (await api('getAlbum', { id: album.id })).album.song.slice(0, 4)
+  await api('createPlaylist', { name: 'E2E order' })
+  const { id } = (await api('getPlaylists')).playlists.playlist.find((p) => p.name === 'E2E order')
+  for (const x of songs) await api('updatePlaylist', { playlistId: id, songIdToAdd: x.id })
+  const order = async () => (await api('getPlaylist', { id })).playlist.entry.map((x) => songs.findIndex((y) => y.id === x.id)).join('')
+  await go(`/library/playlists/${id}`)
+  await sleep(1200)
+  const row = (n) => win.locator(`[data-test-id="table-row"][data-place="${n}"]`)
+  const b = await row(0).boundingBox()
+  await win.mouse.move(b.x + 640, b.y + 28)
+  await win.mouse.down()
+  await win.mouse.move(b.x + 640, b.y + 28 + 2 * 56, { steps: 8 })
+  await win.mouse.up()
+  expect(await until(async () => (await order()) === '1203', 5000), `dragged: ${await order()}`)
+  await row(3).click({ button: 'right', position: { x: 640, y: 28 } })
+  await win.getByRole('menuitem', { name: 'Move to top' }).click()
+  expect(await until(async () => (await order()) === '3120', 5000), `Move to top: ${await order()}`)
+  await api('deletePlaylist', { id })
+})
+
 await test('settings: local library section shows folder and status', async () => {
   await win.evaluate(() => {
     const st = window.__cp.app.getState()

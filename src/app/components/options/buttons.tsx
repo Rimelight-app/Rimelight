@@ -1,5 +1,7 @@
 import omit from 'lodash/omit'
 import {
+  ArrowDownToLine,
+  ArrowUpToLine,
   DownloadIcon,
   Heart,
   Info,
@@ -59,6 +61,32 @@ function PlayLast({ variant = 'dropdown', ...props }: DropdownMenuItemProps) {
       variant={variant}
       icon={<ListEnd className="mr-2 h-4 w-4" />}
       label={t('options.addLast')}
+      {...props}
+    />
+  )
+}
+
+function MoveToTop({ variant = 'dropdown', ...props }: DropdownMenuItemProps) {
+  const { t } = useTranslation()
+
+  return (
+    <MenuItemFactory
+      variant={variant}
+      icon={<ArrowUpToLine className="mr-2 h-4 w-4" />}
+      label={t('rimelight.playlistEdit.toTop')}
+      {...props}
+    />
+  )
+}
+
+function MoveToEnd({ variant = 'dropdown', ...props }: DropdownMenuItemProps) {
+  const { t } = useTranslation()
+
+  return (
+    <MenuItemFactory
+      variant={variant}
+      icon={<ArrowDownToLine className="mr-2 h-4 w-4" />}
+      label={t('rimelight.playlistEdit.toEnd')}
       {...props}
     />
   )
@@ -217,6 +245,8 @@ function Like({
 }
 
 export const OptionsButtons = {
+  MoveToTop,
+  MoveToEnd,
   Like,
   Play,
   StartRadio,
