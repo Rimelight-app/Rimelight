@@ -80,7 +80,7 @@ class LiquidConcentricTest {
             ClearPlayTheme(reduceMotion = true) {
                 CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted, LocalFakeCovers provides FakeServer::cover) {
                     Box(Modifier.fillMaxSize()) {
-                        GlassSheetLayout(null, "Song menu", {}, glass = SheetGlass.Menu) {
+                        GlassSheetLayout(null, "Song menu", {}) {
                             SongMenuContent(FakeServer.playing) {}
                         }
                     }

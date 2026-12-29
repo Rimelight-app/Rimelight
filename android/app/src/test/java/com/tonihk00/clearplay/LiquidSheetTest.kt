@@ -31,7 +31,7 @@ class LiquidSheetTest {
                 CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted,
                     LocalFakeCovers provides FakeServer::cover) {
                     Box(Modifier.fillMaxSize()) {
-                        GlassSheetLayout(null, "Song menu", { count++ }, glass = SheetGlass.Menu) {
+                        GlassSheetLayout(null, "Song menu", { count++ }) {
                             SongMenuContent(FakeServer.playing) {}
                         }
                     }

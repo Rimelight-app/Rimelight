@@ -135,6 +135,8 @@ class V167ContinueBarTest {
         start()
         tab("Settings").performClick()
         settle()
+        rule.onNodeWithText("Appearance").performClick()
+        settle(2_000)
         scrollToEnd()
         rule.onNodeWithText("Widget").performClick()
         settle(2_000)
@@ -155,7 +157,7 @@ class V167ContinueBarTest {
         settle()
         scrollToEnd()
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Back up and restore").performClick()
+        rule.onNodeWithText("Storage and backup").performClick()
         // Mid-slide: the pill appears; a few frames later it goes again, still mid-slide.
         rule.mainClock.advanceTimeBy(80)
         showOffer()
@@ -165,7 +167,7 @@ class V167ContinueBarTest {
         showOffer()
         rule.mainClock.autoAdvance = true
         settle(2_000)
-        assertEquals("the backup page opened (Settings is gone)", 0, rule.onAllNodesWithText("About Rimelight").fetchSemanticsNodes().size)
+        assertEquals("the storage page opened (Settings is gone)", 0, rule.onAllNodesWithText("About Rimelight").fetchSemanticsNodes().size)
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         settle(2_000)
         assertEquals("Back returned to Settings", 1, rule.onAllNodesWithText("About Rimelight").fetchSemanticsNodes().size)
@@ -182,7 +184,7 @@ class V167ContinueBarTest {
         tab("Settings").performClick()
         settle()
         scrollToEnd()
-        rule.onNodeWithText("Back up and restore").performClick()
+        rule.onNodeWithText("Storage and backup").performClick()
         settle(2_000)
         // The back swipe is under way (finger down, half across) when the pill shows, then leaves.
         rule.runOnUiThread {
@@ -200,7 +202,7 @@ class V167ContinueBarTest {
         settle(2_000)
         assertEquals("the swipe went back to Settings", 1, rule.onAllNodesWithText("About Rimelight").fetchSemanticsNodes().size)
         // And plain Back / the tabs still work after it.
-        rule.onNodeWithText("Back up and restore").performClick()
+        rule.onNodeWithText("Storage and backup").performClick()
         settle(2_000)
         showOffer()
         settle(2_000)

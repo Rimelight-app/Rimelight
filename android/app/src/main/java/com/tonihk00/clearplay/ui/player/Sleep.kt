@@ -1,22 +1,17 @@
 package com.tonihk00.clearplay.ui.player
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -24,9 +19,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.player.PlayerConnection
-import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.GlassSheet
-import com.tonihk00.clearplay.ui.theme.Cp
+import com.tonihk00.clearplay.ui.components.SheetAction
+import com.tonihk00.clearplay.ui.components.SheetButtons
+import com.tonihk00.clearplay.ui.components.SheetRow
+import com.tonihk00.clearplay.ui.components.SheetTitle
+import com.tonihk00.clearplay.ui.components.sheetEnd
 import kotlinx.coroutines.delay
 
 /** "Pauses in 23 min", "Pauses after this song", or null. */
@@ -52,29 +50,19 @@ fun sleepLabel(sleep: PlayerConnection.Sleep?): String? {
 
 val SleepChoices = listOf(15, 30, 45, 60, 90)
 
-/** The sleep timer's choices: frosted glass over the app (GlassSheet), like the song menu. */
+/** The sleep timer's choices, as buttons on the menus' glass. The same sheet from the player and from Settings. */
 @Composable
 fun SleepSheet(sleep: PlayerConnection.Sleep?, onSet: (Int?, Boolean) -> Unit, onDismiss: () -> Unit) {
+    fun set(minutes: Int?, endOfSong: Boolean) { onSet(minutes, endOfSong); onDismiss() }
     GlassSheet("Sleep timer", onDismiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-            Text("Sleep timer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
-            sleepLabel(sleep)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, modifier = Modifier.padding(horizontal = 22.dp))
-            }
-            SleepChoices.forEach { m -> SleepRow("$m minutes") { onSet(m, false); onDismiss() } }
-            SleepRow("End of this song") { onSet(null, true); onDismiss() }
-            if (sleep != null) SleepRow("Turn off", R.drawable.ic_x) { onSet(null, false); onDismiss() }
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = sheetEnd)) {
+            SheetTitle("Sleep timer", sleepLabel(sleep) ?: "Pauses the music by itself")
+            SheetButtons(
+                SleepChoices.map { m -> SheetAction("$m min", says = "$m minutes") { set(m, false) } } +
+                    SheetAction("End of song", says = "End of this song", on = sleep?.endOfSong == true) { set(null, true) },
+                perRow = 3, Modifier.padding(top = 4.dp, bottom = if (sleep == null) 8.dp else 6.dp),
+            )
+            if (sleep != null) SheetRow(R.drawable.ic_x, "Turn off") { set(null, false) }
         }
-    }
-}
-
-@Composable
-private fun SleepRow(label: String, icon: Int = R.drawable.ic_moon, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CpIcon(icon, size = 20.dp, tint = Cp.TextSoft)
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp))
     }
 }

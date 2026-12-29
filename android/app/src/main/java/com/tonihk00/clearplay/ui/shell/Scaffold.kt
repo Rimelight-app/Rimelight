@@ -173,6 +173,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     pages.onLibraryTab = { libraryTab = it }
     pages.onLogout = { logoutNow() }
     pages.onAddServer = { addingServer = true }
+    pages.onOpenSettings = { page -> nav.navigate(page.route) { launchSingleTop = true } }
     pages.onOpenLiveCovers = { nav.navigate("settings/livecovers") { launchSingleTop = true } }
     pages.onOpenBackup = { nav.navigate("settings/backup") { launchSingleTop = true } }
     pages.onOpenAppIcon = { nav.navigate("settings/appicon") { launchSingleTop = true } }

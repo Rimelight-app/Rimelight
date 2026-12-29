@@ -27,7 +27,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.ui.components.GlassSheet
 import com.tonihk00.clearplay.ui.components.LocalSheetHost
-import com.tonihk00.clearplay.ui.components.SheetGlass
 import com.tonihk00.clearplay.ui.components.SheetHost
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
@@ -61,7 +60,7 @@ class V180SheetTest(private val mode: LiquidMode) {
                 CompositionLocalProvider(LocalLiquidMode provides mode, LocalSheetHost provides host) {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White))
                     when (sheet) {
-                        "one" -> GlassSheet("one", { closed++; sheet = null }, glass = SheetGlass.Menu) { LazyColumn(Modifier.height(200.dp)) { items(3) { Text("Row $it", Modifier.fillMaxWidth().padding(20.dp)) } } }
+                        "one" -> GlassSheet("one", { closed++; sheet = null }) { LazyColumn(Modifier.height(200.dp)) { items(3) { Text("Row $it", Modifier.fillMaxWidth().padding(20.dp)) } } }
                         "two" -> GlassSheet("two", { closed++; sheet = null }) { Text("Second", Modifier.height(300.dp)) }
                     }
                     host.Overlay()

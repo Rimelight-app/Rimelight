@@ -66,7 +66,7 @@ class RadioUiTest {
     @Test fun notForAPhoneSong() {
         show { SongMenuContent(FakeServer.playing.copy(id = Song.LOCAL_PREFIX + "12")) {} }
         assertEquals(false, shown("Start radio"))
-        assertEquals(true, shown("Add to queue"))
+        assertEquals(1, rule.onAllNodesWithContentDescription("Add to queue").fetchSemanticsNodes().size)
     }
 
     @Test fun notOffline() {

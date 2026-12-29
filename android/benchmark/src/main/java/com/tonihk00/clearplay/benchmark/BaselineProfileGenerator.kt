@@ -138,7 +138,9 @@ class BaselineProfileGenerator {
 
     private fun UiAutomatorTestScope.theme(name: String) {
         tab("Settings").checkedClick()
-        check(device.wait(Until.hasObject(By.textContains("Sign out")), 10_000)) { "Settings didn't open" }
+        check(device.wait(Until.hasObject(By.text("Appearance")), 10_000)) { "Settings didn't open" }
+        fresh { device.findObject(By.text("Appearance")) }.checkedClick()
+        check(device.wait(Until.hasObject(By.text("Live glass blur")), 10_000)) { "Appearance didn't open" }
         var tries = 0
         while (!device.hasObject(By.text("Liquid Glass")) && tries++ < 15) {
             val page = device.findObject(By.scrollable(true)) ?: error("Settings doesn't scroll")

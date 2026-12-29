@@ -134,7 +134,7 @@ class V167NeutralBarsTest {
         val lowest = tabs.fetchSemanticsNodes().withIndex().maxBy { it.value.boundsInRoot.top }.index
         tabs[lowest].performClick()
         rule.mainClock.advanceTimeBy(1_500); rule.waitForIdle()
-        rule.onNodeWithText("Reload library").assertExists()
+        rule.onNodeWithText("Storage and backup").assertExists()
         rule.onRoot().captureRoboImage("build/screens/v167-bars-tab.png")
         val library = rule.onAllNodesWithText("Library").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }
         val img = rule.onRoot().captureToImage().asAndroidBitmap()

@@ -117,7 +117,7 @@ class V180PlaylistLookTest(theme: AppTheme, how: String) : V180Look(theme, how) 
         libraryTab("Songs")
         val t = texts().entries.filter { (n, _) -> nd.songs.any { it.title == n } }.minBy { it.value }.key
         hold(t); await("menu") { sees("Go to album") }; settle(); step("song-menu")
-        tap("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); step("add")
+        tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); step("add")
         scrollTo(3) // (in the sheet)
         tap("Kitchen"); await("said") { texts().keys.any { it.startsWith("Added to") } }
         repeat(20) { rule.mainClock.advanceTimeByFrame() }; step("added")
@@ -175,7 +175,7 @@ class V180LibraryLookTest(theme: AppTheme, how: String) : V180Look(theme, how) {
     private val DONE = com.tonihk00.clearplay.data.DownloadState(androidx.media3.exoplayer.offline.Download.STATE_COMPLETED, 100f)
 
     @Test fun look() {
-        goTo("Settings"); reveal("Reload library"); step("reload")
+        goTo("Settings"); step("settings"); tap("Library"); await("its page") { sees("Reload library") }; settle(); step("reload"); tapIcon("Back")
         goTo("Library")
         // Half of the first album is downloaded, and one album whole.
         val first = nd.songs.first().albumId; val third = nd.songs.map { it.albumId }.distinct()[2]

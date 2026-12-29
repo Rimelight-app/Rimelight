@@ -198,30 +198,7 @@ private val QueueRowPadV = 6.dp
 /** ⋮ next to Clear: Load queue from server / Save queue to server (Continue on other devices). */
 @Composable
 private fun QueueServerMenu(controls: PlayerControls) {
-    val host = com.tonihk00.clearplay.ui.components.LocalSheetHost.current
-    if (LocalLiquidMode.current != LiquidMode.Off && host != null) {
-        LiquidQueueMenu(controls, host)
-        return
-    }
-    var open by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Box {
-        IconButtonCp(R.drawable.ic_ellipsis_vertical, "Queue menu", { open = true }, size = 36.dp, iconSize = 18.dp)
-        androidx.compose.material3.DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            containerColor = Cp.Card,
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Load queue from server", style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { CpIcon(R.drawable.ic_cloud_download, size = 18.dp, tint = Cp.TextSoft) },
-                onClick = { open = false; controls.loadQueueFromServer() },
-            )
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Save queue to server", style = MaterialTheme.typography.bodyLarge) },
-                leadingIcon = { CpIcon(R.drawable.ic_server, size = 18.dp, tint = Cp.TextSoft) },
-                onClick = { open = false; controls.saveQueueToServer() },
-            )
-        }
-    }
+    com.tonihk00.clearplay.ui.components.LocalSheetHost.current?.let { LiquidQueueMenu(controls, it) }
+        // (Without the app around it, in a preview, there is nowhere to draw a menu.)
+        ?: IconButtonCp(R.drawable.ic_ellipsis_vertical, "Queue menu", {}, size = 36.dp, iconSize = 18.dp)
 }

@@ -110,11 +110,11 @@ class V180OfflineTest : V180App() {
         rule.runOnUiThread { menuOf("Afterglow") }
         await("the menu") { sees("Go to album") }
         settle()
-        for (row in listOf("Play next", "Add to queue", "Download")) rule.onNode(hasText(row) and hasClickAction()).assertIsNotEnabled()
+        for (row in listOf("Play next", "Add to queue", "Download")) rule.onNode(named(row) and hasClickAction()).assertIsNotEnabled()
         assertFalse("no Start radio", sees("Start radio"))
-        for (row in listOf("Add to favourites", "Go to album", "Go to artist")) rule.onNode(hasText(row) and hasClickAction()).assertIsEnabled()
-        tap("Add to favourites")
-        await("liked at once") { sees("Remove from favourites") }
+        for (row in listOf("Add to favourites", "Go to album", "Go to artist")) rule.onNode(named(row) and hasClickAction()).assertIsEnabled()
+        tapIcon("Add to favourites")
+        await("liked at once") { seesIcon("Remove from favourites") }
         assertEquals("waits for the server", 1, app.edits.size)
         tap("Go to album")
         await("the album") { sees("Neon Tides") && sees("2 songs") }
@@ -129,8 +129,11 @@ class V180OfflineTest : V180App() {
         rule.runOnUiThread { menuOf("Opening") }
         await("the menu") { sees("Go to album") }
         settle()
-        for (row in listOf("Play next", "Add to queue", "Remove download", "Go to album")) rule.onNode(hasText(row) and hasClickAction()).assertIsEnabled()
+        for (row in listOf("Play next", "Add to queue", "Remove download", "Go to album")) rule.onNode(named(row) and hasClickAction()).assertIsEnabled()
     }
+
+    /** A row or a button of the menu; a button with a short label carries its whole name for TalkBack. */
+    private fun named(what: String) = hasText(what) or androidx.compose.ui.test.hasContentDescription(what)
 
     private fun menuOf(title: String) {
         val row = rule.onAllNodes(hasText(title) and hasClickAction()).fetchSemanticsNodes().first()

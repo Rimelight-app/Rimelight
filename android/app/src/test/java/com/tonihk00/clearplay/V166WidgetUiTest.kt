@@ -114,7 +114,7 @@ class V166WidgetUiTest {
 
     @Test fun theAppearanceGroupHasOneNewRowAfterAppIcon() {
         var opened = 0
-        show { SettingsScreen(SettingsUi(settings = Settings(), version = "1.6.6", widgetsPlaced = 2), object : SettingsActions { override fun openWidget() { opened++ } }, 0.dp) }
+        show { com.tonihk00.clearplay.ui.settings.SettingsSubpage(com.tonihk00.clearplay.ui.settings.SettingsPage.Appearance, SettingsUi(settings = Settings(), version = "1.6.6", widgetsPlaced = 2), object : SettingsActions { override fun openWidget() { opened++ } }, 0.dp) {} }
         rule.onNodeWithText("Widget").performScrollTo()
         rule.onNodeWithText("2 on your home screen").assertExists()
         val icon = rule.onNodeWithText("App icon").fetchSemanticsNode().boundsInRoot

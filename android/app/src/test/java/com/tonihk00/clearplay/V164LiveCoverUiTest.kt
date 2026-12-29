@@ -371,7 +371,7 @@ class V164LiveCoverUiTest {
         rule.setContent {
             ClearPlayTheme(reduceMotion = true) {
                 CompositionLocalProvider(LocalActions provides NoActions) {
-                    SettingsScreen(ui, object : SettingsActions { override fun openLiveCovers() { opened++ } }, 0.dp)
+                    com.tonihk00.clearplay.ui.settings.SettingsSubpage(com.tonihk00.clearplay.ui.settings.SettingsPage.Appearance, ui, object : SettingsActions { override fun openLiveCovers() { opened++ } }, 0.dp) {}
                 }
             }
         }

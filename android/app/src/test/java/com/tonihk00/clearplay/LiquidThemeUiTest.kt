@@ -56,7 +56,7 @@ class LiquidThemeUiTest {
             ClearPlayTheme {
                 CompositionLocalProvider(LocalActions provides NoActions) {
                     LiquidTheme(settings.theme, settings.liveBlur) {
-                        SettingsScreen(SettingsUi(settings = settings), actions, 0.dp)
+                        com.tonihk00.clearplay.ui.settings.SettingsSubpage(com.tonihk00.clearplay.ui.settings.SettingsPage.Appearance, SettingsUi(settings = settings), actions, 0.dp) {}
                     }
                 }
             }

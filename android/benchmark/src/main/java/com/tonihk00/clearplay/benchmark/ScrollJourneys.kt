@@ -115,6 +115,8 @@ internal object Scroll {
     /** Settings, scrolled until [row] shows, then that row's page or sheet. */
     private fun UiAutomatorTestScope.settingsRow(row: String) {
         settingsTop()
+        // Since 1.8.1 these rows stand on the Appearance page.
+        device.findObject(By.pkg(JourneyGuard.APP).text("Appearance"))?.let { it.checkedClick(); SystemClock.sleep(1_200) }
         var hit = device.findObject(By.pkg(JourneyGuard.APP).text(row))
         var tries = 0
         while ((hit == null || hit.visibleBounds.bottom > device.displayHeight * .7) && tries++ < 20) {
@@ -124,7 +126,7 @@ internal object Scroll {
         (hit ?: fail("No $row")).checkedClick()
         SystemClock.sleep(1_200)
         // The page covers Settings: its rows are gone (the page may repeat the row's name as its title).
-        check(!device.hasObject(By.pkg(JourneyGuard.APP).text("STREAMING"))) { "$row didn't open" }
+        check(!device.hasObject(By.pkg(JourneyGuard.APP).text("STREAMING")) && !device.hasObject(By.pkg(JourneyGuard.APP).text("Live glass blur"))) { "$row didn't open" }
     }
 
     /** Library → the pill tab [tab], swiping the tab strip until it shows, grid at its top. */

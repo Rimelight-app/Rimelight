@@ -288,10 +288,13 @@ class V161UiTest {
         rule.onNodeWithText("Play next").assertExists()
     }
 
+    /** Buttons whose label is shorter than their name (1.8.1). */
+    private val spoken = listOf("Add to queue", "Add to favourites")
+
     private fun action(label: String, expect: String, closes: Boolean) {
         val rec = Recorder()
         showMenu(rec)
-        if (label.endsWith("stars")) rule.onNodeWithContentDescription(label).performClick() else rule.onNodeWithText(label).performClick()
+        if (label.endsWith("stars") || label in spoken) rule.onNodeWithContentDescription(label).performClick() else rule.onNodeWithText(label).performClick()
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
         assertEquals(label, listOf(expect), rec.calls)
@@ -351,7 +354,7 @@ class V161UiTest {
         }
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag("sheet").assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Sleep timer")).assertIsFocused()
-        rule.onNodeWithText("30 minutes").performClick()
+        rule.onNodeWithContentDescription("30 minutes").performClick()
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf<Pair<Int?, Boolean>>(30 to false), set)
         assertFalse(sleepOpen)

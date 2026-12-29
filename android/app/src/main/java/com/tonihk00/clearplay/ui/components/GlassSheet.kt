@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -117,7 +118,7 @@ class SheetHost {
     /** The full player is open under the sheet (AppRoot): the sheet's glass blurs only what is under the player. */
     var overFullPlayer by mutableStateOf(false)
 
-    /** The pages' blurred cover (AppRoot): what the song menu's glass ([SheetGlass.Menu]) is worked out from. */
+    /** The pages' blurred cover (AppRoot): what the song menu's glass ([MenuGlass]) is worked out from. */
     var backdrop by mutableStateOf<ImageBitmap?>(null)
 
     /** A sheet is showing: everything under it is hidden from TalkBack (AppRoot). */
@@ -154,27 +155,28 @@ val LocalSheetHost = staticCompositionLocalOf<SheetHost?> { null }
 
 val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
-/** Black under the sheet's glass tint (blur on or off). */
+/** Black under the solid sheet's tint (live blur off). */
 const val SheetDim = 0.6f
 
-/** A sheet's glass: [Standard] (liveGlass, [SheetDim]) or [Menu] (the song menu's lighter glass, [MenuGlass]). */
-enum class SheetGlass { Standard, Menu }
+/** No menu is wider than this: on its side a phone would stretch it from edge to edge. */
+val SheetMaxWidth = 560.dp
 
-/** The colour of a sheet's faint line: TextFaint, or TextSoft where the song menu's glass needs it ([MenuGlass]). */
+/** The colour of a sheet's faint line: TextFaint, or TextSoft where the glass needs it ([MenuGlass]). */
 val LocalSheetFaint = staticCompositionLocalOf { Cp.TextFaint }
 
 /**
- * A modal bottom sheet of frosted glass (liveGlass: the app's blur, tint, fill and border).
+ * A modal bottom sheet of the app's glass, the same for every menu (1.8.1): frosted in Glass, bent in Liquid Glass, with
+ * only as much black as the cover behind it needs ([MenuGlass]).
  * Slides up when shown; the dim scrim (tap), dragging it down and Back close it (sliding down,
  * then [onDismiss]). [onDismiss] called by the content itself closes it at once, like the
  * Material sheet it replaces. TalkBack reads it as a dialog named [paneTitle]. [keyboard]: it has a text field,
  * so it stands on the keyboard, and Back puts the keyboard away before it closes the sheet.
  */
 @Composable
-fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = SheetGlass.Standard, keyboard: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, keyboard: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val host = LocalSheetHost.current
     if (host == null) {
-        GlassSheetLayout(null, paneTitle, onDismiss, glass = glass, backdrop = LocalPageBackdrop.current, keyboard = keyboard, content = content)
+        GlassSheetLayout(null, paneTitle, onDismiss, backdrop = LocalPageBackdrop.current, keyboard = keyboard, content = content)
         return
     }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -183,14 +185,14 @@ fun GlassSheet(paneTitle: String, onDismiss: () -> Unit, glass: SheetGlass = She
     val key = remember { Any() }
     val next = remember { booleanArrayOf(false) }
     DisposableEffect(host, key) {
-        next[0] = host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer, glass = glass, backdrop = host.backdrop, keyboard = keyboard, dark = next[0]) { body() } }
+        next[0] = host.show(key) { GlassSheetLayout(host.haze, title, { dismiss() }, overFullPlayer = host.overFullPlayer, backdrop = host.backdrop, keyboard = keyboard, dark = next[0]) { body() } }
         onDispose { host.hide(key) }
     }
 }
 
 /**
  * The sheet itself, drawn where it is called. [haze] null: solid dark glass.
- * [glass] [SheetGlass.Menu] with the blur on: the song menu's glass, worked out from [backdrop].
+ * With the blur on its black is worked out from [backdrop].
  * [dark]: another sheet was here just now, so the page doesn't light up between the two.
  */
 @Composable
@@ -199,7 +201,6 @@ fun GlassSheetLayout(
     paneTitle: String,
     onDismiss: () -> Unit,
     overFullPlayer: Boolean = false,
-    glass: SheetGlass = SheetGlass.Standard,
     backdrop: ImageBitmap? = null,
     keyboard: Boolean = false,
     dark: Boolean = false,
@@ -263,9 +264,9 @@ fun GlassSheetLayout(
         }
     }
 
-    // The song menu's glass (blur on only; blur off keeps the solid fallback): its black is worked
+    // The menu's glass (blur on only; blur off keeps the solid fallback): its black is worked
     // out once the sheet's place is known, off the main thread, and eases in over ScreenMs.
-    val menu = glass == SheetGlass.Menu && haze != null
+    val menu = haze != null
     var window by remember { mutableStateOf(IntSize.Zero) }
     val mode = com.tonihk00.clearplay.ui.LocalBackdropMode.current
     val blurMarginPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -284,7 +285,7 @@ fun GlassSheetLayout(
         if (reduce) menuDim.snapTo(d) else menuDim.animateTo(d, tween(Cp.ScreenMs, easing = Cp.EaseOutSoft))
     }
 
-    // Liquid song menu (Full mode): the refracting glass is drawn live only while the sheet is
+    // Liquid Glass (Full mode): the refracting glass is drawn live only while the sheet is
     // still. While it moves (opening, a drag, settling, closing) a matched live frost samples
     // instead, and the glass's last render fades out without sampling again; once the sheet has
     // rested it renders once more and fades back in (LiquidSheet: SheetGlassIn/Out/Rest).
@@ -316,7 +317,7 @@ fun GlassSheetLayout(
         }
     }
 
-    Box(Modifier.fillMaxSize().then(if (glass == SheetGlass.Menu) Modifier.onSizeChanged { window = it } else Modifier)) {
+    Box(Modifier.fillMaxSize().onSizeChanged { window = it }) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -375,6 +376,7 @@ fun GlassSheetLayout(
                 // Below the clock, however much is in it; on its side also clear of the camera and the buttons.
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top))
                 .then(if (liquid) Modifier.sideInsets().navigationBarsPadding().padding(sheetGap) else Modifier)
+                .widthIn(max = SheetMaxWidth)
                 .fillMaxWidth()
                 .onSizeChanged { heightPx = it.height }
                 .offset { IntOffset(0, (hidden.value * heightPx).roundToInt()) }
@@ -487,15 +489,15 @@ private fun rememberKeyboardAway(): () -> Boolean {
 }
 
 /**
- * The song menu's glass (1.6.7 §3): the app's blur, then only [dim] black (read while drawing, so
+ * The menus' frosted glass (1.6.7 §3): the app's blur, then only [dim] black (read while drawing, so
  * easing it redraws without recomposing), no navy layer, the white fill and the border.
  */
-private fun Modifier.menuGlass(haze: HazeState, dim: () -> Float, belowFullPlayer: Boolean): Modifier =
-    this.clip(SheetShape)
+internal fun Modifier.menuGlass(haze: HazeState, dim: () -> Float, belowFullPlayer: Boolean, shape: androidx.compose.ui.graphics.Shape = SheetShape): Modifier =
+    this.clip(shape)
         .appBlur(haze, belowFullPlayer, GlassTint.Navy.base)
         .drawBehind { drawRect(Color.Black.copy(alpha = dim())) }
         .background(Cp.GlassFill)
-        .border(1.dp, Cp.GlassStroke, SheetShape)
+        .border(1.dp, Cp.GlassStroke, shape)
 
 /** An overlay's Back (button, key and gesture), registered with overlay priority (sheets, the About window). */
 internal class OverlayBackHandler(private val back: () -> Unit) :

@@ -75,6 +75,7 @@ class V180StartTest : V180App(V180Server(V180Server.big(1_500))) {
         val file = LibraryStore.fileOf(app, app.client!!.server)
         val size = file.length()
         goTo("Settings")
+        tap("Storage and backup")
         tap("Clear")
         settle()
         val from = nd.log.size

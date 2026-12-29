@@ -190,7 +190,7 @@ class ScreenshotTest {
                 }
             }
         }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Go to artist").fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithText("End of this song").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { listOf("Go to artist", "Turn off", "On mobile data").any { rule.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
         rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
         // The sheet is marked as a dialog (TalkBack), but it lives in the activity's window.
@@ -205,6 +205,11 @@ class ScreenshotTest {
         com.tonihk00.clearplay.ui.player.SleepSheet(com.tonihk00.clearplay.player.PlayerConnection.Sleep(System.currentTimeMillis() + 23 * 60_000L), { _, _ -> }) {}
     }
 
+    private val qualitySheet: @Composable () -> Unit = {
+        com.tonihk00.clearplay.ui.components.ChoiceSheet("On mobile data", listOf("Original", "320 kbps", "256 kbps", "192 kbps", "128 kbps", "96 kbps"), "192 kbps", { it }, {},
+            detail = { if (it == "Original") "The file as it is on your server" else null }) {}
+    }
+
     @Test fun songMenuDarkCoverBlur() = shootSheet("08a-song-menu-dark-blur", darkCover, darkBlur, true, albumBehind, menu)
     @Test fun songMenuDarkCoverSolid() = shootSheet("08b-song-menu-dark-solid", darkCover, darkBlur, false, albumBehind, menu)
     @Test fun songMenuBrightCoverBlur() = shootSheet("08c-song-menu-bright-blur", brightCover, brightBlur, true, playerBehind(brightBlur), menu)
@@ -212,26 +217,37 @@ class ScreenshotTest {
     @Test fun songMenuBrightAlbumBlur() = shootSheet("08e-song-menu-bright-album-blur", brightCover, brightBlur, true, albumBehind, menu)
     @Test fun songMenuOverWhiteBlur() = shootSheet("08f-song-menu-white-page-blur", brightCover, brightBlur, true, { Box(Modifier.fillMaxSize().background(Color.White)) }, menu)
     @Test fun sleepTimerBlur() = shootSheet("14a-sleep-timer-blur", FakeServer.cover("al1"), fakeBlur(), true, playerBehind(fakeBlur()), sleepSheet)
+    @Test fun sleepTimerBrightBlur() = shootSheet("14c-sleep-timer-bright-blur", brightCover, brightBlur, true, playerBehind(brightBlur), sleepSheet)
+    @Test fun qualityBlur() = shootSheet("14d-quality-blur", FakeServer.cover("al1"), fakeBlur(), true, playerBehind(fakeBlur()), qualitySheet)
+    @Test fun qualityBrightBlur() = shootSheet("14e-quality-bright-blur", brightCover, brightBlur, true, albumBehind, qualitySheet)
     @Test fun sleepTimerSolid() = shootSheet("14b-sleep-timer-solid", FakeServer.cover("al1"), fakeBlur(), false, playerBehind(fakeBlur()), sleepSheet)
 
+    private val settingsUi = com.tonihk00.clearplay.ui.settings.SettingsUi(
+        servers = listOf(
+            com.tonihk00.clearplay.data.api.ServerConfig("http://192.168.1.10:4533", "toni", "t", "s"),
+            com.tonihk00.clearplay.data.api.ServerConfig("http://music.tailnet.ts.net:4533", "toni", "t", "s"),
+        ),
+        active = com.tonihk00.clearplay.data.api.ServerConfig("http://192.168.1.10:4533", "toni", "t", "s"),
+        latency = mapOf("http://192.168.1.10:4533" to 12L, "http://music.tailnet.ts.net:4533" to 48L),
+        settings = com.tonihk00.clearplay.data.Settings(mobileBitrate = 192),
+        downloadCount = 18, downloadBytes = 142L shl 20, imageCacheBytes = 23L shl 20, version = "1.1.0",
+        library = "1 242 songs listed on this phone", scan = "Last scan 2026-12-28 21:04 · 1 242 items",
+    )
+
     @Test fun settings() = shoot("10-settings") {
-        WithDock(3) {
-            com.tonihk00.clearplay.ui.settings.SettingsScreen(
-                com.tonihk00.clearplay.ui.settings.SettingsUi(
-                    servers = listOf(
-                        com.tonihk00.clearplay.data.api.ServerConfig("http://192.168.1.10:4533", "toni", "t", "s"),
-                        com.tonihk00.clearplay.data.api.ServerConfig("http://music.tailnet.ts.net:4533", "toni", "t", "s"),
-                    ),
-                    active = com.tonihk00.clearplay.data.api.ServerConfig("http://192.168.1.10:4533", "toni", "t", "s"),
-                    latency = mapOf("http://192.168.1.10:4533" to 12L, "http://music.tailnet.ts.net:4533" to 48L),
-                    settings = com.tonihk00.clearplay.data.Settings(mobileBitrate = 192),
-                    downloadCount = 18, downloadBytes = 142L shl 20, imageCacheBytes = 23L shl 20, version = "1.1.0",
-                ),
-                object : com.tonihk00.clearplay.ui.settings.SettingsActions {},
-                170.dp,
-            )
-        }
+        WithDock(3) { com.tonihk00.clearplay.ui.settings.SettingsScreen(settingsUi, object : com.tonihk00.clearplay.ui.settings.SettingsActions {}, 170.dp) }
     }
+
+    private fun page(p: com.tonihk00.clearplay.ui.settings.SettingsPage) = shoot("10-settings-" + p.name.lowercase()) {
+        WithDock(3) { com.tonihk00.clearplay.ui.settings.SettingsSubpage(p, settingsUi, object : com.tonihk00.clearplay.ui.settings.SettingsActions {}, 170.dp) {} }
+    }
+    @Test fun settingsServer() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Server)
+    @Test fun settingsPlayback() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Playback)
+    @Test fun settingsBitPerfect() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.BitPerfect)
+    @Test fun settingsStreaming() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Streaming)
+    @Test fun settingsLibrary() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Library)
+    @Test fun settingsAppearance() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Appearance)
+    @Test fun settingsStorage() = page(com.tonihk00.clearplay.ui.settings.SettingsPage.Storage)
 
     @Test fun downloads() = shoot("11-downloads", "Neon Tides") {
         val songs = FakeServer.songs.take(9)

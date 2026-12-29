@@ -25,6 +25,7 @@ import com.tonihk00.clearplay.ui.player.PlayerControls
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import kotlin.math.roundToInt
 
+/** ⋮ next to Clear: a small menu at its button, on the menus' glass of either theme (in the app's own window, where the blur can see the page). */
 @Composable
 internal fun LiquidQueueMenu(controls: PlayerControls, host: SheetHost) {
     var anchor by remember { mutableStateOf(Rect.Zero) }
@@ -50,6 +51,14 @@ private fun QueueOverlay(host: SheetHost, controls: PlayerControls, anchor: Rect
         if (closing) dismiss()
     }
     BackHandler { closing = true }
+    val shape = RoundedCornerShape(LiquidGeometry.popoverRadius)
+    val haze = host.haze
+    val material = when {
+        LocalLiquidMode.current != LiquidMode.Off -> Modifier.liquidGlass(menuPiece, haze, shape, sigma = menuSigma, fill = menuFill)
+        // Over the queue's own text: the darkest of the menus' blacks, whatever the cover is.
+        haze != null -> Modifier.menuGlass(haze, { MenuGlass.MAX }, belowFullPlayer = false, shape)
+        else -> Modifier.liveGlass(null, shape, dim = SheetDim)
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().clickable(null, null, onClickLabel = "Close queue menu") { closing = true })
         Column(Modifier.layout { measurable, constraints ->
@@ -68,7 +77,7 @@ private fun QueueOverlay(host: SheetHost, controls: PlayerControls, anchor: Rect
             alpha = amount.value.coerceIn(0f, 1f)
             scaleX = if (reduce) 1f else .9f + .1f * amount.value
             scaleY = scaleX
-        }.liquidGlass(menuPiece, host.haze, RoundedCornerShape(LiquidGeometry.popoverRadius), sigma = menuSigma, fill = menuFill)
+        }.then(material)
             .semantics { paneTitle = "Queue menu" }.verticalScroll(rememberScrollState()).padding(LiquidGeometry.popoverInset)) {
             @Composable fun action(text: String, icon: Int, run: () -> Unit) {
                 DropdownMenuItem(text = { Text(text) }, leadingIcon = { CpIcon(icon, size = 18.dp) },

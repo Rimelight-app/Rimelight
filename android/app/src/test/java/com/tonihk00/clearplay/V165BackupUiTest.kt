@@ -84,7 +84,7 @@ class V165BackupUiTest {
 
     @Test fun theStorageGroupHasTheRow() {
         var opened = 0
-        show { SettingsScreen(ui, object : SettingsActions { override fun openBackup() { opened++ } }, 0.dp) }
+        show { com.tonihk00.clearplay.ui.settings.SettingsSubpage(com.tonihk00.clearplay.ui.settings.SettingsPage.Storage, ui, object : SettingsActions { override fun openBackup() { opened++ } }, 0.dp) {} }
         rule.onNodeWithText("Back up and restore").performScrollTo()
         rule.onNodeWithText("Save your settings to a file").assertExists()
         rule.waitForIdle()

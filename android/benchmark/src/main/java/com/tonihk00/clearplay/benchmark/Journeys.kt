@@ -117,11 +117,13 @@ object Journeys {
         for (attempt in 0 until 3) {
             val tab = fresh { d.findObjects(By.text("Settings")).maxByOrNull { it.visibleBounds.top } } ?: fail("No Settings tab")
             tab.checkedClick()
-            if (d.hasObject(By.text("Live glass blur")) || d.hasObject(By.text("APPEARANCE")) ||
+            if (d.hasObject(By.text("Live glass blur")) || d.hasObject(By.text("APPEARANCE")) || d.hasObject(By.text("Appearance")) ||
                 d.wait(Until.hasObject(By.textContains("Sign out")), 8_000) == true) { opened = true; break }
         }
         if (!opened) fail("Settings didn't open")
         SystemClock.sleep(1_000)
+        // Since 1.8.1 on a page of its own (before: further down on the one page).
+        d.findObject(By.text("Appearance"))?.let { it.checkedClick(); d.wait(Until.hasObject(By.text("Live glass blur")), 8_000); SystemClock.sleep(500) }
         var row = d.findObject(By.text("Live glass blur"))
         var tries = 0
         while (row == null && tries++ < 15) {

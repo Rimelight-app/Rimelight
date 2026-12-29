@@ -76,6 +76,7 @@ import com.tonihk00.clearplay.ui.LocalOnline
 import com.tonihk00.clearplay.ui.LocalPlayable
 import com.tonihk00.clearplay.ui.LocalToast
 import com.tonihk00.clearplay.ui.Shows
+import com.tonihk00.clearplay.ui.components.Danger
 import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.DragRow
@@ -359,9 +360,6 @@ private fun EditButtons(onRename: () -> Unit, onDelete: () -> Unit) {
         QuietPill("Delete", R.drawable.ic_trash_2, Danger, onDelete)
     }
 }
-
-/** Destructive, light enough to be read on glass. */
-internal val Danger = Color(0xFFF87171)
 
 @Composable
 private fun QuietPill(text: String, icon: Int, tint: Color, onClick: () -> Unit) {

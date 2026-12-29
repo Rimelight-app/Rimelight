@@ -95,7 +95,7 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         )
         libraryTab("Songs")
         val song = rows().first { it != t[0] }
-        menuOf(song); tap("Add to playlist")
+        menuOf(song); tapIcon("Add to playlist")
         await("the sheet") { sees("Kitchen") }; settle()
         val tops = texts()
         assertEquals("changed last on top, only what can be filled", listOf("New playlist", "Long drive", "Evening walk", "Kitchen"),
@@ -103,20 +103,20 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         tap("Kitchen"); said("Added to Kitchen")
         assertEquals(listOf(t[2], t[3], song), onServer("c"))
         settle(4_000)
-        menuOf(song); tap("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
+        menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
         assertTrue("now the first", texts().getValue("Kitchen") < texts().getValue("Long drive"))
         tap("Kitchen"); said("Added to Kitchen. It was there already.")
         assertEquals(listOf(t[2], t[3], song, song), onServer("c"))
         settle(4_000)
         // Into a new one.
-        menuOf(song); tap("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
+        menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
         tap("New playlist"); field().performTextInput("Fresh"); settle(); tap("Save")
         said("Added to Fresh")
         assertEquals(listOf(song), nd.playlists.first { it.name == "Fresh" }.entry.map { it.title })
         // It doesn't work.
         settle(4_000)
         nd.before = { e, _ -> if (e == "updatePlaylist") FAILS else null }
-        menuOf(song); tap("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); tap("Kitchen")
+        menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); tap("Kitchen")
         said(FAILED); assertEquals(4, onServer("c").size)
     }
 
@@ -307,7 +307,7 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         settle(4_000)
         tapIcon("Back"); tap("New playlist"); said(OFFLINE); assertFalse(sees("Save"))
         settle(4_000)
-        libraryTab("Songs"); menuOf(rows().first()); tap("Add to playlist"); said(OFFLINE)
+        libraryTab("Songs"); menuOf(rows().first()); tapIcon("Add to playlist"); said(OFFLINE)
         assertEquals(t.subList(0, 12), onServer())
         connection(true)
         libraryTab("Playlists"); tap("Evening walk"); settle(); edit(); remove(t[0])

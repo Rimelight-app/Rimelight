@@ -1,14 +1,10 @@
 package com.tonihk00.clearplay.ui.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -63,15 +57,17 @@ import com.tonihk00.clearplay.data.library.PlaylistEdits
 import com.tonihk00.clearplay.data.library.editableBy
 import com.tonihk00.clearplay.data.library.timeKey
 import com.tonihk00.clearplay.ui.attempt
+import com.tonihk00.clearplay.ui.components.Answers
+import com.tonihk00.clearplay.ui.components.BothAnswers
 import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.CpIcon
+import com.tonihk00.clearplay.ui.components.Danger
 import com.tonihk00.clearplay.ui.components.GlassField
 import com.tonihk00.clearplay.ui.components.GlassSheet
 import com.tonihk00.clearplay.ui.components.LocalSheetFaint
-import com.tonihk00.clearplay.ui.components.SheetGlass
+import com.tonihk00.clearplay.ui.components.Question
 import com.tonihk00.clearplay.ui.components.countOf
 import com.tonihk00.clearplay.ui.components.glassPanel
-import com.tonihk00.clearplay.ui.components.greyUnless
 import com.tonihk00.clearplay.ui.liquid.LiquidGeometry
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
@@ -132,7 +128,7 @@ internal fun addedText(name: String, asked: Int, a: PlaylistEdits.Added): String
 @Composable
 fun AddToPlaylistSheet(ask: PlaylistAsk.Add, onNew: () -> Unit, onDismiss: () -> Unit, onPick: (Playlist) -> Unit) {
     val liquid = LocalLiquidMode.current != LiquidMode.Off
-    GlassSheet("Add to playlist", onDismiss, glass = SheetGlass.Menu) {
+    GlassSheet("Add to playlist", onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 18.dp, bottom = if (liquid) LiquidGeometry.sheetRowInset else 10.dp)) {
             Column(Modifier.padding(horizontal = 22.dp)) {
                 Text("Add to playlist", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -248,36 +244,4 @@ fun MissingSongsSheet(count: Int, onSave: () -> Unit, onDismiss: () -> Unit) {
             Answers("Save", onDismiss, onYes = onSave)
         }
     }
-}
-
-@Composable
-private fun Question(title: String, text: String?, rest: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 6.dp))
-        rest()
-    }
-}
-
-@Composable
-private fun Answers(yes: String, onNo: () -> Unit, enabled: Boolean = true, danger: Boolean = false, onYes: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        BothAnswers(yes, onNo, enabled, danger, onYes)
-    }
-}
-
-@Composable
-private fun BothAnswers(yes: String, onNo: () -> Unit, enabled: Boolean, danger: Boolean = false, onYes: () -> Unit) {
-    Answer("Cancel", Cp.TextSoft, true, onNo)
-    Spacer(Modifier.width(10.dp))
-    Answer(yes, if (danger) Danger else Cp.TextStrong, enabled, onYes)
-}
-
-@Composable
-private fun Answer(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(CircleShape).background(Cp.GlassFillStrong).border(1.dp, Cp.GlassStroke, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, Modifier.greyUnless(enabled), style = MaterialTheme.typography.labelLarge, color = color) }
 }

@@ -22,7 +22,10 @@ import org.robolectric.annotation.Config
 class LiquidQueueMenuTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun actionsAreExplicitAndDismissTheInWindowMenu() {
+    @Test fun actionsAreExplicitAndDismissTheInWindowMenu() = works(LiquidMode.Frosted)
+    @Test fun theSameMenuInGlass() = works(LiquidMode.Off)
+
+    private fun works(mode: LiquidMode) {
         val host = SheetHost()
         val calls = mutableListOf<String>()
         val fake = object : PlayerControls {
@@ -31,7 +34,7 @@ class LiquidQueueMenuTest {
         }
         rule.setContent {
             ClearPlayTheme(reduceMotion = false) {
-                CompositionLocalProvider(LocalLiquidMode provides LiquidMode.Frosted) {
+                CompositionLocalProvider(LocalLiquidMode provides mode) {
                     Box(Modifier.fillMaxSize()) {
                         LiquidQueueMenu(fake, host)
                         host.Overlay()

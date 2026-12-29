@@ -66,6 +66,7 @@ internal class PageArgs {
     var onLibraryTab: (Int) -> Unit = {}
     var onLogout: () -> Unit = {}
     var onAddServer: () -> Unit = {}
+    var onOpenSettings: (com.tonihk00.clearplay.ui.settings.SettingsPage) -> Unit = {}
     var onOpenLiveCovers: () -> Unit = {}
     var onOpenBackup: () -> Unit = {}
     var onOpenAppIcon: () -> Unit = {}
@@ -162,7 +163,14 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             TabPage(searchHaze) { SearchScreen(p.bottom, p.playingId, pageHaze = searchHaze) }
         }
         composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
-        composable(Tab.Settings.route) { TabPage { SettingsRoute(p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }) } }
+        @Composable fun settings(page: com.tonihk00.clearplay.ui.settings.SettingsPage?) = SettingsRoute(
+            page, p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() },
+            onOpen = { p.onOpenSettings(it) },
+        ) { safe.back() }
+        composable(Tab.Settings.route) { TabPage { settings(null) } }
+        for (page in com.tonihk00.clearplay.ui.settings.SettingsPage.entries) composable(page.route) {
+            com.tonihk00.clearplay.ui.components.Page { settings(page) }
+        }
         composable("settings/appicon") {
             com.tonihk00.clearplay.ui.components.Page {
                 val app = ClearPlayApp.instance

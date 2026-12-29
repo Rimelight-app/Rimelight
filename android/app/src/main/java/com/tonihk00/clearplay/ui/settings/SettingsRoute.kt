@@ -21,9 +21,12 @@ import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
 import kotlinx.coroutines.launch
 
-/** Settings page wired to the app: servers (with latency), settings, downloads, caches. */
+/**
+ * The first Settings screen ([page] null) or one of its pages, wired to the app. What has to be asked for (the servers'
+ * answer times, the scan, the caches' size) is asked for only where it is shown.
+ */
 @Composable
-internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit, onWidget: () -> Unit) {
+internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit, onWidget: () -> Unit, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -45,7 +48,7 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
     var scanning by remember { mutableStateOf(false) }
     fun describe(st: com.tonihk00.clearplay.data.api.ScanStatus) =
         st.lastScan?.let { "Last scan ${it.take(16).replace('T', ' ')} · ${"%,d".format(st.count).replace(',', ' ')} items" }
-    LaunchedEffect(client) { scanText = runCatching { client?.scanStatus()?.let(::describe) }.getOrNull() }
+    if (page == SettingsPage.Library) LaunchedEffect(client) { scanText = runCatching { client?.scanStatus()?.let(::describe) }.getOrNull() }
     var imageBytes by remember { mutableStateOf(0L) }
     val loader = SingletonImageLoader.get(context)
     val askPhone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -53,9 +56,15 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
         scope.launch { app.settings.update { s -> s.copy(phoneMusic = true) } }
     }
 
-    LaunchedEffect(servers) {
-        latency = servers.associate { it.baseUrl to null }
-        servers.forEach { srv ->
+    // The first screen says how the server in use answers, the Server page how each of them does.
+    val asked = when (page) {
+        SettingsPage.Server -> servers
+        null -> listOfNotNull(client?.server)
+        else -> emptyList()
+    }
+    LaunchedEffect(asked) {
+        latency = asked.associate { it.baseUrl to null }
+        asked.forEach { srv ->
             launch {
                 val t0 = System.nanoTime()
                 val ok = runCatching { SubsonicClient(srv).ping() }.isSuccess
@@ -64,12 +73,13 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
         }
     }
     fun coverBytes() = (loader.diskCache?.size ?: 0L) + (app.fullCovers.diskCache?.size ?: 0L)
-    LaunchedEffect(Unit) {
+    if (page == null || page == SettingsPage.Storage) LaunchedEffect(Unit) {
         imageBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverBytes() }
     }
 
     val actions = remember(client) {
         object : SettingsActions {
+            override fun open(page: SettingsPage) = onOpen(page)
             override fun switchServer(s: com.tonihk00.clearplay.data.api.ServerConfig) {
                 scope.launch {
                     app.player.reset()
@@ -141,27 +151,25 @@ internal fun SettingsRoute(client: SubsonicClient?, bottom: Dp, sleep: PlayerCon
         libraryLine(progress, stored?.songs, online)
     }
     val licence by androidx.compose.runtime.produceState<String?>(null) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readAppLicence(app) }
+        if (page == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readAppLicence(app) }
     }
     // The Settings choice stays on the outgoing theme until its frame has been captured.
     val shown = if (LocalLiquidMode.current == LiquidMode.Off) AppTheme.Glass else AppTheme.LiquidGlass
-    SettingsScreen(
-        SettingsUi(
-            appIcon = appIcon,
-            widgetsPlaced = widgetsPlaced,
-            servers = servers, active = client?.server, latency = latency,
-            settings = if (shown == settings.theme) settings else settings.copy(theme = shown),
-            downloadCount = dlSongs.size, downloadBytes = dlBytes, imageCacheBytes = imageBytes,
-            sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
-            versionCode = com.tonihk00.clearplay.BuildConfigInfo.versionCode,
-            serverVersion = client?.takeIf { online }?.let { serverLabel(it.serverType, it.serverVersion) },
-            licence = licence,
-            phoneSongs = if (app.phone.hasPermission()) phoneSongs.size else null,
-            localMode = client == null,
-            scan = scanText,
-            scanning = scanning,
-            library = library,
-        ),
-        actions, bottom,
+    val ui = SettingsUi(
+        appIcon = appIcon,
+        widgetsPlaced = widgetsPlaced,
+        servers = servers, active = client?.server, latency = latency,
+        settings = if (shown == settings.theme) settings else settings.copy(theme = shown),
+        downloadCount = dlSongs.size, downloadBytes = dlBytes, imageCacheBytes = imageBytes,
+        sleep = sleep, version = com.tonihk00.clearplay.BuildConfigInfo.versionName,
+        versionCode = com.tonihk00.clearplay.BuildConfigInfo.versionCode,
+        serverVersion = client?.takeIf { online }?.let { serverLabel(it.serverType, it.serverVersion) },
+        licence = licence,
+        phoneSongs = if (app.phone.hasPermission()) phoneSongs.size else null,
+        localMode = client == null,
+        scan = scanText,
+        scanning = scanning,
+        library = library,
     )
+    if (page == null) SettingsScreen(ui, actions, bottom) else SettingsSubpage(page, ui, actions, bottom, onBack)
 }

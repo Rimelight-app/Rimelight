@@ -90,14 +90,14 @@ class V166AppIconUiTest {
         rule.onRoot().captureRoboImage("build/screens/17f-icon-tile.png")
     }
 
-    @Test fun theAppearanceGroupHasOneNewRowAfterLiveCovers() {
+    @Test fun theAppearancePageHasTheRowUnderLiveCovers() {
         var opened = 0
-        show { SettingsScreen(SettingsUi(settings = Settings(), version = "1.6.6", appIcon = IconPresets.byId("night")), object : SettingsActions { override fun openAppIcon() { opened++ } }, 0.dp) }
+        show { com.tonihk00.clearplay.ui.settings.SettingsSubpage(com.tonihk00.clearplay.ui.settings.SettingsPage.Appearance, SettingsUi(settings = Settings(), version = "1.6.6", appIcon = IconPresets.byId("night")), object : SettingsActions { override fun openAppIcon() { opened++ } }, 0.dp) {} }
         rule.onNodeWithText("App icon").performScrollTo()
         rule.onNodeWithText("Night").assertExists()
         val live = rule.onNodeWithText("Live covers").fetchSemanticsNode().boundsInRoot
         val icon = rule.onNodeWithText("App icon").fetchSemanticsNode().boundsInRoot
-        assertTrue("right after Live covers", icon.top > live.bottom && icon.top - live.bottom < 120f)
+        assertTrue("under Live covers, in the next card", icon.top > live.bottom)
         rule.onRoot().captureRoboImage("build/screens/17a-settings-app-icon-row.png")
         rule.onNodeWithText("App icon").performClick()
         assertEquals(1, opened)
