@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { subsonic } from '@/service/subsonic'
 import { convertMinutesToMs } from '@/utils/convertSecondsToTime'
+import dateTime from '@/utils/dateTime'
 import { queryKeys } from '@/utils/queryKeys'
 import { useLookAt } from './use-look-at'
 
@@ -43,6 +44,15 @@ export const useGetRecentlyPlayed = () => {
         size: 16,
         type: 'recent',
       }),
+  })
+}
+
+/** The same albums all day (0.8.2). */
+export const useGetRediscover = () => {
+  const day = dateTime().format('YYYY-MM-DD')
+  return useQuery({
+    queryKey: [queryKeys.album.rediscover, day],
+    queryFn: () => subsonic.albums.getRediscover(day),
   })
 }
 

@@ -13,6 +13,7 @@ const album = {
   recentlyAdded: 'get-recently-added-albums',
   mostPlayed: 'get-most-played-albums',
   recentlyPlayed: 'get-recently-played-albums',
+  rediscover: 'get-albums-to-rediscover',
   random: 'get-random-albums',
 }
 

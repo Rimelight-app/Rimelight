@@ -8,6 +8,7 @@ import {
   GetAlbumResponse,
   SingleAlbum,
 } from '@/types/responses/album'
+import dateTime from '@/utils/dateTime'
 
 export interface AlbumListParams {
   type: AlbumListType
@@ -73,6 +74,31 @@ const getAlbumList = (
     },
   )
 
+/** Not played for this many days; the second counts if the first gives few. */
+const NOT_PLAYED_FOR = [180, 90]
+/** Fewer than this are no row on Home. */
+const LEAST = 4
+
+/**
+ * Albums to hear again, chosen from the library on this computer: the server
+ * has no such list. Nothing while there is no library.
+ */
+const getRediscover = (day: string) =>
+  stored<Albums[]>(
+    async () =>
+      unpack<Albums[]>(
+        await read('rediscover', {
+          day,
+          before: NOT_PLAYED_FOR.map((n) =>
+            dateTime(day).subtract(n, 'day').toISOString(),
+          ),
+          least: LEAST,
+          size: 16,
+        }),
+      ),
+    async () => [],
+  )
+
 const getOne = (id: string) =>
   stored(
     async () => unpack<SingleAlbum>(await read('album', id)),
@@ -100,6 +126,7 @@ async function getInfo(id: string) {
 
 export const albums = {
   getAlbumList,
+  getRediscover,
   getOne,
   getInfo,
 }

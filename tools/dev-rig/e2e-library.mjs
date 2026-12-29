@@ -196,6 +196,67 @@ try {
     check('and gone at once when it is deleted', !/Made here/.test(await text()))
   })
 
+  await group('rediscover', async () => {
+    // Loved on the phone long ago; this server has counted it.
+    const row = async () =>
+      win.evaluate(() => {
+        const title = [...document.querySelectorAll('[data-testid=preview-list-title]')].find((e) => e.textContent === 'Rediscover')
+        return title ? [...title.parentElement.parentElement.querySelectorAll('[data-testid=card-title]')].map((e) => e.textContent) : null
+      })
+    const titles = () => win.evaluate(() => [...document.querySelectorAll('[data-testid=preview-list-title]')].map((e) => e.textContent))
+    const listen = async (album, days, times = 1) => {
+      for (let i = 0; i < times; i++) for (const x of songsOf(album)) await home.api('scrobble', { id: x.id, submission: true, time: Date.now() - days * 864e5 })
+    }
+    const known = async () => {
+      await check5()
+      await stored(20_000)
+      await sleep(400)
+    }
+    await go('/', 800)
+    check('no row while nothing fits', !(await titles()).includes('Rediscover'), (await titles()).join())
+    const quiet = all.album.filter((a) => !a.played && ![tides.id, lanterns.id].includes(a.id) && songsOf(a).length)
+    const [a, b, c, d, e] = quiet
+    check('albums to try with', quiet.length >= 5, `${quiet.length}`)
+    // Three from last winter, one from autumn: together four.
+    await listen(a, 200, 2)
+    await listen(b, 210)
+    await home.api('star', { albumId: b.id })
+    await listen(c, 220)
+    await home.api('setRating', { id: c.id, rating: 5 })
+    await listen(d, 100, 2)
+    await listen(e, 230)
+    await go('/library/songs', 300)
+    // Ratings and hearts of albums come with the next full read.
+    await win.evaluate(() => window.__cp.library.readAgain())
+    await known()
+    await go('/', 1200)
+    let r = await row()
+    const names = (list) => list.map((x) => x.name).sort().join()
+    check('few from half a year ago: 90 days count', r && [...r].sort().join() === names([a, b, c, d]), JSON.stringify(r))
+    check('between Most played and Recently added', /Most played,Rediscover,Recently added/.test((await titles()).join()), (await titles()).join())
+    await asked()
+    await go('/library/songs', 400)
+    await go('/', 1000)
+    const n = (await asked()).filter((x) => !/getAlbumList2|getScanStatus|getStarred2|getPlaylists|getRandomSongs/.test(x))
+    check('opening Home asks for nothing more', n.length === 0, n.join(' '))
+    check('the same albums again, in the same order', (await row())?.join() === r.join(), JSON.stringify(await row()))
+    // A fourth old one: now 180 days are enough, and the autumn one goes.
+    await home.api('star', { albumId: e.id })
+    await go('/library/songs', 300)
+    await win.evaluate(() => window.__cp.library.readAgain())
+    await known()
+    await go('/', 1200)
+    r = await row()
+    check('four from half a year ago: only those', r && [...r].sort().join() === names([a, b, c, e]), JSON.stringify(r))
+    // Heard again: at the next visit it is no longer one of them.
+    await listen(a, 0)
+    await go('/library/songs', 300)
+    await known()
+    await go('/', 1200)
+    r = await row()
+    check('one that is played leaves', !r || !r.includes(a.name), JSON.stringify(r))
+  })
+
   await group('scan', async () => {
     const [first, second] = songsOf(lanterns)
     const all0 = (await library()).songs

@@ -591,6 +591,94 @@ console.log(`the first five the same: ${first10} of ${words.length * 3}`)
     `${Math.round(performance.now() - t)} ms`,
   )
 }
+// ---- Rediscover (Home, 0.8.2): chosen here, the server has no such list ----
+{
+  // Only in the copy: every album gets one of these stories.
+  const ago = (days) => new Date(Date.now() - days * 864e5).toISOString()
+  const now = ago(0)
+  const stories = [
+    // starred, rating, plays, last played, in after 180 days, after 90 days
+    [now, 0, 1, ago(200), true, true],
+    [null, 4, 1, ago(181), true, true],
+    [null, 0, 2, ago(400), true, true],
+    [null, 5, 1, ago(1000), true, true],
+    [null, 0, 1.5, ago(200), false, false],
+    [now, 0, 1, ago(100), false, true],
+    [now, 0, 0, null, false, false],
+    [null, 3, 1, ago(300), false, false],
+    [now, 5, 9, ago(1), false, false],
+    [now, 5, 9, ago(89), false, false],
+  ]
+  const want = { 180: new Set(), 90: new Set() }
+  every.forEach((a, i) => {
+    const [starred, rating, times, played, old, older] =
+      stories[i % stories.length]
+    // `times`: as often as the album has songs; 1.5 is one listen too few.
+    const songs = a.songCount
+    const plays =
+      times === 1.5 ? 2 * songs - 1 : times > 1 ? times * songs : times
+    w.run(
+      'UPDATE album SET starred = ?, rating = ?, plays = ?, played = ? WHERE id = ?',
+      starred,
+      rating,
+      plays,
+      played,
+      a.id,
+    )
+    if (old && songs) want[180].add(a.id)
+    if (older && songs) want[90].add(a.id)
+  })
+  const find = (more = {}) =>
+    j(
+      db.rediscover({
+        day: '2026-12-29',
+        before: [ago(180), ago(90)],
+        least: 4,
+        size: 1e6,
+        ...more,
+      }),
+    )
+  const all = (list, set) =>
+    list.length === set.size && list.every((a) => set.has(a.id))
+  const enough = want[180].size >= 4
+  check(
+    'Rediscover: liked, rated 4 or 5, or heard twice, and not for 180 days',
+    all(find(), want[enough ? 180 : 90]),
+    `${find().length} of ${every.length} albums`,
+  )
+  check(
+    '  fewer than asked for: 90 days instead',
+    all(find({ least: want[180].size + 1 }), want[90]),
+    `${want[90].size}`,
+  )
+  check(
+    '  still fewer: none',
+    find({ least: want[90].size + 1 }).length === 0,
+  )
+  const t = performance.now()
+  const today = find({ size: 16 })
+  const ms = performance.now() - t
+  check(
+    '  the same 16 all day',
+    ids(find({ size: 16 })) === ids(today) && today.length <= 16,
+    `${today.length} albums, ${ms.toFixed(1)} ms`,
+  )
+  const tomorrow = find({ size: 16, day: '2026-12-30' })
+  const again = tomorrow.filter((a) => today.some((b) => b.id === a.id)).length
+  check(
+    '  others on the next day',
+    ids(tomorrow) !== ids(today) && (want[180].size < 200 || again < 6),
+    `${again} of ${tomorrow.length} again`,
+  )
+  const song = j(db.album(today[0].id)).song[0]
+  w.listened(song.id, now)
+  const rest = find({ size: 16 })
+  check(
+    '  one that is played leaves, the others stay',
+    !rest.some((a) => a.id === today[0].id) &&
+      today.slice(1).every((a) => rest.some((b) => b.id === a.id)),
+  )
+}
 console.log(`${(w.size() / 1e6).toFixed(1)} MB on disk`)
 db.close()
 w.close()

@@ -11,6 +11,7 @@ const FROM_LIBRARY = new Set<unknown>([
   queryKeys.album.recentlyAdded,
   queryKeys.album.mostPlayed,
   queryKeys.album.recentlyPlayed,
+  queryKeys.album.rediscover,
   queryKeys.artist.all,
   queryKeys.artist.single,
   queryKeys.favorites.songs,

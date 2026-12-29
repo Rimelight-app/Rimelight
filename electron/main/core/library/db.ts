@@ -294,6 +294,7 @@ export class LibraryDb {
       'PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 10000; PRAGMA cache_size = -4000',
     )
     this.db.function('time_key', { deterministic: true }, timeKey)
+    this.db.function('day_key', { deterministic: true }, dayKey)
     const version = this.one<{ user_version: number }>('PRAGMA user_version')
     if (version?.user_version === SCHEMA) return
     const used = this.one(
@@ -446,6 +447,35 @@ export class LibraryDb {
       default:
         return some('', 'a.pos')
     }
+  }
+
+  /**
+   * Albums that were liked once and not heard for long (Home, 0.8.2): with a
+   * heart, with 4 or 5 stars, or heard at least twice. `before`: not played
+   * since then; the next one counts if that gives fewer than `least`. The same
+   * ones all day, others on another day.
+   */
+  rediscover(q: {
+    day: string
+    before: string[]
+    least: number
+    size: number
+  }): string {
+    for (const before of q.before) {
+      const found = this.all(
+        `SELECT ${ALBUM} FROM album a
+         WHERE a.plays > 0 AND a.played IS NOT NULL AND a.songCount > 0
+           AND (a.starred IS NOT NULL OR a.rating >= 4
+             OR a.plays >= 2 * a.songCount)
+           AND ${KEY('a.played')} < ${KEY('?')}
+         ORDER BY day_key(a.id, ?), a.id LIMIT ?`,
+        before,
+        q.day,
+        q.size,
+      )
+      if (found.length >= q.least) return wholeList(found)
+    }
+    return '[]'
   }
 
   /** With its songs; null when it isn't known here. */
@@ -1582,6 +1612,17 @@ const LIKE_IN = {
   song: ['title', 'album', 'displayArtist', 'displayAlbumArtist'],
   album: ['name', 'displayArtist'],
   artist: ['name'],
+}
+
+/** An order that looks like chance and is the same all day. */
+function dayKey(id: unknown, day: unknown): number {
+  let h = 0x811c9dc5
+  for (const c of `${day}${id}`)
+    h = Math.imul(h ^ (c.codePointAt(0) ?? 0), 0x01000193)
+  // One letter more or less changes every bit.
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
 }
 
 /** By when it was: a server's times name their zone, which changes in spring. */

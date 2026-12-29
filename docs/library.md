@@ -99,6 +99,14 @@ read with every check, and artists when their page is opened.
 | Something was changed here (like, rating, playlist) | first on the server, as always; then in the copy. If the copy can't follow, pages ask the server until it can |
 | Songs were taken out of a playlist or dragged into another order here | the server is asked first what it has; if that isn't what is on screen, nothing is written (`playlist-order.ts`). The answer to a new order goes straight into the copy |
 
+### Rediscover on Home
+
+Albums with a heart, with 4 or 5 stars, or heard at least twice, and not played
+for 180 days; if that gives fewer than 4, for 90 days; still fewer: no row. The
+server has no such list, so it is chosen here (`rediscover` in `db.ts`), with
+an order that looks like chance and stays the same all day. No request, and no
+row before the first read.
+
 ### Until the first read is done
 
 Pages work as in 0.7.5: they ask the server. Settings → Servers says how far

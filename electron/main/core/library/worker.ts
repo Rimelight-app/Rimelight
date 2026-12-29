@@ -18,6 +18,7 @@ const ALLOWED = {
     'songCount',
     'size',
     'albums',
+    'rediscover',
     'album',
     'artists',
     'artist',
