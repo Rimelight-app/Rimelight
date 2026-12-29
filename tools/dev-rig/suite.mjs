@@ -95,6 +95,7 @@ export const SCRIPTS = [
   { f: 'e2e-grid-anchor.mjs', rig: 'big', min: 6 },
   { f: 'e2e-grid-sync.mjs', rig: 'big', min: 4 },
   { f: 'e2e-home-carousels.mjs', rig: 'big', min: 4 },
+  { f: 'e2e-home-turn.mjs', rig: 'big', min: 9, size: '1440x900' },
   { f: 'e2e-library-tabs.mjs', rig: 'big', min: 4 },
   { f: 'e2e-loading.mjs', rig: 'big', min: 6 },
   { f: 'e2e-lyrics-browse.mjs', rig: 'big', min: 6 },

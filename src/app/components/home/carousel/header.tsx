@@ -1,10 +1,12 @@
 import Autoplay from 'embla-carousel-autoplay'
+import { useEffect, useState } from 'react'
 import { HeaderFallback } from '@/app/components/fallbacks/home-fallbacks'
 import { HeaderItem } from '@/app/components/home/carousel/header-item'
 import { GlassPiece } from '@/app/components/liquid/glass-piece'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import {
   Carousel,
+  type CarouselApi,
   CarouselContent,
   CarouselItem,
   CarouselNext,
@@ -13,6 +15,7 @@ import {
 import { useGetRandomSongs } from '@/app/hooks/use-home'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/app.store'
+import { smoothTurns } from './turn'
 
 export function HomeHeader() {
   const { data: songs, isLoading, isFetching } = useGetRandomSongs()
@@ -21,6 +24,8 @@ export function HomeHeader() {
   // Liquid Glass (0.7.0): a full-width hero that runs under the top pieces
   // and the rail; its arrows are small clear-glass circles.
   const liquid = useIsLiquid()
+  const [api, setApi] = useState<CarouselApi>()
+  useEffect(() => api && smoothTurns(api), [api])
 
   if (isLoading || isFetching) return <HeaderFallback />
   if (!songs || songs.length === 0) return null
@@ -36,10 +41,13 @@ export function HomeHeader() {
         opts={{
           loop: loopEnabled,
         }}
+        setApi={setApi}
         plugins={[
           Autoplay({
             delay: 10000,
             active: autoScrollEnabled,
+            // In one step; turn.ts slides the picture there.
+            jump: true,
           }),
         ]}
         data-testid="header-carousel"

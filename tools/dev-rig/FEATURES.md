@@ -13,6 +13,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 |---|---|
 | Pages, search and Statistics come from the library on this computer, without a request | `e2e-library`, `library-server` (the same as the server, list by list) |
 | Home: featured albums, rows, place kept | `e2e-home-carousels`, pictures |
+| Home's big carousel (0.8.2): the timer's turn moves like the arrows', a hand, an arrow or a key in the middle of it, the panel, the fullscreen player, reduced motion, its two settings; the work at rest | `e2e-home-turn`, `perf/targets` (home-rest) |
 | Albums: grid, filters, sorting, place kept | `e2e-grid-anchor`, `e2e-grid-sync`, `e2e-loading`, pictures |
 | Artists: table and grid, pages | `e2e-loading`, pictures |
 | Songs: table, sorting, search | `e2e-loading`, `e2e-sticky-title` (pinned titles, Liquid Glass), `perf/tables`, pictures |

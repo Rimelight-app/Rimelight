@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import * as React from 'react'
 import { followPage } from '@/app/components/glass/page-glide'
 import { runningGlide } from '@/app/components/glass/running-glide'
+import { TURN } from '@/app/components/home/carousel/turn'
 
 import { Button } from '@/app/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -92,12 +93,14 @@ const Carousel = React.forwardRef<
         }
       ).autoplay
       if (autoplay?.isPlaying()) autoplay.stop()
+      const track = emblaApi.containerNode()
+      // A turn of the timer is on its way (home/carousel/turn.ts).
+      if (track.getAnimations().some((a) => a.id === TURN)) return true
       if (
         emblaApi.selectedScrollSnap() === 0 &&
         emblaApi.scrollProgress() <= 0.001
       )
         return false
-      const track = emblaApi.containerNode()
       if (track.style.transform.includes('%')) return false
       const engine = emblaApi.internalEngine()
       // A running scroll writes the position every frame.

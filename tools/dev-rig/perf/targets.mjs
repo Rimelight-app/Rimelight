@@ -405,6 +405,28 @@ const ROWS = {
     before: (s) => ROWS['cpu-glass'].before(s),
     run: (s) => ROWS['cpu-glass'].run(s),
   },
+  'home-rest': {
+    what: 'CPU on Home while nothing plays, Glass (all processes, % of one core)',
+    unit: '%',
+    once: true,
+    // Its carousel turns every ten seconds: three turns.
+    before: async (s) => {
+      await s.win.evaluate(() => window.__cp.app.getState().pages.setHomeAutoScrollEnabled(true))
+      await go(s, '/library/albums')
+      await go(s, '/')
+      await s.win.mouse.move(2, 450)
+      await sleep(8000)
+    },
+    run: async (s) => Object.values((await cpuByType(s.app, 30_000)).procPercentOfCore).reduce((a, b) => a + b, 0),
+  },
+  'home-rest-liquid': {
+    what: 'The same in Liquid Glass',
+    unit: '%',
+    once: true,
+    theme: 'liquid-glass',
+    before: (s) => ROWS['home-rest'].before(s),
+    run: (s) => ROWS['home-rest'].run(s),
+  },
 }
 
 const values = {}

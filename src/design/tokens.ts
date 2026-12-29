@@ -87,6 +87,13 @@ export const curves = {
 export const curve = (name: keyof typeof curves) =>
   `cubic-bezier(${curves[name].join(', ')})`
 
+/**
+ * How Home's big carousel comes to its next picture. These are the numbers of
+ * its library (Embla), which moves it for the arrows: in every step it gets a
+ * part of the way that is left as speed, and keeps this much of its speed.
+ */
+export const carouselTurn = { part: 25, friction: 0.68, stepMs: 1000 / 60 }
+
 /** How long things take, in milliseconds. */
 export const times = {
   // The right-hand panel, and the page beside it

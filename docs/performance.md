@@ -169,6 +169,7 @@ the app slower than promised fails, and a release needs this job to pass.
 | Page layouts while the panel slides | 1 | 1 |
 | Memory after much browsing | 70 % | 95 %: the target was missed, see below |
 | CPU while playing, both themes | lower | 95 % |
+| CPU on Home at rest, Glass / Liquid Glass (0.8.2) | half of 0.8.1's | 70 / 75 % (measured: 26 / 36 %) |
 
 The memory target of 0.8.0 (about 30 % less than 0.7.5) was not reached. On a
 ThinkPad it went from 506 to 465 MB while browsing. The limit only makes sure
@@ -240,6 +241,26 @@ One system for tables, the queue and the album grid: `components/list/`.
 
 `e2e-lists.mjs` checks what the rows show after every kind of scroll, the
 keyboard, menus, tooltips, selection and the scrollbar.
+
+## Home's big carousel (0.8.2)
+
+Embla moves a carousel with a script that places it anew for every picture, for
+about two seconds. Home's turned itself every ten seconds, so Home was the only
+page that worked while nothing happened, also behind the fullscreen player.
+
+- The timer's turn is one animation now (`home/carousel/turn.ts`): the timer
+  makes Embla jump, and the track slides there from where it was drawn, with
+  `translate`; Embla's own place is `transform`. The curve is Embla's motion
+  worked out beforehand (`turnCurve`, a `linear()`), so it looks as before.
+- From the last song to the first the last one waits on the left of the first
+  one while the turn lasts, with a `translate` of its own.
+- Arrows, keys and dragging stay Embla's. In the middle of a turn Embla gets
+  the place that is drawn and the speed, and goes on from there.
+- A turn that runs while the page gets another width ends at once, as before.
+- `settle` can't be used to begin: with a jump it comes before
+  `autoplay:select`.
+
+`e2e-home-turn.mjs` holds the ten seconds in its hand and compares the places.
 
 ## Styling the whole page (0.8.0)
 
