@@ -18,6 +18,7 @@ import com.tonihk00.clearplay.ui.LocalEdits
 import com.tonihk00.clearplay.ui.components.BackdropLayer
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.liquid.LiquidTheme
+import com.tonihk00.clearplay.ui.liquid.blurs
 import com.tonihk00.clearplay.ui.login.LoginScreen
 import kotlinx.coroutines.launch
 
@@ -50,7 +51,7 @@ fun AppRoot() {
         }
     }
     CompositionLocalProvider(LocalBackdropMode provides settings.backdrop) {
-        LiquidTheme(settings.theme, settings.liveBlur) {
+        LiquidTheme(settings.theme, settings.blurs()) {
             when (val s = session) {
                 Session.Loading -> BackdropLayer(null)
                 Session.LoggedOut -> Box(Modifier.fillMaxSize()) {

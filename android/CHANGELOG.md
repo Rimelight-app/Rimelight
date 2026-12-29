@@ -29,6 +29,7 @@ Called ClearPlay for Android up to 1.6.0.
 - A text field no longer grows a little with the first letter.
 - Adding albums without songs to a playlist says "Nothing to add" instead of "Nothing to play".
 - Going back to Settings shows every line at once.
+- Android 8 to 11 can't blur what is behind glass. With "Live glass blur" on, menus were hard to read there and Liquid Glass's bars were white on white. These phones now always get the solid glass.
 - "Favorites" is written "Favourites", as everywhere else in the app.
 
 ## [1.8.0] - 2026-12-27

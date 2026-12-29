@@ -21,6 +21,8 @@ import android.widget.TextView
  * "wallpaper". Needs `cmd appwidget grantbind --package com.tonihk00.clearplay.autotest`.
  *
  *   am start -n com.tonihk00.clearplay.autotest/.WidgetHostActivity --es pkg com.tonihk00.clearplay.debug --es bg light
+ *
+ * `--es only Small,Wide` places only those.
  */
 class WidgetHostActivity : Activity() {
     private lateinit var host: AppWidgetHost
@@ -43,11 +45,12 @@ class WidgetHostActivity : Activity() {
                 else intArrayOf(Color.rgb(12, 14, 22), Color.rgb(28, 30, 44), Color.rgb(6, 6, 10)),
             )
         }
+        val only = intent.getStringExtra("only")?.split(',')
         val sizes = listOf(
             Triple("RimelightWidgetSmall", 150, 150),
             Triple("RimelightWidgetWide", 340, 80),
             Triple("RimelightWidgetLarge", 340, 180),
-        )
+        ).filter { (cls) -> only == null || cls.removePrefix("RimelightWidget") in only }
         for ((cls, w, h) in sizes) {
             val provider = ComponentName(pkg, "com.tonihk00.clearplay.widget.$cls")
             val id = host.allocateAppWidgetId()

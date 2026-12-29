@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalView
 import com.tonihk00.clearplay.data.AppTheme
+import com.tonihk00.clearplay.data.Settings
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 enum class LiquidMode { Off, Full, Frosted }
 
 val LocalLiquidMode = staticCompositionLocalOf { LiquidMode.Off }
+
+/** Before Android 12 the system can't blur: Haze then draws only its tint, which was see-through menus in Glass and white bars with white text in Liquid Glass. */
+internal fun canBlur(sdk: Int = Build.VERSION.SDK_INT) = sdk >= 31
+
+/** Live glass blur as it is drawn: switched on, and this phone can. If not, everything is as with the switch off. The switch itself keeps what was chosen. */
+internal fun Settings.blurs() = liveBlur && canBlur()
 
 internal fun canRefract(sdk: Int, hardware: Boolean) = sdk >= 33 && hardware
 

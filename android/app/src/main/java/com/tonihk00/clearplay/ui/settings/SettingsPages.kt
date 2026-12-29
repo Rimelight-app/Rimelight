@@ -57,6 +57,7 @@ import com.tonihk00.clearplay.ui.components.SheetTitle
 import com.tonihk00.clearplay.ui.components.countOf
 import com.tonihk00.clearplay.ui.components.summary
 import com.tonihk00.clearplay.ui.liquid.LiquidTokens
+import com.tonihk00.clearplay.ui.liquid.canBlur
 import com.tonihk00.clearplay.ui.liquid.supportsRefraction
 import com.tonihk00.clearplay.ui.player.SleepSheet
 import com.tonihk00.clearplay.ui.player.sleepLabel
@@ -275,6 +276,7 @@ private fun AppearancePage(ui: SettingsUi, actions: SettingsActions) {
     val s = ui.settings
     val liquid = s.theme == AppTheme.LiquidGlass
     val note = when {
+        !canBlur() -> "Live glass blur needs Android 12 or later."
         liquid && s.liveBlur && !supportsRefraction() -> "This phone can't bend glass, so Liquid Glass shows frosted glass."
         liquid -> "Liquid glass on the bars, pills and menus. Turn off on slower phones."
         else -> "Frosted mini player and tab bar. Turn off on slower phones."
@@ -288,8 +290,8 @@ private fun AppearancePage(ui: SettingsUi, actions: SettingsActions) {
         }
         Divider()
         SegmentRow("Background", Backdrop.entries, s.backdrop, { it.label }) { b -> actions.update { it.copy(backdrop = b) } }
-        Divider()
-        SwitchRow("Live glass blur", null, s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
+        if (canBlur()) Divider()
+        if (canBlur()) SwitchRow("Live glass blur", null, s.liveBlur) { v -> actions.update { it.copy(liveBlur = v) } }
     }
     Group("Covers") {
         ActionRow(null, "Live covers", s.liveCovers.summary(), opens = true) { actions.openLiveCovers() }

@@ -55,6 +55,7 @@ import com.tonihk00.clearplay.ui.library.PlaylistAsk
 import com.tonihk00.clearplay.ui.library.PlaylistAskSheet
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
+import com.tonihk00.clearplay.ui.liquid.blurs
 import com.tonihk00.clearplay.ui.login.LoginScreen
 import com.tonihk00.clearplay.ui.player.SongMenu
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
@@ -86,7 +87,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     // Library's tab lives here, so a shortcut can open Library at Downloads.
     var libraryTab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val settings by app.settings.state.collectAsState()
-    val haze = if (settings.liveBlur) hazeState else null
+    val haze = if (settings.blurs()) hazeState else null
     // The song menu and sleep timer draw here, above the page, dock and full player (GlassSheet).
     val sheetHost = remember { com.tonihk00.clearplay.ui.components.SheetHost() }
     sheetHost.haze = haze

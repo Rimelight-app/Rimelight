@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.PlaybackSource
 import com.tonihk00.clearplay.data.Settings
@@ -26,6 +27,8 @@ import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.NoActions
 import com.tonihk00.clearplay.ui.components.LocalSheetHost
 import com.tonihk00.clearplay.ui.components.SheetHost
+import com.tonihk00.clearplay.ui.liquid.blurs
+import com.tonihk00.clearplay.ui.liquid.canBlur
 import com.tonihk00.clearplay.ui.settings.SettingsActions
 import com.tonihk00.clearplay.ui.settings.SettingsLines
 import com.tonihk00.clearplay.ui.settings.SettingsPage
@@ -34,6 +37,7 @@ import com.tonihk00.clearplay.ui.settings.SettingsSubpage
 import com.tonihk00.clearplay.ui.settings.SettingsUi
 import com.tonihk00.clearplay.ui.theme.ClearPlayTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -164,6 +168,20 @@ class V181SettingsTest {
         val before = ui.settings
         tap("Dim"); tap("Live glass blur")
         assertEquals(before.copy(backdrop = Backdrop.Dim, liveBlur = !before.liveBlur), ui.settings)
+    }
+
+    /** Android 8 to 11 can't blur: no switch that does nothing, the solid glass, and the choice is kept for a newer Android. */
+    @Test fun aPhoneThatCantBlurSaysSo() {
+        val sdk = android.os.Build.VERSION.SDK_INT
+        assertTrue(Settings(liveBlur = true).blurs()); assertFalse(Settings(liveBlur = false).blurs()); assertTrue(canBlur(31)); assertFalse(canBlur(30))
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 30)
+            assertFalse(Settings(liveBlur = true).blurs())
+            show(SettingsPage.Appearance)
+            assertEquals(0, count("Live glass blur")); assertEquals(1, count("Live glass blur needs Android 12 or later."))
+            tap("Liquid Glass"); assertEquals(1, count("Live glass blur needs Android 12 or later."))
+            assertEquals(Settings().copy(theme = AppTheme.LiquidGlass), ui.settings)
+        } finally { org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", sdk) }
     }
 
     @Test fun whatCantBeUndoneAsksFirst() {
