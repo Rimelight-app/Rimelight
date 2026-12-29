@@ -4,14 +4,12 @@ import { type CSSProperties, memo } from 'react'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { Cover } from '@/app/components/cover'
 import { EqualizerBars } from '@/app/components/icons/equalizer-bars'
-import { curve, times } from '@/design/tokens'
+import { GLIDE_MS } from '@/app/components/list/use-row-drag'
+import { curve } from '@/design/tokens'
 import i18n from '@/i18n'
 import { ISong } from '@/types/responses/song'
 import { convertSecondsToTime } from '@/utils/convertSecondsToTime'
 import { COVER_SIZE } from '@/utils/cover-size'
-
-/** How long a row takes to its new place. */
-export const GLIDE_MS = times.rowGlide
 
 interface QueueItemProps {
   song: ISong

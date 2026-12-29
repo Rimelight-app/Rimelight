@@ -1,6 +1,7 @@
 /**
  * Where a dragged queue row is drawn and where it would land (0.6.8). Pure,
- * so tools/dev-rig/queue-drag-unit.mjs can check it under plain Node.
+ * so tools/dev-rig/queue-drag-unit.mjs can check it under plain Node. A
+ * playlist's rows, too (0.8.2, list/use-row-drag.ts).
  *
  * The row follows the pointer, but stays between the first and the last
  * place, and inside the visible part of the list: past an edge it waits
@@ -67,7 +68,11 @@ export function queueAutoScrollStep(speed: number, dtMs: number): number {
   return (speed * dt) / 1000
 }
 
-/** The list's scroll position after one auto-scroll step, never past it. */
+/**
+ * The list's scroll position after one auto-scroll step, never past it. A list
+ * further down a page (0.8.2) may stand below the top of the free part:
+ * `scrollTop` is negative then, and only grows until its last song is there.
+ */
 export function queueAutoScroll(p: {
   scrollTop: number
   speed: number
@@ -75,6 +80,8 @@ export function queueAutoScroll(p: {
   row: number
   viewportHeight: number
 }): number {
-  const max = Math.max(0, p.count * p.row - p.viewportHeight)
-  return Math.min(max, Math.max(0, p.scrollTop + p.speed))
+  const next = p.scrollTop + p.speed
+  return p.speed < 0
+    ? Math.max(Math.min(p.scrollTop, 0), next)
+    : Math.min(Math.max(p.scrollTop, p.count * p.row - p.viewportHeight), next)
 }
