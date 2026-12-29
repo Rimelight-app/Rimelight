@@ -160,7 +160,8 @@ export function QueuePill() {
       <UndoPill />
       <div
         className={cn(
-          'flex flex-col items-center gap-2 transition-[opacity,visibility] duration-200 motion-reduce:transition-none',
+          // Empty it takes no room, or the others stand higher.
+          'flex flex-col items-center gap-2 empty:hidden transition-[opacity,visibility] duration-200 motion-reduce:transition-none',
           isFullscreen && 'invisible opacity-0',
         )}
       >

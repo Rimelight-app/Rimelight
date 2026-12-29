@@ -312,6 +312,9 @@ try {
     await open(E.title)
     await pick('Like')
     check('without an answer nothing changes and it says so', !(await heart(E.title)) && (await win.getByTestId('message-pill').count()) === 1)
+    // Alone it stands where every message stood before 0.8.2.
+    const gap = await win.getByTestId('message-pill').evaluate((el) => innerHeight - el.getBoundingClientRect().bottom)
+    check('the message stands 104 px above the lower edge', Math.abs(gap - 104) < 1, `${gap} px`)
     await proxy.clear()
     for (const x of [A, B, C, D]) await nd.api('unstar', { id: x.id })
     await win.evaluate(() => window.__cp.library.checkNow())
