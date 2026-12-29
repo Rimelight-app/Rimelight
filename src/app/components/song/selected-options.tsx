@@ -69,9 +69,7 @@ export function SelectedSongsMenuOptions({
   }
 
   function handleRemoveSongsFromPlaylist() {
-    const songIndexes = places.map(String)
-
-    reset(() => songOptions.removeSongFromPlaylist(songIndexes))
+    reset(() => songOptions.removeSongFromPlaylist(places, songs))
   }
 
   function handleSongInfoOption() {

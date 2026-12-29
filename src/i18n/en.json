@@ -95,9 +95,7 @@
         "description": "This action cannot be undone.",
         "toast": {
           "success_one": "Song removed successfully!",
-          "success_other": "Songs removed successfully!",
-          "error_one": "Failed to remove the song!",
-          "error_other": "Failed to remove the songs!"
+          "success_other": "Songs removed successfully!"
         }
       }
     }
@@ -1168,6 +1166,13 @@
       "lower": "Lower",
       "raise": "Raise",
       "address": "Server address"
+    },
+    "playlistEdit": {
+      "remove": {
+        "readonly": "Nothing was removed: this playlist can't be changed here.",
+        "missing": "Nothing was removed: a song's file is missing on the server, and this Navidrome would remove the wrong song.",
+        "changed": "Nothing was removed: this playlist has changed. Please try again."
+      }
     },
     "problem": {
       "noAnswer": "{{server}} doesn't answer. Check that it's running and that you're connected.",

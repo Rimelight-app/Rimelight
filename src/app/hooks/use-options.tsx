@@ -2,13 +2,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMatches } from 'react-router-dom'
 import { getDownloadUrl } from '@/api/httpClient'
 import { showQueuePill } from '@/app/components/player/queue-pill'
+import { tellRefusal } from '@/service/playlist-order'
 import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
 import { usePlaylistRemoveSong } from '@/store/playlists.store'
 import { useSongInfo } from '@/store/ui.store'
 import { PlaybackSource } from '@/types/playerContext'
-import { UpdateParams } from '@/types/responses/playlist'
+import type {
+  PlaylistWithEntries,
+  UpdateParams,
+} from '@/types/responses/playlist'
 import { ISong } from '@/types/responses/song'
 import { isDesktop } from '@/utils/desktop'
 import { queryKeys } from '@/utils/queryKeys'
@@ -87,11 +91,19 @@ export function useOptions() {
     )
   }
 
-  function removeSongFromPlaylist(songIndexes: string[]) {
-    setActionData({
+  /** `places`: where these songs stand in the playlist that is open. */
+  function removeSongFromPlaylist(places: number[], songs: ISong[]) {
+    const open = queryClient.getQueryData<PlaylistWithEntries>([
+      queryKeys.playlist.single,
       playlistId,
-      songIndexes,
-    })
+    ])
+    const shown = (open?.entry ?? []).map((song) => song.id)
+    // It has changed since the menu was opened: these are other songs by now.
+    if (places.some((place, i) => shown[place] !== songs[i].id)) {
+      tellRefusal('remove', 'changed')
+      return
+    }
+    setActionData({ playlistId, places, shown })
     setConfirmDialogState(true)
   }
 

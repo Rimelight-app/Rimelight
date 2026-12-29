@@ -28,7 +28,8 @@ const usePlaylistsStore = createWithEqualityFn<IPlaylistsContext>()(
           },
           actionData: {
             playlistId: '',
-            songIndexes: [],
+            places: [],
+            shown: [],
           },
           setActionData: (data) => {
             set((state) => {

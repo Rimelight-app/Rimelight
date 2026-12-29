@@ -114,6 +114,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 |---|---|
 | Likes, star ratings | `e2e` |
 | Playlists: create, edit, delete, add songs | `e2e-features` |
+| Songs are removed from a playlist only if the server has the list that is on screen: a missing file, a change on the phone, no answer (0.8.2) | `e2e-playlist-order` (both Navidrome versions), `playlist-order-unit`, `e2e-local` |
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
 | Single file downloads | `e2e-features` (the saved files, two at once, a server that is away) |
 | Song info, cover in large | pictures |
@@ -158,7 +159,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Window place and size | `e2e-window-restore` |
 | Every colour, curve and time stands in one file; text stays readable on frosted surfaces | `design-unit`, `frost-unit`, `menus-unit` |
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
-| Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting, ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
+| Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting (Shift and a click in an ordered or searched table, 0.8.2), ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
 | The page isn't styled again when the fullscreen player, Settings or a menu opens, or at a new song; a click beside an open menu only closes it (0.8.0) | `e2e-work` |
 | Escape with a tooltip open: the tooltip goes and the key is for what is under it; the tooltip shows again afterwards, also in a list after another theme was chosen (0.8.0) | `e2e-escape` |
 | The page behind the fullscreen player (0.8.0): it changes there (the mouse's Back, Ctrl+K) without ending the window, the keyboard stays with the player; Tab goes round to every button in it, and Escape closes it also with a tooltip open | `e2e-behind-fullscreen` |

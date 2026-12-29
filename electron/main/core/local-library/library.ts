@@ -302,7 +302,9 @@ export class Library {
       comment: p.comment,
       owner: 'clearplay',
       public: p.public,
-      songCount: tracks.length,
+      // As Navidrome: the list counts the songs whose files are missing, too,
+      // the playlist's own page leaves them out.
+      songCount: withSongs ? tracks.length : p.songIds.length,
       duration: tracks.reduce((s, t) => s + t.duration, 0),
       created: p.created,
       changed: p.changed,

@@ -7,7 +7,10 @@ export interface PlaylistData {
 
 interface RemoveSongFromPlaylistData {
   playlistId: string
-  songIndexes: string[]
+  /** The places to remove, in `shown`. */
+  places: number[]
+  /** The ids of the list those places were taken from. */
+  shown: string[]
 }
 
 interface RemoveSong {

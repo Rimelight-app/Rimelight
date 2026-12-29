@@ -30,7 +30,6 @@ export function SongMenuOptions({
     isOnPlaylistPage,
   } = useOptions()
   const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
-  const songIndexes = [index.toString()]
   const radioSeed = { kind: 'song' as const, id: song.id, name: song.title }
 
   return (
@@ -76,7 +75,7 @@ export function SongMenuOptions({
           variant={variant}
           onClick={(e) => {
             e.stopPropagation()
-            removeSongFromPlaylist(songIndexes)
+            removeSongFromPlaylist([index], [song])
           }}
         />
       )}

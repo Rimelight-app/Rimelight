@@ -12,6 +12,8 @@ export interface Playlist {
   created: string
   changed: string
   coverArt: string
+  /** Its songs can't be changed: somebody else's, smart, or from a file. */
+  readonly?: boolean
 }
 
 export interface Playlists {

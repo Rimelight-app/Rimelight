@@ -238,6 +238,35 @@ await test('rescan picks up a new file and a removed folder', async () => {
   eq(s2?.tracks, 29, 'tracks after removing it')
 })
 
+await test('removing a song from a playlist while the file of another one is missing removes the right one (0.8.2)', async () => {
+  const album = (await api('getAlbumList2', { type: 'alphabeticalByName', size: 10 })).albumList2.album.find((x) => x.name === 'Neon Tides')
+  const songs = (await api('getAlbum', { id: album.id })).album.song.slice(0, 4)
+  await api('createPlaylist', { name: 'E2E missing' })
+  const { id } = (await api('getPlaylists')).playlists.playlist.find((p) => p.name === 'E2E missing')
+  for (const x of songs) await api('updatePlaylist', { playlistId: id, songIdToAdd: x.id })
+  const file = path.join(music, 'Mira Vale/Neon Tides', fs.readdirSync(path.join(music, 'Mira Vale/Neon Tides')).find((f) => /^02.*\.(mp3|flac|m4a|ogg)$/.test(f)))
+  const rescan = async (tracks) => {
+    await win.evaluate(() => window.api.localLibrary.rescan())
+    await until(async () => { const x = await libState(); return !x.scanning && x.tracks === tracks }, 20000)
+  }
+  fs.renameSync(file, `${file}.away`)
+  await rescan(28)
+  const page = async () => (await api('getPlaylist', { id })).playlist
+  eq((await page()).entry.map((x) => x.title), [0, 2, 3].map((i) => songs[i].title), 'the page leaves the missing song out')
+  eq((await api('getPlaylists')).playlists.playlist.find((p) => p.id === id).songCount, 4, 'the list counts it')
+  // From the playlist's page, as a person does it: the second row.
+  await go(`/library/playlists/${id}`)
+  await sleep(1200)
+  await win.locator('[data-test-id="table-row"][data-place="1"]').click({ button: 'right', position: { x: 640, y: 28 } })
+  await win.getByRole('menuitem', { name: 'Remove from playlist' }).click()
+  await win.getByRole('button', { name: 'Remove', exact: true }).click()
+  await sleep(1200)
+  fs.renameSync(`${file}.away`, file)
+  await rescan(29)
+  eq((await page()).entry.map((x) => x.title), [0, 1, 3].map((i) => songs[i].title), 'the songs left')
+  await api('deletePlaylist', { id })
+})
+
 await test('settings: local library section shows folder and status', async () => {
   await win.evaluate(() => {
     const st = window.__cp.app.getState()

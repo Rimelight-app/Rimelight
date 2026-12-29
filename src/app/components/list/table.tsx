@@ -94,6 +94,13 @@ interface TableProps<T> {
   more?: () => void
 }
 
+/** A row and the selected ones, as they were when its menu was opened. */
+interface Clicked<T> {
+  place: number
+  record: T
+  chosen: { place: number; record: T }[]
+}
+
 /** A row's height, and a disc title's. Genres have no cover: they are lower. */
 const ROW = 56
 const LOW_ROW = 52
@@ -195,6 +202,16 @@ export function Table<T>({
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const lastSelected = useRef<number | null>(null)
   const clear = useCallback(() => setSelected(new Set()), [])
+  // The list has changed under them: at these places stand other songs now.
+  const chosenFrom = useRef(data)
+  if (chosenFrom.current !== data) {
+    const was = chosenFrom.current
+    chosenFrom.current = data
+    if ([...selected].some((i) => idOf(data[i]) !== idOf(was[i]))) {
+      lastSelected.current = null
+      clear()
+    }
+  }
   const inOrder = useMemo(
     () => (selected.size ? order.filter((i) => selected.has(i)) : []),
     [order, selected],
@@ -235,13 +252,15 @@ export function Table<T>({
   // ---- the menus
 
   const more = useRef<MoreMenu>(null)
-  const [menuPlace, setMenuPlace] = useState(-1)
+  /** What was clicked. The list may change while the menu is open. */
+  const [menuFor, setMenuFor] = useState<Clicked<T> | null>(null)
+  const moreFor = useRef<T | undefined>(undefined)
   const songMenu = kind === 'song'
   const buildMenu =
     songMenu || kind === 'playlist'
       ? () => {
-          const record = data[menuPlace]
-          if (!record) return null
+          if (!menuFor) return null
+          const { record, place, chosen } = menuFor
           if (!songMenu)
             return (
               <PlaylistOptions
@@ -250,20 +269,18 @@ export function Table<T>({
                 showPlay
               />
             )
-          if (inOrder.length)
+          if (chosen.length)
             return (
               <SelectedSongsMenuOptions
-                songs={inOrder
-                  .toSorted((a, b) => a - b)
-                  .map((i) => data[i] as ISong)}
-                places={inOrder.toSorted((a, b) => a - b)}
+                songs={chosen.map((c) => c.record as unknown as ISong)}
+                places={chosen.map((c) => c.place)}
                 clear={clear}
               />
             )
           return (
             <SongMenuOptions
               variant="context"
-              index={menuPlace}
+              index={place}
               song={record as unknown as ISong}
             />
           )
@@ -278,8 +295,11 @@ export function Table<T>({
   }
   const actOf = (e: { target: EventTarget }) =>
     (e.target as Element).closest<HTMLElement>('[data-act]')
-  const openMore = (button: HTMLElement) =>
-    more.current?.open(button, placeOf(button))
+  const openMore = (button: HTMLElement) => {
+    const place = placeOf(button)
+    moreFor.current = data[place]
+    more.current?.open(button, place)
+  }
 
   const onClick = (e: MouseEvent) => {
     const place = placeOf(e.target)
@@ -299,10 +319,20 @@ export function Table<T>({
       e.preventDefault()
       return
     }
-    setMenuPlace(place)
-    if (!selectable) return
     // Another row than the selected ones: this one instead of them.
-    setSelected(selected.has(place) ? selected : new Set([place]))
+    const now = selected.has(place) ? selected : new Set([place])
+    setMenuFor({
+      place,
+      record: data[place],
+      chosen: selectable
+        ? order
+            .filter((i) => now.has(i))
+            .sort((a, b) => a - b)
+            .map((i) => ({ place: i, record: data[i] }))
+        : [],
+    })
+    if (!selectable) return
+    setSelected(now)
     lastSelected.current = place
   }
   const onPointerDown = (e: PointerEvent) => {
@@ -420,11 +450,11 @@ export function Table<T>({
             songMenu ? (
               <SongMenuOptions
                 variant="dropdown"
-                song={data[place] as ISong}
+                song={moreFor.current as ISong}
                 index={place}
               />
             ) : (
-              <PlaylistMore playlist={data[place] as Playlist} />
+              <PlaylistMore playlist={moreFor.current as Playlist} />
             )
           }
         </RowMoreMenu>

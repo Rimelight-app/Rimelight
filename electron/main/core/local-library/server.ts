@@ -334,7 +334,14 @@ export function createLocalServer(
       if (q.get('name') !== null) p.name = q.get('name') as string
       if (q.get('comment') !== null) p.comment = q.get('comment') as string
       if (q.get('public') !== null) p.public = q.get('public') === 'true'
-      const remove = new Set(q.getAll('songIndexToRemove').map(Number))
+      // Places in the list that getPlaylist gives: without the songs whose
+      // files are missing. Those stay (0.8.2; it removed other ones before).
+      const seen = p.songIds.flatMap((id, i) =>
+        library.tracks.has(id) ? i : [],
+      )
+      const remove = new Set(
+        q.getAll('songIndexToRemove').map((n) => seen[Number(n)]),
+      )
       p.songIds = p.songIds.filter((_, i) => !remove.has(i))
       p.songIds.push(...q.getAll('songIdToAdd'))
       p.changed = new Date().toISOString()

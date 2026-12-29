@@ -192,6 +192,9 @@ jobs:
       - name: Unit checks (queue entries - remove one of two, Undo)
         run: node tools/dev-rig/queue-entries-unit.mjs
 
+      - name: Unit checks (a playlist changes only if the server has what is on screen)
+        run: node tools/dev-rig/playlist-order-unit.mjs
+
       - name: Unit checks (what each command does to the queue, and saving it)
         run: node tools/dev-rig/queue-rules-unit.mjs
 
