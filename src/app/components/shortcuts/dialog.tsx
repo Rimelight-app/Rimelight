@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from '@/app/components/ui/dialog'
 import { useTranslation } from '@/i18n'
-import { allShortcuts, shortcutDialogKeys } from '@/shortcuts'
+import { keyChoices, shortcutGroups, shortcuts } from '@/shortcuts'
 import { ShortcutsGroup } from './group'
 
 interface ShortcutsDialogProps {
@@ -24,14 +24,14 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
           <DialogTitle>{t('shortcuts.modal.title')}</DialogTitle>
           <div className="flex items-center gap-1 text-sm text-muted-foreground">
             <p>{t('shortcuts.modal.description.first')}</p>
-            {shortcutDialogKeys.map((key) => (
+            {keyChoices(shortcuts.list)[0].map((key) => (
               <Keyboard key={key} text={key} className="mt-1" />
             ))}
             <p>{t('shortcuts.modal.description.last')}</p>
           </div>
         </DialogHeader>
         <div className="px-6 pt-4 pb-6 max-h-[400px] overflow-y-auto space-y-4">
-          {allShortcuts.map((item) => (
+          {shortcutGroups.map((item) => (
             <ShortcutsGroup
               key={item.id}
               title={t(item.label)}

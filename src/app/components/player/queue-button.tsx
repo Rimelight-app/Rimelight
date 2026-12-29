@@ -10,11 +10,14 @@ import { ComponentPropsWithoutRef, useState } from 'react'
 import { Button } from '@/app/components/ui/button'
 import { Popover, PopoverContent } from '@/app/components/ui/popover'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { isPageOff, useToggleKey } from '@/app/hooks/use-audio-hotkeys'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { shortcuts } from '@/shortcuts'
 import {
   useMainDrawerState,
   usePlayerActions,
+  usePlayerFullscreen,
   useQueueState,
 } from '@/store/player.store'
 
@@ -33,6 +36,13 @@ export function PlayerQueueButton({ disabled }: PlayerSongListButtonProps) {
   function handleClick() {
     toggleQueueAction()
   }
+  // The fullscreen player has its own (fullscreen/page.tsx).
+  const { isFullscreen } = usePlayerFullscreen()
+  useToggleKey(
+    shortcuts.queue.keys,
+    () => !isPageOff() && toggleQueueAction(),
+    !disabled && !isFullscreen,
+  )
 
   return (
     <QueueMenuItems open={openPopover} onOpenChange={setOpenPopover}>

@@ -176,7 +176,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | The bar without a song and with one, cards of the pages: names, buttons, links | `e2e-bar-and-cards` |
 | The update from a released version: file, settings, queue, place, sign-in | Windows: `windows/check.mjs`; Linux: `linux-update`, by hand before a release |
 | The minimize button on Hyprland (0.8.1) | `hyprland-unit`; `hyprland/e2e-mini-hypr`, by hand |
-| Keyboard shortcuts | `e2e`, `e2e-features`, `e2e-mini` (Ctrl+M), `e2e-behind-fullscreen` (Ctrl+Enter) |
+| Keyboard shortcuts | `e2e`, `e2e-features`, `e2e-mini` (Ctrl+M), `e2e-behind-fullscreen` (Ctrl+Enter); one list for the code and the window (0.8.2): `shortcuts-unit` |
 
 ## Other
 

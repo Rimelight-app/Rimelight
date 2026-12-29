@@ -5,9 +5,10 @@ import { PlayPauseIcon } from '@/app/components/icons/play-pause-icon'
 import RepeatOne from '@/app/components/icons/repeat-one'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
-import { usePlayerHotkeys } from '@/app/hooks/use-audio-hotkeys'
+import { isPageOff, usePlayerHotkeys } from '@/app/hooks/use-audio-hotkeys'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { shortcuts } from '@/shortcuts'
 import { setFullscreen } from '@/store/panels.store'
 import {
   usePlayerActions,
@@ -40,15 +41,14 @@ export function PlayerControls({ song }: PlayerControlsProps) {
   } = usePlayerActions()
   const { useAudioHotkeys } = usePlayerHotkeys()
 
-  useAudioHotkeys('space', togglePlayPause)
-  useAudioHotkeys('mod+left', playPrevSong)
-  useAudioHotkeys('mod+right', playNextSong)
-  useAudioHotkeys('mod+s', toggleShuffle)
-  useAudioHotkeys('mod+r', toggleLoop)
+  useAudioHotkeys(shortcuts.play.keys, togglePlayPause)
+  useAudioHotkeys(shortcuts.previous.keys, playPrevSong)
+  useAudioHotkeys(shortcuts.next.keys, playNextSong)
+  useAudioHotkeys(shortcuts.shuffle.keys, toggleShuffle)
+  useAudioHotkeys(shortcuts.repeat.keys, toggleLoop)
   // Not over an open dialog or menu: the cover can't be clicked then, either.
-  useAudioHotkeys('mod+enter', () => {
-    if (!document.documentElement.hasAttribute('data-page-off'))
-      setFullscreen(true)
+  useAudioHotkeys(shortcuts.fullscreen.keys, () => {
+    if (!isPageOff()) setFullscreen(true)
   })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: isPlaying needed to trigger

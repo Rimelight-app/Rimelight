@@ -11,8 +11,10 @@ import { SongRating } from '@/app/components/rating/song-rating'
 import { Drawer, DrawerContent, DrawerTitle } from '@/app/components/ui/drawer'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useAppWindow } from '@/app/hooks/use-app-window'
+import { isPlayerOff, useToggleKey } from '@/app/hooks/use-audio-hotkeys'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { useTranslation } from '@/i18n'
+import { shortcuts } from '@/shortcuts'
 import { useAppStore } from '@/store/app.store'
 import {
   usePlayerCurrentSong,
@@ -326,6 +328,10 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
     stopFlight('panel changed')
     setPanel((cur) => (cur === p ? 'none' : p))
   }
+  const open = usePlayerFullscreen().isFullscreen
+  const byKey = (p: Panel) => () => !isPlayerOff() && toggle(p)
+  useToggleKey(shortcuts.lyrics.keys, byKey('lyrics'), open)
+  useToggleKey(shortcuts.queue.keys, byKey('queue'), open)
   const hasPanel = panel !== 'none'
 
   return (

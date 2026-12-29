@@ -34,6 +34,7 @@ import {
 } from '@/app/components/ui/scroll-area'
 import { useEntryState } from '@/app/hooks/use-entry-state'
 import { useTranslation } from '@/i18n'
+import { shortcuts } from '@/shortcuts'
 import {
   useActiveRecordId,
   usePlayerActions,
@@ -220,11 +221,15 @@ export function Table<T>({
     [order, selected],
   )
   const all = order.length > 0 && inOrder.length === order.length
-  useHotkeys('mod+a', () => selectable && setSelected(new Set(order)), {
-    preventDefault: true,
-    enabled: !all,
-  })
-  useHotkeys('esc', clear, {
+  useHotkeys(
+    shortcuts.selectAll.keys,
+    () => selectable && setSelected(new Set(order)),
+    {
+      preventDefault: true,
+      enabled: !all,
+    },
+  )
+  useHotkeys(shortcuts.selectNone.keys, clear, {
     preventDefault: true,
     enabled: selected.size > 0,
   })

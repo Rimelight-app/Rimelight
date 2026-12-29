@@ -2,8 +2,14 @@ import clsx from 'clsx'
 import { MicVocalIcon } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { isPageOff, useToggleKey } from '@/app/hooks/use-audio-hotkeys'
 import { useTranslation } from '@/i18n'
-import { useLyricsState, useMainDrawerState } from '@/store/player.store'
+import { shortcuts } from '@/shortcuts'
+import {
+  useLyricsState,
+  useMainDrawerState,
+  usePlayerFullscreen,
+} from '@/store/player.store'
 
 interface PlayerLyricsButtonProps {
   disabled?: boolean
@@ -19,6 +25,13 @@ export function PlayerLyricsButton({ disabled }: PlayerLyricsButtonProps) {
   function handleClick() {
     toggleLyricsAction()
   }
+  // The fullscreen player has its own (fullscreen/page.tsx).
+  const { isFullscreen } = usePlayerFullscreen()
+  useToggleKey(
+    shortcuts.lyrics.keys,
+    () => !isPageOff() && toggleLyricsAction(),
+    !disabled && !isFullscreen,
+  )
 
   return (
     <SimpleTooltip text={t('fullscreen.lyrics')}>

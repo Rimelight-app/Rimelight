@@ -13,6 +13,7 @@ import { SongMenuOptions } from '@/app/components/song/menu-options'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
 import { useTranslation } from '@/i18n'
 import { QUEUE_RESTORED, removeFromQueue } from '@/service/queue-undo'
+import { isKey, shortcuts } from '@/shortcuts'
 import {
   usePlayerActions,
   usePlayerIsPlaying,
@@ -476,7 +477,7 @@ export function FullscreenSongQueue() {
   const onRowKey = (e: ReactKeyboardEvent, index: number) => {
     if (e.ctrlKey || e.metaKey || e.altKey || drag) return
     const target = e.target as HTMLElement
-    if (target.closest('button') && e.key !== 'Delete') return
+    if (target.closest('button') && !isKey(e, shortcuts.queueRemove)) return
     const page = Math.max(
       1,
       Math.floor((getScrollElement()?.clientHeight ?? ROW) / ROW) - 1,
@@ -490,8 +491,8 @@ export function FullscreenSongQueue() {
       End: count - 1,
     }[e.key]
     if (to !== undefined) focusRow(Math.min(count - 1, Math.max(0, to)))
-    else if (e.key === 'Enter') play(index)
-    else if (e.key === 'Delete') remove(index)
+    else if (isKey(e, shortcuts.queuePlay)) play(index)
+    else if (isKey(e, shortcuts.queueRemove)) remove(index)
     else return
     e.preventDefault()
     e.stopPropagation()

@@ -2,8 +2,10 @@ import clsx from 'clsx'
 import { Heart } from 'lucide-react'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
+import { useToggleKey } from '@/app/hooks/use-audio-hotkeys'
 import { usePop } from '@/app/hooks/use-pop'
 import { useTranslation } from '@/i18n'
+import { shortcuts } from '@/shortcuts'
 import {
   usePlayerActions,
   usePlayerSongStarred,
@@ -25,6 +27,11 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
   const { starCurrentSong } = usePlayerActions()
   const { popping, trigger } = usePop(id)
 
+  const like = () => {
+    trigger(starCurrentSong(), !isSongStarred)
+  }
+  useToggleKey(shortcuts.like.keys, like, !disabled)
+
   const translationLabel = `player.tooltips.${isSongStarred ? 'dislike' : 'like'}`
   const likeTooltip = t(translationLabel, { song, artist })
 
@@ -34,9 +41,7 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
         variant="ghost"
         className="rounded-full w-10 h-10 p-3 text-secondary-foreground"
         disabled={disabled}
-        onClick={() => {
-          trigger(starCurrentSong(), !isSongStarred)
-        }}
+        onClick={like}
         aria-label={likeTooltip}
         aria-pressed={isSongStarred}
         data-testid="player-like-button"

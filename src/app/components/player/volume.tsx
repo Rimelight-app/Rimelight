@@ -1,12 +1,14 @@
 import clsx from 'clsx'
-import { ComponentPropsWithoutRef, useRef, WheelEvent } from 'react'
+import { ComponentPropsWithoutRef, WheelEvent } from 'react'
 import { VolumeIcon } from '@/app/components/icons/volume-icon'
 import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { Slider } from '@/app/components/ui/slider'
-import { usePlayerHotkeys } from '@/app/hooks/use-audio-hotkeys'
+import { usePlayerHotkeys, useToggleKey } from '@/app/hooks/use-audio-hotkeys'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { toggleMute } from '@/playback/commands'
+import { shortcuts } from '@/shortcuts'
 import { useVolumeFixed } from '@/store/bitperfect.store'
 import { usePlayerVolume, useVolumeSettings } from '@/store/player.store'
 import { PopoverVolume } from './popover-volume'
@@ -22,8 +24,15 @@ export function PlayerVolume({ disabled: noMedia }: PlayerVolumeProps) {
   const fixed = useVolumeFixed()
   const disabled = noMedia || fixed
 
-  useAudioHotkeys('mod+up', () => !fixed && handleVolumeWheel(false))
-  useAudioHotkeys('mod+down', () => !fixed && handleVolumeWheel(true))
+  useAudioHotkeys(
+    shortcuts.raiseVolume.keys,
+    () => !fixed && handleVolumeWheel(false),
+  )
+  useAudioHotkeys(
+    shortcuts.lowerVolume.keys,
+    () => !fixed && handleVolumeWheel(true),
+  )
+  useToggleKey(shortcuts.mute.keys, toggleMute)
 
   const tooltipText = fixed
     ? t('rimelight.bitperfect.fixedVolume')
@@ -59,22 +68,10 @@ type MuteButtonProps = ComponentPropsWithoutRef<typeof Button>
 
 export function MuteButton({ className, disabled, ...props }: MuteButtonProps) {
   const { t } = useTranslation()
-  const { volume, setVolume, handleVolumeWheel } = usePlayerVolume()
-  const lastVolumeRef = useRef<number>(0)
+  const { volume, handleVolumeWheel } = usePlayerVolume()
   const fixed = useVolumeFixed()
 
   const isMute = volume === 0
-
-  function handleMuteClick() {
-    if (!lastVolumeRef || fixed) return
-
-    const lastVolume = lastVolumeRef.current
-    const volumeSafety = lastVolume >= 1 ? lastVolume : 100
-    const newVolume = isMute ? volumeSafety : 0
-
-    lastVolumeRef.current = volume
-    setVolume(newVolume)
-  }
 
   function handleWheel(e: WheelEvent) {
     if (fixed) return
@@ -90,7 +87,7 @@ export function MuteButton({ className, disabled, ...props }: MuteButtonProps) {
       variant="ghost"
       size="icon"
       className={cn('p-1 w-7 h-7 hover:bg-transparent', className)}
-      onClick={handleMuteClick}
+      onClick={toggleMute}
       onWheel={handleWheel}
     />
   )

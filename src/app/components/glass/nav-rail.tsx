@@ -19,6 +19,7 @@ import { curve, times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/routesList'
+import { shortcuts } from '@/shortcuts'
 import { useAppSettings } from '@/store/app.store'
 
 const iconProps = { className: 'size-[19px]', strokeWidth: 1.6 }
@@ -96,7 +97,7 @@ export function NavRail() {
   const { pathname } = useLocation()
   const { openDialog, setOpenDialog } = useAppSettings()
 
-  useHotkeys('mod+comma', () => setOpenDialog(!openDialog))
+  useHotkeys(shortcuts.settings.keys, () => setOpenDialog(!openDialog))
 
   const isHome = pathname === ROUTES.LIBRARY.HOME
   const isLibrary = pathname.startsWith('/library')

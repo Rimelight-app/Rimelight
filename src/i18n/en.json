@@ -382,6 +382,7 @@
     "open": "Open queue"
   },
   "shortcuts": {
+    "or": "or",
     "modal": {
       "title": "Keyboard Shortcuts",
       "description": {
@@ -397,12 +398,28 @@
       "previous": "Skip to previous",
       "next": "Skip to next",
       "raiseVolume": "Raise volume",
-      "lowerVolume": "Lower volume"
+      "lowerVolume": "Lower volume",
+      "like": "Like",
+      "mute": "Mute"
     },
     "navigation": {
       "label": "Navigation",
+      "search": "Search",
+      "queue": "Queue",
+      "lyrics": "Lyrics",
       "fullscreen": "Fullscreen player",
-      "mini": "Mini player"
+      "mini": "Mini player",
+      "list": "Keyboard shortcuts"
+    },
+    "songs": {
+      "label": "Lists of songs",
+      "selectAll": "Select all",
+      "selectNone": "Select nothing"
+    },
+    "queue": {
+      "label": "In the queue",
+      "move": "Go up or down",
+      "play": "Play"
     }
   },
   "songInfo": {

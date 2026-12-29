@@ -15,8 +15,10 @@ import {
 } from '@/app/components/ui/dropdown-menu'
 import { LogoutObserver } from '@/app/observers/logout-observer'
 import { useTranslation } from '@/i18n'
-import { logoutKeys, shortcutDialogKeys, stringifyShortcut } from '@/shortcuts'
+import { keyChoices, type Shortcut, shortcuts } from '@/shortcuts'
 import { openSettingsAbout, useAppData, useAppStore } from '@/store/app.store'
+
+const written = (shortcut: Shortcut) => keyChoices(shortcut)[0].join('+')
 
 export function UserDropdown() {
   const { username, url } = useAppData()
@@ -26,8 +28,8 @@ export function UserDropdown() {
   const { t } = useTranslation()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
-  useHotkeys('shift+ctrl+q', () => setLogoutDialogState(true))
-  useHotkeys('mod+/', () => setShortcutsOpen((prev) => !prev))
+  useHotkeys(shortcuts.logout.keys, () => setLogoutDialogState(true))
+  useHotkeys(shortcuts.list.keys, () => setShortcutsOpen((prev) => !prev))
 
   return (
     <Fragment>
@@ -60,7 +62,7 @@ export function UserDropdown() {
             <Keyboard className="mr-2 h-4 w-4" />
             <span>{t('shortcuts.modal.title')}</span>
             <DropdownMenuShortcut>
-              {stringifyShortcut(shortcutDialogKeys)}
+              {written(shortcuts.list)}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -73,7 +75,7 @@ export function UserDropdown() {
             <LogOut className="mr-2 h-4 w-4" />
             <span>{t('menu.serverLogout')}</span>
             <DropdownMenuShortcut>
-              {stringifyShortcut(logoutKeys)}
+              {written(shortcuts.logout)}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuContent>

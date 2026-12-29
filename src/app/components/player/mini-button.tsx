@@ -5,6 +5,7 @@ import { Button } from '@/app/components/ui/button'
 import { SimpleTooltip } from '@/app/components/ui/simple-tooltip'
 import { useTranslation } from '@/i18n'
 import { toggleMini, useMiniOpen } from '@/service/mini-player'
+import { shortcuts } from '@/shortcuts'
 
 /** Opens the mini player (0.8.1), and closes it again. */
 export function PlayerMiniButton({ disabled }: { disabled: boolean }) {
@@ -15,7 +16,7 @@ export function PlayerMiniButton({ disabled }: { disabled: boolean }) {
 
   // Also while typing, and without a song: Electron's own Ctrl+M minimizes.
   useHotkeys(
-    'mod+m',
+    shortcuts.mini.keys,
     (e) => {
       if (!off && !e.repeat) toggleMini()
     },

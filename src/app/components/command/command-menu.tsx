@@ -15,6 +15,7 @@ import { useTranslation } from '@/i18n'
 import { goodFor } from '@/library/keys'
 import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
+import { shortcuts } from '@/shortcuts'
 import { useAppStore } from '@/store/app.store'
 import { byteLength } from '@/utils/byteLength'
 import { convertMinutesToMs } from '@/utils/convertSecondsToTime'
@@ -66,7 +67,7 @@ export default function CommandMenu() {
   const showArtistGroup = Boolean(query && artists.length > 0)
   const showSongGroup = Boolean(query && songs.length > 0)
 
-  useHotkeys(['/', 'mod+f', 'mod+k'], () => setOpen(!open), {
+  useHotkeys(shortcuts.search.keys, () => setOpen(!open), {
     preventDefault: true,
   })
 

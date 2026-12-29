@@ -1,6 +1,7 @@
 import clamp from 'lodash/clamp'
 import { subsonic } from '@/service/subsonic'
 import { useSleepTimer } from '@/store/audio-fx.store'
+import { volumeIsFixed } from '@/store/bitperfect.store'
 import { rememberLikes } from '@/store/likes.store'
 import { showPanel, usePanelsStore } from '@/store/panels.store'
 import { usePlayerSettingsStore } from '@/store/player-settings.store'
@@ -347,4 +348,15 @@ export const handleVolumeWheel = (isScrollingDown: boolean) => {
   const { min, max, wheelStep } = usePlayerSettingsStore.getState().volume
   const step = isScrollingDown ? -wheelStep : wheelStep
   setVolume(clamp(playback().volume + step, min, max))
+}
+
+/** The volume before it was muted; 0: not known. */
+let loud = 0
+
+/** Mutes, or goes back to the volume from before. Not with a fixed volume. */
+export const toggleMute = () => {
+  if (volumeIsFixed()) return
+  const { volume } = playback()
+  setVolume(volume ? 0 : loud || 100)
+  loud = volume
 }
