@@ -49,7 +49,9 @@ internal object Menus {
         // What only shows while it is open.
         val open = By.pkg(JourneyGuard.APP).text(when (test) {
             "menuPage" -> Pattern.compile("Album page"); "menuDoor" -> Pattern.compile("Live glass blur")
-            "menuSleep" -> Pattern.compile("End of song"); else -> Pattern.compile("320 kbps")
+            // (1.8.0; since 1.8.1 its buttons only have TalkBack's names.)
+            "menuSleep" -> Pattern.compile("End of this song|Pauses the music by itself")
+            else -> Pattern.compile("320 kbps")
         })
         repeat(5) { i ->
             mark("open")
