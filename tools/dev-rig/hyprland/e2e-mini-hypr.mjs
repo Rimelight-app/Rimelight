@@ -25,6 +25,8 @@ const pages = () => browser.contexts().flatMap((c) => c.pages())
 const win = pages().find((p) => /index\.html/.test(p.url()))
 await vm('h', 'pkill -x foot')
 if (await mini()) { await win.evaluate(() => window.api.mini.toggle()); await until(async () => !(await mini()), 20000); await sleep(3000) }
+// The first page, whichever it is: with KVM this script is here before it.
+await win.waitForSelector('input[name="url"], [data-testid=player-mini-button]', { timeout: 60000 })
 if (await win.locator('input[name="url"]').count()) await login(win, 'http://10.0.2.2:4533')
 await win.waitForSelector('[data-testid=player-mini-button]', { timeout: 60000 })
 const album = (await api('search3', { query: 'Neon Tides', songCount: 0, artistCount: 0 })).searchResult3.album[0]
