@@ -331,6 +331,9 @@ try {
     check('shortcuts: Ctrl+D held down counts once', (requests.star ?? 0) + (requests.unstar ?? 0) === 1 && (await liked()) !== before, JSON.stringify(requests))
     await win.keyboard.press('Control+d')
     await until(async () => (await liked()) === before)
+    // A group before this one may have left it open.
+    await win.evaluate(() => window.__cp.player.getState().actions.closeDrawer())
+    await sleep(600)
     await win.keyboard.press('Control+j')
     await sleep(600)
     check('shortcuts: Ctrl+J opens the Queue', (await panel()) === 'queue', await panel())

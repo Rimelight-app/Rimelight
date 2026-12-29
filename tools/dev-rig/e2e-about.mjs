@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
 import { PNG } from 'pngjs'
-import { findAlbum, launch, RIG, repo, sleep } from './perf/lib.mjs'
+import { api, findAlbum, launch, RIG, repo, sleep } from './perf/lib.mjs'
 
 const shots = process.argv[2] || path.join(RIG, 'shots', 'about')
 fs.mkdirSync(shots, { recursive: true })
@@ -148,12 +148,14 @@ await t('clicking About shows the page, its name large at the top', async () => 
   assert(h2 === 'About', `heading ${h2}`)
 })
 
+// Whichever this server is (0.8.2: two of them are checked).
+const serverIs = (await api('ping')).serverVersion
 const text = (id) => win.locator(`[data-testid="${id}"]`).textContent()
 await t('version', async () => assert((await text('about-version')) === `Version ${version}`, await text('about-version')))
 await t('server line (rig)', async () => {
   await sleep(1500)
   const v = await text('about-server')
-  assert(/^Navidrome 0\.64\.2 \(\w+\) · API 1\.16\.1$/.test(v), v)
+  assert(/^0\.\d+\.\d+ \(\w+\)$/.test(serverIs) && v === `Navidrome ${serverIs} · API 1.16.1`, `${v} for ${serverIs}`)
 })
 await t('licence line from LICENSE.txt', async () => {
   const v = await text('about-licence')
@@ -269,7 +271,7 @@ await t('Copy debug info: the text on the clipboard, "Copied" for 2 s', async ()
   assert(/^Electron \S+ · Chromium \S+ · Node \S+$/.test(lines[1]), lines[1])
   assert(lines[2].startsWith(`OS: Linux x64 `), lines[2])
   assert(lines[3] === 'Engine: built-in', lines[3])
-  assert(/^Server: Navidrome 0\.64\.2 \(\w+\) \(API 1\.16\.1\)$/.test(lines[4]), lines[4])
+  assert(lines[4] === `Server: Navidrome ${serverIs} (API 1.16.1)`, `${lines[4]} for ${serverIs}`)
   for (const secret of ['admin', 'test1234', '127.0.0.1', '4533', os.hostname(), os.homedir(), RIG])
     assert(!debugText.includes(secret), `contains ${secret}`)
   await sleep(2100)

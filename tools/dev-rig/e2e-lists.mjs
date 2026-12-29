@@ -574,8 +574,14 @@ try {
       next[1]?.title,
     )
 
-    // The three dots.
+    // The three dots. The menu of a song is long since 0.8.2: with the row
+    // further up there is room for all of it below them.
     await press(6)
+    await win.evaluate(() => {
+      document.querySelector('#main-scroll-area #scroll-viewport').scrollTop =
+        250
+    })
+    await sleep(300)
     const b = await row(3).boundingBox()
     await win.mouse.move(b.x + 400, b.y + 28)
     await sleep(300)

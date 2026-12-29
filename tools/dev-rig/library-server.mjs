@@ -3,6 +3,8 @@
 // the same search results. Plain node: the database runs as it is, no app.
 // Usage: node library-server.mjs   (from dev-rig, Node 22.18+)
 //   SERVER=http://127.0.0.1:4533   the server to compare with (only read)
+//   SPREAD=1                       first plays songs there until no two albums
+//                                  have the same number of listens
 //   OWN=1 RIG=<small rig>          a server of its own instead, with difficult
 //                                  music, likes, ratings and listens added
 import fs from 'node:fs'
@@ -148,6 +150,32 @@ const ask = async (what, q) =>
   JSON.parse(Buffer.from((await bytes(what, q)).body).toString())[
     'subsonic-response'
   ]
+
+// Albums with the same number of listens have no order of their own in
+// Navidrome: SQLite gives them as its plan for this library happens to (in the
+// big one by id since 0.66). So each gets a number of its own.
+if (process.env.SPREAD === '1') {
+  const played = async () =>
+    (await ask('getAlbumList2', { type: 'frequent', size: 500 })).albumList2
+      .album ?? []
+  const last = (await ask('getAlbumList2', { type: 'frequent', size: 1 }))
+    .albumList2.album?.[0]?.playCount
+  const list = (await played()).reverse()
+  let least = 0
+  for (const album of list) {
+    const song = (await ask('getAlbum', { id: album.id })).album.song[0].id
+    let n = album.playCount
+    for (; n <= least; n++)
+      await ask('scrobble', { id: song, submission: true, time: Date.now() })
+    least = n
+  }
+  const now = (await played()).map((a) => a.playCount)
+  check(
+    'every album has a number of listens of its own',
+    new Set(now).size === now.length,
+    `${now.length} albums, ${now[0] ?? 0} at most (${last ?? 0} before)`,
+  )
+}
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rimelight-library-'))
 const file = path.join(dir, 'a.db')
