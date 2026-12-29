@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sets up a local test rig: Navidrome (ND=old|new, see get-navidrome.sh; new
+# Sets up a local test rig: Navidrome (NAVIDROME=old|new, see get-navidrome.sh; new
 # without it) with a generated library (4 albums,
 # 29 tracks, covers, .lrc lyrics; plus rig-only albums: hi-res test signals,
 # a two-artist album, the gapless tone albums) and the Playwright driver.

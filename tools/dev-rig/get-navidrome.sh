@@ -2,12 +2,12 @@
 # Puts Navidrome's program into a folder, unless one is there. The versions
 # Rimelight is checked with stand here and nowhere else (0.8.2):
 #   old  the oldest one that has to work, new  the newest one.
-# Usage: ND=old|new|<version> tools/dev-rig/get-navidrome.sh <folder>     (new)
+# Usage: NAVIDROME=old|new|<version> tools/dev-rig/get-navidrome.sh <folder>     (new)
 #        tools/dev-rig/get-navidrome.sh --version       only says which one
 set -euo pipefail
 OLD=0.64.2
 NEW=0.66.0
-case "${ND:-new}" in old) V=$OLD ;; new) V=$NEW ;; *) V=$ND ;; esac
+case "${NAVIDROME:-new}" in old) V=$OLD ;; new) V=$NEW ;; *) V=$NAVIDROME ;; esac
 if [ "$1" = --version ]; then echo "$V"; exit; fi
 mkdir -p "$1" && cd "$1"
 [ -e navidrome ] || [ -e navidrome.exe ] && exit

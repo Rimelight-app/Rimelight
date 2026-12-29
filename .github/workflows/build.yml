@@ -251,7 +251,7 @@ jobs:
     timeout-minutes: 75
     env:
       RIG: /tmp/rig
-      ND: ${{ matrix.nd }}
+      NAVIDROME: ${{ matrix.nd }}
       NO_PROXY: 127.0.0.1,localhost
     steps:
       - uses: actions/checkout@v4
