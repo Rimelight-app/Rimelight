@@ -1,7 +1,8 @@
 // The update on Linux (0.8.1): a released AppImage finds this build, as a user
 // does it, replaces itself and starts again; settings, queue, position and
 // sign-in stay. Its updates come from a server in here instead of GitHub.
-// Run it by hand before a release (from tools/dev-rig, rig's server running):
+// GitHub runs it with every push (job "linux update", 0.8.2). By hand (from
+// tools/dev-rig, rig's server running):
 //   OLD=<released>.AppImage NEW=<dist with latest-linux.yml> RIG=<rig>
 //   perf/xrun.sh node linux-update.mjs
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -88,6 +89,16 @@ const now = (win) =>
   })
 const act = (win, name, ...args) => win.evaluate(({ name, args }) => window.__cp.player.getState().actions[name](...args), { name, args })
 
+/** The app's window: its place and size, after `to` was asked for. */
+const bounds = (app, to) =>
+  app.evaluate(({ BrowserWindow, webContents }, to) => {
+    const w = webContents.getAllWebContents().filter((c) => !/mini\.html/.test(c.getURL())).map((c) => BrowserWindow.fromWebContents(c)).find(Boolean)
+    if (to) w.setBounds(to)
+    return w.getBounds()
+  }, to)
+/** Neither the first window's size nor its place (0.8.2 has other ones). */
+const MINE = { x: 62, y: 44, width: 1120, height: 700 }
+
 try {
   const old = unpack(mine, 'old')
   const from = path.join(old, 'resources/app-update.yml')
@@ -109,6 +120,7 @@ try {
     window.__cp.theme.getState().setTheme('liquid-glass')
     window.__cp.settings.getState().set({ backdrop: 'vivid' })
   })
+  await bounds(s.app, MINE)
   await act(s.win, 'setPlayingState', true)
   await until(async () => (await now(s.win)).t > 1, 15_000)
   await s.win.evaluate(() => {
@@ -144,6 +156,8 @@ try {
   check('the new one uses the same folder', info[0] === VERSION && info[1].startsWith(path.join(work, 'home')), info)
   const x = await now(n.win)
   check('signed in, queue, position, volume, theme, background as before', ['signedIn', 'songs', 'index', 'volume', 'theme', 'backdrop'].every((k) => x[k] === was[k]) && Math.abs(x.at - was.at) <= 1, x)
+  const stands = await bounds(n.app)
+  check('the window has the size and the place it had', Object.keys(MINE).every((k) => Math.abs(stands[k] - MINE[k]) <= 1), stands)
   await act(n.win, 'setPlayingState', true)
   const on = await until(async () => { const y = await now(n.win); return y.sounds && y.t > was.at + 1.5 && y }, 15_000)
   check('Play goes on from there', Boolean(on), on ?? (await now(n.win)))

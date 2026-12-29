@@ -436,7 +436,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.8.0', '0.7.5']
+        from: ['0.8.1', '0.8.0', '0.7.5']
     name: windows (update from ${{ matrix.from }})
     runs-on: windows-2022
     timeout-minutes: 30
@@ -485,11 +485,47 @@ jobs:
           foreach ($one in 'e2e-lost-page', 'e2e-quit', 'e2e-play-again', 'e2e-sound') { "== $one"; node "$one.mjs"; if ($LASTEXITCODE) { $red++ } }
           exit $red
 
+  # The same on Linux: the released AppImage finds this build, replaces itself
+  # and starts again (0.8.2; until then by hand). tools/dev-rig/linux-update.mjs
+  linux-update:
+    needs: build
+    name: linux update (from 0.8.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RIG: /tmp/rig
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: Rimelight-linux
+          path: new
+      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox dbus-x11 ffmpeg python3-pil python3-mutagen
+      - run: npm install --no-audit --no-fund
+        working-directory: tools/dev-rig
+      - name: The released version before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.8.1 --pattern '*.AppImage' --dir old
+      - name: Test server
+        run: |
+          setsid nohup bash tools/dev-rig/setup.sh </dev/null >/tmp/setup.log 2>&1 &
+          for i in $(seq 1 120); do grep -q 'rig ready' /tmp/setup.log && break; sleep 2; done; cat /tmp/setup.log
+      - name: Update, start again, compare
+        working-directory: tools/dev-rig
+        run: |
+          export OLD=$(ls "$PWD"/../../old/*.AppImage) NEW=$(readlink -f ../../new)
+          SIZE=1440x900 perf/xrun.sh node linux-update.mjs
+
   release:
     # Publishes a GitHub release for the version in package.json, once per
     # version: on a v* tag, or on a push to main whose version has no tag yet.
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [build, e2e, speed, gnome, windows]
+    needs: [build, e2e, speed, gnome, windows, linux-update]
     runs-on: ubuntu-latest
     permissions:
       contents: write

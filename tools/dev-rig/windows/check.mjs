@@ -1,5 +1,5 @@
 // The real thing on a real Windows (0.8.0; until then the Windows version was
-// only built): a released version (0.7.5, 0.8.0) is installed, set up and used; it updates
+// only built): a released version (0.7.5, 0.8.0, 0.8.1) is installed, set up and used; it updates
 // itself to this build's installer; then this version is used, with both
 // engines, closed, opened again. Pictures go into the log (IMG lines).
 // Runs in the job "windows" of build.yml. Environment:
@@ -163,6 +163,9 @@ try {
     window.__cp.theme.getState().setTheme('liquid-glass')
     window.__cp.settings.getState().set({ backdrop: 'vivid' })
   })
+  // Neither the first window's size nor its place (0.8.2 has other ones).
+  const MINE = { x: 12, y: 10, width: 1000, height: 640 }
+  await frame(s.app, (w, _, to) => w.setBounds(to), MINE)
   await act(s.win, 'setPlayingState', true)
   await until(async () => (await now(s.win)).t > 1, 15_000)
   await s.win.evaluate(() => {
@@ -212,6 +215,8 @@ try {
   check('this version starts on the same folder', info[0] === VERSION && info[1] && path.normalize(info[2]) === path.normalize(data), info.join(' '))
   let x = await now(s.win)
   check(`signed in, queue, position, volume, theme, background as in ${OLD}`, x.signedIn && x.songs === was.songs && x.index === was.index && Math.abs(x.at - was.at) <= 1 && !x.playing && ['volume', 'theme', 'backdrop'].every((k) => x[k] === was[k]), JSON.stringify({ ...x, token: 'hidden' }))
+  const stands = await frame(s.app, (w) => w.getBounds())
+  check(`the window has the size and the place it had in ${OLD}`, Object.keys(MINE).every((k) => Math.abs(stands[k] - MINE[k]) <= 1), JSON.stringify(stands))
   const file = path.join(data, 'store/sign-ins.json')
   const saved = await s.win.evaluate(() => JSON.stringify([localStorage.getItem('app_store'), localStorage.getItem('clearplay_servers')]))
   check('the sign-in is in the safe storage of Windows and nowhere else', fs.existsSync(file) && /^[0-9a-f]{32}$/.test(x.token) && !fs.readFileSync(file, 'utf8').includes(x.token) && !saved.includes(x.token))
