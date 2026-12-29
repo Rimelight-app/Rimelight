@@ -834,6 +834,88 @@ try {
     await sleep(300)
   })
 
+  // ------------------------------------------------------------ Shift and a click
+  // Everything between the two rows *as you see them*, also in a table that is
+  // ordered by a column or searched (0.8.2; until 0.8.1 it took the songs
+  // between them in the page's own order).
+  await group('range', async () => {
+    await theme('glass')
+    await go(`/library/playlists/${p300.id}`)
+    await top(VP, 0)
+    await sleep(400)
+    const seen = () =>
+      win.evaluate(
+        ([r, b]) => {
+          const v = document.querySelector(b).getBoundingClientRect()
+          return [...document.querySelectorAll(r)]
+            .map((el) => ({ n: Number(el.dataset.place) + 1, r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.bottom > v.top + 1 && r.top < v.bottom - 1)
+            .sort((x, y) => x.r.top - y.r.top)
+            .map((x) => x.n)
+        },
+        [ROW, VP],
+      )
+    const chosen = () =>
+      win.evaluate(
+        (r) =>
+          [...document.querySelectorAll(`${r}[data-state=selected]`)]
+            .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+            .map((x) => Number(x.dataset.place) + 1),
+        ROW,
+      )
+    /** The n-th row on screen, from 0. */
+    const press = async (n, key) => {
+      const r = (await inView(ROW))[n]
+      if (key) await win.keyboard.down(key)
+      await win.mouse.click(700, r.y + 28)
+      if (key) await win.keyboard.up(key)
+      await win.mouse.move(760, 5)
+      await sleep(200)
+    }
+    const both = async (name) => {
+      const rows = await seen()
+      await press(1)
+      await press(4, 'Shift')
+      let got = await chosen()
+      check(`${name}: Shift and a click further down`, got.join() === rows.slice(1, 5).join(), `${got.join()}; on screen ${rows.slice(1, 5).join()}`)
+      await press(4)
+      await press(2, 'Shift')
+      got = await chosen()
+      check(`${name}: and further up`, got.join() === rows.slice(2, 5).join(), `${got.join()}; on screen ${rows.slice(2, 5).join()}`)
+      await win.keyboard.press('Escape')
+      await sleep(200)
+    }
+    await both('the playlist’s order')
+    const title = win
+      .locator('[role=columnheader]')
+      .filter({ hasText: 'Title' })
+      .getByRole('button')
+    for (const how of ['by title', 'by title, backwards']) {
+      await title.click()
+      await win.mouse.move(760, 5)
+      await sleep(400)
+      const rows = await seen()
+      check(`${how}: another order than the playlist’s`, rows.slice(1, 6).some((n, i) => i && n !== rows[i] + 1), rows.slice(0, 6).join())
+      await both(how)
+    }
+    // The first row is gone from the table by the time of the second click.
+    await press(1)
+    const gone = (await chosen())[0]
+    await win.locator('#main-scroll-area button:has(.lucide-search)').first().click()
+    await sleep(500)
+    const other = songs300.findLast((x) => !songs300[gone - 1].title.includes(x.title.split(' ')[0]))
+    const word = other.title.split(' ')[0]
+    await win.getByTestId('table-search').locator('input').fill(word)
+    await sleep(500)
+    const found = await seen()
+    check('a search leaves some rows', found.length > 5 && !found.includes(gone), `${word}: ${found.length}`)
+    await press(2, 'Shift')
+    check('Shift and a click when the first row isn’t there: only this one', (await chosen()).join() === String(found[2]), (await chosen()).join())
+    await both('searched')
+    await win.getByTestId('table-search').locator('button').click()
+    await sleep(300)
+  })
+
   // ------------------------------------------------------------ tooltips, hearts
   await group('tips', async () => {
     await theme('glass')

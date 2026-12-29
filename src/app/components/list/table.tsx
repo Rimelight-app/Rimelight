@@ -217,12 +217,17 @@ export function Table<T>({
       if (!next.delete(place)) next.add(place)
       setSelected(next)
     } else if (e.shiftKey && lastSelected.current !== null) {
-      const from = Math.min(lastSelected.current, place)
-      const to = Math.max(lastSelected.current, place)
-      setSelected(
-        new Set(Array.from({ length: to - from + 1 }, (_, i) => from + i)),
-      )
-      return
+      // Everything between the two as it is on screen: ordered, searched. The
+      // first may have left the table since; then it is only this one.
+      const from = order.indexOf(lastSelected.current)
+      const to = order.indexOf(place)
+      if (from >= 0) {
+        setSelected(
+          new Set(order.slice(Math.min(from, to), Math.max(from, to) + 1)),
+        )
+        return
+      }
+      setSelected(new Set([place]))
     } else setSelected(new Set([place]))
     lastSelected.current = place
   }
