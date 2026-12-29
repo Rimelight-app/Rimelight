@@ -5,6 +5,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiAutomatorTestScope
 import androidx.test.uiautomator.Until
+import com.tonihk00.clearplay.benchmark.Journeys.fail
 import com.tonihk00.clearplay.benchmark.Scroll.libraryTab
 import com.tonihk00.clearplay.benchmark.Scroll.settingsTop
 import com.tonihk00.clearplay.benchmark.Scroll.target
@@ -60,6 +61,24 @@ internal object Menus {
             SystemClock.sleep(MOVE_MS)
             if (device.wait(Until.gone(open), 3_000) != true) fail("$test $i didn't close")
         }
+    }
+
+    /** For the Baseline Profile: every page of Settings, every small menu and the albums in another order. Needs a song in the player. */
+    fun UiAutomatorTestScope.everything() {
+        settingsTop()
+        for (page in listOf("Server", "Playback", "Streaming and downloads", "Appearance", "Storage and backup")) {
+            (device.wait(Until.findObject(name(page)), 5_000) ?: fail("No $page")).checkedClick()
+            SystemClock.sleep(1_200)
+            device.checkedBack()
+            SystemClock.sleep(1_000)
+        }
+        for (test in listOf("menuSleep", "menuValue")) { setup(test); measure(test) {} }
+        setup("menuSort")
+        measure("menuSort") {}
+        with(Smooth) { openQueue() }
+        (device.findObject(By.pkg(JourneyGuard.APP).desc("Queue menu")) ?: fail("No queue menu")).checkedClick()
+        SystemClock.sleep(1_200)
+        repeat(3) { device.checkedBack(); SystemClock.sleep(1_000) }
     }
 
     private fun UiAutomatorTestScope.sort(mark: (String) -> Unit) {

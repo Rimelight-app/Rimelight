@@ -90,6 +90,16 @@ class BaselineProfileGenerator {
         }
     }
 
+    /** 1.8.1: Settings' pages, the small menus and the albums in another order, over the song [startSomething] leaves in the player. */
+    @Test fun menus() = rule.collect(packageName = TARGET, maxIterations = 5, includeInStartupProfile = false) {
+        pressHome()
+        startActivityAndWait()
+        signInIfNeeded()
+        awaitAlbums()
+        startSomething()
+        with(Menus) { everything() }
+    }
+
     /** 1.8.0: a playlist made, filled, edited (a row dragged, one removed and back) and deleted. Needs a server that may be written to. */
     @Test fun playlists() = rule.collect(packageName = TARGET, maxIterations = 4, includeInStartupProfile = false) {
         pressHome()
