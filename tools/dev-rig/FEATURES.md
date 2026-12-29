@@ -62,6 +62,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Drag to reorder, scroll at the edges, cancel | `e2e-queue-drag`, `e2e-queue-cancel`, `e2e-queue-autoscroll` |
 | Remove and undo, the same song twice | `e2e-queue-undo`, `queue-entries-unit` |
 | Keyboard in the queue | `e2e-queue-undo`, `e2e-panel-focus` |
+| The song menu in the queue (0.8.2): Remove from queue takes out the entry it was opened for and never touches a playlist behind it; menu key, Escape, no menu while dragging, in the fullscreen player | `e2e-song-menu` |
 | Clear | `e2e` |
 | Save as playlist, save to and load from the server | `e2e-features`, `e2e-handoff` |
 | "Next songs" pill | `e2e` |
@@ -112,7 +113,8 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 
 | Feature | Checked by |
 |---|---|
-| Likes, star ratings | `e2e` |
+| Likes, star ratings | `e2e`; every heart follows a like from a menu, a player or the phone (0.8.2): `e2e-song-menu` |
+| The song menu (0.8.2): its entries in every place, Go to album, Go to artist (several, on their own pages), Like for one and for all | `e2e-song-menu`, both themes |
 | Playlists: create, edit, delete, add songs | `e2e-features` |
 | Songs are removed from a playlist only if the server has the list that is on screen: a missing file, a change on the phone, no answer (0.8.2) | `e2e-playlist-order` (both Navidrome versions), `playlist-order-unit`, `e2e-local` |
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |

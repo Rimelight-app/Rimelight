@@ -9,18 +9,18 @@ import { useAppStore } from '@/store/app.store'
 import { isLiked, useSongsLiked } from '@/store/likes.store'
 import { ISong } from '@/types/responses/song'
 import { AddToPlaylistSubMenu } from './add-to-playlist'
-import { GoToAlbum, GoToArtist } from './go-to'
+import { GoTo } from './go-to'
 
 /**
  * What the menu can take its songs out of. It is told so by the list it was
  * opened in, and never looks at the open page: behind the queue that may be a
  * playlist, too.
  */
-export type SongsFrom = { playlist: string }
+export type SongsFrom = { playlist: string } | { queue: () => void }
 
 interface SongMenuOptionsProps {
   variant: 'context' | 'dropdown'
-  /** Not in a playlist: nothing to take them out of. */
+  /** Neither in a playlist nor in the queue: nothing to take them out of. */
   from?: SongsFrom
   /** One song, or all the selected ones. */
   songs: ISong[]
@@ -97,7 +97,13 @@ export function SongMenuOptions({
           />
         </OptionsButtons.AddToPlaylistOption>
       )}
-      {from && (
+      {from && 'queue' in from && (
+        <OptionsButtons.RemoveFromQueue
+          variant={variant}
+          onClick={on(from.queue)}
+        />
+      )}
+      {from && 'playlist' in from && (
         <OptionsButtons.RemoveFromPlaylist
           variant={variant}
           onClick={on(() =>
@@ -105,13 +111,7 @@ export function SongMenuOptions({
           )}
         />
       )}
-      {one && (
-        <>
-          <ContextMenuSeparator />
-          <GoToAlbum variant={variant} song={song} done={done} />
-          <GoToArtist variant={variant} song={song} done={done} />
-        </>
-      )}
+      {one && <GoTo variant={variant} song={song} done={done} />}
       <ContextMenuSeparator />
       {!hideFavoritesSection && (
         <OptionsButtons.Like

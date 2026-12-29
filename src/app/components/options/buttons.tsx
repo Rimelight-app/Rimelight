@@ -5,6 +5,7 @@ import {
   Info,
   ListEnd,
   ListPlus,
+  ListX,
   Pencil,
   PlayIcon,
   PlusIcon,
@@ -144,6 +145,22 @@ function RemoveFromPlaylist({
   )
 }
 
+function RemoveFromQueue({
+  variant = 'dropdown',
+  ...props
+}: DropdownMenuItemProps) {
+  const { t } = useTranslation()
+
+  return (
+    <MenuItemFactory
+      variant={variant}
+      icon={<ListX className="mr-2 h-4 w-4" />}
+      label={t('rimelight.queue.removeShort')}
+      {...props}
+    />
+  )
+}
+
 function SongInfo({ variant = 'dropdown', ...props }: DropdownMenuItemProps) {
   const { t } = useTranslation()
 
@@ -210,5 +227,6 @@ export const OptionsButtons = {
   EditPlaylist,
   RemovePlaylist,
   RemoveFromPlaylist,
+  RemoveFromQueue,
   SongInfo,
 }

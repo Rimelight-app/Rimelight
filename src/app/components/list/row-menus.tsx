@@ -62,18 +62,24 @@ export function RowMoreMenu({
  */
 export function RowContextMenu({
   build,
+  onOpen,
+  onClosed,
   children,
 }: {
   build?: () => ReactNode
+  /** It opens, or closes. */
+  onOpen?: (open: boolean) => void
+  /** It has closed and would give the keyboard back to where it was. */
+  onClosed?: (event: Event) => void
   children: ReactNode
 }) {
   return (
-    <ContextMenu modal={false}>
+    <ContextMenu modal={false} onOpenChange={onOpen}>
       <ContextMenuTrigger asChild disabled={!build}>
         {children}
       </ContextMenuTrigger>
       {build && (
-        <ContextMenuContent className="min-w-56">
+        <ContextMenuContent className="min-w-56" onCloseAutoFocus={onClosed}>
           <Built build={build} />
         </ContextMenuContent>
       )}

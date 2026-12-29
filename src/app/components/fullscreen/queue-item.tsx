@@ -27,6 +27,8 @@ interface QueueItemProps {
   isPlaying: boolean
   /** The one row that takes the Tab key. */
   hasFocus: boolean
+  /** Its menu is open: it stays lit. */
+  hasMenu: boolean
 }
 
 /**
@@ -43,12 +45,14 @@ export const QueueItem = memo(function QueueItem({
   isCurrent,
   isPlaying,
   hasFocus,
+  hasMenu,
 }: QueueItemProps) {
   return (
     <div
       data-row-index={index}
       data-state={isCurrent ? 'active' : 'inactive'}
       data-dragging={isDragged ? '' : undefined}
+      data-menu={hasMenu ? '' : undefined}
       role="listitem"
       aria-current={isCurrent || undefined}
       aria-label={`${index + 1}. ${song.title} – ${song.artist}`}
@@ -57,7 +61,7 @@ export const QueueItem = memo(function QueueItem({
       tabIndex={hasFocus ? 0 : -1}
       className={clsx([
         'group/row absolute top-0 flex items-center outline-none w-[calc(100%-10px)] h-16 text-sm rounded-2xl cursor-pointer',
-        'text-white/85 hover:bg-white/[0.08]',
+        'text-white/85 hover:bg-white/[0.08] data-[menu]:bg-white/[0.08]',
         'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70',
         'data-[state=active]:bg-white/[0.14] data-[state=active]:text-white data-[state=active]:ring-1 data-[state=active]:ring-white/10',
         'data-[dragging]:bg-white/[0.16] data-[dragging]:ring-1 data-[dragging]:ring-white/15 data-[dragging]:shadow-row-lifted',
