@@ -247,13 +247,22 @@ object WidgetRepo {
 
     private suspend fun handle(app: ClearPlayApp, r: Request) {
         val text = lock.withLock { build(app, network = false) }.copy(seq = r.seq)
+        blurAhead(app, text.cover)
         draw(app, text)
         val v = text.view as? WidgetView.Song
         if (v != null && text.cover == null && r.network) {
             // Cancelled here when a newer request comes (collectLatest); that one takes the load over.
-            coverLoader(app, v.song, true)?.let { cover -> draw(app, text.withCover(cover)) }
+            coverLoader(app, v.song, true)?.let { cover ->
+                blurAhead(app, cover)
+                draw(app, text.withCover(cover))
+            }
         }
         finished = maxOf(finished, r.seq)
+    }
+
+    /** The Blurred cover's picture, made here and not on the main thread when the widget is drawn; only if a widget uses it. */
+    private fun blurAhead(app: ClearPlayApp, cover: Bitmap?) {
+        if (cover != null && app.widgetOptions.all.value.values.any { it.background == WidgetBackground.Blurred }) BlurredCover.of(cover)
     }
 
     private val drawLock = Mutex()
@@ -305,10 +314,9 @@ object WidgetRepo {
         check?.cancel()
         check = scope.launch {
             kotlinx.coroutines.delay(CHECK_MS)
-            val options = (context.applicationContext as? ClearPlayApp)?.widgetOptions
             for (id in placedIds(context)) {
                 if (_model.value !== m) return@launch
-                val time = options?.of(id)?.time ?: true
+                val time = showsTime(context, id)
                 if (WidgetRules.missedDraw(shown[id], m, time)) {
                     WidgetTrace.log("push-again", "id" to id, "shown" to (shown[id]?.seq ?: "-"), "seq" to m.seq)
                     redrawOne(context, id)
@@ -324,12 +332,33 @@ object WidgetRepo {
             .any { m.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
     }.getOrDefault(false)
 
+    /**
+     * Widget [appWidgetId] shows the time and the progress line: a Large face with the option on. Small and Wide have
+     * no time, whatever the option says; until 1.8.0 they were drawn again every 15 s for nothing.
+     */
+    fun showsTime(context: Context, appWidgetId: Int): Boolean {
+        val on = (context.applicationContext as? ClearPlayApp)?.widgetOptions?.of(appWidgetId)?.time ?: true
+        return on && WidgetPlacement.maybeLarge(context, appWidgetId)
+    }
+
+    /** A placed widget shows the time: only then the 15 s tick has something to draw. */
+    fun timeShown(context: Context): Boolean = WidgetPlacement.ids(context).any { showsTime(context, it) }
+
     /** What each widget was last asked to draw (by appWidgetId), for the ones without the time (1.6.6 §7). */
     private val pushed = java.util.concurrent.ConcurrentHashMap<Int, WidgetModel>()
 
+    /** Widgets that skipped a model because they show no time: made Large, they are drawn again with the time of now. */
+    private val behind = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    /** Widget [appWidgetId] was resized: if it shows the time now and skipped a position before, it gets it. */
+    fun resized(context: Context, appWidgetId: Int) {
+        val app = context.applicationContext as? ClearPlayApp ?: return
+        if (appWidgetId in behind && showsTime(context, appWidgetId)) { behind -= appWidgetId; enqueue(app, network = false) }
+    }
+
     /**
      * Every placed widget draws [model] through its Glance session (no work at all when none is placed).
-     * A widget set not to show the time isn't asked again for a model that only moved the position.
+     * A widget that doesn't show the time isn't asked again for a model that only moved the position.
      */
     private suspend fun pushAll(context: Context) {
         val manager = GlanceAppWidgetManager(context)
@@ -337,12 +366,12 @@ object WidgetRepo {
         if (ids.isEmpty()) return
         val widget = RimelightWidget()
         val m = _model.value
-        val options = (context.applicationContext as? ClearPlayApp)?.widgetOptions
         for (id in ids) {
             val appWidgetId = runCatching { manager.getAppWidgetId(id) }.getOrDefault(-1)
-            val time = options?.of(appWidgetId)?.time ?: true
+            val time = showsTime(context, appWidgetId)
             if (!time && m != null && WidgetRules.sameDrawing(pushed[appWidgetId], m, showsTime = false)) {
                 WidgetTrace.log("push-same", "id" to id)
+                if (pushed[appWidgetId] != m) behind += appWidgetId
                 continue
             }
             if (m != null) pushed[appWidgetId] = m
@@ -408,7 +437,12 @@ object WidgetRepo {
             Session.Local -> WidgetRules.Account.PhoneOnly to QueueStore.LOCAL
             else -> WidgetRules.Account.SignedOut to null
         }
-        val (snap, saved) = withContext(Dispatchers.IO) { store(app).load() to app.queueStore.load() }
+        val (snap, saved) = withContext(Dispatchers.IO) {
+            val snap = store(app).load()
+            // The saved queue (up to 1,000 songs) only counts without a snapshot of this account ([WidgetRules.view]).
+            // Until 1.8.0 it was read at every redraw, also every 15 s while playing.
+            snap to if (WidgetRules.needsQueue(key, snap)) app.queueStore.load() else null
+        }
         val view = WidgetRules.view(
             account, key, snap, saved,
             online = app.connection.online.value,
@@ -430,6 +464,8 @@ object WidgetRepo {
             ?.newBuilder()?.allowHardware(false)
             ?.apply { if (!network) networkCachePolicy(coil3.request.CachePolicy.DISABLED) }
             ?.build() ?: return null
+        val key = "${req.data}|${req.diskCacheKey}"
+        kept?.let { (k, b) -> if (k == key) return b }
         val loader = SingletonImageLoader.get(app)
         val bmp = when {
             // A server cover, only if it's on this phone: read Coil's caches directly. Coil's own
@@ -440,9 +476,15 @@ object WidgetRepo {
             else -> (loader.execute(req) as? SuccessResult)?.image?.toBitmap()
         } ?: return null
         val side = maxOf(bmp.width, bmp.height)
-        if (side <= 256) bmp.copy(Bitmap.Config.ARGB_8888, false)
+        val out = if (side <= 256) bmp.copy(Bitmap.Config.ARGB_8888, false)
         else Bitmap.createScaledBitmap(bmp, bmp.width * 256 / side, bmp.height * 256 / side, true)
+        // (A smaller one, all there was without the server, gives way to the real one later.)
+        if (side >= 256) kept = key to out
+        out
     }.getOrNull()
+
+    /** The last cover drawn, by its request: a pause, a tick or a like doesn't read and scale the same picture again. */
+    @Volatile private var kept: Pair<String, Bitmap>? = null
 
     /** [req]'s cover from Coil's memory cache, else its disk cache (decoded here, ≤ 512 px), or null. No network call. */
     private suspend fun cachedCover(loader: coil3.ImageLoader, req: coil3.request.ImageRequest): Bitmap? {
@@ -465,9 +507,15 @@ object WidgetRepo {
         }
     }
 
-    /** The colour the app's backdrop shows for this cover: the average of the cover blurred once (Backdrop.kt). */
+    @Volatile private var lastColour: Pair<Bitmap, Int>? = null
+
+    /** The colour the app's backdrop shows for this cover: the average of the cover blurred once (Backdrop.kt). Worked out once per picture. */
     fun backdropColour(cover: Bitmap): Int {
-        val b = blurOnce(cover)
+        lastColour?.let { (b, c) -> if (b === cover) return c }
+        return averageOf(blurOnce(cover)).also { lastColour = cover to it }
+    }
+
+    private fun averageOf(b: Bitmap): Int {
         val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
         var r = 0L; var g = 0L; var bl = 0L
         for (c in px) { r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; bl += c and 0xFF }
@@ -499,6 +547,9 @@ object WidgetRepo {
         pusher = { ctx, _ -> pushAll(ctx) }
         redrawOne = { ctx, id -> redrawNow(ctx, id) }
         pushed.clear()
+        behind.clear()
+        kept = null
+        lastColour = null
     }
 }
 
@@ -513,9 +564,13 @@ class RimelightWidget : GlanceAppWidget() {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
         // This widget's options only (1.6.6 §7): another widget's change doesn't recompose this one.
         val options = app.widgetOptions.flowOf(appWidgetId)
-        // Without the time shown, a model that only moved the position (the 15 s tick) isn't drawn again.
+        // Without the time shown, a model that only moved the position (the 15 s tick) isn't drawn again. (Asked each
+        // time: a widget can be made larger while its session runs.)
         val model = combine(WidgetRepo.model, options) { m, o -> m to o }
-            .distinctUntilChanged { a, b -> a.second == b.second && WidgetRules.sameDrawing(a.first, b.first, a.second.time) }
+            .distinctUntilChanged { a, b ->
+                a.second == b.second && (a.first == b.first ||
+                    WidgetRules.sameDrawing(a.first, b.first, showsTime = false) && !WidgetRepo.showsTime(context, appWidgetId))
+            }
         val first = WidgetRepo.model.value to app.widgetOptions.of(appWidgetId)
         provideContent {
             val mo by model.collectAsState(first)
@@ -533,6 +588,7 @@ class RimelightWidgetSmall : GlanceAppWidgetReceiver() {
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
         traceOptions("small", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        WidgetRepo.resized(context, appWidgetId)
     }
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         forgetOptions(context, appWidgetIds)
@@ -544,6 +600,7 @@ class RimelightWidgetWide : GlanceAppWidgetReceiver() {
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
         traceOptions("wide", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        WidgetRepo.resized(context, appWidgetId)
     }
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         forgetOptions(context, appWidgetIds)
@@ -555,6 +612,7 @@ class RimelightWidgetLarge : GlanceAppWidgetReceiver() {
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
         traceOptions("large", appWidgetId, newOptions)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        WidgetRepo.resized(context, appWidgetId)
     }
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         forgetOptions(context, appWidgetIds)
@@ -829,7 +887,7 @@ private fun fadeBitmap(alpha: Int): Bitmap {
 @Composable
 private fun GlanceModifier.textFade(): GlanceModifier {
     val a = LocalLook.current.fade
-    return if (a <= 0) this else this.background(ImageProvider(fadeBitmap(a)), ContentScale.FillBounds)
+    return if (a <= 0) this else this.background(ImageProvider(androidx.compose.runtime.remember(a) { fadeBitmap(a) }), ContentScale.FillBounds)
 }
 
 /** The Small size's bottom fade: 1.6.5's drawable at the default, else at the card's alphas. */
@@ -882,8 +940,11 @@ private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> U
     val o = LocalLook.current.o
     val blurred = if (o.background == WidgetBackground.Blurred) BlurredCover.of(m?.cover) else null
     // Smooth gradient: a small bitmap stretched on Android 12+; at half size with the corners drawn in below.
-    val card = if (clips) cardBitmap(m?.tint, 48, 24, 0f, false, o, blurred)
-    else cardBitmap(m?.tint, (size.width.value * d / 2).toInt(), (size.height.value * d / 2).toInt(), Radius.value * d / 2, true, o, blurred)
+    // Kept while nothing in it changes: this runs on the main thread, at every redraw.
+    val card = androidx.compose.runtime.remember(m?.tint, o, blurred, size, d, clips) {
+        if (clips) cardBitmap(m?.tint, 48, 24, 0f, false, o, blurred)
+        else cardBitmap(m?.tint, (size.width.value * d / 2).toInt(), (size.height.value * d / 2).toInt(), Radius.value * d / 2, true, o, blurred)
+    }
     val border = o.background != WidgetBackground.Transparent
     Box(
         GlanceModifier.fillMaxSize()
@@ -900,7 +961,8 @@ private fun Card(m: WidgetModel?, onClick: Action?, content: @Composable () -> U
 private fun CoverImage(m: WidgetModel, side: Dp, radius: Dp, onClick: Action) {
     val mod = GlanceModifier.size(side).then(if (clips) GlanceModifier.cornerRadius(radius) else GlanceModifier).clickable(onClick)
     if (m.cover != null) {
-        Image(ImageProvider(if (clips) m.cover else rounded(m.cover, radius.value / side.value)), "Cover", mod, contentScale = ContentScale.Crop)
+        val picture = androidx.compose.runtime.remember(m.cover, radius, side, clips) { if (clips) m.cover else rounded(m.cover, radius.value / side.value) }
+        Image(ImageProvider(picture), "Cover", mod, contentScale = ContentScale.Crop)
     } else {
         // The app's placeholder: the disc on the cover card colour.
         Box(mod.background(ColorProvider(Color(0xFF1E1E24))), contentAlignment = Alignment.Center) {
@@ -927,7 +989,7 @@ private fun rounded(src: Bitmap, frac: Float): Bitmap {
 private fun PlayButton(playing: Boolean, side: Dp, enabled: Boolean = true) {
     val discColour = LocalLook.current.playDisc
     Box(
-        GlanceModifier.size(side).background(if (discColour == null) ImageProvider(R.drawable.widget_play_bg) else ImageProvider(disc(discColour)), ContentScale.FillBounds)
+        GlanceModifier.size(side).background(if (discColour == null) ImageProvider(R.drawable.widget_play_bg) else ImageProvider(androidx.compose.runtime.remember(discColour) { disc(discColour) }), ContentScale.FillBounds)
             .then(if (clips) GlanceModifier.cornerRadius(side / 2) else GlanceModifier)
             .clickable(WidgetActions.run(WidgetActions.TOGGLE), rippleOverride = R.drawable.widget_ripple_oval)
             .semantics { contentDescription = if (playing) "Pause" else "Play" },

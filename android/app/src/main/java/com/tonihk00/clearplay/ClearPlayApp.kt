@@ -353,13 +353,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         com.tonihk00.clearplay.widget.WidgetTrace.log("process-start")
         servers = ServerStore(this)
         settings = AppSettings(this, appScope, blurDefault = blurDefault())
-        session = combine(servers.active, servers.localMode) { s, local ->
-            when {
-                local -> Session.Local
-                s == null -> Session.LoggedOut
-                else -> Session.Active(SubsonicClient(s))
-            }
-        }.stateIn(appScope, SharingStarted.Eagerly, Session.Loading)
+        session = sessions(servers.active, servers.localMode).stateIn(appScope, SharingStarted.Eagerly, Session.Loading)
         phone = PhoneMusic(this, appScope).also { it.refresh() }
         dropOldPages()
         appScope.launch {
@@ -568,6 +562,19 @@ private class HandoffPlayer : com.tonihk00.clearplay.player.Handoff.Player {
         service?.pause() ?: app.player.pause()
     }
 }
+
+/**
+ * The session for the saved account. Told apart by what they are: any other write to the same file (the address
+ * remembered right after a sign-in) made a second client and session, and everything that follows the session ran twice.
+ */
+internal fun sessions(active: kotlinx.coroutines.flow.Flow<com.tonihk00.clearplay.data.api.ServerConfig?>, localMode: kotlinx.coroutines.flow.Flow<Boolean>): kotlinx.coroutines.flow.Flow<Session> =
+    combine(active.distinctUntilChanged(), localMode.distinctUntilChanged()) { s, local ->
+        when {
+            local -> Session.Local
+            s == null -> Session.LoggedOut
+            else -> Session.Active(SubsonicClient(s))
+        }
+    }
 
 sealed interface Session {
     data object Loading : Session

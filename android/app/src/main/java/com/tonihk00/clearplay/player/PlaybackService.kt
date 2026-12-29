@@ -66,7 +66,7 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * The Large widget's progress line, redrawn every [WIDGET_TICK_MS] (1.6.6 §1.5 a) only while
-     * playing with the screen on; a tick with no widget placed does nothing. Its time counts by
+     * playing with the screen on; a tick with no widget that shows the time does nothing. Its time counts by
      * itself (a Chronometer), so the redraw is for the line only.
      */
     private var widgetTick: kotlinx.coroutines.Job? = null
@@ -79,7 +79,7 @@ class PlaybackService : MediaLibraryService() {
         widgetTick = if (on) scope.launch {
             while (true) {
                 kotlinx.coroutines.delay(WIDGET_TICK_MS)
-                if (com.tonihk00.clearplay.widget.WidgetRepo.placed(this@PlaybackService)) widgetChanged(player, "tick")
+                if (com.tonihk00.clearplay.widget.WidgetRepo.timeShown(this@PlaybackService)) widgetChanged(player, "tick")
             }
         } else null
     }

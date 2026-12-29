@@ -58,6 +58,26 @@ object WidgetPlacement {
         return PlacedWidget(id, kind, size, cols, rows)
     }
 
+    /** The ids of the placed widgets. */
+    fun ids(context: Context): List<Int> = runCatching {
+        val m = AppWidgetManager.getInstance(context)
+        providers.flatMap { p -> m.getAppWidgetIds(ComponentName(context, p)).toList() }
+    }.getOrDefault(emptyList())
+
+    /**
+     * Widget [id] draws the Large face, upright or sideways. What the launcher hasn't told, or a widget that isn't
+     * known, counts as Large: better one drawing too many than a line that stands still.
+     */
+    fun maybeLarge(context: Context, id: Int): Boolean = runCatching {
+        val m = AppWidgetManager.getInstance(context)
+        val o = m.getAppWidgetOptions(id)
+        val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) to o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) to o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        if (w.first <= 0 || w.second <= 0 || h.first <= 0 || h.second <= 0) return true
+        // Every size it can be asked for: launchers also mix them (a foldable, a launcher that turns).
+        listOf(w.first, w.second).any { x -> listOf(h.first, h.second).any { y -> widgetSizeOf(DpSize(x.dp, y.dp)) == WidgetSize.Large } }
+    }.getOrDefault(true)
+
     /** One widget by its id (the editor; null once it was removed). */
     fun byId(context: Context, id: Int): PlacedWidget? = placed(context).firstOrNull { it.id == id }
 

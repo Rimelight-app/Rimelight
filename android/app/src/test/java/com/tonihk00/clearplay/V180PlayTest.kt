@@ -11,6 +11,7 @@ import com.tonihk00.clearplay.player.QueueStore
 import com.tonihk00.clearplay.player.QueueWatcher
 import com.tonihk00.clearplay.player.SongBook
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -164,5 +165,41 @@ class V180PlayTest {
         assertEquals("a7", exo.currentMediaItem?.mediaId)
         assertTrue(exo.shuffleModeEnabled)
         assertFalse(exo.playWhenReady)
+    }
+
+    /** 1.8.1: the saved queue is read off the main thread; a song tapped while it is being read stays. */
+    @Test fun resumeReadsInTheBackgroundAndGivesWayToATap() {
+        val dir = Files.createTempDirectory("resume")
+        val store = QueueStore(dir.resolve("queue.json").toFile())
+        store.save(com.tonihk00.clearplay.player.SavedPlayback("k", songs("a", 300), 7, 4_000))
+        val c2 = PlayerConnection(app, scope, { null }, store = store, serverKey = { "k" }, builder = builder, buildController = {
+            MediaController.Builder(app, session.token).setApplicationLooper(Looper.getMainLooper()).buildAsync().await()
+        })
+        c2.connect()
+        settle()
+        fun ask(): kotlinx.coroutines.Deferred<Boolean> = scope.async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { c2.resumeSoon(play = false) }
+        fun answer(d: kotlinx.coroutines.Deferred<Boolean>): Boolean {
+            val end = System.currentTimeMillis() + 10_000
+            while (!d.isCompleted && System.currentTimeMillis() < end) { settle(); Thread.sleep(5) }
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) return d.getCompleted()
+        }
+        val first = ask()
+        assertFalse("not read while the main thread waits", first.isCompleted)
+        c2.play(songs("tapped", 2))
+        assertTrue(answer(first))
+        build()
+        assertEquals(listOf("tapped0", "tapped1"), ids())
+
+        exo.clearMediaItems()
+        settle()
+        assertTrue(answer(ask()))
+        build()
+        assertEquals(300, exo.mediaItemCount)
+        assertEquals("a7", exo.currentMediaItem?.mediaId)
+
+        exo.clearMediaItems()
+        settle()
+        store.clear()
+        assertFalse("nothing saved", answer(ask()))
     }
 }

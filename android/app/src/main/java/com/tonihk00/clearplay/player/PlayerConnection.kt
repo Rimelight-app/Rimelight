@@ -311,7 +311,25 @@ class PlayerConnection(
         }
         // Asked again while the queue is being built (the widget's tap asks until a song is there).
         if (building.isNotEmpty()) return true
-        val saved = store?.load()?.takeIf { it.server == serverKey() } ?: return false
+        return restore(store?.load(), play)
+    }
+
+    /**
+     * [resume], with the saved queue read off the main thread (up to 1,000 songs). What was started while it was
+     * being read wins: then nothing is restored over it.
+     */
+    suspend fun resumeSoon(play: Boolean = true): Boolean {
+        val c = controller ?: return false
+        if (c.mediaItemCount > 0 || building.isNotEmpty()) return resume(play)
+        val mine = generation
+        val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store?.load() }
+        if (controller !== c) return false
+        if (generation != mine || c.mediaItemCount > 0 || building.isNotEmpty()) return true
+        return restore(saved, play)
+    }
+
+    private fun restore(from: SavedPlayback?, play: Boolean): Boolean {
+        val saved = from?.takeIf { it.server == serverKey() } ?: return false
         build(saved.songs, QueueTitle.nowCalled(saved.queueName), replace = true) { ctl, list ->
             ctl.shuffleModeEnabled = saved.shuffle
             ctl.repeatMode = saved.repeat

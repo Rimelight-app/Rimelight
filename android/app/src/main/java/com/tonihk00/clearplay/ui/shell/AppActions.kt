@@ -227,15 +227,15 @@ private const val LISTENS_AFTER = 3
 /** What the app is asked for from outside its own screens: launcher shortcuts, the widget, messages from the player service. */
 @Composable
 internal fun OutsideRequests(app: ClearPlayApp, player: PlayerConnection, actions: UiActions, toast: ToastState, openDownloads: () -> Unit, openPlayer: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Launcher shortcuts (also the one that started the app: replayed once to this collector).
     val shortcutActions = remember(player) {
         com.tonihk00.clearplay.ShortcutActions(
             signedIn = { true },
             whenConnected = { block -> player.whenConnected { block() } },
             shuffleLibrary = { actions.shuffleLibrary() },
-            resume = { player.resume() },
+            resume = { scope.launch { if (!player.resumeSoon()) toast.show("Nothing to resume") }; true },
             openDownloads = openDownloads,
-            onNothingToResume = { toast.show("Nothing to resume") },
         )
     }
     // "Couldn't play …" and other playback messages from the player service.
@@ -247,7 +247,7 @@ internal fun OutsideRequests(app: ClearPlayApp, player: PlayerConnection, action
             // With the app killed nothing is loaded yet: the saved queue, paused (as Resume does).
             kotlinx.coroutines.withTimeoutOrNull(5_000) {
                 while (player.state.value.current == null) {
-                    player.resume(play = false)
+                    player.resumeSoon(play = false)
                     if (player.state.value.current == null) kotlinx.coroutines.delay(300)
                 }
             }?.let { openPlayer() }

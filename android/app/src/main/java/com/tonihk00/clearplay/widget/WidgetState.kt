@@ -101,6 +101,9 @@ sealed interface WidgetView {
 object WidgetRules {
     enum class Account { SignedOut, Server, PhoneOnly }
 
+    /** [view] looks at the saved queue only without a snapshot of the account [key]. */
+    fun needsQueue(key: String?, snapshot: WidgetSnapshot?): Boolean = key != null && snapshot?.server != key
+
     /**
      * [account] and its [key] (QueueStore.keyOf); [snapshot] the service's last word; [saved] the
      * saved queue (QueueStore), used when there is no snapshot yet (e.g. updated from 1.6.3);

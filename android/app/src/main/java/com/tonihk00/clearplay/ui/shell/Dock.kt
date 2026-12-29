@@ -93,7 +93,7 @@ private fun DockContent(
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.fillMaxWidth().liveGlass(haze, RoundedCornerShape(22.dp), opaque = true, tint = GlassTint.Neutral, bar = true).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
                 val size = sharedLabelSize()

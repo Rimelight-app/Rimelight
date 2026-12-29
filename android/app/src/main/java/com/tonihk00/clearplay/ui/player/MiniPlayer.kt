@@ -56,7 +56,7 @@ fun MiniPlayer(state: PlayerState, controls: PlayerControls, onOpen: () -> Unit,
     val press = remember { MutableInteractionSource() }
     val bar = modifier.fillMaxWidth()
     val surface = if (liquid) bar.playerGlass(haze, LiquidMiniShape, press, LiquidTokens.Piece.MiniPlayerClear)
-        else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral)
+        else bar.liveGlass(haze, MiniShape, opaque = true, tint = GlassTint.Neutral, bar = true)
     val scene = com.tonihk00.clearplay.ui.components.LocalLiveScene.current
     Box(surface.clickable(press, null, onClick = onOpen)) {
         val inset = LiquidGeometry.miniCoverInset
