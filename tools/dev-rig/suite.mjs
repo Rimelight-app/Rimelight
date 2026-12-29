@@ -120,7 +120,7 @@ export const SCRIPTS = [
   { f: 'e2e-seek.mjs', rig: 'big', min: 4 },
   { f: 'e2e-sticky-title.mjs', rig: 'big', min: 3 },
   { f: 'e2e-theme-switch.mjs', rig: 'big', min: 4 },
-  { f: 'e2e-window-restore.mjs', rig: 'big', min: 4 },
+  { f: 'e2e-window-restore.mjs', rig: 'big', min: 6 },
 ]
 
 /** The scripts of this shard: the long ones are dealt out first. */

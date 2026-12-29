@@ -16,16 +16,16 @@ import { createTray } from './tray'
 
 export let mainWindow: BrowserWindow | null = null
 
-const { defaultWidth, defaultHeight, defaultBgColor } = electron.window
+const { minWidth, minHeight, defaultBgColor } = electron.window
 
 export function createWindow(): void {
   const backgroundColor = colorsState.get('bgColor') ?? defaultBgColor
 
   mainWindow = new StatefulBrowserWindow({
-    width: defaultWidth,
-    height: defaultHeight,
-    minWidth: defaultWidth,
-    minHeight: defaultHeight,
+    width: minWidth,
+    height: minHeight,
+    minWidth,
+    minHeight,
     backgroundColor,
     supportMaximize: true,
     show: false,

@@ -13,12 +13,13 @@ interface ExtraOptions {
 }
 
 interface State {
+  /** `undefined`: no window was ever saved. */
   displayBounds?: Rectangle
-  /** The saved height of loaded state. `defaultHeight` if the state has not been saved yet. */
+  /** The saved height of loaded state. */
   height: number
   /** `true` if the window state was saved while the window was maximized. `undefined` if the state has not been saved yet. */
   isMaximized?: boolean
-  /** The saved width of loaded state. `defaultWidth` if the state has not been saved yet. */
+  /** The saved width of loaded state. */
   width: number
   /** The saved x coordinate of the loaded state. `undefined` if the state has not been saved yet. */
   x?: number
@@ -26,13 +27,13 @@ interface State {
   y?: number
 }
 
-const { defaultWidth, defaultHeight } = electron.window
+const { minWidth, minHeight, firstWidth, firstHeight } = electron.window
 
 const windowStore = new RimelightStore<State>({
   name: 'window',
   defaults: {
-    width: defaultWidth,
-    height: defaultHeight,
+    width: minWidth,
+    height: minHeight,
     x: 0,
     y: 0,
   },
@@ -42,6 +43,28 @@ const eventHandlingDelay = 100
 
 /** By now the desktop has given a new window its place and size. */
 const settledDelay = 1000
+
+/** The largest part of the screen's free area that a first window takes. */
+const FIRST_PART = 0.9
+
+/**
+ * The very first window (0.8.2): large enough to show what the app is, in the
+ * middle of the screen. Until 0.8.1 it had the smallest size and stood in the
+ * corner. On a tiling desktop the desktop decides.
+ */
+function firstWindow(): Rectangle {
+  const area = screen.getPrimaryDisplay().workArea
+  const side = (wish: number, least: number, room: number) =>
+    Math.max(least, Math.min(wish, Math.round(room * FIRST_PART)))
+  const width = side(firstWidth, minWidth, area.width)
+  const height = side(firstHeight, minHeight, area.height)
+  return {
+    x: area.x + Math.max(0, Math.round((area.width - width) / 2)),
+    y: area.y + Math.max(0, Math.round((area.height - height) / 2)),
+    width,
+    height,
+  }
+}
 
 function hasBounds(state: State) {
   return (
@@ -119,6 +142,8 @@ function refineOptionsAndState(
   } catch {}
 
   if (!savedState) return restOriginalOptions
+  if (!savedState.displayBounds && !savedState.isMaximized)
+    return { ...restOriginalOptions, ...firstWindow() }
 
   savedState = validateState(savedState)
 
@@ -154,8 +179,8 @@ export class StatefulBrowserWindow extends BrowserWindow {
     const {
       x,
       y,
-      width = defaultWidth,
-      height = defaultHeight,
+      width = minWidth,
+      height = minHeight,
       isMaximized,
     } = newOptions
 

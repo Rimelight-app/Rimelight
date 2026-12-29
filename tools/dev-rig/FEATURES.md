@@ -159,7 +159,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Taskbar progress | `taskbar-unit`; Windows: **hand** |
 | Keep the computer awake | `keep-awake-unit`, `e2e-gapless` |
 | The window appears, also without a graphics chip on Wayland | `show-window-unit` |
-| Window place and size | `e2e-window-restore` |
+| Window place and size; the very first window: 1440x900, at most 90 % of the screen, in the middle (0.8.2) | `e2e-window-restore` |
 | Every colour, curve and time stands in one file; text stays readable on frosted surfaces | `design-unit`, `frost-unit`, `menus-unit` |
 | Every list, panel, dialog and long menu scrolls in the compositor; "Add to playlist" in the right-click menu shows | `e2e-scroll-layers` |
 | Lists (0.8.0): rows and cards are reused while scrolling, what they show is right after every kind of scroll, the keyboard's order, a table's selecting (Shift and a click in an ordered or searched table, 0.8.2), ordering, search, pages, discs, menus, tooltips and hearts, the scrollbar | `e2e-lists`, `list-rows-unit` |
