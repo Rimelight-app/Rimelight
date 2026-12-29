@@ -28,7 +28,7 @@ internal object Menus {
 
     fun UiAutomatorTestScope.setup(test: String) {
         if (test == "menuSort") libraryTab("Albums") else {
-            settingsTop()
+            settingsHome()
             val page = when (test) { "menuPage" -> "Appearance"; "menuSleep" -> "Playback"; "menuValue" -> "Streaming and downloads"; else -> null }
             // (1.8.0 has no such rows: everything is on this page.)
             if (page != null) device.findObject(name(page))?.let { it.checkedClick(); SystemClock.sleep(1_200) }
@@ -65,6 +65,13 @@ internal object Menus {
         }
     }
 
+    /** Settings' first page: the tab comes back to the page it was left on. */
+    private fun UiAutomatorTestScope.settingsHome() {
+        settingsTop()
+        var tries = 0
+        while (device.hasObject(By.pkg(JourneyGuard.APP).desc("Back")) && tries++ < 3) { device.checkedBack(); SystemClock.sleep(1_000) }
+    }
+
     /** For the Baseline Profile: every page of Settings, every small menu and the albums in another order. Needs a song in the player. */
     fun UiAutomatorTestScope.everything() {
         settingsTop()
@@ -86,7 +93,7 @@ internal object Menus {
 
     /** The version history: down and up again. */
     private fun UiAutomatorTestScope.history() {
-        settingsTop()
+        settingsHome()
         var tries = 0
         while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 8) target().checkedScroll(Direction.DOWN, 0.4f)
         fresh { device.findObject(name("Version history")) ?: fail("No Version history") }.checkedClick()
