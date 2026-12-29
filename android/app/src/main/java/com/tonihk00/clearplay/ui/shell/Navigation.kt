@@ -74,6 +74,7 @@ internal class PageArgs {
     var onOpenBackup: () -> Unit = {}
     var onOpenAppIcon: () -> Unit = {}
     var onOpenWidget: () -> Unit = {}
+    var onOpenHistory: () -> Unit = {}
     var onOpenWidgetEditor: (Int) -> Unit = {}
     var toast: (String) -> Unit = {}
     var onSignInPrefill: (com.tonihk00.clearplay.data.SettingsBackup.Server) -> Unit = {}
@@ -176,7 +177,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             TabPage { StatsScreen(p.bottom) }
         }
         @Composable fun settings(page: com.tonihk00.clearplay.ui.settings.SettingsPage?) = SettingsRoute(
-            page, p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() },
+            page, p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() }, { p.onOpenHistory() },
             onOpen = { p.onOpenSettings(it) },
         ) { safe.back() }
         composable(Tab.Settings.route) {
@@ -250,6 +251,9 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         }
         composable("settings/backup") {
             com.tonihk00.clearplay.ui.components.Page { BackupRoute(p.client, p.bottom, { p.onSignInPrefill(it) }) { safe.back() } }
+        }
+        composable("settings/history") {
+            com.tonihk00.clearplay.ui.components.Page { com.tonihk00.clearplay.ui.settings.VersionHistoryRoute(p.bottom) { safe.back() } }
         }
         composable("settings/livecovers") {
             com.tonihk00.clearplay.ui.components.Page {

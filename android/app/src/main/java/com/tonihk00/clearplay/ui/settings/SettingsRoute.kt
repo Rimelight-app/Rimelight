@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  * answer times, the scan, the caches' size) is asked for only where it is shown.
  */
 @Composable
-internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit, onWidget: () -> Unit, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
+internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom: Dp, sleep: PlayerConnection.Sleep?, onLogout: () -> Unit, onAddServer: () -> Unit, onLiveCovers: () -> Unit, onBackup: () -> Unit, onAppIcon: () -> Unit, onWidget: () -> Unit, onHistory: () -> Unit, onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
     val app = ClearPlayApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,6 +101,7 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
             override fun openBackup() = onBackup()
             override fun openAppIcon() = onAppIcon()
             override fun openWidget() = onWidget()
+            override fun openHistory() = onHistory()
             override fun clearImageCache() {
                 loader.memoryCache?.clear()
                 // Found live-cover streams and their cached video (the desktop clears them here too).

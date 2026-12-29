@@ -126,6 +126,8 @@ interface SettingsActions {
     fun openAppIcon() {}
     /** Settings → Appearance → Widget (its own page). */
     fun openWidget() {}
+    /** Settings → Version history (its own page). */
+    fun openHistory() {}
 }
 
 fun formatBytes(b: Long): String = when {
@@ -189,7 +191,11 @@ fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, bottomPadding: Dp) 
             Divider(icon = true)
             door(R.drawable.ic_hard_drive, SettingsPage.Storage, SettingsLines.storage(ui))
         }
-        Group(null) { ActionRow(R.drawable.ic_info, "About Rimelight", "Version ${ui.version}", opens = true) { aboutOpen = true } }
+        Group(null) {
+            ActionRow(R.drawable.ic_info, "About Rimelight", "Version ${ui.version}", opens = true) { aboutOpen = true }
+            Divider(icon = true)
+            ActionRow(R.drawable.ic_history, "Version history", "What changed in every version", opens = true) { actions.openHistory() }
+        }
     }
     if (aboutOpen) AboutDialog(AboutInfo(ui.version, ui.versionCode, ui.serverVersion, ui.licence)) { aboutOpen = false }
 }

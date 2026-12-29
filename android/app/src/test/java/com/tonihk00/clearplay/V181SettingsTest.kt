@@ -78,6 +78,7 @@ class V181SettingsTest {
         override fun openBackup() { did += "backup" }
         override fun openAppIcon() { did += "icon" }
         override fun openWidget() { did += "widget" }
+        override fun openHistory() { did += "history" }
     }
 
     private fun show(first: SettingsPage?, bottom: Int = 0) {
@@ -107,6 +108,7 @@ class V181SettingsTest {
         val range = rule.onNode(hasScrollAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange]
         assertEquals("nothing to scroll", 0f, range.maxValue(), 0f)
         for (p in SettingsPage.entries.filter { it != SettingsPage.BitPerfect }) tap(p.title)
+        tap("Version history"); assertEquals("history", did.removeAt(did.lastIndex))
         assertEquals(SettingsPage.entries.filter { it != SettingsPage.BitPerfect }.map { "open $it" }, did)
         for (t in listOf("Connected · 12 ms", "Source: Auto", "Original quality", "1 242 songs listed on this phone", "Glass · Balanced", "165 MB used", "Version 1.8.1")) assertEquals(t, 1, count(t))
     }

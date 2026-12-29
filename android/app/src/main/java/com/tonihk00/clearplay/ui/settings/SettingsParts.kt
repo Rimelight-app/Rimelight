@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +24,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -72,7 +78,28 @@ internal fun SettingsFrame(title: String, bottomPadding: Dp, onBack: () -> Unit,
                 .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = bottomPadding + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() })
+            FrameTitle(title)
+            content()
+        }
+        com.tonihk00.clearplay.ui.library.BackButton(onBack)
+    }
+}
+
+@Composable
+private fun FrameTitle(title: String) =
+    Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() })
+
+/** [SettingsFrame] for a long page: only what is on screen is made. */
+@Composable
+internal fun SettingsListFrame(title: String, bottomPadding: Dp, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 64.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "title") { FrameTitle(title) }
             content()
         }
         com.tonihk00.clearplay.ui.library.BackButton(onBack)

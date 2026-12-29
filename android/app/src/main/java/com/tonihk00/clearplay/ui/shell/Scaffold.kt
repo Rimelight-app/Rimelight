@@ -187,6 +187,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     pages.onOpenBackup = { nav.navigate("settings/backup") { launchSingleTop = true } }
     pages.onOpenAppIcon = { nav.navigate("settings/appicon") { launchSingleTop = true } }
     pages.onOpenWidget = { nav.navigate("settings/widget") { launchSingleTop = true } }
+    pages.onOpenHistory = { nav.navigate("settings/history") { launchSingleTop = true } }
     pages.onOpenWidgetEditor = { id -> nav.navigate("settings/widget/$id") { launchSingleTop = true } }
     pages.toast = toast::show
     pages.onSignInPrefill = { loginPrefill = it; addingServer = true }

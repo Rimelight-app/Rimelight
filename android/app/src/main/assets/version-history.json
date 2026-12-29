@@ -1,0 +1,113 @@
+[
+  { "version": "1.8.1", "date": null, "credit": "dimovvv1", "points": [
+    "Shorter Settings, and every menu in the same glass",
+    "Sort albums, and save the queue as a playlist",
+    "This page: what changed in every version"
+  ] },
+  { "version": "1.8.0", "date": "2026-12-27", "points": [
+    "Your whole library is there offline; what can't play is grey",
+    "Make, change and reorder playlists in the app",
+    "The cover travels when you open an album or go back"
+  ] },
+  { "version": "1.7.3", "date": "2026-12-23", "points": [
+    "Much smoother scrolling and player in Liquid Glass",
+    "Undo for songs you remove from the queue",
+    "Failed downloads say why and can be tried again"
+  ] },
+  { "version": "1.7.2", "date": "2026-12-21", "points": [
+    "The cover travels between the mini player and the full player",
+    "Small new animations for hearts, stars, queue and lyrics",
+    "Long lists of albums and songs no longer stop loading"
+  ] },
+  { "version": "1.7.1", "date": "2026-12-20", "points": [
+    "Liquid Glass: almost clear Library bar and mini player",
+    "The selected tab slides without stretching"
+  ] },
+  { "version": "1.7.0", "date": "2026-12-19", "points": [
+    "Liquid Glass, a new theme: glass that bends the light behind it",
+    "A tab bar you can drag, with a lens that follows your finger"
+  ] },
+  { "version": "1.6.7", "date": "2026-12-16", "points": [
+    "Drag a song to the very top or bottom of the queue",
+    "Lighter song menu, and no more blue tint on the bars",
+    "The Continue bar no longer covers a page's last row"
+  ] },
+  { "version": "1.6.6", "date": "2026-12-13", "points": [
+    "Choose your app icon from 25 colour versions",
+    "Change the look of each home-screen widget",
+    "The widget keeps up with what's playing"
+  ] },
+  { "version": "1.6.5", "date": "2026-12-08", "points": [
+    "Back up your settings to a file and restore them",
+    "Android Auto: start radio from any album or artist",
+    "The widget no longer shows the old song after a skip"
+  ] },
+  { "version": "1.6.4", "date": "2026-12-05", "points": [
+    "Home-screen widget in three sizes",
+    "Live covers: albums with an animated cover play it",
+    "No more bright flash when you open an album"
+  ] },
+  { "version": "1.6.3", "date": "2026-12-04", "points": [
+    "Similar music can keep playing when your queue runs out",
+    "Start radio from any song, album or artist",
+    "Voice requests play the album, artist or song you ask for"
+  ] },
+  { "version": "1.6.2", "date": "2026-11-30", "points": [
+    "Android Auto: browse and search your library in the car",
+    "Search lists the best matching artists first",
+    "Less battery use with lyrics open and while paused"
+  ] },
+  { "version": "1.6.1", "date": "2026-11-27", "points": [
+    "New name: ClearPlay for Android is now Rimelight",
+    "The song menu and the sleep timer are frosted glass",
+    "Without a connection it pauses instead of skipping songs"
+  ] },
+  { "version": "1.6.0", "date": "2026-11-25", "points": [
+    "Continue on other devices, from the same second",
+    "Your queue and position stay when Android closes the app",
+    "Faster start, and shortcuts on the app icon"
+  ] },
+  { "version": "1.5.3", "date": "2026-11-23", "points": [
+    "Statistics show the same numbers as the desktop app",
+    "Pausing shows on Navidrome's Now Playing",
+    "An About window with version and server details"
+  ] },
+  { "version": "1.5.2", "date": "2026-11-22", "points": [
+    "No resampling to a USB DAC on phones without bit-perfect"
+  ] },
+  { "version": "1.5.1", "date": "2026-11-22", "points": [
+    "16-bit albums no longer play as loud noise",
+    "Downloads in original quality play bit-perfect, too",
+    "Settings show what your USB DAC can do"
+  ] },
+  { "version": "1.5.0", "date": "2026-11-22", "points": [
+    "Bit-perfect output to a USB DAC, from Android 14",
+    "The player shows where the sound goes and if it is resampled",
+    "24-bit songs keep all 24 bits"
+  ] },
+  { "version": "1.4.0", "date": "2026-11-21", "points": [
+    "Songs you hear offline are scrobbled later",
+    "Reorder the queue: hold a song and drag it",
+    "Choose to play from your server or your downloads"
+  ] },
+  { "version": "1.3.0", "date": "2026-11-20", "points": [
+    "Drag across albums to select them",
+    "New back animation, and going back keeps your place",
+    "Start a library scan from Settings"
+  ] },
+  { "version": "1.2.0", "date": "2026-11-19", "points": [
+    "Switches to your downloads by itself when you are offline",
+    "Plays the music on your phone, also without a server",
+    "Statistics, and selecting several albums at once"
+  ] },
+  { "version": "1.1.0", "date": "2026-11-19", "points": [
+    "Download albums, playlists, artists, genres or single songs",
+    "Settings: several servers, bitrate limits, background",
+    "Sleep timer, and pull down to close the full player"
+  ] },
+  { "version": "0.1.0", "date": "2026-11-19", "points": [
+    "First release: library, search and lock-screen controls",
+    "Full player with synced lyrics",
+    "Queue, likes, ratings and scrobbling"
+  ] }
+]

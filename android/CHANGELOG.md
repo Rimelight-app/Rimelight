@@ -17,6 +17,7 @@ Called ClearPlay for Android up to 1.6.0.
 ### New
 - **Sort albums** by name, recently added, recently played, most played or year. The button is at the top of the Albums tab. Albums you never played follow by name, and no album moves while you look at the page.
 - **Save the queue as a playlist,** in the queue's menu.
+- **Version history** in Settings, under About Rimelight: every version with what changed most, newest first. It works offline. Idea by @dimovvv1. Thank you!
 
 ### Faster
 - The mini player and the tab bar in Glass no longer redraw their buttons, cover and text with every scrolled frame.

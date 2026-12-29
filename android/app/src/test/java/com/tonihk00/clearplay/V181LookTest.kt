@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
 import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.ui.settings.SettingsPage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -45,6 +47,28 @@ class V181LookTest(theme: AppTheme, how: String) : V180Look(theme, how) {
             // (Its row is on the Playback page.)
             if (page == SettingsPage.Playback) { open(SettingsPage.BitPerfect); back() }
             back()
+        }
+    }
+
+    private fun scroller() = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().last()
+    private fun scrolled() = scroller().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+    private fun scroll(by: Float) { val n = scroller(); rule.runOnUiThread { n.config[SemanticsActions.ScrollBy].action!!(0f, by) }; settle() }
+
+    /** The version history, and that Settings is where it was after both ways back. */
+    @Test fun history() {
+        goTo("Settings"); settle(2_400)
+        if (how != "plain" && how != "rtl") scroll(5_000f)
+        val at = scrolled()
+        assertTrue("$how: scrolled $at", how == "plain" || how == "rtl" || at > 0f)
+        look("settings-end")
+        for (way in listOf<() -> Unit>({ back() }, { tapIcon("Back") })) {
+            tap("Version history"); await("the list") { sees("1.8.0") || sees("1.8.1") }; settle(2_400); look("history")
+            repeat(if (how == "plain") 2 else 4) { scroll(900f) }
+            look("history-further")
+            repeat(40) { if (!sees("Full changelog on GitHub")) scroll(900f) }
+            scroll(5_000f); assertTrue(sees("Full changelog on GitHub")); look("history-end")
+            way(); settle(2_400)
+            assertTrue(sees("About Rimelight")); assertEquals("$how: Settings is where it was", at, scrolled(), 1f)
         }
     }
 

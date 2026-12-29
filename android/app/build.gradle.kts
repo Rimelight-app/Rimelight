@@ -84,6 +84,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.inputs.file(rootProject.file("CHANGELOG.md")).withPropertyName("changelog").withPathSensitivity(PathSensitivity.RELATIVE) // compared with version-history.json
                 it.maxHeapSize = "1g" // all tests share one JVM; Gradle's 512 MB no longer held them
             }
         }
