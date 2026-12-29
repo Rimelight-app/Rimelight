@@ -122,6 +122,8 @@ object Journeys {
         }
         if (!opened) fail("Settings didn't open")
         SystemClock.sleep(1_000)
+        // Since 1.8.1 the tab comes back on the page it was left on: to the first one.
+        if (d.findObject(By.text("Appearance")) == null && d.hasObject(By.desc("Back"))) { d.checkedBack(); d.wait(Until.hasObject(By.text("Appearance")), 5_000); SystemClock.sleep(1_000) }
         // Since 1.8.1 on a page of its own (before: further down on the one page).
         d.findObject(By.text("Appearance"))?.let { it.checkedClick(); d.wait(Until.hasObject(By.text("Live glass blur")), 8_000); SystemClock.sleep(500) }
         var row = d.findObject(By.text("Live glass blur"))
