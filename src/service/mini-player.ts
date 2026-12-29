@@ -83,7 +83,10 @@ function readLyrics(song: ISong) {
     const text = found?.value ?? ''
     lyrics = {
       of: nameOf(song),
-      lines: isSyncedLrc(text) ? parseLrc(text) : null,
+      // Whole lines: it is too small for words.
+      lines: isSyncedLrc(text)
+        ? parseLrc(text).map((l) => ({ time: l.time, text: l.text }))
+        : null,
     }
   }
   const kept = queryClient.getQueryData<ILyric>(query.queryKey)

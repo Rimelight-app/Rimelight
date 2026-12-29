@@ -835,6 +835,17 @@ html body:has(.cp-settings-overlay) .cp-update-overlay {
   }
 }
 
+/* Lyrics with word times: the current line's words, as they are sung. No
+   will-change: on layers of their own the letters are drawn a hair beside
+   where they stand as text, and move when the line comes and goes. */
+.cp-lyrics-word {
+  opacity: var(--lyrics-word);
+  transition: opacity var(--time-lyrics-word) var(--ease-out);
+}
+.cp-lyrics-word[data-sung] {
+  opacity: 1;
+}
+
 /* Play/pause morph (PlayPauseIcon): quick, standard easing. */
 .cp-playpause path {
   transition: d var(--time-play-pause) var(--ease-press);

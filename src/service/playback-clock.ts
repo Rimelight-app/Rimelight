@@ -3,6 +3,7 @@ import {
   nextSegment,
   positionAt,
   STOPPED,
+  timeToReach,
 } from './playback-clock-rules'
 
 /**
@@ -52,6 +53,40 @@ export const playbackClock = {
       }),
     )
   },
+}
+
+/**
+ * Something that changes at certain places of a song (a lyrics line, a word):
+ * `update` gets the place now (ms) and answers with the next one where it has
+ * something to do. One timer waits for that. `update` is asked anew whenever
+ * the clock changes (a seek, pause, play, a correction) and when the window
+ * comes back from the background: timers there may have been held back.
+ * Returns the way to stop.
+ */
+export function followClock(
+  update: (ms: number, segment: ClockSegment) => number | undefined,
+) {
+  let timer = 0
+  const run = () => {
+    window.clearTimeout(timer)
+    const now = performance.now()
+    const next = update(positionAt(segment, now) * 1000, segment)
+    if (next === undefined) return
+    const at = timeToReach(segment, next / 1000, now)
+    if (Number.isFinite(at))
+      timer = window.setTimeout(run, Math.max(0, at - now))
+  }
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') run()
+  }
+  run()
+  const off = playbackClock.subscribe(run)
+  document.addEventListener('visibilitychange', onVisible)
+  return () => {
+    off()
+    document.removeEventListener('visibilitychange', onVisible)
+    window.clearTimeout(timer)
+  }
 }
 
 /** A seek from a progress bar: the bars show the new place at once. */

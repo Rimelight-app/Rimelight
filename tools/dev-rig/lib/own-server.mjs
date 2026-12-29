@@ -99,7 +99,19 @@ Scanner.WatcherWait = "0"
     })
     if (!r.ok) throw new Error(`user: ${r.status} ${await r.text()}`)
   }
+  /**
+   * A new server reads its music by itself, and nothing has changed since: the
+   * end of that is enough. (Asked for another scan right behind it, it said
+   * "ok" and did nothing, now and then for half a minute.)
+   */
+  const firstScan = async () => {
+    for (const end = Date.now() + 15_000; Date.now() < end; await sleep(100)) {
+      const s = (await api('getScanStatus')).scanStatus
+      if (!s.scanning && s.lastScan && s.count > 0) return s
+    }
+    return scan()
+  }
   await start()
-  await scan()
+  await firstScan()
   return { url, folder, dir, api, start, stop, scan, song, user }
 }

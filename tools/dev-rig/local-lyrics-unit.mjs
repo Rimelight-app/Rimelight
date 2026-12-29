@@ -49,7 +49,16 @@ const EXPECTED = [
   { start: 7700, value: 'No fraction line' },
   { start: 10200, value: 'Chorus line (repeats)' },
   { start: 14700, value: 'One-digit minute' },
-  { start: 19700, value: 'Word by word' },
+  {
+    start: 19700,
+    value: 'Word by word',
+    // Until 0.8.1 the words' times were thrown away.
+    words: [
+      { time: 19700, text: 'Word ' },
+      { time: 20300, text: 'by ' },
+      { time: 20800, text: 'word' },
+    ],
+  },
   { start: 79700, value: 'Chorus line (repeats)' },
 ]
 
@@ -172,8 +181,23 @@ await t('readLyrics: ID3 SYLT in ms, syllables joined into lines', async () => {
   })
   assert.equal(r.synced, true)
   assert.deepEqual(r.lines, [
-    { start: 1000, value: 'Hello world' },
-    { start: 4000, value: 'Second line' },
+    {
+      start: 1000,
+      value: 'Hello world',
+      words: [
+        { time: 1000, text: 'Hel' },
+        { time: 1300, text: 'lo ' },
+        { time: 1600, text: 'world' },
+      ],
+    },
+    {
+      start: 4000,
+      value: 'Second line',
+      words: [
+        { time: 4000, text: 'Second ' },
+        { time: 4400, text: 'line' },
+      ],
+    },
     { start: 9000, value: 'Third line' },
   ])
 })

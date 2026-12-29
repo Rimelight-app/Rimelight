@@ -1,6 +1,13 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { parseFile } from 'music-metadata'
+import {
+  type LrcWord,
+  readWords,
+  stamp,
+  wordsAt,
+  wordsLater,
+} from '../../../../src/service/lyrics-words.ts'
 import type { LocalTrack } from './scanner'
 
 /**
@@ -9,10 +16,23 @@ import type { LocalTrack } from './scanner'
  * tools/dev-rig/local-lyrics-unit.mjs runs it in plain Node.
  */
 
+interface Lyrics {
+  synced: boolean
+  lines: LyricLine[]
+}
+
+interface LyricLine {
+  /** Milliseconds; none in plain lyrics. */
+  start?: number
+  value: string
+  /** When each word is sung, if the file says so (0.8.2). */
+  words?: LrcWord[]
+}
+
 /** Sidecar file first, then the lyrics embedded in the file. */
 export async function readLyrics(
   t: Pick<LocalTrack, 'path' | 'hasEmbeddedLyrics'>,
-) {
+): Promise<Lyrics | null> {
   const base = t.path.slice(0, t.path.length - path.extname(t.path).length)
   for (const ext of ['.lrc', '.LRC', '.txt']) {
     try {
@@ -95,7 +115,7 @@ const SYLT_MILLISECONDS = 2
  * syllable starting with a line break starts a new line. Files that store
  * one line per entry, with no line breaks at all, keep one line per entry.
  */
-export function syltLyrics(native: NativeTags) {
+export function syltLyrics(native: NativeTags): Lyrics | null {
   for (const tags of Object.values(native)) {
     for (const tag of tags) {
       if (tag.id.toUpperCase() !== 'SYLT' && tag.id.toUpperCase() !== 'SLT')
@@ -104,16 +124,21 @@ export function syltLyrics(native: NativeTags) {
       const parts = v?.syncText ?? []
       if (!parts.length) continue
       const perLine = !parts.some((p, i) => i > 0 && /^\r?\n/.test(p.text))
+      // As enhanced LRC: each syllable with its time before it.
       const lines: { start: number; value: string }[] = []
       for (const p of parts) {
         const breaks = /^\r?\n/.test(p.text)
-        const text = p.text.replace(/^\r?\n/, '')
+        const text = p.text.replace(/^\r?\n/, '').replace(/\r?\n/g, ' ')
+        const start = p.timestamp ?? 0
         if (perLine || breaks || !lines.length)
-          lines.push({ start: p.timestamp ?? 0, value: text })
-        else lines[lines.length - 1].value += text
+          lines.push({ start, value: text })
+        else lines[lines.length - 1].value += `<${stamp(start)}>${text}`
       }
       const clean = lines
-        .map((l) => ({ ...l, value: l.value.replace(/\r?\n/g, ' ').trim() }))
+        .map(({ start, value }) => {
+          const { text, words } = readWords(value, start)
+          return lineOf(start, text, words)
+        })
         .filter((l) => l.value)
       if (!clean.length) continue
       if (v.timeStampFormat === SYLT_MILLISECONDS) {
@@ -126,25 +151,23 @@ export function syltLyrics(native: NativeTags) {
 }
 
 const STAMP = /\[(\d+):(\d+(?:[.:]\d+)?)\]/
-/** Word-by-word time markers (enhanced LRC): <mm:ss.xx>. */
-const WORD_MARKER = /<\d+:\d+(?:[.:]\d+)?>/g
 const OFFSET = /^\s*\[offset:\s*([+-]?\d+)\s*\]/i
 
-/** "<00:20.00>Word <00:20.60>by" → "Word by" (other text left as it is). */
-function stripWordMarkers(line: string) {
-  if (!line.includes('<')) return line
-  const out = line.replace(WORD_MARKER, '')
-  return out === line ? line : out.replace(/\s{2,}/g, ' ')
-}
+const lineOf = (start: number, value: string, words?: LrcWord[]) => ({
+  start,
+  value,
+  ...(words && words.length > 1 && { words }),
+})
 
 /**
  * LRC (timed) or plain text into lines; times in milliseconds. Several
  * stamps on one line give one line per stamp; [offset:+N] moves every line
- * N ms earlier (negative: later); <mm:ss.xx> word markers are removed.
+ * N ms earlier (negative: later); <mm:ss.xx> word markers leave the text and
+ * become its words' times.
  */
-export function parseLyrics(text: string) {
-  const lines: { start?: number; value: string }[] = []
-  let synced = false
+export function parseLyrics(text: string): Lyrics {
+  const timed: ReturnType<typeof lineOf>[] = []
+  const plain: LyricLine[] = []
   let offset = 0
   for (const raw of text.split(/\r?\n/)) {
     const off = raw.match(OFFSET)
@@ -152,26 +175,26 @@ export function parseLyrics(text: string) {
       offset = Number(off[1])
       continue
     }
-    const stamps = [...raw.matchAll(new RegExp(STAMP.source, 'g'))]
-    const value = stripWordMarkers(raw.replace(/\[[^\]]*\]/g, '')).trim()
-    if (stamps.length) {
-      synced = true
-      for (const m of stamps) {
-        const start = Math.round(
-          (Number(m[1]) * 60 + Number(m[2].replace(':', '.'))) * 1000,
-        )
-        lines.push({ start, value })
+    const times = [...raw.matchAll(new RegExp(STAMP.source, 'g'))].map((m) =>
+      Math.round((Number(m[1]) * 60 + Number(m[2].replace(':', '.'))) * 1000),
+    )
+    if (times.length) {
+      const line = readWords(raw.replace(/\[[^\]]*\]/g, ''), times[0])
+      for (const at of times) {
+        const words = line.words && wordsAt(line.words, times, at)
+        timed.push(lineOf(at, line.text, words))
       }
     } else if (!/^\[[a-z]+:/i.test(raw) && raw.trim()) {
-      lines.push({ value: stripWordMarkers(raw).trim() })
+      plain.push({ value: readWords(raw).text })
     }
   }
-  if (synced) {
-    const timed = lines
-      .filter((l) => l.start !== undefined)
-      .map((l) => ({ ...l, start: Math.max(0, (l.start ?? 0) - offset) }))
-    timed.sort((a, b) => a.start - b.start)
-    return { synced: true, lines: timed }
-  }
-  return { synced: false, lines }
+  if (!timed.length) return { synced: false, lines: plain }
+  const lines = timed.map((l) =>
+    lineOf(
+      Math.max(0, l.start - offset),
+      l.value,
+      l.words && wordsLater(l.words, -offset),
+    ),
+  )
+  return { synced: true, lines: lines.sort((a, b) => a.start - b.start) }
 }

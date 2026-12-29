@@ -12,9 +12,9 @@ import {
 } from 'react'
 import { times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
-import { playbackClock } from '@/service/playback-clock'
-import { positionAt, timeToReach } from '@/service/playback-clock-rules'
-import { lineAt, lyricTravelMs, parseLrc } from './lrc'
+import { followClock } from '@/service/playback-clock'
+import { usePlayerStore } from '@/store/player.store'
+import { type LrcLine, lineAt, lyricTravelMs, parseLrc } from './lrc'
 
 /** How long after the last scroll the lyrics follow the song again. */
 const BROWSE_PAUSE_MS = 2500
@@ -46,7 +46,11 @@ export function SmoothLyrics({
 }: SmoothLyricsProps) {
   const { t } = useTranslation()
   const lines = useMemo(() => parseLrc(lrc), [lrc])
+  // The panel's own lyrics lie behind the fullscreen player: no words there.
+  const covered = usePlayerStore((s) => compact && s.fullscreen.isFullscreen)
   const [active, setActive] = useState(-1)
+  /** The line that was the current one before: its words go out with it. */
+  const [left, setLeft] = useState(-1)
   const [travel, setTravel] = useState(0)
   const [emphasis, setEmphasis] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -76,12 +80,8 @@ export function SmoothLyrics({
   // to ~0.3 s late and unevenly. Re-renders only when the line changes.
   useEffect(() => {
     let last = -2
-    let timer = 0
-    const update = () => {
-      window.clearTimeout(timer)
-      const seg = playbackClock.segment()
-      const now = performance.now()
-      const idx = lineAt(lines, positionAt(seg, now) * 1000)
+    return followClock((ms, seg) => {
+      const idx = lineAt(lines, ms)
       if (idx !== last) {
         const gap = lines[idx + 1]?.time - lines[idx]?.time
         // The last line at a shared timestamp wins. Crossing such a group
@@ -94,27 +94,12 @@ export function SmoothLyrics({
         // A jump (a seek, a click on a line) is where the listener wants to
         // be: follow again from there.
         if (!adjacent && last !== -2) follow.current(0)
+        setLeft(last)
         last = idx
         setActive(idx)
       }
-      const next = lines[idx + 1]
-      if (!next) return
-      const at = timeToReach(seg, next.time / 1000, now)
-      if (Number.isFinite(at))
-        timer = window.setTimeout(update, Math.max(0, at - now))
-    }
-    // Back from the background: timers there may have been held back.
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') update()
-    }
-    update()
-    const off = playbackClock.subscribe(update)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      off()
-      document.removeEventListener('visibilitychange', onVisible)
-      window.clearTimeout(timer)
-    }
+      return lines[idx + 1]?.time
+    })
   }, [lines])
 
   const anchorOf = useCallback(
@@ -245,6 +230,8 @@ export function SmoothLyrics({
           <LyricLines
             lines={lines}
             active={active}
+            left={left}
+            covered={covered}
             compact={compact}
             lang={lang}
             emphasis={emphasis}
@@ -279,14 +266,18 @@ export function SmoothLyrics({
 const LyricLines = memo(function LyricLines({
   lines,
   active,
+  left,
+  covered,
   compact,
   lang,
   emphasis,
   onSeek,
   lineRefs,
 }: {
-  lines: ReturnType<typeof parseLrc>
+  lines: LrcLine[]
   active: number
+  left: number
+  covered: boolean
   compact: boolean
   lang?: string
   emphasis: number
@@ -321,10 +312,80 @@ const LyricLines = memo(function LyricLines({
               opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),
             }}
           >
-            {line.text || '♪'}
+            {line.words && !covered && (isActive || i === left) ? (
+              <LineWords
+                line={line}
+                until={lines[i + 1]?.time ?? Number.POSITIVE_INFINITY}
+                sung={!isActive}
+                fade={emphasis}
+              />
+            ) : (
+              line.text || '♪'
+            )}
           </p>
         )
       })}
     </>
+  )
+})
+
+/**
+ * The current line with word times (0.8.2): the words that were sung are
+ * bright, the others dimmer. Plain spans, because the line has to break where
+ * it breaks as text. The clock writes on them directly, so React draws once
+ * for a line, not for every word.
+ *
+ * `sung`: the line has just been left (a seek, or the next singer came in
+ * early). The words that were still dim go up while the line goes down
+ * (`fade` ms), instead of flashing.
+ */
+const LineWords = memo(function LineWords({
+  line,
+  until,
+  sung,
+  fade,
+}: {
+  line: LrcLine
+  /** When the next line begins (ms). */
+  until: number
+  sung: boolean
+  fade: number
+}) {
+  const box = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const words = line.words ?? []
+    const light = (ms: number) => {
+      words.forEach((w, i) => {
+        box.current?.children[i]?.toggleAttribute('data-sung', w.time <= ms)
+      })
+    }
+    if (sung) {
+      light(Number.POSITIVE_INFINITY)
+      return
+    }
+    return followClock((ms) => {
+      // Another line is the current one by now: this one is about to go.
+      if (ms < line.time || ms >= until) return
+      light(ms)
+      // Nobody sees it; it is worked out anew when the window is back.
+      if (document.visibilityState === 'hidden') return
+      const later = words.filter((w) => w.time > ms).map((w) => w.time)
+      return later.length ? Math.min(...later) : undefined
+    })
+  }, [line, until, sung])
+
+  return (
+    <span ref={box}>
+      {line.words?.map((w, i) => (
+        <span
+          key={i}
+          className="cp-lyrics-word"
+          style={sung ? { transitionDuration: `${fade}ms` } : undefined}
+        >
+          {w.text}
+        </span>
+      ))}
+    </span>
   )
 })

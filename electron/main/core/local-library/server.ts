@@ -5,6 +5,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { nativeImage } from 'electron'
 import { parseFile } from 'music-metadata'
+import { cueLinesOf } from '../../../../src/service/lyrics-words.ts'
 import { ConvertError, isAlacTrack } from './convert'
 import { contentType, Library, LocalAlbum } from './library'
 import { readLyrics } from './lyrics'
@@ -124,7 +125,7 @@ export function createLocalServer(
     getOpenSubsonicExtensions: () =>
       ok({
         openSubsonicExtensions: [
-          { name: 'songLyrics', versions: [1] },
+          { name: 'songLyrics', versions: [1, 2] },
           { name: 'formPost', versions: [1] },
         ],
       }),
@@ -401,6 +402,13 @@ export function createLocalServer(
     getLyricsBySongId: async (q) => {
       const t = library.tracks.get(q.get('id') ?? '')
       const lyrics = t ? await readLyrics(t) : null
+      // As Navidrome does it: the words' times only when they are asked for.
+      const enhanced = q.get('enhanced') === 'true'
+      const cueLine = enhanced
+        ? lyrics?.lines.flatMap((l, i) =>
+            l.words ? cueLinesOf(l.words, i) : [],
+          )
+        : undefined
       return ok({
         lyricsList: {
           structuredLyrics: lyrics?.lines.length
@@ -410,7 +418,12 @@ export function createLocalServer(
                   displayTitle: t?.title,
                   lang: 'xxx',
                   synced: lyrics.synced,
-                  line: lyrics.lines,
+                  line: lyrics.lines.map(({ start, value }) => ({
+                    ...(start !== undefined && { start }),
+                    value,
+                  })),
+                  ...(enhanced && { kind: 'main' }),
+                  ...(cueLine?.length && { cueLine }),
                 },
               ]
             : [],

@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/app.store'
 import { usePlayerStore } from '@/store/player.store'
 import {
   ILyric,
+  IStructuredCueLine,
   IStructuredLine,
   IStructuredLyric,
   LyricsResponse,
@@ -12,6 +13,7 @@ import {
 } from '@/types/responses/song'
 import { lrclibClient } from '@/utils/appName'
 import { getServerExtensions } from '@/utils/servers'
+import { stamp, wordsToLrc } from './lyrics-words'
 
 // normalizes the ISO 639 code returned by the server to the BCP 47 language tag recognized by the html lang selector
 function normalizeLangCode(lang: string | undefined): string | undefined {
@@ -97,6 +99,23 @@ interface GetLyricsOptions {
   onUpdate?: (lyrics: CachedLyric) => void
 }
 
+/** With the words' times, where the server has them (0.8.2). */
+function askStructured(id: string) {
+  return httpClient<StructuredLyricsResponse>('/getLyricsBySongId', {
+    method: 'GET',
+    query: { id, enhanced: 'true' },
+  })
+}
+
+/**
+ * The song's own lyrics. Asked for words, the server sends translations as
+ * lyrics of their own, too.
+ */
+function ownLyrics(response: { data: StructuredLyricsResponse } | undefined) {
+  const all = response?.data.lyricsList?.structuredLyrics ?? []
+  return all.filter((l) => !l.kind || l.kind === 'main')
+}
+
 async function getLyrics(
   getLyricsData: GetLyricsData,
   options: GetLyricsOptions = {},
@@ -151,21 +170,13 @@ async function getLyrics(
   let serverAnswered = true
 
   if (songLyricsEnabled) {
-    const response = await httpClient<StructuredLyricsResponse>(
-      '/getLyricsBySongId',
-      {
-        method: 'GET',
-        query: {
-          id: getLyricsData.id,
-        },
-      },
-    )
+    const response = await askStructured(getLyricsData.id)
 
     if (!response) serverAnswered = false
     if (response && preferSyncedLyrics) {
-      const { structuredLyrics } = response.data.lyricsList ?? {}
+      const structuredLyrics = ownLyrics(response)
 
-      if (structuredLyrics && structuredLyrics.length > 0) {
+      if (structuredLyrics.length > 0) {
         const syncedLyrics = structuredLyrics.find((lyrics) => lyrics.synced)
 
         if (syncedLyrics) {
@@ -183,7 +194,7 @@ async function getLyrics(
       }
 
       // save the plain lyrics retrieved from the server (if there are any)
-      if (structuredLyrics?.[0]?.line?.length) {
+      if (structuredLyrics[0]?.line?.length) {
         osUnsyncedLyricsFound = osStructuredLyricsToILyric(structuredLyrics[0])
       }
     }
@@ -281,12 +292,9 @@ async function revalidate(
     if (source === 'server-synced' || source === 'server-plain') {
       if (!songLyricsEnabled) continue
       if (!structuredFetched) {
-        const response = await httpClient<StructuredLyricsResponse>(
-          '/getLyricsBySongId',
-          { method: 'GET', query: { id: data.id } },
-        )
+        const response = await askStructured(data.id)
         if (!answered(response)) return null
-        structured = response.data.lyricsList?.structuredLyrics ?? []
+        structured = ownLyrics(response)
         structuredFetched = true
       }
       const pick =
@@ -416,27 +424,30 @@ function getLyricsCacheKey(
 }
 
 function osStructuredLyricsToILyric(lyrics: IStructuredLyric): ILyric {
+  const cues = lyrics.cueLine ?? []
   return {
     artist: lyrics.displayArtist,
     title: lyrics.displayTitle,
     lang: normalizeLangCode(lyrics.lang),
-    value: formatLyrics(lyrics.line.map(osLineToILyricLine).join('\n')),
+    value: formatLyrics(
+      lyrics.line
+        .map((line, i) =>
+          osLineToILyricLine(
+            line,
+            cues.filter((c) => c.index === i),
+          ),
+        )
+        .join('\n'),
+    ),
   }
 }
 
-function osLineToILyricLine(line: IStructuredLine): string {
-  if (line.start !== undefined) {
-    return `[${osStartMsToSongTimestamp(line.start)}] ${line.value}`
-  }
-  return line.value
-}
-
-/** 2 880 000 → "48:00.00". Past an hour the minutes go on: "61:05.20". */
-function osStartMsToSongTimestamp(startTime: number): string {
-  const hundredths = Math.floor(Math.max(0, startTime) / 10)
-  const minutes = Math.floor(hundredths / 6000)
-  const seconds = ((hundredths % 6000) / 100).toFixed(2)
-  return `${String(minutes).padStart(2, '0')}:${seconds.padStart(5, '0')}`
+function osLineToILyricLine(
+  line: IStructuredLine,
+  cues: IStructuredCueLine[],
+): string {
+  if (line.start === undefined) return line.value
+  return `[${stamp(line.start)}] ${wordsToLrc(line.value, cues) ?? line.value}`
 }
 
 export const lyrics = {

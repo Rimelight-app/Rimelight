@@ -30,6 +30,27 @@ export interface IStructuredLyric {
   offset?: number
   synced: boolean
   line: IStructuredLine[]
+  /** Only when asked with `enhanced=true`: the song's own text is `main`. */
+  kind?: 'main' | 'translation' | 'pronunciation'
+  /** The words of its lines, where the file has times for them. */
+  cueLine?: IStructuredCueLine[]
+}
+
+/** The words of one voice in one line. */
+export interface IStructuredCueLine {
+  /** Which line. */
+  index: number
+  start?: number
+  end?: number
+  value: string
+  cue: {
+    start: number
+    end?: number
+    /** Where it stands in `value`, in bytes of UTF-8 (the end included). */
+    byteStart: number
+    byteEnd: number
+    value: string
+  }[]
 }
 
 export interface IStructuredLine {

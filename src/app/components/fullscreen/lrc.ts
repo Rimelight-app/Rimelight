@@ -1,6 +1,16 @@
-interface LrcLine {
+import {
+  type LrcWord,
+  readWords,
+  stampMs,
+  wordsAt,
+  wordsFit,
+} from '../../../service/lyrics-words.ts'
+
+export interface LrcLine {
   time: number // ms
   text: string
+  /** When each word is sung (0.8.2), if the lyrics say so. */
+  words?: LrcWord[]
 }
 
 /** Allow time to settle before the next lyric becomes active. */
@@ -11,32 +21,32 @@ export function lyricTravelMs(gapMs: number, rate: number) {
 }
 
 const TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g
-/** Word-by-word time markers (enhanced LRC), shown as plain lines here. */
-const WORD_MARKER = /<\d+:\d+(?:[.:]\d+)?>/g
 
-/** "<00:20.00>Word <00:20.60>by" → "Word by" (other text left as it is). */
-function stripWordMarkers(line: string) {
-  if (!line.includes('<')) return line
-  const out = line.replace(WORD_MARKER, '')
-  return out === line ? line : out.replace(/\s{2,}/g, ' ')
-}
-
-/** Parses LRC text into time-sorted lines; metadata tags are skipped. */
+/**
+ * Parses LRC text into time-sorted lines; metadata tags are skipped. Words
+ * whose times are damaged are left out, their line stays.
+ */
 export function parseLrc(lrc: string): LrcLine[] {
-  const out: LrcLine[] = []
+  const all: LrcLine[] = []
   for (const raw of lrc.split(/\r?\n/)) {
-    const stamps = [...raw.matchAll(TIME)]
-    if (!stamps.length) continue
-    const text = stripWordMarkers(raw.replace(TIME, '')).trim()
-    for (const m of stamps) {
-      const frac = m[3] ? Number(m[3].padEnd(3, '0').slice(0, 3)) : 0
-      out.push({
-        time: Number(m[1]) * 60_000 + Number(m[2]) * 1000 + frac,
+    const times = [...raw.matchAll(TIME)].map((m) => stampMs(m[1], m[2], m[3]))
+    if (!times.length) continue
+    const { text, words } = readWords(raw.replace(TIME, ''), times[0])
+    for (const time of times)
+      all.push({
+        time,
         text,
+        ...(words && { words: wordsAt(words, times, time) }),
       })
-    }
   }
-  return out.sort((a, b) => a.time - b.time)
+  all.sort((a, b) => a.time - b.time)
+  return all.map((line, i) => {
+    if (!line.words) return line
+    // Several lines may share a time (a translation below its line).
+    const next = all.slice(i + 1).find((l) => l.time > line.time)
+    const fit = wordsFit(line.words, line.time, next?.time ?? Infinity)
+    return fit ? line : { time: line.time, text: line.text }
+  })
 }
 
 /** The line that is being sung at `ms`; -1 before the first one. */

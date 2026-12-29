@@ -2,7 +2,8 @@
 // Embedded lyrics of a "Music on this computer" song, in the built app: a
 // 90 s FLAC whose Vorbis LYRICS tag is the one from the 0.6.0 bug report
 // (fixtures/local-lyrics.flac has the same tag but is 1 s long). Every line
-// must be on screen, and the highlighted line must follow the song.
+// must be on screen, the highlighted line must follow the song, and so must
+// the words of the line that has times for them (0.8.2).
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -156,6 +157,17 @@ await test('the local server returns all 6 timed lines of the embedded tag', asy
     `starts ${JSON.stringify(sl.line.map((l) => l.start))}`,
   )
   expect(!sl.line.some((l) => /[<>]/.test(l.value)), 'word markers left')
+  // 0.8.2: with the words' times, when they are asked for (as Navidrome).
+  expect(!('cueLine' in sl), 'words without being asked')
+  const words = (
+    await api('getLyricsBySongId', { id: song.id, enhanced: 'true' })
+  ).lyricsList.structuredLyrics[0].cueLine
+  expect(
+    JSON.stringify(
+      words?.map((l) => [l.index, l.value, l.cue.map((c) => c.start)]),
+    ) === JSON.stringify([[4, 'Word by word', [19700, 20300, 20800]]]),
+    `words ${JSON.stringify(words)}`,
+  )
 })
 
 const active = () =>
@@ -219,6 +231,28 @@ await test('fullscreen: every line on screen, the highlight moves line by line',
     expect(
       got === want,
       `at ${t} s the highlight is on "${got}", expected "${want}" (${seen.join(' | ')})`,
+    )
+  }
+})
+
+await test('fullscreen: a line with word times lights up word by word', async () => {
+  const sung = () =>
+    win.evaluate(() =>
+      [...document.querySelectorAll('[role=dialog] .cp-lyrics-word')]
+        .filter((w) => w.closest('p').style.opacity === '1')
+        .map((w) => [w.textContent, w.hasAttribute('data-sung')]),
+    )
+  for (const [t, want] of [
+    [19.9, [true, false, false]],
+    [20.5, [true, true, false]],
+    [21.5, [true, true, true]],
+  ]) {
+    await seekTo(t)
+    const got = await sung()
+    expect(
+      got.map((x) => x[0]).join('') === 'Word by word' &&
+        JSON.stringify(got.map((x) => x[1])) === JSON.stringify(want),
+      `at ${t} s: ${JSON.stringify(got)}`,
     )
   }
 })

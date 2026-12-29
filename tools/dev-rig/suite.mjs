@@ -62,6 +62,9 @@ export const SCRIPTS = [
   { f: 'e2e-local-alac.mjs', rig: 'small', min: 8 },
   { f: 'e2e-m4a.mjs', rig: 'small', min: 5 },
   { f: 'e2e-lyrics-refresh.mjs', rig: 'small', min: 5 },
+  { f: 'e2e-lyrics-words.mjs', rig: 'small', min: 8, size: '1440x900' },
+  { f: 'e2e-lyrics-words.mjs', rig: 'small', min: 8, size: '1440x900', env: { THEME: 'liquid-glass', ONLY: 'panel$' } },
+  { f: 'perf/lyrics-motion.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-live-covers.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-settings-backup.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-address-fields.mjs', rig: 'small', min: 3, size: '1440x900' },
@@ -142,7 +145,7 @@ function pick() {
 function run(s, attempt) {
   return new Promise((resolve) => {
     const t0 = Date.now()
-    const log = path.join(OUT, `${s.f.replace('.mjs', '')}${attempt ? `.${attempt + 1}` : ''}.log`)
+    const log = path.join(OUT, `${s.f.replace('.mjs', '').replace('/', '-')}${attempt ? `.${attempt + 1}` : ''}.log`)
     const file = fs.createWriteStream(log)
     const child = spawn('bash', ['perf/xrun.sh', 'node', s.f], {
       cwd: DIR,

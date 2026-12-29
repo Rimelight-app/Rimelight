@@ -27,6 +27,7 @@ measure and investigate a regression.
 | Progress bars (player bar, fullscreen) | `src/app/components/ui/live-progress.tsx` | whole device pixels. Up to 8 a second (nearly every song) a timer, exactly when the next one is reached (`pixelAt`); faster, a Web Animation with one step per pixel. Since 0.8.0: a running animation wakes the compositor for every frame of the screen, also when nothing moves |
 | Time text, store `playerProgress` | player store `setProgress` | once a second; equal values are not set |
 | Synced lyrics | `src/app/components/fullscreen/smooth-lyrics.tsx` | one timeout to the next line's start, rechecked against the clock when it fires, on every clock change and when the page becomes visible |
+| Lyrics with word times | the same file, `LineWords` | the current line only: one timeout to the next word, which sets an attribute on its `<span>`; React draws once per line. None while the window is hidden or the panel lies behind the fullscreen player |
 | Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design |
 | Queue drag edge scroll | `queue-drag.ts` (`queueAutoScrollSpeed/Step`) | px per second, independent of refresh |
 
