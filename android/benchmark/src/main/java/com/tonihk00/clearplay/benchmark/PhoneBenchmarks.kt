@@ -177,7 +177,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
 
     private fun libraryTabs() {
         val d = device
-        val names = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
+        val names = listOf("Albums", "Artists", "Songs", "Playlists", "Favourites", "Genres", "Downloads")
         for (label in names + listOf("Albums")) {
             fun find() = fresh { d.findObjects(By.text(label)).firstOrNull {
                 it.applicationPackage == JourneyGuard.APP && it.visibleCenter.y < d.displayHeight * .25 &&

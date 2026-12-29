@@ -50,6 +50,11 @@ class Opened {
 
 val LocalOpened = staticCompositionLocalOf { Opened() }
 
+/** Lets go of what was loaded under names that start with [prefix], all but [name]. */
+internal fun ScreenCache.forgetLoads(prefix: String, name: String) {
+    map.keys.removeAll { it.startsWith("load@$prefix") && !it.startsWith("load@$name@") }
+}
+
 /** What a page or a tab loaded, kept while it is in the back stack ([ScreenCache]). */
 internal class Held<T : Any>(first: Load<T>, private var from: From? = null, private var stamp: List<Long>? = null) {
     val state = mutableStateOf(first)

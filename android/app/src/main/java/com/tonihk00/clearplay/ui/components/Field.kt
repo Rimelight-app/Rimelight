@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,7 +80,9 @@ private fun FieldGlass(empty: Boolean, placeholder: String, @DrawableRes leading
     Row(
         (if (pinned) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current,
             androidx.compose.foundation.shape.CircleShape)
-        else Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true)).padding(horizontal = 14.dp, vertical = 13.dp),
+        else Modifier.glassPanel(RoundedCornerShape(14.dp), strong = true)).padding(horizontal = 14.dp, vertical = 13.dp)
+            // As high without the button that clears it as with it.
+            .heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {

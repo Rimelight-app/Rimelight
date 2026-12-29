@@ -64,6 +64,9 @@ internal class PageArgs {
     var sleep by mutableStateOf<PlayerConnection.Sleep?>(null)
     var libraryTab by mutableStateOf(0)
     var onLibraryTab: (Int) -> Unit = {}
+    var albumSort by mutableStateOf(com.tonihk00.clearplay.data.AlbumSort.Name)
+    var onAlbumSort: (com.tonihk00.clearplay.data.AlbumSort) -> Unit = {}
+    val albumOrder = com.tonihk00.clearplay.ui.library.AlbumOrder()
     var onLogout: () -> Unit = {}
     var onAddServer: () -> Unit = {}
     var onOpenSettings: (com.tonihk00.clearplay.ui.settings.SettingsPage) -> Unit = {}
@@ -94,6 +97,10 @@ internal fun Modifier.underPages(nav: androidx.navigation.NavController, travel:
     val shown = nav.visibleEntries.collectAsState()
     return drawWithContent { shown.value.let { if (it.size != 1 && travel?.covers(it) != true) drawContent() } }
 }
+
+/** Another of the app's four pages is open: the albums may take new places ([com.tonihk00.clearplay.ui.library.AlbumOrder]). */
+@Composable
+private fun AlbumsLeft(p: PageArgs) = LaunchedEffect(Unit) { p.albumOrder.leave() }
 
 @Composable
 internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
@@ -155,19 +162,27 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             val libraryHaze = com.tonihk00.clearplay.ui.liquid.surfaceHaze()
             OnTravelPage(it) { TabPage(libraryHaze) {
                 LibraryScreen(p.bottom, p.playingId, tab = p.libraryTab,
-                    onTab = { p.onLibraryTab(it) }, libraryHaze = libraryHaze)
+                    onTab = { p.onLibraryTab(it) }, libraryHaze = libraryHaze,
+                    albumSort = p.albumSort, onAlbumSort = { p.onAlbumSort(it) }, albumOrder = p.albumOrder)
             } }
         }
         composable(Tab.Search.route) {
             val searchHaze = com.tonihk00.clearplay.ui.liquid.surfaceHaze()
+            AlbumsLeft(p)
             TabPage(searchHaze) { SearchScreen(p.bottom, p.playingId, pageHaze = searchHaze) }
         }
-        composable(Tab.Stats.route) { TabPage { StatsScreen(p.bottom) } }
+        composable(Tab.Stats.route) {
+            AlbumsLeft(p)
+            TabPage { StatsScreen(p.bottom) }
+        }
         @Composable fun settings(page: com.tonihk00.clearplay.ui.settings.SettingsPage?) = SettingsRoute(
             page, p.client, p.bottom, p.sleep, { p.onLogout() }, { p.onAddServer() }, { p.onOpenLiveCovers() }, { p.onOpenBackup() }, { p.onOpenAppIcon() }, { p.onOpenWidget() },
             onOpen = { p.onOpenSettings(it) },
         ) { safe.back() }
-        composable(Tab.Settings.route) { TabPage { settings(null) } }
+        composable(Tab.Settings.route) {
+            AlbumsLeft(p)
+            TabPage { settings(null) }
+        }
         for (page in com.tonihk00.clearplay.ui.settings.SettingsPage.entries) composable(page.route) {
             com.tonihk00.clearplay.ui.components.Page { settings(page) }
         }

@@ -137,7 +137,7 @@ class V173SideTest {
     @Test fun nothingLiesUnderTheCameraOrTheButtons() {
         bars()
         check("Albums, with the mini player and the tab bar")
-        for (tab in listOf("Songs", "Favorites")) { rule.onAllNodesWithText(tab).onFirst().performClick(); settle(); check(tab) }
+        for (tab in listOf("Songs", "Favourites")) { rule.onAllNodesWithText(tab).onFirst().performClick(); settle(); check(tab) }
         rule.onAllNodesWithText("Albums").onFirst().performClick(); settle()
         rule.onAllNodesWithText("Neon Tides").onFirst().performClick(); settle()
         check("an album")

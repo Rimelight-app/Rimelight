@@ -3,6 +3,7 @@ package com.tonihk00.clearplay.data.library
 import android.database.SQLException
 import android.util.Log
 import com.tonihk00.clearplay.data.Playable
+import com.tonihk00.clearplay.data.AlbumSort
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Artist
 import com.tonihk00.clearplay.data.api.Genre
@@ -215,6 +216,17 @@ class AppLibrary(
                 else -> albums(size, offset)
             }.map { it.toAlbum() }
         }
+    }
+
+    /** The Albums tab's list. Only the store knows every order in full: the server leaves out albums that were never played. */
+    suspend fun albumsBy(sort: AlbumSort, size: Int, offset: Int): List<Album> = stored({ albumList("alphabeticalByName", size, offset) }) {
+        when (sort) {
+            AlbumSort.Name -> albums(size, offset)
+            AlbumSort.Added -> albumsNewest(size, offset)
+            AlbumSort.Played -> albumsByPlayed(size, offset)
+            AlbumSort.Plays -> albumsByPlays(size, offset)
+            AlbumSort.Year -> albumsByYear(size, offset)
+        }.map { it.toAlbum() }
     }
 
     override suspend fun album(id: String): Album {

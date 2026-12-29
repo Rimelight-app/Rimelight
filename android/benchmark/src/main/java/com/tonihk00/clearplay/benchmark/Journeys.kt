@@ -173,7 +173,7 @@ val UiAutomatorTestScope.uiDevice: UiDevice get() = device
  */
 object Smooth {
     private const val TAG = "RLBench"
-    private val LIBRARY_PILLS = java.util.regex.Pattern.compile("Albums|Artists|Songs|Playlists|Favorites|Genres|Downloads")
+    private val LIBRARY_PILLS = java.util.regex.Pattern.compile("Albums|Artists|Songs|Playlists|Favou?rites|Genres|Downloads")
 
     private val density get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
     private fun dp(v: Float) = (v * density).toInt()

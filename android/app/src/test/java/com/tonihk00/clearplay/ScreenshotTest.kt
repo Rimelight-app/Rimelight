@@ -316,7 +316,7 @@ class ScreenshotTest {
         waitFor("Mira Vale")
         rule.onAllNodesWithText("Playlists")[0].performClick()
         waitFor("Late drive")
-        rule.onAllNodesWithText("Favorites")[0].performClick()
+        rule.onAllNodesWithText("Favourites")[0].performClick()
         waitFor("Small Hours")
         rule.onAllNodesWithText("Playlists")[0].performClick()
         waitFor("Sunday")

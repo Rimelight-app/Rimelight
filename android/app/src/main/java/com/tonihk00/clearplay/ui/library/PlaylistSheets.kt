@@ -26,7 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -72,15 +72,21 @@ import com.tonihk00.clearplay.ui.liquid.LiquidGeometry
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LocalLiquidMode
 import com.tonihk00.clearplay.ui.theme.Cp
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What was asked for somewhere in the app and opens a sheet: songs to add ([lists]: where to), or a name for a new list. */
 sealed interface PlaylistAsk {
     data class Add(val songs: List<Song>, val lists: List<Playlist>) : PlaylistAsk
-    /** [songs]: what goes into it, or nothing. */
-    data class New(val songs: List<Song>) : PlaylistAsk
+    /** [songs]: what goes into it, or nothing. [leftOut]: how many more there were, on this phone only. */
+    data class New(val songs: List<Song>, val leftOut: Int = 0) : PlaylistAsk {
+        internal val naming = Naming()
+    }
 }
+
+/** A name that is being saved: whoever shows the sheet, also after the phone was turned, waits for the same answer. */
+class Naming { var saving by mutableStateOf<Deferred<Boolean>?>(null) }
 
 /** The playlists of [library] that can be filled here, the one changed last first. */
 suspend fun AppLibrary.playlistsToFill(): List<Playlist> =
@@ -101,8 +107,8 @@ fun PlaylistAskSheet(ask: PlaylistAsk, library: AppLibrary, say: (String) -> Uni
         }
         is PlaylistAsk.New -> NameSheet("New playlist", "", library, say, { name ->
             attempt { library.lists.create(name, ask.songs.map { it.id }) }
-                .onSuccess { say(if (ask.songs.isEmpty()) "Created ${short(name)}" else addedText(name, ask.songs.size, PlaylistEdits.Added(it.arrived, 0))) }.isSuccess
-        }) { onAsk(null) }
+                .onSuccess { say(if (ask.songs.isEmpty()) "Created ${short(name)}" else addedText(name, ask.songs.size, PlaylistEdits.Added(it.arrived, 0), ask.leftOut)) }.isSuccess
+        }, ask.naming) { onAsk(null) }
     }
 }
 
@@ -112,7 +118,10 @@ private const val SLOW_MS = 700L
 internal fun short(name: String, max: Int = 32): String = if (name.length <= max) name else name.take(max - 1).trimEnd() + "…"
 
 /** What is said after [asked] songs were added: how many were in the list already, and if the server didn't have some of them. */
-internal fun addedText(name: String, asked: Int, a: PlaylistEdits.Added): String {
+internal fun addedText(name: String, asked: Int, a: PlaylistEdits.Added, leftOut: Int = 0): String {
+    if (leftOut > 0 && a.arrived > 0) {
+        return "Added ${countOf(a.arrived, "song")} to ${short(name, 24)}${if (name.length > 24) "" else "."} ${countOf(leftOut, "song")} ${if (leftOut == 1) "is" else "are"} only on this phone."
+    }
     val there = when {
         a.arrived <= 0 -> return if (asked == 1) "This song isn't on your server" else "These songs aren't on your server"
         a.arrived < asked -> return "Added ${a.arrived} of $asked songs to ${short(name)}"
@@ -172,27 +181,25 @@ private fun PickRow(title: String, below: String?, onClick: () -> Unit, picture:
  * when the sheet is closed meanwhile; then only [say] can tell that it failed.
  */
 @Composable
-fun NameSheet(title: String, start: String, library: AppLibrary?, say: (String) -> Unit, onSave: suspend (String) -> Boolean, onDismiss: () -> Unit) {
+fun NameSheet(title: String, start: String, library: AppLibrary?, say: (String) -> Unit, onSave: suspend (String) -> Boolean, naming: Naming = remember { Naming() }, onDismiss: () -> Unit) {
     val here = remember { booleanArrayOf(true) }
     DisposableEffect(Unit) { onDispose { here[0] = false } }
     GlassSheet(title, onDismiss, keyboard = true) {
-        val scope = rememberCoroutineScope()
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
-        var name by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
-        var saving by remember { mutableStateOf(false) }
+        var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
+        val saving = naming.saving != null
         var failed by remember { mutableStateOf(false) }
         val given = name.text.trim()
         val can = given.isNotEmpty() && !saving
         fun save() {
             if (!can) return
             if (given == start) return onDismiss()
-            saving = true
-            failed = false
-            val done = library?.keepOn { onSave(given).also { if (!it && !here[0]) say(PlaylistEditor.FAILED) } }
-            scope.launch {
-                if (done?.await() == true) { keyboard?.hide(); onDismiss() } else { failed = true; saving = false }
-            }
+            naming.saving = library?.keepOn { onSave(given).also { if (!it && !here[0]) say(PlaylistEditor.FAILED) } }
+            failed = naming.saving == null
+        }
+        LaunchedEffect(naming.saving) {
+            if (naming.saving?.await() ?: return@LaunchedEffect) { keyboard?.hide(); onDismiss() } else { failed = true; naming.saving = null }
         }
         LaunchedEffect(Unit) {
             withFrameNanos {} // the sheet takes the focus first

@@ -57,7 +57,7 @@ internal object Scroll {
             "scrollArtists" -> libraryTab("Artists")
             "scrollSongs" -> libraryTab("Songs")
             "scrollPlaylists" -> libraryTab("Playlists")
-            "scrollFavorites" -> libraryTab("Favorites")
+            "scrollFavorites" -> libraryTab("Favourites")
             "scrollGenres" -> libraryTab("Genres")
             "scrollAlbumDetail" -> openAlbum("Big Album")
             "scrollArtistDetail" -> searchHit("Long Player", "ARTISTS")

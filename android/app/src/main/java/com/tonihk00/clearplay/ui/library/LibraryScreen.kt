@@ -2,6 +2,7 @@ package com.tonihk00.clearplay.ui.library
 
 import com.tonihk00.clearplay.ui.liquid.*
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,9 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +60,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.tonihk00.clearplay.data.AlbumSort
 import com.tonihk00.clearplay.data.api.Album
 import com.tonihk00.clearplay.data.api.Artist
 import com.tonihk00.clearplay.data.api.Genre
@@ -70,9 +76,11 @@ import com.tonihk00.clearplay.ui.LoadBox
 import com.tonihk00.clearplay.ui.LocalActions
 import com.tonihk00.clearplay.ui.Shows
 import com.tonihk00.clearplay.ui.edited
+import com.tonihk00.clearplay.ui.forgetLoads
 import com.tonihk00.clearplay.ui.rememberLoad
 import com.tonihk00.clearplay.ui.components.AlbumCard
 import com.tonihk00.clearplay.ui.components.ArtistRow
+import com.tonihk00.clearplay.ui.components.ChoiceSheet
 import com.tonihk00.clearplay.ui.components.IconButtonCp
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.Logo
@@ -84,7 +92,7 @@ import com.tonihk00.clearplay.ui.components.formatLongDuration
 import com.tonihk00.clearplay.ui.components.greyUnless
 import com.tonihk00.clearplay.ui.theme.Cp
 
-val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favorites", "Genres", "Downloads")
+val LibraryTabs = listOf("Albums", "Artists", "Songs", "Playlists", "Favourites", "Genres", "Downloads")
 
 @Composable
 fun LibraryScreen(
@@ -96,6 +104,10 @@ fun LibraryScreen(
     tab: Int? = null,
     onTab: ((Int) -> Unit)? = null,
     libraryHaze: dev.chrisbanes.haze.HazeState? = null,
+    albumSort: AlbumSort = AlbumSort.Name,
+    /** Null: the order can't be changed, there is no button for it. */
+    onAlbumSort: ((AlbumSort) -> Unit)? = null,
+    albumOrder: AlbumOrder = remember { AlbumOrder() },
 ) {
     var ownTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
     val current = tab ?: ownTab
@@ -105,13 +117,19 @@ fun LibraryScreen(
     var visible by remember { mutableStateOf<List<Album>>(emptyList()) }
     val sel = remember(selection) { AlbumSelection(selection) { visible = it } }
     androidx.activity.compose.BackHandler(selection.isNotEmpty()) { selection.clear() }
-    LaunchedEffect(current) { selection.clear() }
+    LaunchedEffect(current) {
+        selection.clear()
+        if (current != 0) albumOrder.leave()
+    }
     val liquid = LocalLiquidMode.current != LiquidMode.Off
     val selectAll = { visible.forEach { a -> selection[a.id] = a } }
     // Where each tab was left (its list's saved scroll state), for this account's library only.
     val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val library = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     val owner = remember(library) { ownerKey(library) }
+    var sorting by remember { mutableStateOf(false) }
+    // Before the library was read once, the server sends it page by page, by name.
+    val sorts = onAlbumSort != null && current == 0 && isStored(library)
     Column(modifier.fillMaxSize()) {
         AnimatedContent(
             selection.isNotEmpty(),
@@ -120,7 +138,7 @@ fun LibraryScreen(
         ) { selecting ->
             if (selecting && liquid) SelectionTitle(selection.size, selectAll, { selection.clear() }, liquid = true)
             else if (selecting) SelectionBar(selection.values.toList(), selectAll, { selection.clear() })
-            else LibraryHeader()
+            else LibraryHeader(albumSort.takeIf { sorts }) { sorting = true }
         }
         PinnedControl(pageHaze = libraryHaze, header = {
             if (!liquid) {
@@ -135,7 +153,7 @@ fun LibraryScreen(
                 val pad = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 4.dp, bottom = bottomPadding + 12.dp)
                 places.SaveableStateProvider("$t@$owner") {
                     when (t) {
-                        0 -> AlbumsTab(pad, sel) { select(DownloadsTabIndex) }
+                        0 -> AlbumsTab(pad, sel, albumSort, albumOrder) { select(DownloadsTabIndex) }
                         1 -> ArtistsTab(pad)
                         2 -> SongsTab(pad, playingId)
                         3 -> PlaylistsTab(pad)
@@ -147,10 +165,12 @@ fun LibraryScreen(
             }
         }
     }
+    if (sorting && onAlbumSort != null) ChoiceSheet("Sort albums", AlbumSort.entries, albumSort, AlbumSort::label, { sorting = false }, onSelect = onAlbumSort)
 }
 
+/** [sort]: the Albums tab's order, while there is a button for it. */
 @Composable
-private fun LibraryHeader() {
+private fun LibraryHeader(sort: AlbumSort?, onSort: () -> Unit) {
     val actions = LocalActions.current
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
@@ -173,6 +193,12 @@ private fun LibraryHeader() {
                 ) { com.tonihk00.clearplay.ui.components.MetaChip("Log in again") }
                 else -> com.tonihk00.clearplay.ui.components.MetaChip("Offline")
             }
+        }
+        // The last order stays named while the button fades.
+        var last by remember { mutableStateOf(sort) }
+        if (sort != null) last = sort
+        AnimatedVisibility(sort != null, enter = fadeIn(tween(200, easing = Cp.EaseOutSoft)), exit = fadeOut(tween(90))) {
+            IconButtonCp(R.drawable.ic_arrow_down_wide_narrow, "Sort albums", onSort, Modifier.semantics { last?.let { stateDescription = it.label } }.padding(end = 8.dp), outlined = true)
         }
         val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
         val some by remember(playable) { derivedStateOf { playable.value.some } }
@@ -440,21 +466,61 @@ private fun SelectionActions(albums: List<Album>, onClose: () -> Unit, size: Dp)
     if (someDownloaded) IconButtonCp(R.drawable.ic_trash_2, "Remove download", { run(com.tonihk00.clearplay.ui.AlbumBulk.RemoveDownload) }, size = size, iconSize = 20.dp, tint = Cp.TextStrong)
 }
 
+/**
+ * Where the albums' tiles are while they are ordered by what was played. A listen changes that order, but no tile
+ * moves while someone looks, nor while an album is open over the grid: the new order comes when the tab is opened again.
+ */
+class AlbumOrder {
+    private var sort = AlbumSort.Name
+    private var ids: List<String>? = null
+    /** Counts how often the tab was left: what was read before that is read again. */
+    var visit = 0
+        private set
+
+    fun leave() { if (ids != null) { ids = null; visit++ } }
+
+    /** [fresh] on the places the albums have already; as it is when albums came or went. */
+    fun of(sort: AlbumSort, fresh: List<Album>): List<Album> {
+        if (!sort.byListening) { ids = null; return fresh }
+        ids?.takeIf { this.sort == sort && it.size == fresh.size }?.let { places ->
+            val albums = fresh.associateBy { it.id }
+            places.mapNotNull { albums[it] }.takeIf { it.size == fresh.size }?.let { return it }
+        }
+        this.sort = sort
+        ids = fresh.map { it.id }
+        return fresh
+    }
+}
+
+/** What the grid shows, and in which order. */
+private class Tiles(val sort: AlbumSort, val albums: List<Album>)
+
 @Composable
-fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -> Unit = {}) {
+fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, albumSort: AlbumSort = AlbumSort.Name, order: AlbumOrder = remember { AlbumOrder() }, onDownloads: () -> Unit = {}) {
     val client = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
-    val grid = rememberLazyGridState()
-    // The whole list from the phone; the first tiles of a big one a moment earlier.
     val stored = isStored(client)
-    val all = if (stored) (rememberLoad("albums", *Shows.albums) { albumList(ALBUM_SORT, Int.MAX_VALUE, 0) }.value as? Load.Done)?.value else null
+    val sort = if (stored) albumSort else AlbumSort.Name
+    // Another order: the one before stays until this one is read, then the new list begins at its start.
+    val last = remember(client) { arrayOfNulls<Tiles>(1) }
+    val name = if (sort.byListening) "albums:$sort:${order.visit}" else "albums:$sort"
+    // The whole list from the phone; the first tiles of a big one a moment earlier.
+    val all = if (stored) (rememberLoad(name, *Shows.albums) { inOrder(sort, Int.MAX_VALUE) }.value as? Load.Done)?.value else null
+    val placed = remember(all, sort) { all?.let { Tiles(sort, order.of(sort, it)) } }
+    val before = last[0]?.takeIf { it.albums.isNotEmpty() }
+    val grid = key(if (placed == null && before != null) before.sort else sort) { rememberLazyGridState() }
     // (not when coming back to a place further down).
-    val start = if (stored && all == null && grid.firstVisibleItemIndex == 0) (rememberLoad("albums-start", *Shows.albums) { albumList(ALBUM_SORT, ALBUM_PAGE, 0) }.value as? Load.Done)?.value else null
+    val start = if (stored && placed == null && before == null && grid.firstVisibleItemIndex == 0) (rememberLoad("albums-start:$sort", *Shows.albums) { inOrder(sort, ALBUM_PAGE) }.value as? Load.Done)?.value else null
+    val tiles = if (stored) placed ?: start?.let { Tiles(sort, it) } ?: before else null
+    val cache = com.tonihk00.clearplay.ui.screenCache()
+    // One order is kept, not all of them.
+    LaunchedEffect(name, placed != null) { if (placed != null) cache.forgetLoads("albums", name) }
     // Until the library was read for the first time it grows page by page from the server.
     val growing = rememberGrowing("albums", ALBUM_PAGE, client, !stored, { n -> (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= n - 8 }, lostToo = true) { size, offset -> albumList(ALBUM_SORT, size, offset) }
-    val albums: List<Album> = all ?: start ?: growing.items
-    val end = all != null || (!stored && growing.end)
+    val albums: List<Album> = tiles?.albums ?: growing.items
+    SideEffect { last[0] = tiles ?: if (stored) null else Tiles(AlbumSort.Name, growing.items) }
+    val end = placed != null || (!stored && growing.end)
     val loading = !stored && growing.loading
-    LaunchedEffect(albums.size) { sel?.setVisible?.invoke(albums.toList()) }
+    LaunchedEffect(tiles, albums.size) { sel?.setVisible?.invoke(albums.toList()) }
     // Startup is "fully drawn" once the first page is in and every cover on screen has loaded
     // (Activity.reportFullyDrawn, read by the startup benchmark). Reported once per activity.
     var coversLoaded by remember { mutableStateOf(0) }
@@ -500,8 +566,11 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, onDownloads: () -
 private const val EDGE_PX_PER_MS = 18f / 16f
 private const val EDGE_STALL_MS = 48f
 
-/** The Albums grid's order (Navidrome's getAlbumList2 type); the only one the grid offers. */
+/** By name (Navidrome's getAlbumList2 type): how the server sends the albums while the library isn't on the phone yet. */
 const val ALBUM_SORT = "alphabeticalByName"
+
+private suspend fun com.tonihk00.clearplay.data.api.MusicLibrary.inOrder(sort: AlbumSort, size: Int): List<Album> =
+    (this as? AppLibrary)?.albumsBy(sort, size, 0) ?: albumList(ALBUM_SORT, size, 0)
 
 /** So many albums at once: the server's pages, and the start of a big library. */
 private const val ALBUM_PAGE = 60
@@ -511,14 +580,24 @@ private const val ALBUM_PAGE = 60
 private fun isStored(library: com.tonihk00.clearplay.data.api.MusicLibrary?): Boolean =
     (library as? AppLibrary)?.from?.collectAsState()?.value.let { it == AppLibrary.From.Store || it == AppLibrary.From.Opening }
 
+/**
+ * How many rows a tab shows that was just opened: none in its first frame, then three more in each. All of them at once
+ * was one frame of 55 to 60 ms the first time. A tab that comes back scrolled has them all, or it would lose its place.
+ */
+@Composable
+private fun rowsOf(list: androidx.compose.foundation.lazy.LazyListState) = belowHeader(list.atTop, TAB_ROWS)
+private val TAB_ROWS = intArrayOf(3, 6, 9, 12)
+
 @Composable
 fun ArtistsTab(pad: PaddingValues) {
     val actions = LocalActions.current
     val state by rememberLoad("artists", *Shows.artists) { artists() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad, androidx.compose.foundation.shape.CircleShape) }) { list: List<Artist> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_user, "No artists yet")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
-            items(list, key = { it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }
+        val place = rememberLazyListState()
+        val shown = rowsOf(place)
+        LazyColumn(Modifier.fillMaxSize(), place, pad) {
+            items(minOf(list.size, shown.intValue), key = { list[it].id }) { list[it].let { a -> ArtistRow(a, { actions.openArtist(a.id) }) } }
         }
     }
 }
@@ -547,13 +626,14 @@ fun SongsTab(pad: PaddingValues, playingId: String?) {
         }
         if (rows != null || growing.end) return EmptyState(R.drawable.ic_music, "No songs yet")
     }
+    val shown = rowsOf(list)
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = pad) {
         item {
             val some by remember(playable) { derivedStateOf { playable.value.some } }
             SimpleRow("Shuffle library", "Plays everything in random order, then keeps going", { actions.shuffleLibrary() }, icon = R.drawable.ic_shuffle, enabled = some)
             Spacer(Modifier.height(8.dp))
         }
-        if (rows != null) items(rows.size, key = rows::key) { i ->
+        if (rows != null) items(minOf(rows.size, shown.intValue), key = rows::key) { i ->
             val s = rows[i] ?: return@items com.tonihk00.clearplay.ui.components.EmptySongRow()
             val song = s.edited()
             SongRow(song, { scope.launch { (client as AppLibrary).around(i, s, playable.value).let { (those, at) -> actions.play(those, at) } } }, { actions.songMenu(song) }, playing = s.id == playingId)
@@ -596,13 +676,16 @@ fun PlaylistsTab(pad: PaddingValues) {
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Playlist> ->
         val server = com.tonihk00.clearplay.ui.LocalLibrary.current?.hasServer == true
         if (list.isEmpty() && !server) return@LoadBox EmptyState(R.drawable.ic_list_music, "No playlists yet")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        val place = rememberLazyListState()
+        val shown = rowsOf(place)
+        LazyColumn(Modifier.fillMaxSize(), place, pad) {
             if (server) item(key = "new playlist") {
                 // Offline a tap says what it needs.
                 SimpleRow("New playlist", "Name it, then add songs", actions::newPlaylist, Modifier.greyUnless(com.tonihk00.clearplay.ui.LocalOnline.current), icon = R.drawable.ic_plus)
             }
             if (list.isEmpty()) item { Box(Modifier.fillParentMaxHeight(.7f)) { EmptyState(R.drawable.ic_list_music, "No playlists yet") } }
-            items(list, key = { it.id }) {
+            items(minOf(list.size, shown.intValue), key = { list[it].id }) { i ->
+                val it = list[i]
                 SimpleRow(it.name, "${com.tonihk00.clearplay.ui.components.countOf(it.songCount, "song")} · ${formatLongDuration(it.duration)}", { actions.openPlaylist(it.id) }, coverArt = it.coverArt)
             }
         }
@@ -621,7 +704,9 @@ fun FavoritesContent(s: Starred, pad: PaddingValues, playingId: String?, actions
     if (s.songs.isEmpty() && s.albums.isEmpty() && s.artists.isEmpty()) {
         return EmptyState(R.drawable.ic_heart, "No favourites yet", "Tap the heart on a song to keep it here.")
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    val place = rememberLazyListState()
+    val shown = rowsOf(place)
+    LazyColumn(Modifier.fillMaxSize(), place, pad) {
         if (s.albums.isNotEmpty()) {
             item { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp)) }
             item {
@@ -632,12 +717,13 @@ fun FavoritesContent(s: Starred, pad: PaddingValues, playingId: String?, actions
         }
         if (s.songs.isNotEmpty()) {
             item { SectionLabel("Songs", Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)) }
-            itemsIndexed(s.songs, key = { _, it -> it.id }) { i, raw ->
+            items(minOf(s.songs.size, shown.intValue), key = { s.songs[it].id }) { i ->
+                val raw = s.songs[i]
                 val song = raw.edited()
                 SongRow(song, { actions.play(s.songs, i, queue = com.tonihk00.clearplay.player.QueueTitle.FAVOURITES) }, { actions.songMenu(song) }, playing = raw.id == playingId)
             }
         }
-        if (s.artists.isNotEmpty()) {
+        if (s.artists.isNotEmpty() && shown.intValue >= s.songs.size) {
             item { SectionLabel("Artists", Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)) }
             items(s.artists, key = { it.id }) { ArtistRow(it, { actions.openArtist(it.id) }) }
         }
@@ -650,8 +736,11 @@ fun GenresTab(pad: PaddingValues) {
     val state by rememberLoad("genres", *Shows.genres) { genres() }
     LoadBox(state, waiting = { com.tonihk00.clearplay.ui.components.WaitingRows(pad) }) { list: List<Genre> ->
         if (list.isEmpty()) return@LoadBox EmptyState(R.drawable.ic_tag, "No genres yet")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
-            items(list, key = { it.value }) {
+        val place = rememberLazyListState()
+        val shown = rowsOf(place)
+        LazyColumn(Modifier.fillMaxSize(), place, pad) {
+            items(minOf(list.size, shown.intValue), key = { list[it].value }) { i ->
+                val it = list[i]
                 SimpleRow(it.value, "${com.tonihk00.clearplay.ui.components.countOf(it.songCount, "song")} · ${com.tonihk00.clearplay.ui.components.countOf(it.albumCount, "album")}", { actions.openGenre(it.value) }, icon = R.drawable.ic_tag)
             }
         }

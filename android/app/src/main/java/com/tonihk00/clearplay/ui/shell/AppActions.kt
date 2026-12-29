@@ -196,6 +196,12 @@ internal class AppActions(
     override fun newPlaylist() {
         if (playlistsHere() != null) ask(PlaylistAsk.New(emptyList()))
     }
+    override fun queueAsPlaylist(queue: List<Song>) {
+        if (playlistsHere() == null) return
+        val those = queue.filter { !it.isLocal }
+        if (those.isEmpty()) return toast.show("Only songs on your server can be added")
+        ask(PlaylistAsk.New(those, leftOut = queue.size - those.size))
+    }
     /** The library, if playlists can be changed now; says so if not. */
     private fun playlistsHere(): AppLibrary? =
         (app.library.value as? AppLibrary)?.takeIf { client != null && app.connection.online.value } ?: null.also { ask(null); toast.show(PlaylistEditor.OFFLINE) }
@@ -204,7 +210,7 @@ internal class AppActions(
         if (action == AlbumBulk.AddToPlaylist && playlistsHere() == null) return
         scope.launch {
             val songs = songsOf(albums)
-            if (songs.isEmpty()) return@launch toast.show("Nothing to play")
+            if (songs.isEmpty()) return@launch toast.show(if (action == AlbumBulk.AddToPlaylist) "Nothing to add" else "Nothing to play")
             when (action) {
                 AlbumBulk.Play -> play(songs)
                 AlbumBulk.Shuffle -> play(songs, shuffle = true)

@@ -55,6 +55,8 @@ interface UiActions {
     fun addToPlaylist(songs: List<Song>) {}
     /** Asks for a name, then makes an empty playlist. */
     fun newPlaylist() {}
+    /** Asks for a name, then makes a playlist of what is in the queue. */
+    fun queueAsPlaylist(queue: List<Song>) {}
     fun openDownloads() {}
     fun openStats() {}
     /** Albums from a decade, e.g. 1990 for the 1990s. */

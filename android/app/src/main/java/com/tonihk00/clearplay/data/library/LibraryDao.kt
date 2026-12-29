@@ -48,6 +48,10 @@ interface LibraryDao {
     @Query("SELECT * FROM album ORDER BY createdAt DESC, id DESC LIMIT :size OFFSET :offset") suspend fun albumsNewest(size: Int, offset: Int): List<AlbumRow>
     @Query("SELECT * FROM album WHERE playedAt IS NOT NULL ORDER BY playedAt DESC, id LIMIT :size OFFSET :offset") suspend fun albumsPlayed(size: Int, offset: Int): List<AlbumRow>
     @Query("SELECT * FROM album WHERE playCount > 0 ORDER BY playCount DESC, id LIMIT :size OFFSET :offset") suspend fun albumsMostPlayed(size: Int, offset: Int): List<AlbumRow>
+    // The Albums tab in another order: every album, those without a listen or a year last and by name.
+    @Query("SELECT * FROM album ORDER BY playedAt DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByPlayed(size: Int, offset: Int): List<AlbumRow>
+    @Query("SELECT * FROM album ORDER BY playCount DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByPlays(size: Int, offset: Int): List<AlbumRow>
+    @Query("SELECT * FROM album ORDER BY coalesce(year, 0) DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByYear(size: Int, offset: Int): List<AlbumRow>
     @Query("SELECT * FROM album ORDER BY RANDOM() LIMIT :size") suspend fun albumsRandom(size: Int): List<AlbumRow>
     @Query("SELECT * FROM album WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, id") suspend fun albumsLiked(): List<AlbumRow>
     @Query("SELECT * FROM album WHERE (minYear BETWEEN :from AND :to) OR (maxYear BETWEEN :from AND :to) $BY_DATE") suspend fun albumsOfYears(from: Int, to: Int): List<AlbumRow>

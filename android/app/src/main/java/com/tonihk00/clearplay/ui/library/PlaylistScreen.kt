@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -139,7 +140,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
     var editor by remember(library, id) { mutableStateOf<PlaylistEditor?>(null) }
     val e = editor
     val editing = e?.editing == true
-    var asks by remember { mutableStateOf<Asks?>(null) }
+    var asks by rememberSaveable { mutableStateOf<Asks?>(null) }
 
     // False once another page is open.
     val here = remember { booleanArrayOf(true) }
@@ -157,6 +158,8 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
         if (e != null) { e.edit(); return e.look() }
         editor = (library ?: return).edit(id, seen, say).also { it.look() }
     }
+    // The phone was turned while the page asked for a name: the sheet is there again, and it belongs to the editing.
+    LaunchedEffect(page != null) { if (asks != null && editor == null) edit() }
 
     PullDownToGoBack(onBack, enabled = !editing) {
         LiquidPageSurface({

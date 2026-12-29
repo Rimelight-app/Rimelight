@@ -61,6 +61,7 @@ import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
 
 /** Room left between a page's last row and the Continue pill above the dock (1.6.7 §1). */
 private val PillGap = 8.dp
@@ -98,7 +99,12 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     var revealing by remember { mutableStateOf(false) }
     val flight = com.tonihk00.clearplay.ui.player.LocalArtFlight.current ?: remember { com.tonihk00.clearplay.ui.player.ArtFlight() }
     var menuSong by remember { mutableStateOf<Song?>(null) }
-    var playlistAsk by remember(client?.server?.baseUrl, client?.server?.user) { mutableStateOf<PlaylistAsk?>(null) }
+    // Outlives the activity: the sheet and its songs are there again after the phone was turned.
+    val asks = com.tonihk00.clearplay.ui.screenCache()
+    var playlistAsk by remember(client?.server?.baseUrl, client?.server?.user) {
+        @Suppress("UNCHECKED_CAST")
+        asks.map.getOrPut("ask@${client?.server?.user}@${client?.server?.baseUrl}") { mutableStateOf<PlaylistAsk?>(null) } as androidx.compose.runtime.MutableState<PlaylistAsk?>
+    }
     var addingServer by remember { mutableStateOf(false) }
     // A settings backup restored in phone-only mode: sign-in opens with its address and user name.
     var loginPrefill by remember { mutableStateOf<com.tonihk00.clearplay.data.SettingsBackup.Server?>(null) }
@@ -116,7 +122,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
         CoverTravel(
             place = {
                 listOf(libraryTab, (app.library.value as? com.tonihk00.clearplay.data.library.AppLibrary)?.stamp("album"),
-                    if (libraryTab == com.tonihk00.clearplay.ui.library.DownloadsTabIndex) app.downloadedSongs.value else null)
+                    if (libraryTab == com.tonihk00.clearplay.ui.library.DownloadsTabIndex) app.downloadedSongs.value else null, app.settings.state.value.albumSort)
             },
             may = { album ->
                 val live = app.settings.state.value.liveCovers
@@ -171,6 +177,8 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     pages.sleep = sleep
     pages.libraryTab = libraryTab
     pages.onLibraryTab = { libraryTab = it }
+    pages.albumSort = settings.albumSort
+    pages.onAlbumSort = { sort -> scope.launch { app.settings.update { it.copy(albumSort = sort) } } }
     pages.onLogout = { logoutNow() }
     pages.onAddServer = { addingServer = true }
     pages.onOpenSettings = { page -> nav.navigate(page.route) { launchSingleTop = true } }

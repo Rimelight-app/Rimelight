@@ -36,20 +36,19 @@ class LiquidQueueMenuTest {
             ClearPlayTheme(reduceMotion = false) {
                 CompositionLocalProvider(LocalLiquidMode provides mode) {
                     Box(Modifier.fillMaxSize()) {
-                        LiquidQueueMenu(fake, host)
+                        LiquidQueueMenu(fake, { calls.add("Playlist") }, host)
                         host.Overlay()
                     }
                 }
             }
         }
-        for (action in listOf("Load", "Save")) {
+        for ((action, text) in listOf("Load" to "Load queue from server", "Save" to "Save queue to server", "Playlist" to "Save queue as a playlist")) {
             rule.onNodeWithContentDescription("Queue menu").performClick()
             rule.mainClock.advanceTimeBy(800)
-            rule.onNodeWithText(if (action == "Load") "Load queue from server" else "Save queue to server")
-                .assertIsDisplayed().performClick()
+            rule.onNodeWithText(text).assertIsDisplayed().performClick()
             rule.mainClock.advanceTimeBy(800)
-            rule.runOnIdle { assertFalse(host.showing) }
+            rule.runOnIdle { assertFalse(host.showing); assertEquals(action, calls.last()) }
         }
-        assertEquals(listOf("Load", "Save"), calls)
+        assertEquals(listOf("Load", "Save", "Playlist"), calls)
     }
 }

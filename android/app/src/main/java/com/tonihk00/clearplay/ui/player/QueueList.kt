@@ -135,7 +135,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
                 Spacer(Modifier.width(6.dp))
                 Text("Clear", style = MaterialTheme.typography.labelLarge, color = Cp.TextSoft)
             }
-            if (controls.hasServer) QueueServerMenu(controls)
+            if (controls.hasServer) QueueServerMenu(controls) { actions.queueAsPlaylist(state.queue) }
         }
         LazyColumn(
             Modifier.fillMaxSize().dragsRows(drag).edgeFade(0.04f, 0.08f),
@@ -197,8 +197,8 @@ private val QueueRowPadV = 6.dp
 
 /** ⋮ next to Clear: Load queue from server / Save queue to server (Continue on other devices). */
 @Composable
-private fun QueueServerMenu(controls: PlayerControls) {
-    com.tonihk00.clearplay.ui.components.LocalSheetHost.current?.let { LiquidQueueMenu(controls, it) }
+private fun QueueServerMenu(controls: PlayerControls, onPlaylist: () -> Unit) {
+    com.tonihk00.clearplay.ui.components.LocalSheetHost.current?.let { LiquidQueueMenu(controls, onPlaylist, it) }
         // (Without the app around it, in a preview, there is nowhere to draw a menu.)
         ?: IconButtonCp(R.drawable.ic_ellipsis_vertical, "Queue menu", {}, size = 36.dp, iconSize = 18.dp)
 }

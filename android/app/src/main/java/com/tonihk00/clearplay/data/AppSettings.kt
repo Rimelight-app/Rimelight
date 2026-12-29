@@ -25,6 +25,14 @@ enum class Backdrop(val label: String) { Vivid("Vivid"), Balanced("Balanced"), D
 /** Formats Navidrome can transcode to when a bitrate cap applies (same as the desktop). */
 enum class StreamFormat(val label: String, val param: String) { Opus("Opus", "opus"), Mp3("MP3", "mp3"), Aac("AAC", "aac") }
 
+/** The order of the Albums tab's tiles. */
+enum class AlbumSort(val label: String) {
+    Name("Name"), Added("Recently added"), Played("Recently played"), Plays("Most played"), Year("Year, newest first");
+
+    /** Every listen may give an album another place. */
+    val byListening get() = this == Played || this == Plays
+}
+
 /** Where a downloaded song plays from (Settings → Player). Songs that aren't downloaded always stream. */
 enum class PlaybackSource(val label: String, val detail: String) {
     Auto("Auto", "Server when connected, downloads when offline"),
@@ -66,6 +74,7 @@ data class Settings(
     /** Live album covers, per place (Settings → Live covers). No master switch: all off = off. */
     val liveCovers: LiveCoverSettings = LiveCoverSettings(),
     val theme: AppTheme = AppTheme.Glass,
+    val albumSort: AlbumSort = AlbumSort.Name,
 ) {
     /**
      * Whether something in the app would change the samples. Bit-perfect output is only honest
@@ -126,6 +135,7 @@ class AppSettings(
         val liveGrid = booleanPreferencesKey("live_cover_grid")
         val liveGridCount = intPreferencesKey("live_cover_grid_count")
         val liveMobile = booleanPreferencesKey("live_cover_mobile_data")
+        val albumSort = stringPreferencesKey("album_sort")
         val handled = stringPreferencesKey("handled_changed")
     }
 
@@ -152,6 +162,7 @@ class AppSettings(
             gridCount = (p[K.liveGridCount] ?: 4).coerceIn(LiveCoverSettings.MIN_GRID, LiveCoverSettings.MAX_GRID),
             mobileData = p[K.liveMobile] ?: false,
         ),
+        albumSort = AlbumSort.entries.firstOrNull { it.name == p[K.albumSort] } ?: AlbumSort.Name,
     )
 
     val state: StateFlow<Settings> = context.settingsStore.data.map(::read).stateIn(scope, SharingStarted.Eagerly, Settings(liveBlur = blurDefault))
@@ -183,6 +194,7 @@ class AppSettings(
             p[K.liveGrid] = s.liveCovers.albumsGrid
             p[K.liveGridCount] = s.liveCovers.gridCount.coerceIn(LiveCoverSettings.MIN_GRID, LiveCoverSettings.MAX_GRID)
             p[K.liveMobile] = s.liveCovers.mobileData
+            p[K.albumSort] = s.albumSort.name
         }
     }
 

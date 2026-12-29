@@ -43,13 +43,17 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
         widgetsPlaced = com.tonihk00.clearplay.widget.WidgetPlacement.placed(context).size
         onPauseOrDispose { }
     }
-    var latency by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
+    // What takes a moment to find out stays while the page is in the back stack: on Back its lines are there at once.
+    val cache = com.tonihk00.clearplay.ui.screenCache()
+    @Suppress("UNCHECKED_CAST")
+    fun <T> kept(name: String, start: T) = cache.map.getOrPut("settings:$name") { mutableStateOf(start) } as androidx.compose.runtime.MutableState<T>
+    var latency by remember { kept("latency", emptyMap<String, Long?>()) }
     var scanText by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     fun describe(st: com.tonihk00.clearplay.data.api.ScanStatus) =
         st.lastScan?.let { "Last scan ${it.take(16).replace('T', ' ')} · ${"%,d".format(st.count).replace(',', ' ')} items" }
     if (page == SettingsPage.Library) LaunchedEffect(client) { scanText = runCatching { client?.scanStatus()?.let(::describe) }.getOrNull() }
-    var imageBytes by remember { mutableStateOf(0L) }
+    var imageBytes by remember { kept("covers", 0L) }
     val loader = SingletonImageLoader.get(context)
     val askPhone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         app.phone.refresh()
@@ -63,7 +67,7 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
         else -> emptyList()
     }
     LaunchedEffect(asked) {
-        latency = asked.associate { it.baseUrl to null }
+        latency = asked.associate { it.baseUrl to latency[it.baseUrl] }
         asked.forEach { srv ->
             launch {
                 val t0 = System.nanoTime()
@@ -150,8 +154,9 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
         val stored by l.sync.state.collectAsState()
         libraryLine(progress, stored?.songs, online)
     }
-    val licence by androidx.compose.runtime.produceState<String?>(null) {
-        if (page == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readAppLicence(app) }
+    var licence by remember { kept<String?>("licence", null) }
+    if (page == null) LaunchedEffect(Unit) {
+        if (licence == null) licence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readAppLicence(app) }
     }
     // The Settings choice stays on the outgoing theme until its frame has been captured.
     val shown = if (LocalLiquidMode.current == LiquidMode.Off) AppTheme.Glass else AppTheme.LiquidGlass
