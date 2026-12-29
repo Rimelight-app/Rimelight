@@ -108,6 +108,17 @@ internal fun UiObject2.checkedScroll(direction: Direction, amount: Float) {
     scroll(direction, amount)
 }
 
+/**
+ * One step down a page. The finger stays clear of the mini player and the tab bar: a plain scroll() starts at 90 % of the
+ * screen's height, on a tall phone that is the tab bar, and the page doesn't move.
+ */
+internal fun UiObject2.checkedStepDown(screenHeight: Int) {
+    JourneyGuard.before(this)
+    val b = visibleBounds
+    setGestureMargins(0, maxOf(0, (screenHeight * .22).toInt() - b.top), 0, maxOf(0, b.bottom - (screenHeight * .70).toInt()))
+    scroll(Direction.DOWN, 0.8f)
+}
+
 internal fun UiObject2.checkedFling(direction: Direction, speed: Int? = null) {
     JourneyGuard.before(this)
     if (speed == null) fling(direction) else fling(direction, speed)

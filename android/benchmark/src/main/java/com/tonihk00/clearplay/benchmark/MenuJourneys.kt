@@ -34,7 +34,7 @@ internal object Menus {
             if (page != null) device.findObject(name(page))?.let { it.checkedClick(); SystemClock.sleep(1_200) }
             val row = row(test)
             var tries = 0
-            while (device.findObject(name(row)).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 20) target().checkedScroll(Direction.DOWN, 0.4f)
+            while (device.findObject(name(row)).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 20) target().checkedStepDown(device.displayHeight)
         }
         device.waitForIdle()
         SystemClock.sleep(1_000)
@@ -95,7 +95,7 @@ internal object Menus {
     private fun UiAutomatorTestScope.history() {
         settingsHome()
         var tries = 0
-        while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 8) target().checkedScroll(Direction.DOWN, 0.4f)
+        while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 8) target().checkedStepDown(device.displayHeight)
         fresh { device.findObject(name("Version history")) ?: fail("No Version history") }.checkedClick()
         SystemClock.sleep(1_200)
         for (d in listOf(Direction.DOWN, Direction.DOWN, Direction.UP)) { target().checkedScroll(d, 0.8f); SystemClock.sleep(600) }

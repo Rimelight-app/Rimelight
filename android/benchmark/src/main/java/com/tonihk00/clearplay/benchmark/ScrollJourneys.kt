@@ -126,7 +126,7 @@ internal object Scroll {
         var hit = device.findObject(By.pkg(JourneyGuard.APP).text(row))
         var tries = 0
         while ((hit == null || hit.visibleBounds.bottom > device.displayHeight * .7) && tries++ < 20) {
-            target().checkedScroll(Direction.DOWN, 0.4f)
+            target().checkedStepDown(device.displayHeight)
             hit = device.findObject(By.pkg(JourneyGuard.APP).text(row))
         }
         (hit ?: fail("No $row")).checkedClick()
