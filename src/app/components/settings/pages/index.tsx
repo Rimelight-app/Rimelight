@@ -6,6 +6,7 @@ import { Appearance } from './appearance'
 import { Audio } from './audio'
 import { Content } from './content'
 import { Desktop } from './desktop'
+import { VersionHistory } from './history'
 import { Privacy } from './privacy'
 import { ServersSettings } from './rimelight/servers'
 
@@ -16,6 +17,7 @@ const pages: Record<SettingsOptions, JSX.Element> = {
   content: <Content />,
   desktop: <Desktop />,
   privacy: <Privacy />,
+  history: <VersionHistory />,
   about: <About />,
 }
 

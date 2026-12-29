@@ -1,4 +1,6 @@
-// Settings → About (0.6.7): the entry is last, after Privacy & Security; the
+// Settings → About (0.6.7) and Version history above it (0.8.2: every version
+// of the list, the installed one marked, both kinds of links, no request). About
+// is last, after Version history; the
 // page shows the version, server (or Offline), licence and engine; Copy debug
 // info; Website (0.6.8); the icon is build/icon.svg in every theme (0.6.8);
 // the user menu's About and the app menu's About open it; and the glass
@@ -134,10 +136,60 @@ if (process.env.OLD_APP) {
 await playWithCover('dark')
 await openSettings('appearance')
 
-await t('About is the last entry, right after Privacy & Security', async () => {
+await t('About is the last entry, Version history right above it', async () => {
   const labels = await sidebarLabels()
   assert(labels.at(-1) === 'About', `last is ${labels.at(-1)} (${labels.join(', ')})`)
-  assert(labels.at(-2) === 'Privacy & Security', `before it: ${labels.at(-2)}`)
+  assert(labels.at(-2) === 'Version history', `before it: ${labels.at(-2)}`)
+  assert(labels.at(-3) === 'Privacy & Security', `before that: ${labels.at(-3)}`)
+})
+
+// ---- Version history ----
+const HISTORY = JSON.parse(fs.readFileSync(path.join(repo, 'src/data/version-history.json'), 'utf8'))
+const history = win.locator('[data-testid="history-page"]')
+const rows = () =>
+  history.locator('[role="listitem"]').evaluateAll((els) => els.map((e) => ({ id: e.dataset.testid, text: [...e.querySelectorAll('p')].map((p) => p.textContent), all: e.textContent })))
+const everyVersion = async () => {
+  const list = await rows()
+  assert(list.map((r) => r.id).join() === HISTORY.map((v) => `history-${v.version}`).join(), `${list.length} rows for ${HISTORY.length} versions`)
+  for (const [i, v] of HISTORY.entries()) {
+    const date = v.date && new Date(`${v.date}T12:00:00`).toLocaleDateString('en-US', { dateStyle: 'medium' })
+    assert(list[i].text.join('|') === [v.version, date, ...v.points].filter(Boolean).join('|'), `${v.version}: ${list[i].text.join('|')}`)
+  }
+}
+await t('Version history: every version, newest first, with its date and points; no request', async () => {
+  const asked = []
+  const listen = (r) => /^https?:/.test(r.url()) && asked.push(r.url())
+  win.on('request', listen)
+  await dialog.locator('[data-sidebar="menu-button"]', { hasText: 'Version history' }).click()
+  await sleep(1000)
+  win.off('request', listen)
+  await everyVersion()
+  assert(!asked.length, asked.join(', '))
+})
+await t('Version history: only the installed version is marked', async () => {
+  const marked = (await rows()).filter((r) => r.all.includes('Installed')).map((r) => r.id)
+  assert(marked.join() === `history-${version}`, marked.join())
+})
+await t('Version history: ClearPlay is said once, right before 0.6.1', async () => {
+  const lines = (await history.innerText()).split('\n').filter(Boolean)
+  const said = lines.flatMap((l, i) => (l === 'Up to version 0.6.1 Rimelight was called ClearPlay.' ? i : []))
+  assert(said.length === 1 && lines[said[0] + 1] === '0.6.1', `${said} ${lines[said[0] + 1]}`)
+})
+await t('Version history: the idea links to its author, the last line to all releases', async () => {
+  const credited = HISTORY.filter((v) => v.credit)
+  assert(credited.length >= 2, `${credited.length} credits`)
+  for (const v of credited) {
+    const link = win.locator(`[data-testid="history-${v.version}"] a`)
+    assert((await link.innerText()) === `Idea by @${v.credit}`, await link.innerText())
+    await link.click()
+    await sleep(500)
+    const opened = await app.evaluate(() => globalThis.__opened)
+    assert(opened.at(-1) === `https://github.com/${v.credit}`, JSON.stringify(opened))
+  }
+  await win.locator('[data-testid="history-changelog"]').click()
+  await sleep(500)
+  const opened = await app.evaluate(() => globalThis.__opened)
+  assert(opened.at(-1) === 'https://github.com/Rimelight-app/Rimelight/releases', JSON.stringify(opened))
 })
 
 await t('clicking About shows the page, its name large at the top', async () => {
@@ -434,6 +486,10 @@ await t('server: "Offline" with the rig stopped', async () => {
   await sleep(300)
   const d = await app.evaluate(({ clipboard }) => clipboard.readText())
   assert(d.split('\n').at(-1) === 'Server: offline', d)
+})
+await t('Version history without the server: the same list', async () => {
+  await openSettings('history')
+  await everyVersion()
 })
 execSync(path.join(repo, 'tools/dev-rig/navidrome.sh'), { stdio: 'ignore' })
 await openSettings('about')

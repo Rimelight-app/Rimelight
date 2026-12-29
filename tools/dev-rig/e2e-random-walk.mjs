@@ -159,7 +159,7 @@ const STEPS_BY_WEIGHT = [
     const st = window.__cp.app.getState().settings
     st.setCurrentPage(p)
     st.setOpenDialog(true)
-  }, pick(['servers', 'appearance', 'audio', 'content', 'desktop', 'privacy', 'about']))],
+  }, pick(['servers', 'appearance', 'audio', 'content', 'desktop', 'privacy', 'history', 'about']))],
   [3, 'Settings, closed', () => win.evaluate(() => window.__cp.app.getState().settings.setOpenDialog(false))],
   [2, 'theme', () => win.evaluate((t) => window.__cp.theme.getState().setTheme(t), pick(['glass', 'liquid-glass']))],
   [2, 'background', () => win.evaluate((b) => window.__cp.settings.getState().set({ backdrop: b }), pick(['normal', 'vivid', 'dim', 'off']))],

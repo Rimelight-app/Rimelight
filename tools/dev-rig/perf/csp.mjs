@@ -155,6 +155,7 @@ for (const page of [
   'content',
   'desktop',
   'privacy',
+  'history',
   'about',
 ]) {
   await visit(`settings: ${page}`, async () => {

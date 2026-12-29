@@ -2,6 +2,7 @@ import {
   EarthLock,
   FileText,
   Headphones,
+  History,
   Info,
   LaptopIcon,
   Paintbrush,
@@ -26,6 +27,7 @@ export type SettingsOptions =
   | 'content'
   | 'desktop'
   | 'privacy'
+  | 'history'
   | 'about'
 
 interface OptionsData {
@@ -42,7 +44,8 @@ const options: OptionsData[] = [
   { id: 'content', icon: FileText },
   ...(isDesktop() ? [desktopOption] : []),
   { id: 'privacy', icon: EarthLock },
-  // Last, after Privacy & Security (0.6.7).
+  { id: 'history', icon: History },
+  // Last (0.6.7).
   { id: 'about', icon: Info },
 ]
 

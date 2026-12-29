@@ -1,0 +1,263 @@
+[
+  {
+    "version": "0.8.2",
+    "date": null,
+    "points": [
+      "Drag the songs of a playlist into another order",
+      "Go to album, artist and Like in every song's menu",
+      "This list: what each version brought"
+    ],
+    "credit": "dimovvv1"
+  },
+  {
+    "version": "0.8.1",
+    "date": "2026-12-29",
+    "points": [
+      "Mini player that stays on top of other windows",
+      "Click the cover for fullscreen; its button is gone",
+      "A lost connection no longer ends a song (bit-perfect)"
+    ],
+    "credit": "dimovvv1"
+  },
+  {
+    "version": "0.8.0",
+    "date": "2026-12-26",
+    "points": [
+      "Library kept on your computer: pages open at once",
+      "Navidrome only, English only, no podcasts or internet radio",
+      "Smoother, with less work for your computer"
+    ]
+  },
+  {
+    "version": "0.7.5",
+    "date": "2026-12-23",
+    "points": [
+      "The cover travels into the fullscreen player and back",
+      "Remove a song from the queue, and undo it",
+      "Back returns to the same album at the same height"
+    ]
+  },
+  {
+    "version": "0.7.4",
+    "date": "2026-12-21",
+    "points": [
+      "Smoother Queue and Lyrics panel",
+      "Escape really cancels a drag in the queue",
+      "On scaled screens the window no longer shrinks"
+    ]
+  },
+  {
+    "version": "0.7.3",
+    "date": "2026-12-19",
+    "points": [
+      "Less work while you scroll with Queue or Lyrics open",
+      "The cover stays until the next one is ready"
+    ]
+  },
+  {
+    "version": "0.7.2",
+    "date": "2026-12-19",
+    "points": [
+      "The highlight glides from page to page",
+      "Synced lyrics keep up with fast verses",
+      "Covers fade into each other in the fullscreen player"
+    ]
+  },
+  {
+    "version": "0.7.1",
+    "date": "2026-12-17",
+    "points": [
+      "Much less work, at your screen's own refresh rate",
+      "Smooth progress bars, and lyrics that change on time",
+      "Performance info in Settings, under About"
+    ]
+  },
+  {
+    "version": "0.7.0",
+    "date": "2026-12-16",
+    "points": [
+      "Liquid Glass, a second look made of bending glass",
+      "Choose the theme in Settings, under Appearance",
+      "The 23 older colour themes are gone"
+    ]
+  },
+  {
+    "version": "0.6.9",
+    "date": "2026-12-13",
+    "points": [
+      "Messages and tooltips in frosted glass",
+      "Fixed: messages closed at once with Reduce effects on"
+    ]
+  },
+  {
+    "version": "0.6.8",
+    "date": "2026-12-12",
+    "points": [
+      "Lyrics added or corrected later show up by themselves",
+      "Less stutter when the Lyrics or Queue panel opens",
+      "Fixed: dragging a song past the end of the queue"
+    ]
+  },
+  {
+    "version": "0.6.7",
+    "date": "2026-12-08",
+    "points": [
+      "Back up your settings to a file and restore them",
+      "About page in Settings, with debug info to copy"
+    ]
+  },
+  {
+    "version": "0.6.6",
+    "date": "2026-12-07",
+    "points": ["Menus in frosted glass"]
+  },
+  {
+    "version": "0.6.5",
+    "date": "2026-12-07",
+    "points": [
+      "Start radio button on album and artist pages",
+      "ALAC files on this computer play with both engines",
+      "Fixed: AAC files were converted for no reason"
+    ]
+  },
+  {
+    "version": "0.6.4",
+    "date": "2026-12-02",
+    "points": [
+      "Gapless playback: no pause between songs",
+      "The computer stays awake while music plays",
+      "The sleep timer stops right at the end of the song"
+    ]
+  },
+  {
+    "version": "0.6.3",
+    "date": "2026-11-27",
+    "points": [
+      "Live covers in the fullscreen player, too",
+      "Newer app engine with current security fixes",
+      "The Linux package is about 40 MB smaller"
+    ]
+  },
+  {
+    "version": "0.6.2",
+    "date": "2026-11-26",
+    "points": [
+      "New name: ClearPlay is now Rimelight",
+      "Your servers, settings and queue come along"
+    ]
+  },
+  {
+    "version": "0.6.1",
+    "date": "2026-11-26",
+    "points": [
+      "Security fix: text in music files could run code",
+      "Start radio: a song and music like it",
+      "Fixed: big playlists froze the app"
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "date": "2026-11-24",
+    "points": [
+      "Pause on the phone, continue on the PC, and back",
+      "Fixed: lyrics in music files lost lines"
+    ]
+  },
+  {
+    "version": "0.5.2",
+    "date": "2026-11-24",
+    "points": [
+      "Settings in frosted glass",
+      "Fixed: Navidrome showed a paused song as playing"
+    ]
+  },
+  {
+    "version": "0.5.1",
+    "date": "2026-11-23",
+    "points": [
+      "Player bar shows the sound output next to the artist",
+      "Rating stars under the heart in the fullscreen player"
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-11-22",
+    "points": [
+      "Bit-perfect playback with a second engine, mpv",
+      "What your DAC can do, shown in Settings",
+      "A short message after Play next and Add to queue"
+    ]
+  },
+  {
+    "version": "0.4.4",
+    "date": "2026-11-22",
+    "points": [
+      "Rescan the server's library from Settings",
+      "Song menu in the search results",
+      "Fixed: the equalizer did nothing on some computers"
+    ]
+  },
+  {
+    "version": "0.4.3",
+    "date": "2026-11-19",
+    "points": [
+      "Music on this computer, without a server",
+      "Drag songs in the queue into another order",
+      "Visualizer on the Now playing page"
+    ]
+  },
+  {
+    "version": "0.4.2",
+    "date": "2026-11-19",
+    "points": [
+      "Star ratings, saved on your server",
+      "Shuffle the whole library",
+      "Clear the queue, keep the song that plays"
+    ]
+  },
+  {
+    "version": "0.4.1",
+    "date": "2026-11-19",
+    "points": [
+      "Several server addresses, changed with one click",
+      "Equalizer, output device and playback speed",
+      "Sleep timer"
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-11-18",
+    "points": [
+      "Now playing page about the song and its artist",
+      "Package for Fedora",
+      "Lyrics glide from line to line"
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-11-18",
+    "points": [
+      "Side panel with lyrics or the queue, on every page",
+      "Search page that finds songs while you type",
+      "Choose the streaming quality"
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-11-18",
+    "points": [
+      "Audio quality and Hi-Res badge in the player bar",
+      "Statistics about what you listen to",
+      "Now playing page: who is listening on your server"
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-11-18",
+    "points": [
+      "First version, based on Aonsoku, for Windows and Linux",
+      "Glass look in the colours of the cover",
+      "Fullscreen player with synced lyrics"
+    ]
+  }
+]

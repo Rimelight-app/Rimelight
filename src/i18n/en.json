@@ -441,6 +441,12 @@
       "error": "Failed to install the update. Please try downloading it directly from GitHub."
     }
   },
+  "versionHistory": {
+    "installed": "Installed",
+    "clearPlay": "Up to version 0.6.1 Rimelight was called ClearPlay.",
+    "ideaBy": "Idea by @{{name}}",
+    "changelog": "Full changelog on GitHub"
+  },
   "about": {
     "server": "Server",
     "version": "Version",
@@ -500,6 +506,7 @@
       "desktop": "Desktop Application",
       "privacy": "Privacy & Security",
       "servers": "Servers",
+      "history": "Version history",
       "about": "About"
     },
     "appearance": {

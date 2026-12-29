@@ -4,6 +4,12 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.8.2] - Unreleased
 
+### Added
+
+- **Version history** in Settings, above About: every version of Rimelight, newest first, with a few words about what it brought. It comes with the app, so it also works offline.
+
+Idea by @dimovvv1. Thank you!
+
 ## [0.8.1] - 2026-12-29
 
 ### New: the mini player

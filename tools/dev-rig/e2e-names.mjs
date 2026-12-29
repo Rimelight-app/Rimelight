@@ -114,7 +114,7 @@ try {
     await win.keyboard.press('Escape')
     await sleep(1200)
   }
-  for (const page of ['servers', 'appearance', 'audio', 'content', 'desktop', 'privacy', 'about']) {
+  for (const page of ['servers', 'appearance', 'audio', 'content', 'desktop', 'privacy', 'history', 'about']) {
     await win.evaluate((p) => {
       const st = window.__cp.app.getState().settings
       st.setCurrentPage(p)

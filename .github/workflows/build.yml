@@ -150,6 +150,9 @@ jobs:
       - name: Unit checks (Settings → About, debug info, icon, Website)
         run: node tools/dev-rig/about-unit.mjs
 
+      - name: Unit checks (Settings → Version history against the changelog)
+        run: node tools/dev-rig/version-history-unit.mjs
+
       - name: Unit checks (settings backup, shared cases with Android)
         run: node tools/dev-rig/settings-backup-unit.mjs
 

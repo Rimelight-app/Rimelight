@@ -618,6 +618,7 @@ await step('w01-settings', async () => {
     'content',
     'desktop',
     'privacy',
+    'history',
     'about',
   ]) {
     await openSettings(page)

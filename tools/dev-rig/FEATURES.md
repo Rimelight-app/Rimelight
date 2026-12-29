@@ -187,6 +187,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Cache clean-up: lyrics and artwork addresses go, everything else stays | `e2e-lyrics-refresh` |
 | Privacy switches | `e2e-address-fields`, `e2e-live-covers` |
 | Performance info, overlay, trace | `e2e-perf-info`, `e2e-perf-display`, `frame-stats-unit`, `trace-scrub-unit` |
+| Version history (0.8.2): every version of the changelog, the installed one marked, the links, no request | `version-history-unit`, `e2e-about` |
 | About with debug info | `e2e-about`, `about-unit` |
 | Every control has a name for screen readers: pages, panels, fullscreen, menus, pop-overs, dialogs, Settings with everything a switch opens, sign-in; one main area per page | `e2e-names` |
 | A file of the profile that lost its content (a power cut) doesn't keep the app from starting (0.8.0) | `e2e-damaged-files` |
