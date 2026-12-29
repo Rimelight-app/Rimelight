@@ -19,9 +19,9 @@ dbus-run-session and (for `ENGINE=mpv`) mpv.
 pnpm install && pnpm electron:build
 (cd tools/dev-rig && npm install)           # playwright-core, pngjs
 
-# Navidrome 0.64.2 + the big library (about 15 s to write, 3 min to scan)
+# Navidrome + the big library (about 15 s to write, 3 min to scan)
 RIG=/tmp/rimelight-rig
-mkdir -p $RIG/nd/data && (cd $RIG/nd && curl -sL https://github.com/navidrome/navidrome/releases/download/v0.64.2/navidrome_0.64.2_linux_amd64.tar.gz | tar xz)
+tools/dev-rig/get-navidrome.sh $RIG/nd && mkdir -p $RIG/nd/data
 python3 tools/dev-rig/make_big_library.py $RIG/music $RIG/local
 #   navidrome.toml as in tools/dev-rig/setup.sh, with MusicFolder = $RIG/music
 RIG=$RIG tools/dev-rig/navidrome.sh

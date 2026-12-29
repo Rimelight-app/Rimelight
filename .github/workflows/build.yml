@@ -228,18 +228,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { rig: small, shard: 1/3 }
-          - { rig: small, shard: 2/3 }
-          - { rig: small, shard: 3/3 }
-          - { rig: big, shard: 1/4 }
-          - { rig: big, shard: 2/4 }
-          - { rig: big, shard: 3/4 }
-          - { rig: big, shard: 4/4 }
-    name: e2e (${{ matrix.rig }} ${{ matrix.shard }})
+          # The small library on the oldest and the newest Navidrome, the big
+          # one on the newest (0.8.2; tools/dev-rig/get-navidrome.sh).
+          - { rig: small, nd: old, shard: 1/3 }
+          - { rig: small, nd: old, shard: 2/3 }
+          - { rig: small, nd: old, shard: 3/3 }
+          - { rig: small, nd: new, shard: 1/3 }
+          - { rig: small, nd: new, shard: 2/3 }
+          - { rig: small, nd: new, shard: 3/3 }
+          - { rig: big, nd: new, shard: 1/4 }
+          - { rig: big, nd: new, shard: 2/4 }
+          - { rig: big, nd: new, shard: 3/4 }
+          - { rig: big, nd: new, shard: 4/4 }
+    name: e2e (${{ matrix.rig }} ${{ matrix.shard }}, ${{ matrix.nd }} Navidrome)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       RIG: /tmp/rig
+      ND: ${{ matrix.nd }}
       NO_PROXY: 127.0.0.1,localhost
     steps:
       - uses: actions/checkout@v4
@@ -449,8 +455,7 @@ jobs:
       - name: A Navidrome with a few songs
         shell: bash
         run: |
-          curl -sSL -o nd.zip https://github.com/navidrome/navidrome/releases/download/v0.64.2/navidrome_0.64.2_windows_amd64.zip
-          mkdir nd && cd nd && 7z x ../nd.zip > /dev/null
+          tools/dev-rig/get-navidrome.sh nd && cd nd
           node ../tools/dev-rig/windows/make-music.mjs music
       - name: Install, update, use, close
         shell: pwsh

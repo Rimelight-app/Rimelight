@@ -788,8 +788,14 @@ await test('v3: a song before the current one deleted from the library, phone pa
     await scan()
     await purgeMissing()
     const q = await phone.queue()
+    // Until 0.64 the server forgot that its index moves, too, and then pointed
+    // at the next song; the app has to find the right one either way (0.8.2).
+    const old = /^0\.(\d+)/.exec((await nd('ping')).serverVersion)[1] < 65
     expect(
-      q.entry.length === 3 && q.currentIndex === 2 && q.entry[2].id === Z,
+      q.entry.length === 3 &&
+        (old
+          ? q.currentIndex === 2 && q.entry[2].id === Z
+          : q.currentIndex === 1 && q.entry[1].id === Y),
       `server queue after the delete: ${q.entry.length} songs, index ${q.currentIndex} → ${q.entry[q.currentIndex]?.title}`,
     )
     await look()

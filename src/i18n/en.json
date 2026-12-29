@@ -902,7 +902,7 @@
       },
       "autoDj": {
         "label": "Keep playing similar music",
-        "info": "When the last song in the queue starts, Rimelight adds similar songs (from Navidrome's Last.fm data, or random songs of the same genre when that isn't set up)."
+        "info": "When the last song in the queue starts, Rimelight adds similar songs. Navidrome finds them with the services set up on your server; if it finds none, Rimelight takes random songs of the same genre."
       },
       "save": "Save queue to server",
       "load": "Load queue from server",

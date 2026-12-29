@@ -1,16 +1,14 @@
 #!/bin/bash
-# Sets up a local test rig: Navidrome 0.64.2 with a generated library (4 albums,
+# Sets up a local test rig: Navidrome (ND=old|new, see get-navidrome.sh; new
+# without it) with a generated library (4 albums,
 # 29 tracks, covers, .lrc lyrics; plus rig-only albums: hi-res test signals,
 # a two-artist album, the gapless tone albums) and the Playwright driver.
 # Usage: RIG=/tmp/rimelight-rig tools/dev-rig/setup.sh     (admin / test1234 on 127.0.0.1:4533)
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RIG="${RIG:-/tmp/rimelight-rig}"
-ND_VER=0.64.2
 mkdir -p "$RIG/nd/data" "$RIG/music" "$RIG/shots"
-if [ ! -x "$RIG/nd/navidrome" ]; then
-  curl -sL "https://github.com/navidrome/navidrome/releases/download/v${ND_VER}/navidrome_${ND_VER}_linux_amd64.tar.gz" | tar xz -C "$RIG/nd"
-fi
+"$HERE/get-navidrome.sh" "$RIG/nd"
 cat > "$RIG/nd/navidrome.toml" <<TOML
 MusicFolder = "$RIG/music"
 DataFolder = "$RIG/nd/data"

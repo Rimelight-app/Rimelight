@@ -267,8 +267,9 @@ async function saveAsPlaylist(name: string) {
 
 /**
  * Songs to keep the music going after the queue ends: similar songs from the
- * server (needs Last.fm in Navidrome), falling back to random songs of the
- * same genre, then any random songs.
+ * server (from the services set up in Navidrome: Last.fm, and by itself Deezer
+ * and ListenBrainz since 0.65), falling back to random songs of the same
+ * genre, then any random songs.
  */
 async function similarTo(song: ISong, exclude: Set<string>) {
   const tries: [

@@ -6,11 +6,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export RIG="${RIG:-/tmp/rimelight-big}"
-ND_VER=0.64.2
 mkdir -p "$RIG/nd/data" "$RIG/music" "$RIG/local" "$RIG/shots"
-if [ ! -x "$RIG/nd/navidrome" ]; then
-  curl -fsSL "https://github.com/navidrome/navidrome/releases/download/v${ND_VER}/navidrome_${ND_VER}_linux_amd64.tar.gz" | tar xz -C "$RIG/nd"
-fi
+"$HERE/get-navidrome.sh" "$RIG/nd"
 cat > "$RIG/nd/navidrome.toml" <<TOML
 MusicFolder = "$RIG/music"
 DataFolder = "$RIG/nd/data"
