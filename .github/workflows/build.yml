@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     # A checkpoint is a commit that was already checked on its own branch.
-    branches: ['**', '!checkpoint-*']
+    branches: ['**', '!checkpoint-*', '!hyprland-*']
     tags: ['v*']
   workflow_dispatch:
 

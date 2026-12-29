@@ -32,7 +32,7 @@ make)
   ;;
 start)
   rm -f "$HYPR_VM/console.log"
-  setsid nohup "$here/vm-run.sh" </dev/null >"$HYPR_VM/qemu.log" 2>&1 &
+  setsid nohup bash "$here/vm-run.sh" </dev/null >"$HYPR_VM/qemu.log" 2>&1 &
   for _ in $(seq 1 180); do grep -q READY-SHELL "$HYPR_VM/console.log" 2>/dev/null && break; sleep 1; done
   grep -q READY-SHELL "$HYPR_VM/console.log" || { cat "$HYPR_VM/qemu.log"; tail -40 "$HYPR_VM/console.log"; exit 1; }
   say 'ls -l /dev/dri; (Hyprland -c /etc/hypr-test.lua >/tmp/hypr.log 2>&1 &)'
