@@ -113,8 +113,10 @@ try {
   check('Home shows its carousel, and the timer is running', count > 3 && (await win.evaluate(() => window.__turn.waiting())), `${count} songs`)
 
   // -------------------------------------------------- the same motion
-  // In time, not in pixels: when is it where the arrow's picture was? The
-  // browser may begin one picture later: it waits until the first is painted.
+  // In time, not in pixels: when is it where the arrow's picture was? The two
+  // curves are 4 ms apart in every film, here and on GitHub. The browser may
+  // begin one picture later, too: it waits until the first is painted.
+  const APART = 1000 / 60 + 5
   const apart = (a, b) => {
     let most = 0
     for (const [t, x] of a) {
@@ -152,7 +154,7 @@ try {
       if (all.at(-1) === Math.min(...all)) [byArrow, byTimer] = [a, b]
     }
     const ms = [...all].sort((p, q) => p - q)[1]
-    check(`${name}: the timer's picture and the arrow's are at most one picture apart`, ms <= 20, `${all.map((x) => x.toFixed(1)).join(', ')} ms; the first after ${byTimer.wait.toFixed(0)} and ${byArrow.wait.toFixed(0)} ms`)
+    check(`${name}: the timer's picture and the arrow's are at most one picture apart`, ms <= APART, `${all.map((x) => x.toFixed(1)).join(', ')} ms; the first after ${byTimer.wait.toFixed(0)} and ${byArrow.wait.toFixed(0)} ms`)
     console.log(`      px at 0/50/200/400/600/900 ms: timer ${[0, 50, 200, 400, 600, 900].map((t) => at(byTimer.film, t).toFixed(1)).join(' ')}; arrow ${[0, 50, 200, 400, 600, 900].map((t) => at(byArrow.film, t).toFixed(1)).join(' ')}`)
     const back = byTimer.film.filter(([, x], i) => i && x > byTimer.film[i - 1][1] + 0.5).length
     check(`${name}: it comes from the right and never goes back`, byTimer.film[0][1] > 300 && !back, `from ${byTimer.film[0][1].toFixed(0)} px, ${back} steps back`)
