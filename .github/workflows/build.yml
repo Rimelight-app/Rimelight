@@ -464,7 +464,8 @@ jobs:
       - name: A Navidrome with a few songs
         shell: bash
         run: |
-          tools/dev-rig/get-navidrome.sh nd && cd nd
+          tools/dev-rig/get-navidrome.sh nd
+          cd nd
           node ../tools/dev-rig/windows/make-music.mjs music
       - name: Install, update, use, close
         shell: pwsh

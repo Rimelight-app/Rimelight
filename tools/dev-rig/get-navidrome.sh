@@ -13,10 +13,12 @@ mkdir -p "$1" && cd "$1"
 [ -e navidrome ] || [ -e navidrome.exe ] && exit
 case "$(uname -m)" in aarch64 | arm64) CPU=arm64 ;; *) CPU=amd64 ;; esac
 FROM="https://github.com/navidrome/navidrome/releases/download/v$V/navidrome_$V"
+# Into a file, not into a pipe: a second try would add to what is in that.
+get() { curl -fsSL --retry 5 --retry-all-errors -o nd.part "$1"; }
 case "$(uname -s)" in
-  Linux) curl -fsSL --retry 3 "${FROM}_linux_$CPU.tar.gz" | tar xz ;;
+  Linux) get "${FROM}_linux_$CPU.tar.gz"; tar xzf nd.part ;;
   *) # Windows, in Git's shell
-    curl -fsSL --retry 3 -o nd.zip "${FROM}_windows_$CPU.zip"
-    7z x nd.zip > /dev/null && rm nd.zip ;;
+    get "${FROM}_windows_$CPU.zip"; 7z x nd.part > /dev/null ;;
 esac
+rm nd.part
 echo "Navidrome $V"

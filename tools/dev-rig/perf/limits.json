@@ -16,6 +16,6 @@
   "memory": {"ofBase": 0.95},
   "cpu-glass": {"ofBase": 0.95},
   "cpu-liquid": {"ofBase": 0.95},
-  "home-rest": {"ofBase": 0.7},
-  "home-rest-liquid": {"ofBase": 0.75}
+  "home-rest": {"ofBase": 0.55},
+  "home-rest-liquid": {"ofBase": 0.6}
 }

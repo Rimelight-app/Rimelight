@@ -54,6 +54,12 @@ const long = (await api('getAlbum', { id: (await findAlbum('Three Hours')).id })
 const mine = (await api('search3', { query: 'Cold', songCount: 40, albumCount: 0, artistCount: 0 })).searchResult3.song.map((s) => s.id)
 const walk = (await api('createPlaylist', { name: 'Walk' })).playlist.id
 for (const id of mine) await api('updatePlaylist', { playlistId: walk, songIdToAdd: id })
+/** What is liked on the server; the next script finds it as this one did. */
+const likes = async () => {
+  const all = (await api('getStarred2')).starred2
+  return [['id', all.song], ['albumId', all.album], ['artistId', all.artist]].flatMap(([kind, list]) => (list ?? []).map((x) => `${kind} ${x.id}`))
+}
+const liked = await likes()
 const held = async () => ((await api('getPlaylist', { id: walk })).playlist.entry ?? []).map((s) => s.id)
 
 /** Takes a row that can be seen, somewhere else, and lets go or changes its mind. */
@@ -403,6 +409,12 @@ try {
   console.log(`FAIL  stopped after: ${last.slice(-12).join(' → ')}\n${e.stack}`)
 } finally {
   await api('deletePlaylist', { id: walk })
+  const now = await likes()
+  for (const [list, other, call] of [[now, liked, 'unstar'], [liked, now, 'star']])
+    for (const x of list.filter((x) => !other.includes(x))) {
+      const [kind, id] = x.split(' ')
+      await api(call, { [kind]: id })
+    }
   await s.close()
   await proxy?.stop()
 }

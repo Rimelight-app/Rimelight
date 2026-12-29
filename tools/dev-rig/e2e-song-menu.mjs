@@ -157,7 +157,7 @@ try {
     await go(MIX, 1200)
     await open(A.title)
     got = await entries()
-    check('in a playlist with Remove from playlist', got === `${START} · Add to playlist · Remove from playlist · – · Go to album · Go to artist · – · ${END} · – · 1 selected`, got)
+    check('in a playlist with Remove from playlist', got === `${START} · Add to playlist · Move to top · Move to end · Remove from playlist · – · Go to album · Go to artist · – · ${END} · – · 1 selected`, got)
     await close()
     await go(`/library/albums/${tides.id}`)
     await open(A.title)
