@@ -72,6 +72,7 @@ internal object Menus {
             device.checkedBack()
             SystemClock.sleep(1_000)
         }
+        history()
         for (test in listOf("menuSleep", "menuValue")) { setup(test); measure(test) {} }
         setup("menuSort")
         measure("menuSort") {}
@@ -79,6 +80,18 @@ internal object Menus {
         (device.findObject(By.pkg(JourneyGuard.APP).desc("Queue menu")) ?: fail("No queue menu")).checkedClick()
         SystemClock.sleep(1_200)
         repeat(3) { device.checkedBack(); SystemClock.sleep(1_000) }
+    }
+
+    /** The version history: down and up again. */
+    private fun UiAutomatorTestScope.history() {
+        settingsTop()
+        var tries = 0
+        while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 8) target().checkedScroll(Direction.DOWN, 0.4f)
+        fresh { device.findObject(name("Version history")) ?: fail("No Version history") }.checkedClick()
+        SystemClock.sleep(1_200)
+        for (d in listOf(Direction.DOWN, Direction.DOWN, Direction.UP)) { target().checkedScroll(d, 0.8f); SystemClock.sleep(600) }
+        device.checkedBack()
+        SystemClock.sleep(1_000)
     }
 
     private fun UiAutomatorTestScope.sort(mark: (String) -> Unit) {
