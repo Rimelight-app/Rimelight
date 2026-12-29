@@ -232,7 +232,7 @@ def before(old, theme, how):
     tab("Stats"); time.sleep(8); b["stats"] = [t for t in ui.texts() if re.search(r"\d", t)][:14]; shot("stats-old")
     # Without the server: a listen that has to wait, then the queue as it is left.
     b["plays"] = {s["title"]: s.get("playCount", 0) for s in album(LYRICS)["song"]}
-    air(True); start_icon(); open_album_offline(LYRICS)
+    air(True); start_icon(); open_album(LYRICS)
     ui.tap("Play", exact=True); res(until(lambda: media().get("state") == "PLAYING", 20), "old: a download plays offline", media())
     b["first"] = media()["title"]; time.sleep(30)
     bar("next"); time.sleep(2)
@@ -251,12 +251,6 @@ def before(old, theme, how):
 
 def start_icon():
     ui.key("KEYCODE_HOME"); time.sleep(1); ui.shell(f"am start -W -n {icon()}"); ui.wait("Library", 60, exact=True); time.sleep(3)
-
-
-def open_album_offline(name):
-    """1.7.3 shows only what is downloaded without a server, so it is near the top."""
-    tab("Library"); ui.tap("Albums", exact=True); time.sleep(1.5)
-    ui.tap_xy(*ui.scroll_to(name, exact=True, tries=3)["center"]); ui.wait("ALBUM", 20, exact=True); time.sleep(1.5)
 
 
 def app_icon():
