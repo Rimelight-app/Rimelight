@@ -6,7 +6,7 @@ It was called ClearPlay for Android up to 1.6.0 (same app, same application ID; 
 Kotlin, Jetpack Compose, Media3 (ExoPlayer + MediaLibraryService), Coil, Haze, Ktor.
 Same design tokens as the desktop `.glass` theme (`src/themes.css`).
 
-Status: **1.8.0** — see `CHANGELOG.md`.
+Status: **1.8.1** — see `CHANGELOG.md`.
 
 ## The library on the phone
 
@@ -26,7 +26,7 @@ offline; what doesn't play offline is grey.
 
 ## Playlists
 
-New playlist, add songs, reorder, remove, rename and delete (1.8.0). Changes go to the server at once and need it; they
+New playlist, add songs, reorder, remove, rename and delete (1.8.0), and the queue saved as a playlist (1.8.1). Changes go to the server at once and need it; they
 don't wait like likes do. Before a changed order is saved the app reads the list again: changed on another device, that
 list wins. Songs whose file is missing on the server can't be kept when a list is saved, so the app asks first. Smart
 playlists and those of other users are read-only. A playlist of more than 9,900 songs can be filled, renamed and

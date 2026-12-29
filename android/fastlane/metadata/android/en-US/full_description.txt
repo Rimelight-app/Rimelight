@@ -5,7 +5,8 @@ What it does:
 - Continue on other devices: pick up where Rimelight on your computer left off, and the other way round.
 - Remembers your queue and resumes it after Android closes the app.
 - Keeps your library's lists on the phone: browse and search everything without your server, and play what you downloaded.
-- Makes and edits playlists on your server.
+- Sorts albums by name, date added, last played, most played or year.
+- Makes and edits playlists on your server, and saves the queue as one.
 - Downloads songs for offline listening, and plays the music stored on the phone.
 - Synced lyrics, ratings and likes, scrobbling that waits for the server when you are offline, and a statistics page.
 - Bit-perfect output to a USB DAC on Android 14 and later.
