@@ -1218,7 +1218,7 @@
       },
       "move": {
         "readonly": "Nothing was moved: this playlist can't be changed here.",
-        "long": "Nothing was moved: Navidrome can't save another order for more than 9,900 songs.",
+        "long": "Nothing was moved: Navidrome can't save another order for more than 9 900 songs.",
         "missing": "Nothing was moved: a song's file is missing on the server, and saving another order now would delete that song from the playlist.",
         "changed": "Nothing was moved: this playlist has changed. Please try again."
       }

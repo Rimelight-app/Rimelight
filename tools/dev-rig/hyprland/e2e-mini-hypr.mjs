@@ -41,7 +41,7 @@ try {
     await btn.click()
     const parked = await until(async () => { const m = await main(); return m?.workspace.name === 'special:minimized' && m }, 15000)
     check('the minimize button parks Rimelight', Boolean(parked), brief(parked || (await main())))
-    await vm('h', '(/opt/mini/rimelight-mini-test --no-sandbox --disable-gpu >/dev/null 2>&1 &)')
+    await vm('h', '(/opt/rimelight/rimelight --no-sandbox --disable-gpu >/dev/null 2>&1 &)')
     const back = await until(async () => { const m = await main(); return m?.workspace.name === before.workspace.name && m }, 60000)
     check('starting it again brings it back to its workspace', Boolean(back), brief(back || (await main())))
     check('with the keyboard', (await until(async () => /rimelight/.test((await active()).class), 8000)) === true, (await active()).title)

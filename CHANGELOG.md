@@ -4,9 +4,45 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ## [0.8.2] - Unreleased
 
-### Added
+### New
 
+- **Word-by-word lyrics.** Where a song's lyrics have a time for every word, each word of the current line lights up when it is sung, in the side panel and in the fullscreen player. The lines glide as they did, and lyrics without such times look as before. It works with `.lrc` files that have word times, with `.ttml` files, with lyrics inside the song, and with *Music on this computer*.
+- **Drag the songs of a playlist into another order.** Or let the song's menu do it: *Move to top*, *Move to end*. It works while the playlist shows its own order, not a sorted or searched one, and for up to 9 900 songs: Navidrome doesn't take more at once.
+- **Rediscover, on Home.** Albums you liked, rated with four or five stars or heard at least twice, and haven't played for months. Every day others. Rimelight finds them on your computer, without asking the server.
 - **Version history** in Settings, above About: every version of Rimelight, newest first, with a few words about what it brought. It comes with the app, so it also works offline.
+
+### The song menu
+
+- **Go to album, Go to artist and Like**, for one song and for several. A song with more than one artist lets you choose.
+- **The same menu in the Queue and in the fullscreen player**, with *Remove from queue*.
+- **Rimelight asks before a song goes into a playlist that has it already.** You can add it anyway, or only the others. A short message says when it is done.
+- A heart that you change in one place changes everywhere: in the list, the player, the mini player and Favorites.
+
+### Keyboard
+
+- Four new shortcuts: **Ctrl+D** likes the song that is playing, **Ctrl+J** shows the Queue, **Ctrl+L** the Lyrics, and **Ctrl+Shift+M** mutes.
+- The list of shortcuts (**Ctrl+/**) is complete now. A few that had always worked were missing in it.
+
+### Your playlists are safer
+
+- **The wrong song could be removed from a playlist.** It happened when a song's file was missing on the server (Navidrome 0.64 and older), and when the playlist had been changed on the phone a moment before. Now Rimelight asks the server first. If the playlist there isn't the one on your screen, it changes nothing and says why. *Music on this computer* had the same mistake.
+- A song's menu and the selected songs keep the songs you opened them for, also when the playlist changes meanwhile.
+
+### Smoother, with less work
+
+- **Home needs less than half the processor time while it is open.** The large cards at the top turn exactly as before, but the page has almost nothing to do for it. Behind the fullscreen player they wait.
+
+### Changed
+
+- Tested with **Navidrome 0.66**, and still with 0.64.
+- On a new computer the first window is larger (1440x900, if the screen has room) and stands in the middle. Your own size and place stay as they are.
+
+### Fixed
+
+- Shift and a click selected the wrong songs in a sorted or searched list.
+- Short messages and *Undo* didn't show over the fullscreen player.
+- A like given in the player was forgotten in the list once the next song played, and didn't show up in Favorites.
+- With two accounts on the same server, likes and ratings of one could show for the other until the next start.
 
 Idea by @dimovvv1. Thank you!
 

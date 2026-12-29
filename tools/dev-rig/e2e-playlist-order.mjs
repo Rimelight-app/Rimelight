@@ -1304,7 +1304,7 @@ try {
     await proxy.resetLog()
     await drag(0, 2)
     await sleep(300)
-    check('it says why', /9,900/.test(await pill()), await pill())
+    check('it says why', /9\u202f900 songs/.test(await pill()), await pill())
     check(
       'the song is back at its place',
       (await shown())[0] === titleOf(some[0]),
