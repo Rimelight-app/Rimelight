@@ -87,11 +87,11 @@ export function SongMenuOptions({
           <AddToPlaylistSubMenu
             type={variant}
             newPlaylistFn={() => {
-              createNewPlaylist(song.title, ids)
+              createNewPlaylist(song.title, songs)
               done?.()
             }}
-            addToPlaylistFn={(id) => {
-              addToPlaylist(id, ids)
+            addToPlaylistFn={(playlist) => {
+              addToPlaylist(playlist, songs)
               done?.()
             }}
           />

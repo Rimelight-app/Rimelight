@@ -1,3 +1,5 @@
+import type { ISong } from './responses/song'
+
 export interface PlaylistData {
   id: string
   name: string
@@ -27,7 +29,30 @@ interface RemovePlaylist {
   setPlaylistId: (id: string) => void
 }
 
+/** Songs on their way into a playlist: all that is needed of them. */
+export type SongToAdd = Pick<ISong, 'id' | 'title'>
+
+/** Some of these songs are in the playlist already: what now? */
+interface AlreadyThereQuestion {
+  playlist: { id: string; name: string }
+  songs: SongToAdd[]
+  /** How many of them are in it. */
+  there: number
+  /** Those that aren't. */
+  others: SongToAdd[]
+  add: (songs: SongToAdd[]) => void
+}
+
+interface AlreadyThere {
+  open: boolean
+  /** Stays while the window closes. */
+  question: AlreadyThereQuestion | null
+  ask: (question: AlreadyThereQuestion) => void
+  close: () => void
+}
+
 export interface IPlaylistsContext {
+  alreadyThere: AlreadyThere
   playlistDialogState: boolean
   setPlaylistDialogState: (state: boolean) => void
   data: PlaylistData

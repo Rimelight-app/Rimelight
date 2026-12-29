@@ -1,4 +1,5 @@
 import {
+  Check,
   CircleAlert,
   ListEnd,
   ListStart,
@@ -8,6 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { getSimpleCoverArtUrl } from '@/api/httpClient'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
@@ -24,11 +26,28 @@ import {
 import { ageText } from '@/service/queue-handoff'
 import { dismissUndo, undoRemove, useQueueUndo } from '@/service/queue-undo'
 import { useHandoffStore } from '@/store/handoff.store'
+import { usePlayerFullscreen } from '@/store/player.store'
 import { COVER_SIZE } from '@/utils/cover-size'
 
 type Pill =
   | { id: number; kind: 'next' | 'last'; count: number }
-  | { id: number; kind: 'error' | 'offline'; text: string; ms: number }
+  | {
+      id: number
+      kind: 'error' | 'offline' | 'done'
+      text: string
+      ms: number
+    }
+
+const ICONS = {
+  next: ListStart,
+  last: ListEnd,
+  offline: WifiOff,
+  done: Check,
+  error: CircleAlert,
+}
+
+/** Long enough to be seen; a message to be read takes longer. */
+const VISIBLE_MS = 1800
 
 const usePillStore = create<{ pill: Pill | null }>()(() => ({ pill: null }))
 
@@ -38,6 +57,14 @@ let seq = 0
 export function showQueuePill(kind: 'next' | 'last', count: number) {
   if (count < 1) return
   usePillStore.setState({ pill: { id: ++seq, kind, count } })
+}
+
+/** Songs are in this playlist now. */
+export function showAddedPill(playlist: string) {
+  const text = i18n.t('rimelight.playlistEdit.added', { playlist })
+  usePillStore.setState({
+    pill: { id: ++seq, kind: 'done', text, ms: VISIBLE_MS },
+  })
 }
 
 /** Continue, and say so when it didn't work (the offer stays). */
@@ -68,14 +95,18 @@ function usePillGlass(): [(node: HTMLElement | null) => void, string] {
   return [ref, glass ? `${glass} lg-pill relative` : 'glass-chip glass-blur']
 }
 
-const VISIBLE_MS = 1800
-
+/**
+ * The pills above the player bar. The short ones also show over the fullscreen
+ * player (0.8.2; until then its queue removed a song without a visible Undo).
+ * Those that stay until something happens belong to the page and go with it.
+ */
 export function QueuePill() {
   const { t } = useTranslation()
   const pill = usePillStore((s) => s.pill)
   const [shown, setShown] = useState<Pill | null>(null)
   const [visible, setVisible] = useState(false)
   const [glassRef, surface] = usePillGlass()
+  const { isFullscreen } = usePlayerFullscreen()
 
   useEffect(() => {
     if (!pill) return
@@ -96,18 +127,13 @@ export function QueuePill() {
     }
   }, [pill])
 
-  const Icon =
-    shown?.kind === 'next'
-      ? ListStart
-      : shown?.kind === 'last'
-        ? ListEnd
-        : shown?.kind === 'offline'
-          ? WifiOff
-          : CircleAlert
+  const Icon = shown ? ICONS[shown.kind] : CircleAlert
 
-  return (
+  return createPortal(
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[104px] z-[60] flex flex-col items-center gap-2"
+      // Over the fullscreen player (40) and its travelling cover (45), under
+      // menus and dialogs (50).
+      className="pointer-events-none fixed inset-x-0 bottom-[104px] z-[46] flex cursor-default select-none flex-col items-center gap-2"
       aria-live="polite"
     >
       {shown && (
@@ -118,13 +144,13 @@ export function QueuePill() {
           data-kind={shown.kind}
           className={cn(
             surface,
-            'flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
+            'flex max-w-[min(800px,calc(100vw-32px))] items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-white/90',
             'transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
             visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
           )}
         >
-          <Icon className="size-4 text-white/70" strokeWidth={2} />
-          <span>
+          <Icon className="size-4 shrink-0 text-white/70" strokeWidth={2} />
+          <span className="min-w-0 truncate">
             {'text' in shown
               ? shown.text
               : t(`rimelight.queuePill.${shown.kind}`, { count: shown.count })}
@@ -132,9 +158,17 @@ export function QueuePill() {
         </div>
       )}
       <UndoPill />
-      <OfflinePill />
-      <HandoffPill />
-    </div>
+      <div
+        className={cn(
+          'flex flex-col items-center gap-2 transition-[opacity,visibility] duration-200 motion-reduce:transition-none',
+          isFullscreen && 'invisible opacity-0',
+        )}
+      >
+        <OfflinePill />
+        <HandoffPill />
+      </div>
+    </div>,
+    document.body,
   )
 }
 

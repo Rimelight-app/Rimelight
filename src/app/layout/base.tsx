@@ -9,6 +9,7 @@ import { SidePanel } from '@/app/components/glass/side-panel'
 import { useIsLiquid } from '@/app/components/liquid/use-glass'
 import { Player } from '@/app/components/player/player'
 import { QueuePill } from '@/app/components/player/queue-pill'
+import { AlreadyThereDialog } from '@/app/components/playlist/already-there-dialog'
 import { RemovePlaylistDialog } from '@/app/components/playlist/remove-dialog'
 import { SongInfoDialog } from '@/app/components/song/info-dialog'
 import { Header } from '@/app/layout/header'
@@ -107,10 +108,11 @@ export default function BaseLayout() {
         {liquid && <div aria-hidden className="lg-edge lg-edge-bottom" />}
         <SidePanel />
         <MemoPlayer />
-        <MemoQueuePill />
       </Shell>
+      <MemoQueuePill />
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />
+      <AlreadyThereDialog />
       <PlaylistDialog />
       <MemoFullscreenMode />
     </div>

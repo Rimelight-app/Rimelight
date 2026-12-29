@@ -25,6 +25,16 @@ export interface ServerPlaylist {
   version?: string
 }
 
+/** Which of these songs are in the playlist already, and which aren't? */
+export function splitByList<T extends { id: string }>(
+  songs: T[],
+  ids: string[],
+) {
+  const has = new Set(ids)
+  const others = songs.filter((song) => !has.has(song.id))
+  return { there: songs.length - others.length, others }
+}
+
 const sameList = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, i) => id === b[i])
 

@@ -61,6 +61,17 @@ const getOne = (id: string) =>
     'playlists',
   )
 
+/**
+ * Which songs are in it, from the copy on this computer; null without one.
+ * No request: whoever asks has just looked whether the copy is up to date.
+ */
+const idsHere = (id: string) =>
+  stored<string[] | null>(
+    () => read('playlistIds', id),
+    async () => null,
+    'playlists',
+  )
+
 async function remove(id: string) {
   await httpClientOrThrow<SubsonicResponse>('/deletePlaylist', {
     method: 'DELETE',
@@ -151,6 +162,7 @@ export async function createWithDetails(data: CreateParams) {
 export const playlists = {
   getAll,
   getOne,
+  idsHere,
   remove,
   create,
   createWithDetails,

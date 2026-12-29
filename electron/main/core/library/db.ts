@@ -580,6 +580,15 @@ export class LibraryDb {
     return { head: row.data, songs }
   }
 
+  /** Only which songs are in it, in order. Null: not known. */
+  playlistIds(id: string): string[] | null {
+    if (!this.one('SELECT 1 FROM playlist WHERE id = ?', id)) return null
+    return this.all<{ songId: string }>(
+      'SELECT songId FROM playlist_song WHERE playlistId = ? ORDER BY position',
+      id,
+    ).map((r) => r.songId)
+  }
+
   starred(): { artist: string; album: string; song: string } {
     return {
       artist: wholeList(

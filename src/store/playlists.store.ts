@@ -37,6 +37,21 @@ const usePlaylistsStore = createWithEqualityFn<IPlaylistsContext>()(
             })
           },
         },
+        alreadyThere: {
+          open: false,
+          question: null,
+          ask: (question) => {
+            set((state) => {
+              state.alreadyThere.question = question
+              state.alreadyThere.open = true
+            })
+          },
+          close: () => {
+            set((state) => {
+              state.alreadyThere.open = false
+            })
+          },
+        },
         removePlaylist: {
           confirmDialogState: false,
           setConfirmDialogState: (status) => {
@@ -63,6 +78,9 @@ export const usePlaylists = () => usePlaylistsStore((state) => state)
 
 export const usePlaylistRemoveSong = () =>
   usePlaylistsStore((state) => state.removeSong)
+
+export const usePlaylistAlreadyThere = () =>
+  usePlaylistsStore((state) => state.alreadyThere)
 
 export const useRemovePlaylist = () =>
   usePlaylistsStore((state) => state.removePlaylist)

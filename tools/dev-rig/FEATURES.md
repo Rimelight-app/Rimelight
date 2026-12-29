@@ -116,6 +116,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Likes, star ratings | `e2e`; every heart follows a like from a menu, a player or the phone (0.8.2): `e2e-song-menu` |
 | The song menu (0.8.2): its entries in every place, Go to album, Go to artist (several, on their own pages), Like for one and for all | `e2e-song-menu`, both themes |
 | Playlists: create, edit, delete, add songs | `e2e-features` |
+| "Already in this playlist" (0.8.2): none, some or all of the songs, a new playlist, no answer; the message after adding, also over the fullscreen player | `e2e-features`, `e2e-song-menu` |
 | Songs are removed from a playlist only if the server has the list that is on screen: a missing file, a change on the phone, no answer (0.8.2) | `e2e-playlist-order` (both Navidrome versions), `playlist-order-unit`, `e2e-local` |
 | Table columns, selection, right-click menus | `e2e`, `e2e-features`, `perf/tables` |
 | Single file downloads | `e2e-features` (the saved files, two at once, a server that is away) |

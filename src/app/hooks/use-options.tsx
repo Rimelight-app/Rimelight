@@ -1,29 +1,35 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMatches } from 'react-router-dom'
 import { getDownloadUrl } from '@/api/httpClient'
-import { showQueuePill } from '@/app/components/player/queue-pill'
+import {
+  showAddedPill,
+  showQueuePill,
+} from '@/app/components/player/queue-pill'
 import { tellRefusal } from '@/service/playlist-order'
+import { splitByList } from '@/service/playlist-order-rules'
 import { orTell } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
 import { usePlayerActions } from '@/store/player.store'
-import { usePlaylistRemoveSong } from '@/store/playlists.store'
+import {
+  usePlaylistAlreadyThere,
+  usePlaylistRemoveSong,
+} from '@/store/playlists.store'
 import { useSongInfo } from '@/store/ui.store'
 import { PlaybackSource } from '@/types/playerContext'
-import type {
-  PlaylistWithEntries,
-  UpdateParams,
-} from '@/types/responses/playlist'
+import type { SongToAdd } from '@/types/playlistsContext'
+import type { Playlist, PlaylistWithEntries } from '@/types/responses/playlist'
 import { ISong } from '@/types/responses/song'
 import { isDesktop } from '@/utils/desktop'
 import { queryKeys } from '@/utils/queryKeys'
 import { useDownload } from './use-download'
 
-type SongIdToAdd = Pick<UpdateParams, 'songIdToAdd'>['songIdToAdd']
+type PlaylistToFill = Pick<Playlist, 'id' | 'name'>
 
 export function useOptions() {
   const { setNextOnQueue, setLastOnQueue, setSongList } = usePlayerActions()
   const { downloadBrowser, downloadDesktop } = useDownload()
   const { setActionData, setConfirmDialogState } = usePlaylistRemoveSong()
+  const { ask } = usePlaylistAlreadyThere()
   const matches = useMatches()
   const { setSongId, setModalOpen } = useSongInfo()
 
@@ -67,8 +73,25 @@ export function useOptions() {
     },
   })
 
-  async function addToPlaylist(id: string, songIdToAdd: SongIdToAdd) {
-    await orTell(updateMutation.mutateAsync({ playlistId: id, songIdToAdd }))
+  /** Asks first when some of them are in it already (0.8.2). */
+  async function addToPlaylist(playlist: PlaylistToFill, songs: SongToAdd[]) {
+    const add = async (chosen: SongToAdd[]) => {
+      const added = await orTell(
+        updateMutation
+          .mutateAsync({
+            playlistId: playlist.id,
+            songIdToAdd: chosen.map((song) => song.id),
+          })
+          .then(() => true),
+      )
+      if (added) showAddedPill(playlist.name)
+    }
+    const ids = await subsonic.playlists.idsHere(playlist.id)
+    // Only this of them: the window's store freezes what it is given.
+    const all = songs.map(({ id, title }) => ({ id, title }))
+    const { there, others } = splitByList(all, ids ?? [])
+    if (there) ask({ playlist, songs: all, there, others, add })
+    else add(all)
   }
 
   const createMutation = useMutation({
@@ -80,15 +103,18 @@ export function useOptions() {
     },
   })
 
-  async function createNewPlaylist(name: string, songIdToAdd: SongIdToAdd) {
-    await orTell(
-      createMutation.mutateAsync({
-        name,
-        comment: '',
-        isPublic: 'false',
-        songIdToAdd,
-      }),
+  async function createNewPlaylist(name: string, songs: SongToAdd[]) {
+    const made = await orTell(
+      createMutation
+        .mutateAsync({
+          name,
+          comment: '',
+          isPublic: 'false',
+          songIdToAdd: songs.map((song) => song.id),
+        })
+        .then(() => true),
     )
+    if (made) showAddedPill(name)
   }
 
   /** `places`: where these songs stood in the playlist when they were chosen. */

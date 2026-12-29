@@ -1173,6 +1173,17 @@
       "address": "Server address"
     },
     "playlistEdit": {
+      "added": "Added to \"{{playlist}}\"",
+      "already": {
+        "title": "Already in this playlist",
+        "one": "\"{{song}}\" is already in \"{{playlist}}\".",
+        "some": "{{there}} of {{count}} songs are already in \"{{playlist}}\".",
+        "all": "All {{count}} songs are already in \"{{playlist}}\".",
+        "addAnyway": "Add anyway",
+        "addAll": "Add all",
+        "addOthers_one": "Add the other one",
+        "addOthers_other": "Add the other {{count}}"
+      },
       "remove": {
         "readonly": "Nothing was removed: this playlist can't be changed here.",
         "missing": "Nothing was removed: a song's file is missing on the server, and this Navidrome would remove the wrong song.",

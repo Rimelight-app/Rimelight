@@ -41,18 +41,6 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
     startDownload(album.id)
   }
 
-  function handleAddToPlaylist(id: string) {
-    const songIdToAdd = album.song.map((song) => song.id)
-
-    addToPlaylist(id, songIdToAdd)
-  }
-
-  function handleCreateNewPlaylist() {
-    const songIdToAdd = album.song.map((song) => song.id)
-
-    createNewPlaylist(album.name, songIdToAdd)
-  }
-
   const radioSeed = albumRadioSeed(album)
 
   return (
@@ -73,8 +61,10 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
           <OptionsButtons.AddToPlaylistOption variant="dropdown">
             <AddToPlaylistSubMenu
               type="dropdown"
-              newPlaylistFn={handleCreateNewPlaylist}
-              addToPlaylistFn={handleAddToPlaylist}
+              newPlaylistFn={() => createNewPlaylist(album.name, album.song)}
+              addToPlaylistFn={(playlist) =>
+                addToPlaylist(playlist, album.song)
+              }
             />
           </OptionsButtons.AddToPlaylistOption>
         </>

@@ -17,11 +17,12 @@ import { useLookAt } from '@/app/hooks/use-look-at'
 import { useTranslation } from '@/i18n'
 import { problemText } from '@/service/server-message'
 import { subsonic } from '@/service/subsonic'
+import type { Playlist } from '@/types/responses/playlist'
 import { queryKeys } from '@/utils/queryKeys'
 
 interface AddToPlaylistSubMenuProps {
   newPlaylistFn: () => void
-  addToPlaylistFn: (id: string) => void
+  addToPlaylistFn: (playlist: Playlist) => void
   type?: 'context' | 'dropdown'
 }
 
@@ -95,14 +96,14 @@ export function AddToPlaylistSubMenu({
                     {type === 'dropdown' ? (
                       <DropdownMenuItem
                         className="truncate h-10"
-                        onClick={() => addToPlaylistFn(playlist.id)}
+                        onClick={() => addToPlaylistFn(playlist)}
                       >
                         <span className="truncate pl-1">{playlist.name}</span>
                       </DropdownMenuItem>
                     ) : (
                       <ContextMenuItem
                         className="truncate h-10"
-                        onClick={() => addToPlaylistFn(playlist.id)}
+                        onClick={() => addToPlaylistFn(playlist)}
                       >
                         <span className="truncate pl-1">{playlist.name}</span>
                       </ContextMenuItem>

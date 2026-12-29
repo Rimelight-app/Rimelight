@@ -155,6 +155,80 @@ try {
     check('playlists: deleted', await until(async () => !(await mine(`${name} b`)) && !(await mine())))
   })
 
+  // "Already in this playlist" (0.8.2): asked from the copy on this computer,
+  // and nothing goes in before the answer.
+  await group('already there', async () => {
+    const name = `Rig there ${Date.now() % 100000}`
+    const { albumId } = songs[0]
+    const album = (await api('getAlbum', { id: albumId })).album.song
+    const { id } = (await api('createPlaylist', { name, songId: album[0].id })).playlist
+    const held = async () => ((await api('getPlaylist', { id })).playlist.entry ?? []).map((x) => x.id)
+    const box = win.getByTestId('already-there')
+    const pill = () => win.getByTestId('message-pill').innerText({ timeout: 200 }).catch(() => '')
+    const row = (n) => win.locator(`[data-test-id="table-row"][data-place="${n}"]`)
+    const add = async (from, to = from, entry = name) => {
+      await win.keyboard.press('Escape')
+      await row(from).click({ position: { x: 500, y: 28 } })
+      if (to !== from) await row(to).click({ position: { x: 500, y: 28 }, modifiers: ['Shift'] })
+      await row(to).click({ button: 'right', position: { x: 500, y: 28 } })
+      await sleep(300)
+      await win.getByRole('menuitem', { name: 'Add to playlist' }).hover()
+      await sleep(900)
+      if (entry === name) await win.locator('[role=menu] input').last().fill(name)
+      await win.getByRole('menuitem', { name: entry }).first().click()
+      await sleep(700)
+    }
+    await go(`/library/albums/${albumId}`, 2500)
+    // One that isn't there.
+    await add(1)
+    check('already there: a new song goes in without a question', !(await box.count()) && (await held()).join() === [0, 1].map((i) => album[i].id).join())
+    check('already there: and a pill says so', (await pill()) === `Added to "${name}"`, await pill())
+    // One that is.
+    await add(1)
+    check('already there: one song: asked', (await box.count()) && (await box.innerText()).includes(`"${album[1].title}" is already in "${name}".`), await box.innerText().catch(() => 'no window'))
+    const buttons = async () => (await box.getByRole('button').allInnerTexts()).join(', ')
+    check('already there: one song: Cancel and Add anyway', (await buttons()) === 'Cancel, Add anyway', await buttons())
+    await box.getByRole('button', { name: 'Cancel' }).click()
+    await sleep(600)
+    check('already there: Cancel adds nothing', (await held()).length === 2 && !(await box.count()))
+    await add(1)
+    await win.keyboard.press('Escape')
+    await sleep(600)
+    check('already there: Escape, too', (await held()).length === 2 && !(await box.count()))
+    await add(1)
+    await box.getByRole('button', { name: 'Add anyway' }).click()
+    check('already there: Add anyway adds it once more', await until(async () => (await held()).join() === [0, 1, 1].map((i) => album[i].id).join()))
+    if (album.length > 3) {
+      await add(0, 3)
+      check('already there: some of several', (await box.innerText()).includes(`2 of 4 songs are already in "${name}".`) && (await buttons()) === 'Cancel, Add all, Add the other 2', `${await box.innerText()} | ${await buttons()}`)
+      await box.getByRole('button', { name: 'Add the other 2' }).click()
+      check('already there: only the others go in', await until(async () => (await held()).join() === [0, 1, 1, 2, 3].map((i) => album[i].id).join()))
+      await sleep(600)
+      await add(0, 3)
+      check('already there: all of them', (await box.innerText()).includes(`All 4 songs are already in "${name}".`) && (await buttons()) === 'Cancel, Add all', `${await box.innerText()} | ${await buttons()}`)
+      await box.getByRole('button', { name: 'Add all' }).click()
+      check('already there: Add all adds them all', await until(async () => (await held()).length === 9))
+    }
+    // It asks nobody but the copy on this computer.
+    await sleep(500)
+    await proxy.resetLog()
+    await add(1)
+    const { requests } = await proxy.log()
+    check('already there: the question needs no request of its own', (await box.count()) && !requests.getPlaylist && !requests.updatePlaylist, JSON.stringify(requests))
+    // The server is away when it is answered: said, and nothing is added.
+    const before = (await held()).length
+    await proxy.setRules(['updatePlaylist:drop'])
+    await box.getByRole('button', { name: 'Add anyway' }).click()
+    await sleep(900)
+    check('already there: no answer: it says so', /doesn't answer/.test(await pill()), await pill())
+    await proxy.clear()
+    check('already there: no answer: nothing is added', (await held()).length === before)
+    // A new playlist: nothing to ask.
+    await add(2, 2, 'New playlist')
+    check('already there: a new playlist: no question, and a pill', !(await box.count()) && (await until(async () => (await pill()) === `Added to "${album[2].title}"`, 3000)), await pill())
+    for (const p of (await api('getPlaylists')).playlists.playlist.filter((p) => p.id === id || p.name === album[2].title)) await api('deletePlaylist', { id: p.id })
+  })
+
   await group('queue', async () => {
     const name = `Rig queue ${Date.now() % 100000}`
     await act('setSongList', songs, 0)

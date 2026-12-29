@@ -28,6 +28,7 @@ const ALLOWED = {
     'genres',
     'playlists',
     'playlist',
+    'playlistIds',
     'starred',
     'search',
     'statistics',
