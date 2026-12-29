@@ -29,7 +29,7 @@ Rimelight is a music player for Navidrome, on Windows, Linux and Android, with a
 You host your own music. Your player should feel as good as the streaming apps, without their clutter.
 
 - **Looks like your music.** The current cover, softly blurred, tints the whole window. Panels are frosted glass with rounded corners, the type is Inter, and the motion is slow and quiet.
-- **Lyrics that glide.** Time-synced lyrics from your own files, with the current line large and bright and the rest gently fading. They are available full screen or in a side panel on any page.
+- **Lyrics that glide.** Time-synced lyrics from your own files, with the current line large and bright and the rest gently fading. Word by word, if your lyrics have a time for every word. They are available full screen or in a side panel on any page.
 - **Built for a home server.** Save your home and Tailscale addresses and switch with one click, or let Rimelight pick the fastest one at start. Cap the streaming bitrate when you're away.
 - **Your library is already there.** Rimelight keeps a copy of your library's names, lists and likes on the computer, so pages, search and statistics open without waiting for the server. It checks for changes in the background.
 - **Knows your listening.** A Now Playing page with the album, the artist and their discography, plus statistics: hours listened, top artists, genres, songs and decades.
@@ -90,14 +90,16 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 **Listening**
 - Albums, artists, songs, playlists, favourites, genres; queue, shuffle, repeat; likes and 1–5 star ratings
 - Shuffle the whole library; clearing the queue keeps the song that's playing
-- Drag songs in the queue to change their order; Play next / Add to the end, confirmed by a small pill above the player bar
-- Time-synced lyrics from your server (`.lrc` files or embedded); LRCLIB lookup is optional
+- Drag songs in the queue or in a playlist to change their order; Play next / Add to the end, confirmed by a small pill above the player bar
+- Time-synced lyrics from your server (`.lrc` and `.ttml` files or embedded), word by word where they have times for words; LRCLIB lookup is optional
+- Rediscover on Home: albums you liked or often played and haven't heard for months, others every day
+- Go to album, Go to artist, Like and Add to playlist for every song, also in the queue and in the fullscreen player; Rimelight asks before a song goes into a playlist twice
 - Audio quality in the player bar: format, bit depth, sample rate, bitrate, plus a Hi-Res badge
 - 10-band equalizer with presets and preamp, output device selection, mono, playback speed
 - Gapless playback: live albums and mixes run through without a pause. With the bit-perfect engine, too, as long as the sample rate stays the same
 - Optional bit-perfect engine (mpv): each song goes to your DAC unchanged, at its own sample rate and bit depth, with exclusive access to the device. Rimelight reads what the device supports, converts only what it can't play, uses its hardware volume, starts quiet on a new device, and shows the song's path ("Bit-perfect · 96 kHz · 24-bit") in Settings and, if you like, the player bar. Linux needs mpv from your package manager (`sudo dnf install mpv`, `sudo apt install mpv`, `sudo pacman -S mpv`); the Windows installer includes it
 - Sleep timer (minutes or end of song), ReplayGain
-- Keep playing similar music when the queue runs out (uses Navidrome's Last.fm data, or the same genre)
+- Keep playing similar music when the queue runs out (Navidrome finds it with the services set up on your server; if it finds none, songs of the same genre)
 - Start radio from a song, an album or an artist (right-click, the "…" menu or `Ctrl+K`): a new queue of similar music that keeps going
 - A song that can't be played is tried once more, then skipped with a short message; if the server can't be reached, Rimelight pauses and says so instead of skipping. A connection that breaks in the middle of a song is picked up at that place. When the queue ends, it stays
 - Optional spectrum visualizer on the Now Playing page (Settings → Appearance)
@@ -108,7 +110,7 @@ https://rimelight-app.github.io/Rimelight/repo?fingerprint=c8dce8f319249c51f8fd1
 - Folders are rescanned at start; only new or changed files are read
 
 **Your server**
-- Works with Navidrome, tested with 0.64
+- Works with Navidrome, tested with 0.64 and 0.66
 - A copy of the library on this computer: read once in the background (50 000 songs took 10 seconds on our test computer), then only what changed. About 2 MB for every 1 000 songs; it goes when you remove the server
 - Several saved servers (home, Tailscale, a friend's) with latency check and one-click switching; your home and Tailscale addresses share one library
 - Your sign-in is kept in the system's safe storage (Windows user account, Linux keyring). Without a keyring it stays in the app's own folder, and Settings → Servers says so. Your password is never saved, only the token made from it
@@ -160,9 +162,9 @@ On first start, enter your server address (for example `http://192.168.1.10:4533
 
 ## Good to know
 
-- **Lyrics:** put `.lrc` files next to your music (same name as the track) or embed synced lyrics; Navidrome serves them.
+- **Lyrics:** put `.lrc` files next to your music (same name as the track) or embed synced lyrics; Navidrome serves them. For word-by-word lyrics they need a time before every word (`<00:12.34>` in an `.lrc` file), or a `.ttml` file.
 - **ListenBrainz / Last.fm:** link them in Navidrome (your user → Personal). Rimelight reports plays to Navidrome, which forwards them.
-- **Similar songs and Start radio:** best with a Last.fm API key in Navidrome; without it you get songs of the same genre.
+- **Similar songs and Start radio:** Navidrome finds them with the services set up on your server (Last.fm, for example); without any you get songs of the same genre.
 - **Bitrate cap:** needs transcoding (ffmpeg) enabled in Navidrome.
 - **Music on this computer:** the built-in engine plays what Chromium can decode (MP3, FLAC, Ogg/Opus, AAC/M4A, WAV). ALAC `.m4a` plays with both engines: for the built-in engine, mpv converts it to FLAC once and keeps it in a cache (up to 1 GB), so on Linux it needs mpv. The bitrate cap doesn't apply (there's no transcoding). Artist bios, similar-artist data and Start radio need a server.
 - **Hi-res:** Rimelight shows your files' real quality. The built-in engine plays through Chromium's audio, which mixes at the system rate. The bit-perfect engine (Settings → Player & Audio → Audio engine) plays each song unchanged, with exclusive access to the device.
@@ -175,13 +177,13 @@ Not (yet): macOS, iPhone, other languages than English, a code-signed Windows in
 
 ## FAQ
 
-**Which servers does it work with?** Rimelight on the computer works with Navidrome only, and is tested with version 0.64. The last version that also signed in to other Subsonic servers is [0.7.5](https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5).
+**Which servers does it work with?** Rimelight on the computer works with Navidrome only, and is tested with versions 0.64 and 0.66. The last version that also signed in to other Subsonic servers is [0.7.5](https://github.com/Rimelight-app/Rimelight/releases/tag/v0.7.5).
 
 **Is it in my language?** Rimelight is in English.
 
 **Does it play podcasts or internet radio?** No. "Start radio" is something else: a queue of music from your own library that sounds like the song you started from.
 
-**Does it show synced lyrics?** Yes, from `.lrc` files or lyrics embedded in your files, served by your server (or read from the files with "Music on this computer"). LRCLIB lookup is optional.
+**Does it show synced lyrics?** Yes, also word by word where they have times for words, from `.lrc` and `.ttml` files or lyrics embedded in your files, served by your server (or read from `.lrc` files and the songs themselves with "Music on this computer"). LRCLIB lookup is optional.
 
 **Is playback bit-perfect?** With the optional mpv engine, yes: each song reaches your DAC unchanged, at its own rate and bit depth. The default engine mixes at the system rate.
 
