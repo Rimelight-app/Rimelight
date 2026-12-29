@@ -227,18 +227,20 @@ export function withEntryBack(
   return lists ? { ...q, ...lists } : null
 }
 
-/** A song changed (heart, stars): the same new object in every order. */
+/** A song, or several, changed (heart, stars): the same new object in every order. */
 export function withSongChanged(
   q: Queue,
-  id: string,
+  id: string | ReadonlySet<string>,
   change: (song: ISong) => ISong,
 ): Queue {
   // One new object per entry, whichever list it is in.
   const changed = new Map<ISong, ISong>()
+  const isOne = (s: ISong) =>
+    typeof id === 'string' ? s.id === id : id.has(s.id)
   const apply = (list: ISong[]) => {
-    if (!list.some((s) => s.id === id)) return list
+    if (!list.some(isOne)) return list
     return list.map((s) => {
-      if (s.id !== id) return s
+      if (!isOne(s)) return s
       const next = changed.get(s) ?? change(s)
       changed.set(s, next)
       return next

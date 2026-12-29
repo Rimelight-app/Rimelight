@@ -163,7 +163,6 @@ export interface IPlayerActions {
     shuffle?: boolean,
     playbackSource?: PlaybackSource | null,
   ) => void
-  starSongInQueue: (id: string, starred: boolean) => void
   starCurrentSong: () => Promise<boolean>
   setPlayingState: (status: boolean) => void
   setPlaybackError: (error: IPlayerState['playbackError']) => void

@@ -55,7 +55,9 @@ function SongRow({
   return (
     <ContextMenuProvider
       onOpenChange={setMenuOpen}
-      options={<SongMenuOptions variant="context" song={song} index={index} />}
+      options={
+        <SongMenuOptions variant="context" songs={[song]} places={[index]} />
+      }
     >
       <button
         type="button"

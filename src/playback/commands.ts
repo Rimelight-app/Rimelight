@@ -1,6 +1,7 @@
 import clamp from 'lodash/clamp'
 import { subsonic } from '@/service/subsonic'
 import { useSleepTimer } from '@/store/audio-fx.store'
+import { rememberLikes } from '@/store/likes.store'
 import { showPanel, usePanelsStore } from '@/store/panels.store'
 import { usePlayerSettingsStore } from '@/store/player-settings.store'
 import {
@@ -224,19 +225,23 @@ export const songsChangedElsewhere = (
   put(q)
 }
 
-/** The server's answer may come after a skip or a new queue: by the id. */
-export const starSongInQueue = (id: string, on: boolean) => {
+/**
+ * Likes songs, or no longer, in one request. Then every heart shows it: in the
+ * lists, the queue and the players. False: nothing changed, and it was said why.
+ * The answer may come after a skip or a new queue, so everything goes by the id.
+ */
+export const likeSongs = async (ids: string[], on: boolean) => {
+  if (!(await subsonic.star.saveAll(ids, on))) return false
+  rememberLikes(ids, on)
   const starred = on ? new Date().toISOString() : undefined
-  put(withSongChanged(queue(), id, (song) => ({ ...song, starred })))
+  put(withSongChanged(queue(), new Set(ids), (song) => ({ ...song, starred })))
+  return true
 }
 
 export const starCurrentSong = async () => {
   const { currentSong } = queue()
   if (!currentSong.id) return false
-  const starred = typeof currentSong.starred === 'string'
-  const ok = await subsonic.star.handleStarItem({ id: currentSong.id, starred })
-  if (ok) starSongInQueue(currentSong.id, !starred)
-  return ok
+  return likeSongs([currentSong.id], typeof currentSong.starred !== 'string')
 }
 
 // ---------------------------------------------------------------- which song

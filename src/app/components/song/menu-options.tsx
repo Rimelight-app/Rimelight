@@ -1,23 +1,42 @@
+import type { SyntheticEvent } from 'react'
 import { OptionsButtons } from '@/app/components/options/buttons'
-import { DownloadOptionHandler } from '@/app/components/options/download-handler'
 import { MenuRatingRow } from '@/app/components/rating/menu-rating-row'
 import { ContextMenuSeparator } from '@/app/components/ui/context-menu'
 import { useOptions } from '@/app/hooks/use-options'
+import { likeSongs } from '@/playback/commands'
 import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
 import { useAppStore } from '@/store/app.store'
+import { isLiked, useSongsLiked } from '@/store/likes.store'
 import { ISong } from '@/types/responses/song'
 import { AddToPlaylistSubMenu } from './add-to-playlist'
+import { GoToAlbum, GoToArtist } from './go-to'
+
+/**
+ * What the menu can take its songs out of. It is told so by the list it was
+ * opened in, and never looks at the open page: behind the queue that may be a
+ * playlist, too.
+ */
+export type SongsFrom = { playlist: string }
 
 interface SongMenuOptionsProps {
   variant: 'context' | 'dropdown'
-  song: ISong
-  index: number
+  /** Not in a playlist: nothing to take them out of. */
+  from?: SongsFrom
+  /** One song, or all the selected ones. */
+  songs: ISong[]
+  /** Their places in the page's list. */
+  places: number[]
+  /** After an entry was chosen. */
+  done?: () => void
 }
 
+/** The menu of a song, and of several selected ones: the same everywhere. */
 export function SongMenuOptions({
   variant,
-  song,
-  index,
+  from,
+  songs,
+  places,
+  done,
 }: SongMenuOptionsProps) {
   const {
     playNext,
@@ -27,77 +46,104 @@ export function SongMenuOptions({
     removeSongFromPlaylist,
     startDownload,
     openSongInfo,
-    isOnPlaylistPage,
   } = useOptions()
-  const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
+  const { hidePlaylistsSection, hideFavoritesSection } = useAppStore(
+    (s) => s.pages,
+  )
+  const liked = useSongsLiked(songs)
+
+  const [song] = songs
+  const one = songs.length === 1
+  const ids = songs.map((s) => s.id)
   const radioSeed = { kind: 'song' as const, id: song.id, name: song.title }
+
+  /** What an entry does. The click stays in the menu. */
+  const on = (action: () => void) => (e: SyntheticEvent) => {
+    e.stopPropagation()
+    action()
+    done?.()
+  }
 
   return (
     <>
       <OptionsButtons.PlayNext
         variant={variant}
-        onClick={(e) => {
-          e.stopPropagation()
-          playNext([song])
-        }}
+        onClick={on(() => playNext(songs))}
       />
       <OptionsButtons.PlayLast
         variant={variant}
-        onClick={(e) => {
-          e.stopPropagation()
-          playLast([song])
-        }}
+        onClick={on(() => playLast(songs))}
       />
-      {radioAvailable(radioSeed) && (
+      {one && radioAvailable(radioSeed) && (
         <OptionsButtons.StartRadio
           variant={variant}
           disabled={!radioOnline()}
-          onClick={(e) => {
-            e.stopPropagation()
-            startRadio(radioSeed, song)
-          }}
+          onClick={on(() => startRadio(radioSeed, song))}
         />
       )}
+      {(!hidePlaylistsSection || from) && <ContextMenuSeparator />}
       {!hidePlaylistsSection && (
-        <>
-          <ContextMenuSeparator />
-          <OptionsButtons.AddToPlaylistOption variant={variant}>
-            <AddToPlaylistSubMenu
-              type={variant}
-              newPlaylistFn={() => createNewPlaylist(song.title, song.id)}
-              addToPlaylistFn={(id) => addToPlaylist(id, song.id)}
-            />
-          </OptionsButtons.AddToPlaylistOption>
-        </>
+        <OptionsButtons.AddToPlaylistOption variant={variant}>
+          <AddToPlaylistSubMenu
+            type={variant}
+            newPlaylistFn={() => {
+              createNewPlaylist(song.title, ids)
+              done?.()
+            }}
+            addToPlaylistFn={(id) => {
+              addToPlaylist(id, ids)
+              done?.()
+            }}
+          />
+        </OptionsButtons.AddToPlaylistOption>
       )}
-      {isOnPlaylistPage && (
+      {from && (
         <OptionsButtons.RemoveFromPlaylist
           variant={variant}
-          onClick={(e) => {
-            e.stopPropagation()
-            removeSongFromPlaylist([index], [song])
-          }}
+          onClick={on(() =>
+            removeSongFromPlaylist(from.playlist, places, songs),
+          )}
         />
       )}
+      {one && (
+        <>
+          <ContextMenuSeparator />
+          <GoToAlbum variant={variant} song={song} done={done} />
+          <GoToArtist variant={variant} song={song} done={done} />
+        </>
+      )}
       <ContextMenuSeparator />
-      <MenuRatingRow songs={[song]} />
-      <DownloadOptionHandler context={true}>
-        <OptionsButtons.Download
+      {!hideFavoritesSection && (
+        <OptionsButtons.Like
           variant={variant}
-          onClick={(e) => {
-            e.stopPropagation()
-            startDownload(song.id)
-          }}
+          liked={one && liked}
+          several={!one}
+          // Every one of them is liked already.
+          disabled={!one && liked}
+          onClick={on(() =>
+            one
+              ? likeSongs(ids, !liked)
+              : likeSongs(
+                  songs.filter((s) => !isLiked(s)).map((s) => s.id),
+                  true,
+                ),
+          )}
         />
-      </DownloadOptionHandler>
-      <ContextMenuSeparator />
-      <OptionsButtons.SongInfo
-        variant={variant}
-        onClick={(e) => {
-          e.stopPropagation()
-          openSongInfo(song.id)
-        }}
-      />
+      )}
+      <MenuRatingRow songs={songs} />
+      {one && (
+        <>
+          <OptionsButtons.Download
+            variant={variant}
+            onClick={on(() => startDownload(song.id))}
+          />
+          <ContextMenuSeparator />
+          <OptionsButtons.SongInfo
+            variant={variant}
+            onClick={on(() => openSongInfo(song.id))}
+          />
+        </>
+      )}
     </>
   )
 }

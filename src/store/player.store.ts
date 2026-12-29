@@ -40,7 +40,6 @@ import {
 const actions: IPlayerActions = {
   playSong: commands.playSong,
   setSongList: commands.setSongList,
-  starSongInQueue: commands.starSongInQueue,
   starCurrentSong: commands.starCurrentSong,
   setPlayingState: commands.setPlayingState,
   setPlaybackError: commands.setPlaybackError,

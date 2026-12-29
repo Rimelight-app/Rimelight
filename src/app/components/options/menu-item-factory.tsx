@@ -21,7 +21,7 @@ export function MenuItemFactory({
   const content = (
     <>
       {icon}
-      <span>{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
     </>
   )
 

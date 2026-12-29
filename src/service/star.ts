@@ -3,13 +3,16 @@ import { liked } from '@/library'
 import { SubsonicResponse } from '@/types/responses/subsonicResponse'
 
 /** Hearts change only when the server said so; a failure is told in a pill. */
-async function save(path: '/star' | '/unstar', id: string) {
+async function saveAll(ids: string[], on: boolean) {
   try {
-    await httpClientOrThrow<SubsonicResponse>(path, {
-      method: 'GET',
-      query: { id },
+    // In the body: many ids are too long for an address.
+    await httpClientOrThrow<SubsonicResponse>(on ? '/star' : '/unstar', {
+      method: 'POST',
+      body: new URLSearchParams(ids.map((id) => ['id', id])),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      timeLimit: ids.length > 100 ? 'long' : 'normal',
     })
-    await liked(id, path === '/star')
+    await liked(ids, on)
     return true
   } catch (error) {
     // Loaded here: the pill needs the player, and the player needs this file.
@@ -19,9 +22,9 @@ async function save(path: '/star' | '/unstar', id: string) {
   }
 }
 
-const starItem = (id: string) => save('/star', id)
+const starItem = (id: string) => saveAll([id], true)
 
-const unstarItem = (id: string) => save('/unstar', id)
+const unstarItem = (id: string) => saveAll([id], false)
 
 interface HandleStarItem {
   id: string
@@ -33,6 +36,7 @@ async function handleStarItem({ id, starred }: HandleStarItem) {
 }
 
 export const star = {
+  saveAll,
   starItem,
   unstarItem,
   handleStarItem,

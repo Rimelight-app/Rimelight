@@ -338,6 +338,11 @@
       "notFound": "No playlist found",
       "removeSong": "Remove from playlist"
     },
+    "goToAlbum": "Go to album",
+    "goToArtist": "Go to artist",
+    "like": "Like",
+    "removeLike": "Remove like",
+    "likeAll": "Like all",
     "info": "Get info"
   },
   "time": {

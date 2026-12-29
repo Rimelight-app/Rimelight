@@ -91,8 +91,12 @@ export function useOptions() {
     )
   }
 
-  /** `places`: where these songs stand in the playlist that is open. */
-  function removeSongFromPlaylist(places: number[], songs: ISong[]) {
+  /** `places`: where these songs stood in the playlist when they were chosen. */
+  function removeSongFromPlaylist(
+    playlistId: string,
+    places: number[],
+    songs: ISong[],
+  ) {
     const open = queryClient.getQueryData<PlaylistWithEntries>([
       queryKeys.playlist.single,
       playlistId,
@@ -121,7 +125,5 @@ export function useOptions() {
     createNewPlaylist,
     removeSongFromPlaylist,
     openSongInfo,
-    isOnPlaylistPage,
-    playlistId,
   }
 }

@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { ShadowHeader } from '@/app/components/album/shadow-header'
 import { InfinitySongListFallback } from '@/app/components/fallbacks/song-fallbacks'
 import { HeaderTitle } from '@/app/components/header-title'
@@ -7,9 +9,24 @@ import { LoadProblem } from '@/app/components/load-problem'
 import { useFavoriteSongs } from '@/app/hooks/use-favorite-songs'
 import { LIBRARY_COLUMNS, songColumns } from '@/app/tables/songs-columns'
 import { useTranslation } from '@/i18n'
+import { useLikesStore } from '@/store/likes.store'
 import { usePlayerActions } from '@/store/player.store'
+import { queryKeys } from '@/utils/queryKeys'
+
+/** A like changed, here or in a player: the list has another song now. */
+function useFollowLikes() {
+  const queryClient = useQueryClient()
+  useEffect(
+    () =>
+      useLikesStore.subscribe(() => {
+        queryClient.invalidateQueries({ queryKey: [queryKeys.favorites.songs] })
+      }),
+    [queryClient],
+  )
+}
 
 export default function SongList() {
+  useFollowLikes()
   // Liquid Glass (0.7.0): the list scrolls with the page.
   const liquid = useIsLiquid()
   const { t } = useTranslation()

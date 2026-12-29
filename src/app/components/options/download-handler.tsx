@@ -1,5 +1,4 @@
 import { ReactNode } from 'react'
-import { ContextMenuSeparator } from '@/app/components/ui/context-menu'
 import {
   DropdownMenuGroup,
   DropdownMenuSeparator,
@@ -7,24 +6,13 @@ import {
 
 interface DownloadHandlerProps {
   children: ReactNode
-  context?: boolean
   group?: boolean
 }
 
 export function DownloadOptionHandler({
   children,
-  context = false,
   group = true,
 }: DownloadHandlerProps) {
-  if (context) {
-    return (
-      <>
-        <ContextMenuSeparator />
-        {children}
-      </>
-    )
-  }
-
   return (
     <>
       <DropdownMenuSeparator />

@@ -1,18 +1,13 @@
-import { OptionsButtons } from '@/app/components/options/buttons'
-import { DownloadOptionHandler } from '@/app/components/options/download-handler'
-import { MenuRatingRow } from '@/app/components/rating/menu-rating-row'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from '@/app/components/ui/context-menu'
-import { useOptions } from '@/app/hooks/use-options'
 import { useTranslation } from '@/i18n'
-import { radioAvailable, radioOnline, startRadio } from '@/service/radio'
-import { useAppStore } from '@/store/app.store'
 import { ISong } from '@/types/responses/song'
-import { AddToPlaylistSubMenu } from './add-to-playlist'
+import { SongMenuOptions, type SongsFrom } from './menu-options'
 
 interface SelectedSongsProps {
+  from?: SongsFrom
   songs: ISong[]
   /** Their places in the page's list. */
   places: number[]
@@ -20,134 +15,24 @@ interface SelectedSongsProps {
   clear: () => void
 }
 
+/** The menu of the selected rows, and how many they are. */
 export function SelectedSongsMenuOptions({
+  from,
   songs,
   places,
   clear,
 }: SelectedSongsProps) {
   const { t } = useTranslation()
-  const songOptions = useOptions()
-  const hidePlaylistsSection = useAppStore().pages.hidePlaylistsSection
-
-  const isSingleSelected = songs.length === 1
-  const firstSong = songs[0]
-  const radioSeed = {
-    kind: 'song' as const,
-    id: firstSong?.id ?? '',
-    name: firstSong?.title ?? '',
-  }
-
-  function reset(action: () => void) {
-    action()
-    clear()
-  }
-
-  async function handlePlayNext() {
-    reset(() => songOptions.playNext(songs))
-  }
-
-  async function handlePlayLast() {
-    reset(() => songOptions.playLast(songs))
-  }
-
-  async function handleDownload() {
-    if (!isSingleSelected) return
-
-    reset(() => songOptions.startDownload(firstSong.id))
-  }
-
-  async function handleAddToPlaylist(id: string) {
-    const songIdToAdd = songs.map((s) => s.id)
-
-    reset(() => songOptions.addToPlaylist(id, songIdToAdd))
-  }
-
-  async function handleCreateNewPlaylist() {
-    const songIdToAdd = songs.map((s) => s.id)
-
-    reset(() => songOptions.createNewPlaylist(firstSong.title, songIdToAdd))
-  }
-
-  function handleRemoveSongsFromPlaylist() {
-    reset(() => songOptions.removeSongFromPlaylist(places, songs))
-  }
-
-  function handleSongInfoOption() {
-    if (!isSingleSelected) return
-
-    reset(() => songOptions.openSongInfo(firstSong.id))
-  }
 
   return (
     <>
-      <OptionsButtons.PlayNext
+      <SongMenuOptions
         variant="context"
-        onClick={(e) => {
-          e.stopPropagation()
-          handlePlayNext()
-        }}
+        from={from}
+        songs={songs}
+        places={places}
+        done={clear}
       />
-      <OptionsButtons.PlayLast
-        variant="context"
-        onClick={(e) => {
-          e.stopPropagation()
-          handlePlayLast()
-        }}
-      />
-      {isSingleSelected && radioAvailable(radioSeed) && (
-        <OptionsButtons.StartRadio
-          variant="context"
-          disabled={!radioOnline()}
-          onClick={(e) => {
-            e.stopPropagation()
-            reset(() => startRadio(radioSeed, firstSong))
-          }}
-        />
-      )}
-      {!hidePlaylistsSection && (
-        <>
-          <ContextMenuSeparator />
-          <OptionsButtons.AddToPlaylistOption variant="context">
-            <AddToPlaylistSubMenu
-              type="context"
-              newPlaylistFn={handleCreateNewPlaylist}
-              addToPlaylistFn={handleAddToPlaylist}
-            />
-          </OptionsButtons.AddToPlaylistOption>
-        </>
-      )}
-      {songOptions.isOnPlaylistPage && (
-        <OptionsButtons.RemoveFromPlaylist
-          variant="context"
-          onClick={(e) => {
-            e.stopPropagation()
-            handleRemoveSongsFromPlaylist()
-          }}
-        />
-      )}
-      {isSingleSelected && (
-        <>
-          <DownloadOptionHandler context={true}>
-            <OptionsButtons.Download
-              variant="context"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleDownload()
-              }}
-            />
-          </DownloadOptionHandler>
-          <ContextMenuSeparator />
-          <OptionsButtons.SongInfo
-            variant="context"
-            onClick={(e) => {
-              e.stopPropagation()
-              handleSongInfoOption()
-            }}
-          />
-        </>
-      )}
-      <ContextMenuSeparator />
-      <MenuRatingRow songs={songs} />
       <ContextMenuSeparator />
       <ContextMenuItem disabled inset>
         {t('table.menu.selectedCount', { count: songs.length })}

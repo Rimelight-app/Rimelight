@@ -1,6 +1,7 @@
 import omit from 'lodash/omit'
 import {
   DownloadIcon,
+  Heart,
   Info,
   ListEnd,
   ListPlus,
@@ -13,6 +14,7 @@ import {
 import { ContextMenuItem } from '@/app/components/ui/context-menu'
 import { DropdownMenuItem } from '@/app/components/ui/dropdown-menu'
 import { useTranslation } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { MenuItemFactory } from './menu-item-factory'
 import { SubMenuFactory } from './sub-menu-factory'
 
@@ -169,7 +171,36 @@ function StartRadio({ variant = 'dropdown', ...props }: DropdownMenuItemProps) {
   )
 }
 
+function Like({
+  variant = 'dropdown',
+  liked = false,
+  several = false,
+  ...props
+}: DropdownMenuItemProps & { liked?: boolean; several?: boolean }) {
+  const { t } = useTranslation()
+
+  return (
+    <MenuItemFactory
+      variant={variant}
+      icon={
+        <Heart
+          className={cn('mr-2 h-4 w-4', liked && 'fill-red-500 text-red-500')}
+        />
+      }
+      label={t(
+        several
+          ? 'options.likeAll'
+          : liked
+            ? 'options.removeLike'
+            : 'options.like',
+      )}
+      {...props}
+    />
+  )
+}
+
 export const OptionsButtons = {
+  Like,
   Play,
   StartRadio,
   PlayNext,

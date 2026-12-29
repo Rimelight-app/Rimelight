@@ -93,6 +93,7 @@ export default function Playlist() {
           columns={songColumns}
           show={COLUMNS}
           data={playlist.entry ?? NO_SONGS}
+          playlist={playlist.id}
           onPlay={(place) => {
             setSongList(playlist.entry, place, false, {
               id: playlist.id,

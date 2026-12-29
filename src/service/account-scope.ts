@@ -1,5 +1,7 @@
 import { queryClient } from '@/lib/queryClient'
 import { useAppStore } from '@/store/app.store'
+import { useLikesStore } from '@/store/likes.store'
+import { useRatingsStore } from '@/store/ratings.store'
 import { forgetConnection } from './connection'
 import { dismissUndo } from './queue-undo'
 
@@ -23,6 +25,9 @@ export function watchAccount() {
     now = next
     queryClient.cancelQueries()
     queryClient.clear()
+    // The same song may be liked by one of them only.
+    useLikesStore.setState({ overrides: {} })
+    useRatingsStore.setState({ overrides: {} })
     dismissUndo()
     forgetConnection()
   })

@@ -10,13 +10,13 @@ import { Button } from '@/app/components/ui/button'
 import { motionReduced } from '@/app/hooks/use-reduced-motion'
 import { times } from '@/design/tokens'
 import i18n from '@/i18n'
-import { queryClient } from '@/lib/queryClient'
 import { cn } from '@/lib/utils'
-import { router } from '@/routes/router'
+import { likeSongs } from '@/playback/commands'
 import { ROUTES } from '@/routes/routesList'
 import { subsonic } from '@/service/subsonic'
 import { useAppStore } from '@/store/app.store'
-import { usePlayerActions, usePlayerStore } from '@/store/player.store'
+import { useLikesStore } from '@/store/likes.store'
+import { usePlayerStore } from '@/store/player.store'
 import type { CoverArt } from '@/types/coverArtType'
 import type { IFeaturedArtist } from '@/types/responses/artist'
 import type { ISong } from '@/types/responses/song'
@@ -24,7 +24,6 @@ import { formatBitrate, formatSamplingRate } from '@/utils/audioInfo'
 import { COVER_SIZE } from '@/utils/cover-size'
 import { formatBytes } from '@/utils/formatBytes'
 import { TABLE_ARTISTS_MAX_NUMBER } from '@/utils/multipleArtists'
-import { queryKeys } from '@/utils/queryKeys'
 import { ListLink } from './list-link'
 import type { RowInfo } from './records'
 
@@ -367,10 +366,14 @@ export const LikeCell = memo(function LikeCell({
   active?: boolean
   playerStarred?: boolean
 }) {
-  const { starSongInQueue } = usePlayerActions()
   const [pressed, setPressed] = useState<Pressed | null>(null)
   const mine = pressed?.id === id && pressed.from === starred ? pressed : null
-  const now = active ? playerStarred : (mine?.to ?? starred)
+  // A song's like may have changed in a menu or a player, too.
+  const chosen = useLikesStore((s) =>
+    type === 'song' ? s.overrides[id] : undefined,
+  )
+  const here = type === 'song' ? chosen : mine?.to
+  const now = active ? playerStarred : (here ?? starred)
 
   // The row may show another record by the time the server answers.
   const shown = useRef(id)
@@ -381,11 +384,10 @@ export const LikeCell = memo(function LikeCell({
     const to = !now
     const turn = ++press.current
     setPressed((p) => p && { ...p, pop: false })
-    const saved = await subsonic.star.handleStarItem({ id, starred: now })
+    const saved = await (type === 'song'
+      ? likeSongs([id], to)
+      : subsonic.star.handleStarItem({ id, starred: now }))
     if (!saved) return
-    if (type === 'song') starSongInQueue(id, to)
-    if (router.state.location.pathname === ROUTES.FAVORITES.PAGE)
-      queryClient.invalidateQueries({ queryKey: [queryKeys.favorites.songs] })
     if (turn !== press.current || shown.current !== id) return
     const pop = to && !motionReduced()
     setPressed({ id, from: starred, to, pop })

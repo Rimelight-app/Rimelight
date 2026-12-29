@@ -356,17 +356,18 @@ async function follow(work: () => Promise<unknown>) {
   }
 }
 
-/** A song, album or artist was liked here, or no longer is. */
-export function liked(id: string, on: boolean) {
-  const edit = { id, starred: on ? new Date().toISOString() : null }
-  remember(edit)
-  return follow(() => write('edit', edit))
+/** Songs, albums or artists were liked here, or no longer are. */
+export function liked(ids: string[], on: boolean) {
+  const starred = on ? new Date().toISOString() : null
+  const edits = ids.map((id) => ({ id, starred }))
+  for (const edit of edits) remember(edit)
+  return follow(() => write('edit', edits))
 }
 
 export function rated(id: string, rating: number) {
   const edit = { id, rating }
   remember(edit)
-  return follow(() => write('edit', edit))
+  return follow(() => write('edit', [edit]))
 }
 
 /** The server has counted a listen of this account. */

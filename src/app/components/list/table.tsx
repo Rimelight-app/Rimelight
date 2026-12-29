@@ -88,6 +88,8 @@ interface TableProps<T> {
   emptyText?: string
   /** After the last row (a page that couldn't be loaded, with Retry). */
   footer?: ReactNode
+  /** The songs are this playlist's: their menu can take them out of it. */
+  playlist?: string
   /** Names this list, so Back returns to the same row (0.7.5). */
   viewKey?: string
   /** There is more to load: loads it. */
@@ -134,6 +136,7 @@ export function Table<T>({
   discs = false,
   emptyText = 'No results.',
   footer,
+  playlist,
   viewKey,
   more: loadMore,
 }: TableProps<T>) {
@@ -256,6 +259,7 @@ export function Table<T>({
   const [menuFor, setMenuFor] = useState<Clicked<T> | null>(null)
   const moreFor = useRef<T | undefined>(undefined)
   const songMenu = kind === 'song'
+  const from = playlist ? { playlist } : undefined
   const buildMenu =
     songMenu || kind === 'playlist'
       ? () => {
@@ -272,6 +276,7 @@ export function Table<T>({
           if (chosen.length)
             return (
               <SelectedSongsMenuOptions
+                from={from}
                 songs={chosen.map((c) => c.record as unknown as ISong)}
                 places={chosen.map((c) => c.place)}
                 clear={clear}
@@ -280,8 +285,9 @@ export function Table<T>({
           return (
             <SongMenuOptions
               variant="context"
-              index={place}
-              song={record as unknown as ISong}
+              from={from}
+              songs={[record as unknown as ISong]}
+              places={[place]}
             />
           )
         }
@@ -450,8 +456,9 @@ export function Table<T>({
             songMenu ? (
               <SongMenuOptions
                 variant="dropdown"
-                song={moreFor.current as ISong}
-                index={place}
+                from={from}
+                songs={[moreFor.current as ISong]}
+                places={[place]}
               />
             ) : (
               <PlaylistMore playlist={moreFor.current as Playlist} />

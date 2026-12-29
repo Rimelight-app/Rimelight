@@ -1521,23 +1521,25 @@ export class LibraryDb {
 
   // ---- changes made here (the server has them already) ----
 
-  edit(e: Edit): Changes {
+  edit(edits: Edit[]): Changes {
     let rows = 0
     this.inOneStep(() => {
-      if (this.staged) this.editStage([e])
-      if (e.starred !== undefined)
-        for (const t of ['song', 'album', 'artist'])
+      if (this.staged) this.editStage(edits)
+      for (const e of edits) {
+        if (e.starred !== undefined)
+          for (const t of ['song', 'album', 'artist'])
+            rows += this.run(
+              `UPDATE ${t} SET starred = ? WHERE id = ?`,
+              e.starred,
+              e.id,
+            )
+        if (e.rating !== undefined)
           rows += this.run(
-            `UPDATE ${t} SET starred = ? WHERE id = ?`,
-            e.starred,
+            'UPDATE song SET rating = ? WHERE id = ?',
+            e.rating,
             e.id,
           )
-      if (e.rating !== undefined)
-        rows += this.run(
-          'UPDATE song SET rating = ? WHERE id = ?',
-          e.rating,
-          e.id,
-        )
+      }
     })
     return { rows, songs: [] }
   }
