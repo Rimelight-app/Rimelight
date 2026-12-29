@@ -19,10 +19,16 @@ DevAutoCreateAdminPassword = "test1234"
 Scanner.Schedule = "0"
 TOML
 [ -n "$(ls -A "$RIG/music")" ] || python3 "$HERE/make_big_library.py" "$RIG/music" "$RIG/local"
-# Detached completely, so a caller that waits for our output doesn't hang.
-setsid nohup "$HERE/navidrome.sh" </dev/null >/dev/null 2>&1 &
 api() { curl -s -m 10 "http://127.0.0.1:4533/rest/$1?u=admin&p=test1234&v=1.16.1&c=rig&f=json"; }
-for _ in $(seq 1 60); do api ping | grep -q '"ok"' && break; sleep 1; done
+up() { api ping | grep -q '"ok"'; }
+for _ in 1 2; do
+  # Detached completely, so a caller that waits for our output doesn't hang.
+  setsid nohup "$HERE/navidrome.sh" </dev/null >/dev/null 2>&1 &
+  for _ in $(seq 1 60); do up && break 2; sleep 1; done
+  # Once, on GitHub, it wasn't there after a minute (0.8.2): what does it say?
+  echo "Navidrome does not answer:"; pgrep -ax navidrome || echo "it is not running"
+  tail -20 "$RIG/nd/nd.log" || true
+done
 if ! api getScanStatus | grep -q '"count":50543'; then
   api startScan >/dev/null
   sleep 3
