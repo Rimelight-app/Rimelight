@@ -16,7 +16,7 @@ offline; what doesn't play offline is grey.
 
 - **When it is read:** after signing in, when the app opens (at most every 5 minutes), when the server answers again,
   after "Scan library" and when a car connects. A finished scan or a new server version means a full read, otherwise only
-  likes and playlists are looked at. Above 5,000 songs the first read waits for Wi-Fi. Settings → Servers → **Reload
+  likes and playlists are looked at. Above 5,000 songs the first read waits for Wi-Fi. Settings → Library → **Reload
   library** reads everything at once.
 - **When it is accepted:** only if the counts prove it complete. Until then, and after any failed request, the old copy stays.
 - **It is only a copy:** another database version or a damaged file is deleted and read again, there are no migrations.
@@ -171,7 +171,7 @@ rate and depth ("No resampling" in the player). The samples still pass the mixer
 Media3 fades in the first 20 ms after a start, seek or output change (against clicks); it can't be
 turned off. Everything after that is exact, including gapless song changes at the same rate.
 
-Settings → Player → USB DAC details shows what Android reports for the DAC (also logged under the
+Settings → Playback → Bit-perfect USB output → USB DAC details shows what Android reports for the DAC (also logged under the
 `ClearPlayBitPerfect` tag when bit-perfect can't be used).
 
 **Checking the samples** (debug builds): `adb shell run-as com.tonihk00.clearplay.debug mkdir -p files/pcmtap`,

@@ -321,7 +321,7 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         return song.copy(coverArt = "srv:$base|$art")
     }
 
-    /** Whether this song plays from its download now (Settings → Player → Playback source). */
+    /** Whether this song plays from its download now (Settings → Playback → Playback source). */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun playsFromDownload(songId: String): Boolean =
         settings.state.value.playbackSource.useDownload(

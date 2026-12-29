@@ -44,6 +44,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                     in Open.names -> with(Open) { setup(test) }
                     in AlbumPages.names -> with(AlbumPages) { setup() }
                     in Lists.names -> with(Lists) { setup() }
+                    in Menus.names -> with(Menus) { setup(test) }
                     in Life.names -> {
                         pausedQueue()
                         with(Life) { setup(test) }
@@ -79,6 +80,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
                         in Open.names -> with(Open) { measure(test, { mark(it) }) { report(it) } }
                         in AlbumPages.names -> with(AlbumPages) { measure(test) { mark(it) } }
                         in Lists.names -> with(Lists) { dragOnce() }
+                        in Menus.names -> with(Menus) { measure(test) { mark(it) } }
                         else -> error("Unknown measurement")
                     }
                     mark("end")
@@ -179,7 +181,7 @@ class PhoneBenchmarks : UiAutomatorTestScope() {
         val d = device
         val names = listOf("Albums", "Artists", "Songs", "Playlists", "Favourites", "Genres", "Downloads")
         for (label in names + listOf("Albums")) {
-            fun find() = fresh { d.findObjects(By.text(label)).firstOrNull {
+            fun find() = fresh { d.findObjects(By.text(libraryName(label))).firstOrNull {
                 it.applicationPackage == JourneyGuard.APP && it.visibleCenter.y < d.displayHeight * .25 &&
                     it.visibleBounds.width() > 80
             } }

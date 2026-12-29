@@ -30,7 +30,7 @@ class Handoff(
     private val client: () -> SubsonicClient?,
     /** The server answers. */
     private val online: () -> Boolean,
-    /** Settings → Player → Continue on other devices. */
+    /** Settings → Playback → Continue on other devices. */
     private val enabled: () -> Boolean,
     private val player: Player,
     private val handled: HandledStore,

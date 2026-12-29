@@ -148,8 +148,7 @@ def download_album():
 def remove_all_downloads():
     ui.shell(f"am start -n {APP}/com.tonihk00.clearplay.MainActivity >/dev/null")
     time.sleep(2)
-    ui.tap("Settings", exact=True)
-    time.sleep(1)
+    ui.settings("Remove all downloads")
     try:
         n = ui.scroll_to("Remove all downloads", exact=True)
     except TimeoutError:

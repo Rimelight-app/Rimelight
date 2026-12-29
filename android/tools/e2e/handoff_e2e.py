@@ -130,7 +130,7 @@ def open_tab(name):
 
 
 def set_sync(on):
-    open_tab("Settings")
+    ui.settings("Continue on other devices")
     ui.scroll_to("Continue on other devices", exact=True)
     checked, row = ui.switch_state("Continue on other devices")
     if row["center"][1] > 1850:  # behind the tab bar or the mini player: a tap there lands on the bar

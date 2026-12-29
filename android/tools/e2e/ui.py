@@ -175,3 +175,29 @@ def switch_state(label, nodes=None):
     if not rows:
         return None, t
     return rows[0]["checked"], rows[0]
+
+
+# Since 1.8.1 Settings is a short first screen; everything else stands on the pages behind it.
+SETTINGS_PAGES = {
+    "Server": ["Add a server", "Sign out"], "Playback": ["Playback source", "Sleep timer", "Scrobble plays", "Continue on other devices", "Keep playing similar music", "Bit-perfect USB output"],
+    "Streaming and downloads": ["On Wi-Fi", "On mobile data", "Download quality", "Download on Wi-Fi only"], "Library": ["Scan library", "Reload library", "Music on this phone"],
+    "Appearance": ["Theme", "Background", "Live glass blur", "Live covers", "App icon", "Widget"], "Storage and backup": ["Remove all downloads", "Cover cache", "Back up and restore"],
+}
+
+
+def settings(label=None):
+    """Opens Settings and, where [label] has moved to a page of its own (1.8.1), that page. Then as before: scroll to it."""
+    h = screen_size()[1]
+    for _ in range(6):
+        nodes = dump()
+        if find("Storage and backup", exact=True, nodes=nodes) and find("Appearance", exact=True, nodes=nodes): break
+        on = [n for n in nodes if n["text"] == "Settings" and n["center"][1] > h * .85]
+        if any(n["desc"] == "Back" and n["center"][1] < h * .2 for n in nodes): key("KEYCODE_BACK")
+        elif find("Playback source", exact=True, nodes=nodes) or find("APPEARANCE", exact=True, nodes=nodes) or find("SERVERS", exact=True, nodes=nodes): return  # 1.8.0: one page
+        elif on: tap_xy(*on[-1]["center"])
+        else: key("KEYCODE_BACK")
+        time.sleep(1.5)
+    page = next((p for p, rows in SETTINGS_PAGES.items() if label in rows), None)
+    if page is None: return
+    row = [n for n in dump() if n["text"] == page and h * .1 < n["center"][1] < h * .85]
+    tap_xy(*row[0]["center"]); time.sleep(1.5)

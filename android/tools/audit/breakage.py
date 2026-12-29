@@ -145,9 +145,12 @@ def settings_toggles_restart():
     mark = now_mark()
     ui.shell(f"am start -n {f.ACTIVITY}")
     time.sleep(2)
-    tab("Settings")
+    ui.settings()
     toggled = []
-    for _ in range(12):
+    pages = [p for p in ui.SETTINGS_PAGES if p != "Server"] if ui.find("Storage and backup", exact=True) else [None]
+    for step in range(12 if pages == [None] else 2 * len(pages)):
+        if pages != [None] and step % 2 == 0:  # since 1.8.1: every page, each in two looks
+            ui.settings(ui.SETTINGS_PAGES[pages[step // 2]][0]); toggled = [(t[0], None) for t in toggled]
         for n in ui.dump():
             if n["checkable"] and n["center"][1] < 1900 and n["center"] not in [t[1] for t in toggled]:
                 label = [x["text"] for x in ui.dump() if x["text"] and n["bounds"][1] <= x["center"][1] <= n["bounds"][3]]

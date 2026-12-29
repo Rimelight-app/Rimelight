@@ -33,7 +33,7 @@ enum class AlbumSort(val label: String) {
     val byListening get() = this == Played || this == Plays
 }
 
-/** Where a downloaded song plays from (Settings → Player). Songs that aren't downloaded always stream. */
+/** Where a downloaded song plays from (Settings → Playback). Songs that aren't downloaded always stream. */
 enum class PlaybackSource(val label: String, val detail: String) {
     Auto("Auto", "Server when connected, downloads when offline"),
     Server("Always server", "Downloads are never used for playing, even offline"),

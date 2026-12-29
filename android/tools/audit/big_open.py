@@ -48,7 +48,7 @@ def library_tab(tab):
     for _ in range(4):
         if ui.find(tab, exact=True):
             break
-        t = ui.find("Songs", exact=True) or ui.find("Favorites", exact=True) or ui.find("Artists", exact=True)
+        t = ui.find("Songs", exact=True) or ui.find("Favourites", exact=True) or ui.find("Artists", exact=True)
         ui.swipe(t["center"][0], t["center"][1], ui.sx(1000), t["center"][1], 300)
         time.sleep(1)
     ui.tap(tab, exact=True)

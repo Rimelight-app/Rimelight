@@ -16,7 +16,7 @@ interface SimilarSource {
 }
 
 /**
- * Keep playing similar music (Settings → Player; the desktop's setting of the same name, v0.6.3):
+ * Keep playing similar music (Settings → Playback; the desktop's setting of the same name, v0.6.3):
  * when the last song in the queue starts, songs like it are added at the end. Runs on the player
  * service's own player, next to [QueueFiller], so it works with the app closed and in Android Auto.
  *

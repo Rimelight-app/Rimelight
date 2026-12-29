@@ -111,7 +111,7 @@ data class NowPlaying(val albumId: String? = null, val playing: Boolean = false)
 
 val LocalNowPlaying = compositionLocalOf { NowPlaying() }
 
-/** Settings → Player → Playback source (tests: downloads, the behaviour before it existed). */
+/** Settings → Playback → Playback source (tests: downloads, the behaviour before it existed). */
 val LocalPlaybackSource = compositionLocalOf { com.tonihk00.clearplay.data.PlaybackSource.Downloads }
 
 /** Background strength from Settings → Appearance. */

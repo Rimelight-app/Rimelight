@@ -9,7 +9,7 @@ import androidx.media3.datasource.TransferListener
 import java.io.IOException
 
 /**
- * Playback data source that applies Settings → Player → Playback source: each song is read
+ * Playback data source that applies Settings → Playback → Playback source: each song is read
  * either from its download ([local], the offline cache) or from the server ([network]).
  *
  * The choice is made when a song starts loading (position 0) and then kept for that song:

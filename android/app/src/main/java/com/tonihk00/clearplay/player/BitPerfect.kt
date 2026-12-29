@@ -147,7 +147,7 @@ fun convertPcm(src: ByteBuffer, fromEncoding: Int, dst: ByteBuffer, toEncoding: 
 private const val TAG = "ClearPlayBitPerfect"
 
 /**
- * What Android reports for the connected USB audio devices, as plain text for Settings → USB DAC
+ * What Android reports for the connected USB audio devices, as plain text for Settings → Playback → Bit-perfect USB output → USB DAC
  * details (and the log): the device's own formats and the mixer modes the phone offers for it.
  */
 fun usbAudioReport(context: Context): String {

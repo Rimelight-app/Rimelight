@@ -20,7 +20,7 @@ def open_tab(name):
 
 
 def set_blur(on):
-    open_tab("Settings")
+    ui.settings("Live glass blur")
     ui.scroll_to("Live glass blur", exact=True)
     checked, row = ui.switch_state("Live glass blur")
     if checked != on:
@@ -34,7 +34,7 @@ def show_albums_tab():
     for _ in range(4):
         if ui.find("Albums", exact=True):
             break
-        tab = ui.find("Songs", exact=True) or ui.find("Playlists", exact=True) or ui.find("Favorites", exact=True)
+        tab = ui.find("Songs", exact=True) or ui.find("Playlists", exact=True) or ui.find("Favourites", exact=True)
         ui.swipe(tab["center"][0], tab["center"][1], 1000, tab["center"][1], 300)
         time.sleep(1)
     ui.tap("Albums", exact=True)

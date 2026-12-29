@@ -121,7 +121,7 @@ def genre():
     for _ in range(4):
         if ui.find("Genres", exact=True):
             break
-        tab = ui.find("Favorites", exact=True) or ui.find("Playlists", exact=True)
+        tab = ui.find("Favourites", exact=True) or ui.find("Playlists", exact=True)
         ui.swipe(tab["center"][0], tab["center"][1], 60, tab["center"][1], 300)
         time.sleep(1)
     ui.tap("Genres", exact=True)
@@ -154,7 +154,7 @@ def library_songs():
 def favorites():
     home()
     open_tab("Library")
-    ui.tap("Favorites", exact=True)
+    ui.tap("Favourites", exact=True)
     time.sleep(2)
     if not more_buttons():
         return {"place": "favorites", "ok": None, "note": "no favourite songs on this server"}
@@ -200,7 +200,7 @@ def sleep_full_player():
 
 def sleep_settings():
     home()
-    open_tab("Settings")
+    ui.settings("Sleep timer")
     ui.scroll_to("Sleep timer", exact=True)
     marker = next(t for t in ("Scrobble plays", "PLAYER", "Playback source") if ui.find(t, exact=True))
     return check_sheet("sleep-settings", SLEEP, marker, lambda: ui.tap("Sleep timer", exact=True))

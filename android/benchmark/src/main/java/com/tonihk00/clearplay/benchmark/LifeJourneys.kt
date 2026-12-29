@@ -68,7 +68,7 @@ internal object Life {
             "lifeSwitchAfter", "lifeSwitchClean" -> {
                 tabsLoop(mark)
                 settingsTop()
-                gestures(mark)
+                if (scrolls()) gestures(mark)
             }
             "lifeCycle" -> cycle(0, mark, report)
             "lifeLong" -> {
@@ -83,6 +83,9 @@ internal object Life {
             else -> error("Unknown life measurement")
         }
     }
+
+    /** Since 1.8.1 the first Settings page is short and may fit on the screen. */
+    private fun UiAutomatorTestScope.scrolls() = device.hasObject(By.pkg(TARGET).scrollable(true))
 
     /** The mini player → the full player → Back. */
     private fun UiAutomatorTestScope.playerOnce() {
@@ -112,7 +115,7 @@ internal object Life {
         device.executeShellCommand("dumpsys gfxinfo $TARGET reset")
         mark("settings")
         settingsTop()
-        strokes(4)
+        if (scrolls()) strokes(4)
         mark("albums")
         libraryTab("Albums")
         strokes(4)

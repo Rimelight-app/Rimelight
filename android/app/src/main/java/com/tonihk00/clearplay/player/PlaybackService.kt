@@ -95,7 +95,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         val http = OkHttpClient.Builder().build()
-        // Downloaded songs are read from the offline cache or streamed, as Settings → Player →
+        // Downloaded songs are read from the offline cache or streamed, as Settings → Playback →
         // Playback source says (decided per song when it starts); everything else streams.
         val app = ClearPlayApp.instance
         val network = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(http))
@@ -107,7 +107,7 @@ class PlaybackService : MediaLibraryService() {
             mayFallBack = { app.settings.state.value.playbackSource != com.tonihk00.clearplay.data.PlaybackSource.Server },
         )
         // Float output keeps 24-bit songs at full resolution (the default cuts them to 16 bits), and
-        // BitPerfectOutputProvider sends a USB DAC the exact samples when Settings → Player asks for it.
+        // BitPerfectOutputProvider sends a USB DAC the exact samples when Settings → Playback asks for it.
         val output = BitPerfectOutputProvider(
             this,
             AudioTrackAudioOutputProvider.Builder(this).build(),

@@ -2,6 +2,35 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.8.1] - unreleased
+
+### Settings
+- **Settings is short now:** seven places on the first screen, each with what is set at the moment, instead of one long page. Every setting is still there and keeps its value.
+- Long explanations stand under their group instead of inside a row, and quality limits are chosen in a sheet instead of from rows of small buttons.
+- The two themes are shown as small pictures.
+
+### Menus
+- **Every menu is made of the same glass,** frosted in Glass and liquid in Liquid Glass: the song menu, the sleep timer, the quality sheet, the playlist sheets, the queue's menu and every question. The sleep timer used to be nearly solid.
+- The song menu has four buttons on top: Play next, Queue, Playlist and Favourite. The sleep timer has buttons, too.
+- With the phone on its side, a menu no longer stretches from edge to edge.
+
+### New
+- **Sort albums** by name, recently added, recently played, most played or year. The button is at the top of the Albums tab. Albums you never played follow by name, and no album moves while you look at the page.
+- **Save the queue as a playlist,** in the queue's menu.
+
+### Faster
+- The mini player and the tab bar in Glass no longer redraw their buttons, cover and text with every scrolled frame.
+- Widgets do less: one without a time is no longer redrawn every 15 seconds, and the cover and its colour are kept instead of being made again for each change.
+- Library tabs bring their first rows over a few frames instead of all in one.
+- Signing in sets things up once instead of twice, and the saved queue is read in the background.
+
+### Fixed
+- A name you are typing for a playlist is still there after you turn the phone.
+- A text field no longer grows a little with the first letter.
+- Adding albums without songs to a playlist says "Nothing to add" instead of "Nothing to play".
+- Going back to Settings shows every line at once.
+- "Favorites" is written "Favourites", as everywhere else in the app.
+
 ## [1.8.0] - 2026-12-27
 
 ### Your library is on the phone

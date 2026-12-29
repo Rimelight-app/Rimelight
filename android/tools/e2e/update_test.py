@@ -115,16 +115,19 @@ def reveal(label):
 
 def choice(title, option=None):
     """The chosen chip of the row [title] (only one row of its options is on screen); [option]: choose it first."""
-    reveal(title)
+    ui.settings(title); reveal(title)
     if option:
         reveal(option); ui.tap(option, exact=True); time.sleep(2); reveal(title)
     y = ui.find(title, exact=True)["center"][1]
-    on = [n for n in ui.dump() if n["checked"] and n["text"] and 0 < n["center"][1] - y < ui.sy(260)]
-    return on[0]["text"] if on else None
+    nodes = ui.dump(); on = [n for n in nodes if n["checked"] and 0 < n["center"][1] - y < ui.sy(420)]
+    if not on: return None
+    # (A theme is a picture with its name under it since 1.8.1.)
+    n = min(on, key=lambda n: n["center"][1]); x0, y0, x1, y1 = n["bounds"]
+    return n["text"] or next((m["text"] for m in nodes if m["text"] and x0 <= m["center"][0] <= x1 and y0 <= m["center"][1] <= y1), None)
 
 
 def switch(label, on=None):
-    reveal(label)
+    ui.settings(label); reveal(label)
     checked, row = ui.switch_state(label)
     if on is not None and checked != on:
         ui.tap_xy(*row["center"]); time.sleep(1); checked, row = ui.switch_state(label)
@@ -212,14 +215,14 @@ def before(old, theme, how):
     for _ in range(3):
         try: login.login(ND); break
         except TimeoutError: ui.shell(f"pm clear {APP}"); ui.shell(f"am start -W -n {MAIN}"); time.sleep(4)
-    time.sleep(3); tab("Settings")
+    time.sleep(3)
     b["chosen"] = choice("Theme", theme); b["wifi_only"] = switch("Download on Wi-Fi only", True); b["blur"] = choice("Background", "Dim")
     res(b["chosen"] == theme and b["wifi_only"] and b["blur"] == "Dim", "old: settings changed", b)
-    ui.tap_xy(*reveal("App icon")["center"]); time.sleep(2); n = ui.find("Blue", exact=True) or ui.scroll_to("Blue", exact=True); ui.tap_xy(*n["center"]); ui.tap("Change", exact=True); time.sleep(4)
+    ui.settings("App icon"); ui.tap_xy(*reveal("App icon")["center"]); time.sleep(2); n = ui.find("Blue", exact=True) or ui.scroll_to("Blue", exact=True); ui.tap_xy(*n["center"]); ui.tap("Change", exact=True); time.sleep(4)
     b["icon"] = until(lambda: icon() if "Blue" in icon() else None, 10) or icon(); res("Blue" in b["icon"], "old: another app icon", b["icon"])
     ui.shell(f"am start -W -n {b['icon']}"); time.sleep(2)
     if ui.find("Library", exact=True) is None: ui.key("KEYCODE_BACK"); time.sleep(1.5)
-    tab("Settings"); ui.tap_xy(*reveal("Widget")["center"]); time.sleep(2); ui.tap_xy(*ui.scroll_to("Add widget", exact=True)["center"]); time.sleep(3)
+    ui.settings("Widget"); ui.tap_xy(*reveal("Widget")["center"]); time.sleep(2); ui.tap_xy(*ui.scroll_to("Add widget", exact=True)["center"]); time.sleep(3)
     for x in ("Add automatically", "ADD AUTOMATICALLY", "Add", "Add to home screen", "ADD"):
         if ui.find(x, exact=True): ui.tap(x, exact=True); break
     b["widgets"] = until(widgets, 10) or []; res(len(b["widgets"]) == 1, "old: a widget is placed", b["widgets"])
@@ -342,7 +345,7 @@ def after(new):
 
 
 def library_line():
-    try: tab("Settings"); reveal("Reload library"); return ui.texts()
+    try: ui.settings("Reload library"); reveal("Reload library"); return ui.texts()
     except TimeoutError: return []
 
 

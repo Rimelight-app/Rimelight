@@ -49,7 +49,11 @@ internal object Scroll {
 
     fun UiAutomatorTestScope.setup(test: String) {
         when (test) {
-            "scrollSettings", "scrollSettingsLoop", "scrollSettingsPlaying" -> settingsTop()
+            "scrollSettings", "scrollSettingsLoop", "scrollSettingsPlaying" -> {
+                settingsTop()
+                // Since 1.8.1 the longest of its pages is Appearance.
+                device.findObject(By.pkg(JourneyGuard.APP).text("Appearance"))?.let { it.checkedClick(); SystemClock.sleep(1_200) }
+            }
             "scrollLiveCovers" -> settingsRow("Live covers")
             "scrollAppIcon" -> settingsRow("App icon")
             "scrollAlbums", "scrollAlbumsLoop", "scrollTabsLoop", "scrollAlbumsZigzag", "scrollAlbumsCatch",
@@ -104,7 +108,9 @@ internal object Scroll {
             SystemClock.sleep(800)
             if (page == null || device.wait(Until.hasObject(By.pkg(JourneyGuard.APP).text(page)), 6_000) == true) break
         }
+        // (Since 1.8.1 the first Settings page may fit on the screen: then nothing scrolls.)
         repeat(3) {
+            if (!device.hasObject(By.pkg(JourneyGuard.APP).scrollable(true))) return
             target().checkedFling(Direction.UP, 8_000)
             device.waitForIdle()
         }
@@ -133,7 +139,7 @@ internal object Scroll {
     fun UiAutomatorTestScope.libraryTab(tab: String) {
         val d = device
         toLibrary()
-        fun find() = fresh { d.findObjects(By.pkg(JourneyGuard.APP).text(tab)).firstOrNull {
+        fun find() = fresh { d.findObjects(By.pkg(JourneyGuard.APP).text(libraryName(tab))).firstOrNull {
             it.visibleCenter.y < d.displayHeight * .25 && it.visibleBounds.width() > 80
         } }
         // Back to the strip's start first (Albums is its first pill), then forward to the tab.
@@ -455,3 +461,6 @@ internal object Scroll {
         SystemClock.sleep(1_000)
     }
 }
+
+/** The Library's tab [label] as it is written: "Favorites" until 1.8.0. */
+internal fun libraryName(label: String): java.util.regex.Pattern = java.util.regex.Pattern.compile(if (label == "Favourites") "Favou?rites" else java.util.regex.Pattern.quote(label))
