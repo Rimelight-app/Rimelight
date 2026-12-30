@@ -105,7 +105,7 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         settle(4_000)
         menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
         assertTrue("now the first", texts().getValue("Kitchen") < texts().getValue("Long drive"))
-        
+
         // 1.8.2: it is there, so it is asked first; Cancel adds nothing.
         tap("Kitchen"); await("the question") { sees("This song is already in this playlist.") }; settle()
         tap("Cancel"); settle(); assertEquals(3, onServer("c").size); assertEquals(1, updates())
