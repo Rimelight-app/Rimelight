@@ -48,13 +48,43 @@ import com.tonihk00.clearplay.ui.components.GlassField
 import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.SectionLabel
 import com.tonihk00.clearplay.ui.components.SongRow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val SLOW_MS = 500L
+
+/** The answers to the last queries, for as long as the page is in the back stack. */
+internal class Answers : LinkedHashMap<String, SearchResult>(32, .75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SearchResult>) = size > KEPT
+
+    companion object { const val KEPT = 24 }
+}
+
+/** The music on the phone with the words it is found by. They are made once, off the main thread: taking apart every name at every letter held up typing. */
+internal class PhoneWords(val songs: List<Song>, private val words: List<String>) {
+    /** Songs with [query]'s words in their title, artist or album, the first [MOST]. */
+    fun find(query: String): List<Song> {
+        val asked = SearchText.words(query).split(' ').filter { it.isNotEmpty() }
+        if (asked.isEmpty()) return emptyList()
+        val found = ArrayList<Song>()
+        for (i in songs.indices) if (asked.all(words[i]::contains)) { found += songs[i]; if (found.size == MOST) break }
+        return found
+    }
+
+    companion object {
+        const val MOST = 60
+
+        suspend fun of(songs: List<Song>) = withContext(Dispatchers.Default) {
+            PhoneWords(songs, songs.map { s -> ensureActive(); SearchText.words(listOfNotNull(s.title, s.artist, s.album).joinToString(" ")) })
+        }
+    }
+}
 
 /** Searches as you type (60 songs, 18 albums, 12 artists), like the desktop search page. */
 @Composable
@@ -65,7 +95,8 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
     // The library on the phone answers each letter in some milliseconds; the server is asked once typing pauses.
     val from by remember(client) { (client as? AppLibrary)?.from ?: MutableStateFlow(null) }.collectAsState()
     fun key(q: String) = "search@${System.identityHashCode(client)}$from:$q"
-    var result by remember(client) { mutableStateOf(cache.map[key(query.trim())] as SearchResult?) }
+    val answers = remember(cache) { cache.map.getOrPut("search") { Answers() } as Answers }
+    var result by remember(client) { mutableStateOf(answers[key(query.trim())]) }
     var failed by remember(client) { mutableStateOf(false) }
     // The answer is taking long: the last query's results stop standing in for this one's.
     var slow by remember(client) { mutableStateOf(false) }
@@ -82,14 +113,14 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
             slow = false; failed = false
             if (q.isEmpty()) { result = null; return@collectLatest }
             library.stamps("song", "album", "artist").conflate().collect {
-                com.tonihk00.clearplay.ui.attempt { library.search(q) }.onSuccess { if (it != result) result = it; cache.map[key(q)] = it }.onFailure { failed = result == null }
+                com.tonihk00.clearplay.ui.attempt { library.search(q) }.onSuccess { if (it != result) result = it; answers[key(q)] = it }.onFailure { failed = result == null }
             }
         }
     } else if (from != AppLibrary.From.Opening) LaunchedEffect(query, client, attempt, from) {
         val q = query.trim()
         slow = false
         if (q.isEmpty() || client == null) { result = null; failed = false; return@LaunchedEffect }
-        (cache.map[key(q)] as SearchResult?)?.let { result = it; failed = false; return@LaunchedEffect }
+        answers[key(q)]?.let { result = it; failed = false; return@LaunchedEffect }
         // An earlier query's failure says nothing about this one.
         failed = false
         delay(220)
@@ -99,7 +130,7 @@ fun SearchScreen(bottomPadding: Dp, playingId: String?, autoFocus: Boolean = tru
             val found = com.tonihk00.clearplay.data.api.SearchRanking.ranked(q, client.search(q, artists = 40), 12)
             result = found
             failed = false
-            cache.map[key(q)] = found
+            answers[key(q)] = found
             slow = false
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Typing on cancels the search before: that isn't a failure (it used to leave
@@ -141,13 +172,19 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
     // Offline the phone's own music is found too, as its own group.
     val phone = com.tonihk00.clearplay.ui.LocalPhoneMusic.current
     val offline = !com.tonihk00.clearplay.ui.LocalOnline.current
-    val here = remember(phone, query, offline) { if (offline) onThisPhone(phone, query) else emptyList() }
+    val cache = com.tonihk00.clearplay.ui.screenCache()
+    var words by remember { mutableStateOf(cache.map["phone-words"] as PhoneWords?) }
+    LaunchedEffect(phone, offline) {
+        if (offline && phone.isNotEmpty() && words?.songs !== phone) words = PhoneWords.of(phone).also { cache.map["phone-words"] = it }
+    }
+    val here = remember(phone.isEmpty(), words, query, offline) { if (offline && phone.isNotEmpty()) words?.find(query).orEmpty() else emptyList() }
     when {
         query.isBlank() -> return EmptyState(R.drawable.ic_search, "Find something to play", "Search your whole library as you type.")
         failed -> return EmptyState(R.drawable.ic_circle_alert, "Search failed", "Check the connection to your server.", action = onRetry?.let { "Retry" to it })
         result == null -> return
         result.songs.isEmpty() && result.albums.isEmpty() && result.artists.isEmpty() && here.isEmpty() ->
-            return EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
+            // (Not before the phone's music was looked through, a moment after the page opened.)
+            return if (offline && phone.isNotEmpty() && words == null) Unit else EmptyState(R.drawable.ic_search, "Nothing found", "No songs, albums or artists match “${query.trim()}”.")
     }
     val r = result!!
     val list = rememberLazyListState()
@@ -186,11 +223,4 @@ fun SearchResults(result: SearchResult?, query: String, failed: Boolean, bottomP
             }
         }
     }
-}
-
-/** Phone music with [query]'s words in its title, artist or album. */
-private fun onThisPhone(phone: List<Song>, query: String): List<Song> {
-    val words = SearchText.words(query).split(' ').filter { it.isNotEmpty() }
-    if (words.isEmpty()) return emptyList()
-    return phone.filter { s -> SearchText.words(listOfNotNull(s.title, s.artist, s.album).joinToString(" ")).let { t -> words.all(t::contains) } }.take(60)
 }
