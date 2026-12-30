@@ -215,4 +215,67 @@ class V181AlbumsTest : V180App(V180Server(List(60) { i ->
         await("renamed") { nd.playlists.single().name == "Evening walk home" }
         assertNotEquals(0, nd.playlists.single().entry.size)
     }
+
+    // ---- 1.8.2: Rediscover ----
+
+    private fun days(n: Long, seconds: Long = 0) = java.time.Instant.now().minus(n, java.time.temporal.ChronoUnit.DAYS).plusSeconds(seconds).toEpochMilli()
+    /** [album] was played [times] times, last [ago] days ago. */
+    private fun played(album: Int, times: Int, ago: Long) = run { repeat(times) { app.appLibrary!!.listened("s$album", days(ago + times - 1 - it)) } }
+
+    @Test fun rediscoverHasWhatWasLeftAlone() {
+        signIn(); run { app.appLibrary!!.sync.join() }
+        val lib = app.appLibrary!!
+        fun ask(now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(), plays: (String) -> Boolean = { true }) = run { lib.albumsWith(lib.rediscover(plays, now)) }.map { it.name }
+        assertEquals("plays without a date don't count", emptyList<String>(), ask())
+        played(1, 2, 61); played(2, 2, 59); played(3, 1, 90); played(5, 5, 400)
+        assertEquals(setOf("Album 01", "Album 05"), ask().toSet())
+        assertEquals("asked of nobody", 0, nd.log.count { it.startsWith("getAlbumList2") && "frequent" in it })
+        val today = java.time.ZonedDateTime.now()
+        assertTrue("two days later the next one", "Album 02" in ask(today.plusDays(2)))
+        assertEquals("what doesn't play now is left out", listOf("Album 05"), ask { id -> id == nd.albums.first { it.name == "Album 05" }.id })
+        // Exactly 60 days.
+        val at = java.time.ZonedDateTime.parse("2026-12-30T10:00:00Z")
+        assertEquals(java.time.Instant.parse("2026-10-31T10:00:00Z").epochSecond * 1_000_000_000L, com.tonihk00.clearplay.data.library.Rediscover.before(at))
+        for (i in 6..40) played(i, 2, 100)
+        val now = ask(today)
+        assertEquals(12, now.size); assertEquals("the same all day", now, ask(today))
+        assertNotEquals("others tomorrow", now, ask(today.plusDays(1)))
+        assertEquals("the normal list is as it was", byName, stored(AlbumSort.Name))
+    }
+
+    @Test fun rediscoverMixesArtistsAndDays() {
+        val pool = List(40) { com.tonihk00.clearplay.data.library.Unplayed("a$it", "artist ${it % 9}", null) }
+        fun pick(day: Long = 5, account: String = "toni@a", of: List<com.tonihk00.clearplay.data.library.Unplayed> = pool) = com.tonihk00.clearplay.data.library.Rediscover.pick(of, day, account)
+        val a = pick()
+        assertEquals("every artist first", 9, a.take(9).map { it.drop(1).toInt() % 9 }.toSet().size)
+        assertEquals("then filled up", 12, a.toSet().size)
+        assertEquals("whatever order they are read in", a, pick(of = pool.reversed()))
+        assertNotEquals(a, pick(day = 6)); assertNotEquals(a, pick(account = "toni@b"))
+        val without = pick(of = pool.filter { it.id != a[11] })
+        assertEquals("one was played: the others stay", a.take(11), without.take(11))
+        assertEquals(3, pick(of = pool.take(3)).size); assertTrue(pick(of = emptyList()).isEmpty())
+    }
+
+    @Test fun rediscoverOpensFromTheSortSheet() {
+        open()
+        tapIcon("Sort albums"); await("the orders") { sees(AlbumSort.Year.label) }; settle()
+        assertFalse("nothing qualifies", sees("Rediscover")); tap(AlbumSort.Year.label); settle()
+        val some = (10..33).toList()
+        for (i in some) played(i, 2, 80)
+        settle(); goTo("Stats"); goTo("Library"); scrollTo(20)
+        val grid = tiles()
+        tapIcon("Sort albums"); await("the orders") { sees("Rediscover") }; settle()
+        assertTrue(sees("Albums you haven’t played in a while"))
+        tap("Rediscover"); await("the page") { sees("Rediscover") && !sees(AlbumSort.Year.label) }; settle()
+        val there = tiles()
+        assertTrue("$there", there.size >= 4 && there.all { it.removePrefix("Album ").toInt() in some })
+        assertEquals("not an order", AlbumSort.Year, app.settings.state.value.albumSort)
+        // One of them is played from its page: it stays in the selection that is open.
+        tap(there[0]); await("the album") { sees("ALBUM") }
+        listen(there[0], System.currentTimeMillis()); tapIcon("Back")
+        assertEquals(there, tiles())
+        tapIcon("Back")
+        assertEquals("the grid as it was left", grid, tiles())
+        assertEquals(stored(AlbumSort.Year).toSet(), byName.toSet())
+    }
 }

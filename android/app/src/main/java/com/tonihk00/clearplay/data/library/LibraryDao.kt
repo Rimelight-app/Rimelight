@@ -52,6 +52,9 @@ interface LibraryDao {
     @Query("SELECT * FROM album ORDER BY playedAt DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByPlayed(size: Int, offset: Int): List<AlbumRow>
     @Query("SELECT * FROM album ORDER BY playCount DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByPlays(size: Int, offset: Int): List<AlbumRow>
     @Query("SELECT * FROM album ORDER BY coalesce(year, 0) DESC, pos LIMIT :size OFFSET :offset") suspend fun albumsByYear(size: Int, offset: Int): List<AlbumRow>
+    /** Played [plays] times or more, and not since [before] ([Rediscover]). A last listen that isn't known doesn't count. */
+    @Query("SELECT id, artistId, artist FROM album WHERE playCount >= :plays AND playedAt <= :before ORDER BY playedAt, id")
+    suspend fun albumsLeftAlone(plays: Int, before: Long): List<Unplayed>
     @Query("SELECT * FROM album ORDER BY RANDOM() LIMIT :size") suspend fun albumsRandom(size: Int): List<AlbumRow>
     @Query("SELECT * FROM album WHERE starredAt IS NOT NULL ORDER BY starredAt DESC, id") suspend fun albumsLiked(): List<AlbumRow>
     @Query("SELECT * FROM album WHERE (minYear BETWEEN :from AND :to) OR (maxYear BETWEEN :from AND :to) $BY_DATE") suspend fun albumsOfYears(from: Int, to: Int): List<AlbumRow>

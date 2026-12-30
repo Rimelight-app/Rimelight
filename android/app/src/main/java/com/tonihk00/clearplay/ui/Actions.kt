@@ -39,6 +39,8 @@ interface UiActions {
     fun openArtist(id: String) {}
     fun openPlaylist(id: String) {}
     fun openGenre(name: String) {}
+    /** The page with these albums ([com.tonihk00.clearplay.data.library.Rediscover]). */
+    fun openRediscover(ids: List<String>) {}
     /** [queue]: the list's name for Android Auto's queue title (a playlist, Favourite songs). */
     fun play(songs: List<Song>, index: Int = 0, shuffle: Boolean = false, queue: String? = null) {}
     /** Pause, or resume what is loaded. */

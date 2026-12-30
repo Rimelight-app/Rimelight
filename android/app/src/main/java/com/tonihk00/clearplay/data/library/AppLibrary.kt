@@ -229,6 +229,17 @@ class AppLibrary(
         }.map { it.toAlbum() }
     }
 
+    /** Today's albums to rediscover, those of them that [plays] just now; none while nothing is stored. The server isn't asked. */
+    suspend fun rediscover(plays: (String) -> Boolean, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): List<String> {
+        val pool = here { albumsLeftAlone(Rediscover.PLAYS, Rediscover.before(now)) }.orEmpty()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            Rediscover.pick(pool.asSequence().filter { plays(it.id) }.take(Rediscover.POOL).toList(), now.toLocalDate().toEpochDay(), "${client.server.user}@${client.server.baseUrl}")
+        }
+    }
+
+    /** The albums with [ids], in that order. */
+    suspend fun albumsWith(ids: List<String>): List<Album> = here { albumsByIds(ids).map { it.toAlbum() } }.orEmpty()
+
     override suspend fun album(id: String): Album {
         if (isPhones(id)) return onPhone.value.album(id)
         return stored({ album(id) }) {

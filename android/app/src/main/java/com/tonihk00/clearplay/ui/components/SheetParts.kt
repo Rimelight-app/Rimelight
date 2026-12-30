@@ -141,10 +141,10 @@ val sheetEnd: Dp @Composable get() = if (onLiquid()) LiquidGeometry.sheetRowInse
 
 /**
  * Asks for one of [options]: one row each, a tick at the one in use. A tap takes it and closes the sheet.
- * [detail]: a second line that says what the option does.
+ * [detail]: a second line that says what the option does. [more]: what else the sheet offers, under a line.
  */
 @Composable
-fun <T> ChoiceSheet(title: String, options: List<T>, selected: T, label: (T) -> String, onDismiss: () -> Unit, below: String? = null, detail: (T) -> String? = { null }, onSelect: (T) -> Unit) {
+fun <T> ChoiceSheet(title: String, options: List<T>, selected: T, label: (T) -> String, onDismiss: () -> Unit, below: String? = null, detail: (T) -> String? = { null }, more: SheetMore? = null, onSelect: (T) -> Unit) {
     GlassSheet(title, onDismiss) {
         val liquid = onLiquid()
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = sheetEnd)) {
@@ -168,9 +168,28 @@ fun <T> ChoiceSheet(title: String, options: List<T>, selected: T, label: (T) -> 
                     }
                 }
             }
+            if (more != null) {
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = SheetSide, vertical = 6.dp), color = Cp.Border)
+                Row(
+                    Modifier.fillMaxWidth().then(if (liquid) Modifier.padding(horizontal = LiquidGeometry.sheetRowInset) else Modifier)
+                        .clip(RoundedCornerShape(if (liquid) LiquidGeometry.sheetRowRadius else 0.dp))
+                        .clickable(role = Role.Button) { onDismiss(); more.onClick() }
+                        .heightIn(min = 52.dp).padding(horizontal = if (liquid) 14.dp else SheetSide, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(more.title, style = MaterialTheme.typography.titleMedium.playerText(liquid), color = Cp.TextStrong)
+                        Text(more.line, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft)
+                    }
+                    CpIcon(R.drawable.ic_chevron_right, size = 20.dp, tint = Cp.TextSoft)
+                }
+            }
         }
     }
 }
+
+/** Something a [ChoiceSheet] leads to that isn't one of its choices. */
+class SheetMore(val title: String, val line: String, val onClick: () -> Unit)
 
 /** Destructive, and what went wrong; light enough to be read on glass. */
 internal val Danger = Color(0xFFF87171)

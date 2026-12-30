@@ -86,6 +86,7 @@ import com.tonihk00.clearplay.ui.components.LocalClient
 import com.tonihk00.clearplay.ui.components.Logo
 import com.tonihk00.clearplay.ui.components.PillTabs
 import com.tonihk00.clearplay.ui.components.SectionLabel
+import com.tonihk00.clearplay.ui.components.SheetMore
 import com.tonihk00.clearplay.ui.components.SimpleRow
 import com.tonihk00.clearplay.ui.components.SongRow
 import com.tonihk00.clearplay.ui.components.formatLongDuration
@@ -128,6 +129,21 @@ fun LibraryScreen(
     val library = com.tonihk00.clearplay.ui.LocalLibrary.current ?: LocalClient.current
     val owner = remember(library) { ownerKey(library) }
     var sorting by remember { mutableStateOf(false) }
+    // Looked for when the sheet is asked for, not while the albums load; a moment later it opens, with it or without.
+    var rediscover by remember(library) { mutableStateOf(emptyList<String>()) }
+    val actions = LocalActions.current
+    val asking = androidx.compose.runtime.rememberCoroutineScope()
+    val playable = com.tonihk00.clearplay.ui.LocalPlayable.current
+    fun sort() {
+        if (sorting) return
+        asking.launch {
+            val now = playable.value
+            rediscover = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                kotlinx.coroutines.withTimeoutOrNull(REDISCOVER_MS) { runCatching { (library as? AppLibrary)?.rediscover(now::album) }.getOrNull() }
+            }.orEmpty()
+            sorting = true
+        }
+    }
     // Before the library was read once, the server sends it page by page, by name.
     val sorts = onAlbumSort != null && current == 0 && isStored(library)
     Column(modifier.fillMaxSize()) {
@@ -138,7 +154,7 @@ fun LibraryScreen(
         ) { selecting ->
             if (selecting && liquid) SelectionTitle(selection.size, selectAll, { selection.clear() }, liquid = true)
             else if (selecting) SelectionBar(selection.values.toList(), selectAll, { selection.clear() })
-            else LibraryHeader(albumSort.takeIf { sorts }) { sorting = true }
+            else LibraryHeader(albumSort.takeIf { sorts }, ::sort)
         }
         PinnedControl(pageHaze = libraryHaze, header = {
             if (!liquid) {
@@ -165,8 +181,12 @@ fun LibraryScreen(
             }
         }
     }
-    if (sorting && onAlbumSort != null) ChoiceSheet("Sort albums", AlbumSort.entries, albumSort, AlbumSort::label, { sorting = false }, onSelect = onAlbumSort)
+    if (sorting && onAlbumSort != null) ChoiceSheet("Sort albums", AlbumSort.entries, albumSort, AlbumSort::label, { sorting = false },
+        more = rediscover.takeIf { it.isNotEmpty() }?.let { ids -> SheetMore("Rediscover", REDISCOVER_LINE) { actions.openRediscover(ids) } }, onSelect = onAlbumSort)
 }
+
+/** So long the sort sheet waits for [AppLibrary.rediscover]: nobody notices, and a phone that is busy still gets its sheet. */
+private const val REDISCOVER_MS = 200L
 
 /** [sort]: the Albums tab's order, while there is a button for it. */
 @Composable

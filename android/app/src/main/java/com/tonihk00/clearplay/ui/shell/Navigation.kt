@@ -289,6 +289,11 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
                 com.tonihk00.clearplay.ui.library.DecadeScreen(it.arguments?.getInt("start") ?: 2000, p.bottom) { safe.back() }
             } }
         }
+        composable("rediscover/{ids}", listOf(navArgument("ids") { type = NavType.StringType })) {
+            OnTravelPage(it) { com.tonihk00.clearplay.ui.components.Page {
+                com.tonihk00.clearplay.ui.library.RediscoverScreen(dec(it.arguments?.getString("ids")).split('\n'), p.bottom) { safe.back() }
+            } }
+        }
         composable("genre/{name}", listOf(navArgument("name") { type = NavType.StringType })) {
             com.tonihk00.clearplay.ui.components.Page {
                 GenreScreen(dec(it.arguments?.getString("name")), p.bottom, p.playingId) { safe.back() }

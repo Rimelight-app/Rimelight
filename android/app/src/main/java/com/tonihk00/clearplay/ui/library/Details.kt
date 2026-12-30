@@ -503,6 +503,22 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
 @Composable
 fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
     val state by rememberLoad("decade:$start", *Shows.decade) { albumsByYear(start, start + 9) }
+    AlbumsPage(state, "Decade", "${start}s", { com.tonihk00.clearplay.ui.components.countOf(it.size, "album") }, bottomPadding, onBack)
+}
+
+/** [ids]: chosen when the page was opened (Library → Sort albums → Rediscover). They stay while it is open, also when one is played. */
+@Composable
+fun RediscoverScreen(ids: List<String>, bottomPadding: Dp, onBack: () -> Unit) {
+    val state by rememberLoad(rediscoverName(ids), *Shows.albums) { (this as? com.tonihk00.clearplay.data.library.AppLibrary)?.albumsWith(ids).orEmpty() }
+    AlbumsPage(state, "Albums", "Rediscover", { REDISCOVER_LINE }, bottomPadding, onBack)
+}
+
+internal const val REDISCOVER_LINE = "Albums you haven’t played in a while"
+internal fun rediscoverName(ids: List<String>) = "rediscover:${ids.joinToString(",")}"
+
+/** A page that is a grid of albums under its title. */
+@Composable
+private fun AlbumsPage(state: com.tonihk00.clearplay.ui.Load<List<Album>>, label: String, title: String, line: (List<Album>) -> String, bottomPadding: Dp, onBack: () -> Unit) {
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { albums: List<Album> ->
@@ -515,12 +531,9 @@ fun DecadeScreen(start: Int, bottomPadding: Dp, onBack: () -> Unit) {
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, top = 64.dp, bottom = 8.dp)) {
-                            SectionLabel("Decade")
-                            Text("${start}s", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
-                            Text(
-                                "${albums.size} album${if (albums.size == 1) "" else "s"}",
-                                style = MaterialTheme.typography.titleMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 4.dp),
-                            )
+                            SectionLabel(label)
+                            Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
+                            Text(line(albums), style = MaterialTheme.typography.titleMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                     items(albums, key = { it.id }) { SelectableAlbum(it, null) }

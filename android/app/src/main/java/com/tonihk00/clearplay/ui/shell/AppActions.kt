@@ -118,6 +118,9 @@ internal class AppActions(
     override fun openPlaylist(id: String) = open("playlist/${URLEncoder.encode(id, "UTF-8")}", "playlist:$id", Shows.playlist) { playlistPage(id) }
     override fun openGenre(name: String) = open("genre/${URLEncoder.encode(name, "UTF-8")}", "genre:$name", Shows.genre) { genrePage(name) }
     override fun openDecade(start: Int) = open("decade/$start", "decade:$start", Shows.decade) { albumsByYear(start, start + 9) }
+    // The albums are in the page's address: it has the same ones after the app was started again.
+    override fun openRediscover(ids: List<String>) =
+        open("rediscover/${URLEncoder.encode(ids.joinToString("\n"), "UTF-8")}", com.tonihk00.clearplay.ui.library.rediscoverName(ids), Shows.albums) { albumsWith(ids) }
 
     /** What of them plays now; says so when nothing does. */
     private fun playable(songs: List<Song>, index: Int = 0): Pair<List<Song>, Int>? =
