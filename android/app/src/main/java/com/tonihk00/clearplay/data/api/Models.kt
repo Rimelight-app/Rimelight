@@ -144,13 +144,25 @@ data class Starred(
     val songs: List<Song> = emptyList(),
 )
 
-/** One lyrics line; [timeMs] is null for unsynced lyrics. */
+/**
+ * A piece of a line that is sung at a time of its own (a word or a syllable): the letters of the shown text from [from]
+ * up to, not including, [to]. [voice] tells singers apart whose times overlap; null is the first.
+ */
 @Serializable
-data class LyricLine(val timeMs: Long?, val text: String)
+data class LyricSpan(val startMs: Long, val endMs: Long? = null, val from: Int, val to: Int, val voice: String? = null)
+
+/**
+ * One lyrics line; [timeMs] is null for unsynced lyrics. [spans]: its words with their times, in the order of the
+ * text (1.8.2); empty when only the line's time is known. Files saved before 1.8.2 have neither these nor [endMs].
+ */
+@Serializable
+data class LyricLine(val timeMs: Long?, val text: String, val endMs: Long? = null, val spans: List<LyricSpan> = emptyList())
 
 @Serializable
 data class Lyrics(val lines: List<LyricLine>) {
     val synced get() = lines.isNotEmpty() && lines.all { it.timeMs != null }
+    /** Some of its lines say when each word is sung. */
+    val wordSynced get() = lines.any { it.spans.isNotEmpty() }
 }
 
 /** Library scan state from getScanStatus. */

@@ -2,20 +2,26 @@ package com.tonihk00.clearplay.data.api
 
 private val TIME = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 
-/** Parses LRC text into time-sorted lines; metadata tags are skipped. Same rules as the desktop. */
+private val OFFSET = Regex("""^\s*\[offset:\s*([+-]?\d{1,9})\s*]""", RegexOption.IGNORE_CASE)
+
+/**
+ * Parses LRC text into time-sorted lines; metadata tags are skipped, [offset:+N] moves every line N ms earlier.
+ * Same rules as the desktop. Lines in enhanced LRC get their words (LyricWords.kt).
+ */
 fun parseLrc(lrc: String): List<LyricLine> {
     val out = ArrayList<LyricLine>()
+    var offset = 0L
     for (raw in lrc.lines()) {
         val stamps = TIME.findAll(raw).toList()
-        if (stamps.isEmpty()) continue
-        val text = raw.replace(TIME, "").trim()
-        for (m in stamps) {
-            val (min, sec, frac) = m.destructured
-            val ms = if (frac.isEmpty()) 0 else frac.padEnd(3, '0').take(3).toLong()
-            out += LyricLine(min.toLong() * 60_000 + sec.toLong() * 1000 + ms, text)
+        if (stamps.isEmpty()) {
+            OFFSET.find(raw)?.let { offset = it.groupValues[1].toLong() }
+            continue
         }
+        val times = stamps.map { m -> m.destructured.let { (min, sec, frac) -> stampMs(min, sec, frac) } }
+        val line = readWords(raw.replace(TIME, "").trim(), times[0])
+        for (ms in times) out += LyricLine(ms, line.text, spans = wordsAt(line.spans, times, ms))
     }
-    return out.sortedBy { it.timeMs }
+    return settled(out, offset)
 }
 
 /**

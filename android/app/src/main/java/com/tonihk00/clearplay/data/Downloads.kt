@@ -141,7 +141,10 @@ class Downloads(private val context: Context, private val scope: CoroutineScope,
 
     /** A download's song with the request data it was read from (the same data isn't decoded again). */
     private class Known(val data: ByteArray, val song: Song?)
-    private var known = emptyMap<String, Known>()
+    @Volatile private var known = emptyMap<String, Known>()
+    /** Being removed: the index still lists them for a moment, but nothing may be saved for them any more. */
+    private val leaving = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val fills = java.util.Collections.synchronizedSet(HashSet<Job>())
 
     init {
         manager.addListener(object : DownloadManager.Listener {
@@ -180,6 +183,7 @@ class Downloads(private val context: Context, private val scope: CoroutineScope,
 
     fun download(client: SubsonicClient, songs: List<Song>, maxBitRate: Int, format: String?) {
         val todo = songs.filter { !it.isLocal && _states.value[it.id]?.let { st -> st.done || st.active } != true }
+        leaving.removeAll(todo.map { it.id }.toSet())
         for (s in todo) {
             val meta = s.copy(server = client.server.baseUrl)
             val request = DownloadRequest.Builder(s.id, client.streamUrl(s.id, maxBitRate, format).toUri())
@@ -190,7 +194,9 @@ class Downloads(private val context: Context, private val scope: CoroutineScope,
         }
         // Lyrics too, so the lyrics view works offline. After the downloads were asked for: a server
         // that doesn't answer writes nothing and never holds a download up.
-        scope.launch(Dispatchers.IO) { LyricsSync.fill(client, todo, lyrics) }
+        val fill = scope.launch(Dispatchers.IO) { LyricsSync.fill(client, todo, lyrics, client.server.baseUrl) { it !in leaving } }
+        fills += fill
+        fill.invokeOnCompletion { fills -= fill }
     }
 
     /**
@@ -217,23 +223,35 @@ class Downloads(private val context: Context, private val scope: CoroutineScope,
         }
     }
 
-    /** filesDir/lyrics/<id>.json: the lyrics saved with downloads (kept up to date by [LyricsSync]). */
-    val lyrics = LyricsStore(File(context.filesDir, "lyrics").apply { mkdirs() })
+    /** filesDir/lyrics: the lyrics saved with downloads (kept up to date by [LyricsSync]). */
+    val lyrics: LyricsStore = LyricsStore(File(context.filesDir, "lyrics").apply { mkdirs() }) { id ->
+        // Versions before 1.8.2 named the file only after the id, with "_" for what a name can't have.
+        fun plain(x: String) = x.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val name = plain(id)
+        known.keys.any { it != id && it.length == id.length && plain(it) == name }
+    }
+
+    /** The server the download of [id] came from (its address), or null: none, or one from before that was kept. */
+    fun serverOf(id: String): String? = known[id]?.song?.server
+
+    /** [id] is a finished download of [server]'s song, not one with the same id from elsewhere, and it stays. An unknown origin counts as [server]'s. */
+    fun holds(id: String, server: String?): Boolean =
+        _states.value[id]?.done == true && id !in leaving && (server == null || serverOf(id).let { it == null || it == server })
 
     /** Lyrics saved with a download, or null. */
-    fun savedLyrics(id: String): com.tonihk00.clearplay.data.api.Lyrics? = lyrics.load(id)
-
-    /** Saves a download's lyrics (written whole and renamed; nothing written when they are the same). */
-    fun saveLyrics(id: String, l: com.tonihk00.clearplay.data.api.Lyrics): Boolean = lyrics.save(id, l)
+    fun savedLyrics(id: String): com.tonihk00.clearplay.data.api.Lyrics? = lyrics.load(id, serverOf(id))
 
     fun remove(ids: Collection<String>) {
+        leaving += ids
         ids.forEach {
             DownloadService.sendRemoveDownload(context, CpDownloadService::class.java, it, false)
-            lyrics.delete(it)
+            lyrics.remove(it, serverOf(it))
         }
     }
 
     fun removeAll() {
+        synchronized(fills) { fills.toList() }.forEach { it.cancel() }
+        leaving += _states.value.keys
         DownloadService.sendRemoveAllDownloads(context, CpDownloadService::class.java, false)
         lyrics.deleteAll()
     }

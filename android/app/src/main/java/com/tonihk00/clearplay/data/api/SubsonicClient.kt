@@ -447,26 +447,36 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
     suspend fun song(id: String): Song = call("getSong", "id" to id).obj<Song>("song").copy(server = server.baseUrl)
 
     /**
-     * Synced lyrics first (OpenSubsonic getLyricsBySongId, which Navidrome fills from
-     * embedded tags and .lrc files), then the legacy getLyrics text, parsed as LRC when it
+     * Synced lyrics first (OpenSubsonic getLyricsBySongId, which Navidrome fills from embedded tags and
+     * sidecar files), with the words' times where the server has them (enhanced, 1.8.2: servers that don't
+     * know it leave it out of their answer), then the legacy getLyrics text, parsed as LRC when it
      * carries timestamps. [LyricsResult.None] only when the server answered that it has none;
      * [LyricsResult.Failed] for no answer (network, timeout, HTTP error, a body that isn't the
-     * server's JSON, an error status of getLyrics). A server without getLyricsBySongId (an error
-     * status) is asked the legacy way.
+     * server's JSON, a refused login, an error status of getLyrics). A server without getLyricsBySongId
+     * (another error status) is asked the legacy way.
      */
     override suspend fun lyrics(song: Song): LyricsResult {
         val structured = try {
-            call("getLyricsBySongId", "id" to song.id)
+            try {
+                call("getLyricsBySongId", "id" to song.id, "enhanced" to true)
+            } catch (e: SubsonicException) {
+                // It says that it doesn't take the new parameter: once more without.
+                if (e.code in LOGIN_ERRORS || !NOT_KNOWN.containsMatchIn(e.message)) throw e
+                call("getLyricsBySongId", "id" to song.id)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: SubsonicException) {
+            if (e.code in LOGIN_ERRORS) return LyricsResult.Failed(e)
             null // answered, but without OpenSubsonic lyrics: the legacy call decides
         } catch (e: Exception) {
             return LyricsResult.Failed(e)
         }
         if (structured != null) {
             val found = try {
-                structuredLyrics(structured)
+                off { structuredLyrics(structured) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 return LyricsResult.Failed(e) // an answer that isn't what the API describes
             }
@@ -487,25 +497,17 @@ class SubsonicClient(val server: ServerConfig, private val http: HttpClient = de
             return LyricsResult.Failed(e)
         }
         if (text.isNullOrBlank()) return LyricsResult.None
-        val lrc = parseLrc(text)
-        return LyricsResult.Found(if (lrc.isNotEmpty()) Lyrics(lrc) else Lyrics(text.lines().map { LyricLine(null, it.trim()) }))
+        return LyricsResult.Found(off { lyricsFromText(text) })
     }
 
-    /** getLyricsBySongId's best entry (synced first), or null for "lyricsList":{} / no lines. */
-    private fun structuredLyrics(root: JsonObject): Lyrics? {
-        val list = (root["lyricsList"] as? JsonObject)?.get("structuredLyrics") as? JsonArray
-        val entries = list?.map { it.jsonObject }.orEmpty()
-        val best = entries.firstOrNull { it["synced"]?.jsonPrimitive?.contentOrNull == "true" } ?: entries.firstOrNull()
-        val lines = (best?.get("line") as? JsonArray)?.map {
-            val o = it.jsonObject
-            LyricLine(o["start"]?.jsonPrimitive?.longOrNull, o["value"]?.jsonPrimitive?.contentOrNull.orEmpty())
-        }.orEmpty()
-        if (lines.isEmpty()) return null
-        val synced = best?.get("synced")?.jsonPrimitive?.contentOrNull == "true"
-        return Lyrics(if (synced) lines else lines.map { it.copy(timeMs = null) })
-    }
+    /** Reading a long song's words isn't work for the thread that draws. */
+    private suspend fun <T> off(block: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { block() }
 
     companion object {
+        /** Error codes about who asks (and 50, not allowed): no answer about the lyrics. */
+        private val LOGIN_ERRORS = setOf(40, 41, 42, 43, 44, 50)
+        private val NOT_KNOWN = Regex("enhanced|(unknown|unsupported|unexpected|invalid) (query )?(parameter|argument)", RegexOption.IGNORE_CASE)
+
         const val API_VERSION = "1.16.1"
         const val CLIENT = "Rimelight-Android"
         private const val INDEX_QUEUE = "indexBasedQueue"
