@@ -35,6 +35,9 @@ start)
   setsid nohup bash "$here/vm-run.sh" </dev/null >"$HYPR_VM/qemu.log" 2>&1 &
   for _ in $(seq 1 180); do grep -q READY-SHELL "$HYPR_VM/console.log" 2>/dev/null && break; sleep 1; done
   grep -q READY-SHELL "$HYPR_VM/console.log" || { cat "$HYPR_VM/qemu.log"; tail -40 "$HYPR_VM/console.log"; exit 1; }
+  # It says so a moment before it listens: a line sent then would be lost.
+  sleep 5
+  for _ in 1 2 3; do say 'echo listening' | grep -q listening && break; done
   # Everything runs as root in there; Hyprland wants to be told that this is meant.
   say 'ls -l /dev/dri; (Hyprland --i-am-really-stupid -c /etc/hypr-test.lua >/tmp/hypr.log 2>&1 &)'
   for _ in $(seq 1 60); do say 'hyprctl monitors' | grep -q 1280x800 && break; sleep 2; done
