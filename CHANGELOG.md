@@ -42,6 +42,7 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 - Shift and a click selected the wrong songs in a sorted or searched list.
 - Short messages and *Undo* didn't show over the fullscreen player.
 - A like given in the player was forgotten in the list once the next song played, and didn't show up in Favorites.
+- The close button of messages at the top had no name for screen readers.
 - With two accounts on the same server, likes and ratings of one could show for the other until the next start.
 
 Idea by @dimovvv1. Thank you!

@@ -1,5 +1,6 @@
 import { XIcon } from 'lucide-react'
 import { ToastContainer as Container } from 'react-toastify'
+import { useTranslation } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { toastColors } from '@/utils/toastColors'
 
@@ -8,6 +9,7 @@ import { toastColors } from '@/utils/toastColors'
  * at the bottom (plain glass; errors with a light red tint), in every theme.
  */
 export function ToastContainer() {
+  const { t } = useTranslation()
   return (
     <Container
       toastClassName={(context) => {
@@ -28,7 +30,7 @@ export function ToastContainer() {
         <button
           type="button"
           onClick={props.closeToast}
-          aria-label={props.ariaLabel}
+          aria-label={t('rimelight.close')}
           className="-my-1.5 ml-2 flex size-7 shrink-0 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
           <XIcon className="size-4" />
