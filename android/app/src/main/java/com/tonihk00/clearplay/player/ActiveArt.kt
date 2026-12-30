@@ -101,15 +101,30 @@ object ActiveArt {
 
 /**
  * [raw] as the media session sees it: the same player, but the playing song's published artwork URI
- * is the sharp one once it is ready ([show]). The queue's items, the timeline and playback are
- * untouched. Main thread, like the player.
+ * is the sharp one once it is ready ([show]), and while it plays the position is this moment's
+ * ([played]). The queue's items, the timeline and playback are untouched. Main thread, like the player.
  */
 @OptIn(UnstableApi::class)
-class ActiveArtPlayer(val raw: Player) : ForwardingPlayer(raw) {
+class ActiveArtPlayer(val raw: Player, private val played: PlayedPosition = PlayedPosition()) : ForwardingPlayer(raw) {
     private val listeners = CopyOnWriteArrayList<Player.Listener>()
     private var from: Uri? = null
     private var to: Uri? = null
     private var last: Pair<MediaMetadata, MediaMetadata>? = null
+
+    init {
+        // Before the session's own listener, which reads the position when these come.
+        raw.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = played.settled()
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = played.settled()
+        })
+    }
+
+    override fun getCurrentPosition(): Long = now(super.getCurrentPosition())
+
+    override fun getContentPosition(): Long = now(super.getContentPosition())
+
+    private fun now(position: Long): Long =
+        if (raw.isPlaying) played.of(position, raw.playbackParameters.speed, raw.duration) else position
 
     override fun addListener(listener: Player.Listener) {
         listeners.addIfAbsent(listener)

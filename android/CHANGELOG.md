@@ -14,6 +14,7 @@ Called ClearPlay for Android up to 1.6.0.
   - Import lyrics: an .lrc or .elrc file (UTF-8, up to 1 MB) for one song. It is only on this phone and is shown until you remove it. Signing out removes it.
   - Retry.
 - If the lyrics couldn't be loaded, the page says so instead of "No lyrics".
+- Lyrics keep time better: they ran up to a quarter of a second late, by another amount every few seconds.
 
 ### Library
 - **Adding a song that is in the playlist already asks first:** add only the new songs, all of them, or none.

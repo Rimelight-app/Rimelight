@@ -115,6 +115,7 @@ class PlaybackService : MediaLibraryService() {
             sourceBits = { nextBits },
         )
         bitPerfect = output
+        val played = PlayedPosition()
         val renderers = object : DefaultRenderersFactory(this) {
             // Float decoding only for songs above 16 bits (see HiResAudioRenderer).
             override fun buildAudioRenderers(
@@ -125,7 +126,7 @@ class PlaybackService : MediaLibraryService() {
                 super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, built)
                 built.mapTo(out) {
                     if (it.javaClass == MediaCodecAudioRenderer::class.java) {
-                        HiResAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink)
+                        HiResAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink, played::looked)
                     } else it
                 }
             }
@@ -253,8 +254,9 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().also { it.setSmallIcon(R.drawable.ic_stat_clearplay) },
         )
-        // The system's media card gets the playing song's cover in full (ActiveArt); all else is the player's own.
-        val shown = ActiveArtPlayer(player)
+        // The system's media card gets the playing song's cover in full (ActiveArt), and the
+        // app the position of this moment (PlayedPosition); all else is the player's own.
+        val shown = ActiveArtPlayer(player, played)
         val covers = CoverBitmapLoader(this, scope, onSharp = shown::show)
         scope.launch {
             app.session.map { app.client?.server?.baseUrl }.distinctUntilChanged().drop(1).collect {

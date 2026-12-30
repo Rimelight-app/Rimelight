@@ -43,6 +43,8 @@ class HiResAudioRenderer(
     handler: Handler?,
     listener: AudioRendererEventListener?,
     sink: AudioSink,
+    /** The player just read the position from the sound output (playback thread); see [PlayedPosition]. */
+    private val onPositionRead: () -> Unit = {},
 ) : MediaCodecAudioRenderer(context, codecAdapterFactory, selector, enableDecoderFallback, handler, listener, sink) {
 
     override fun getMediaFormat(format: Format, codecMimeType: String, codecMaxInputSize: Int, codecOperatingRate: Float): MediaFormat {
@@ -52,6 +54,8 @@ class HiResAudioRenderer(
         }
         return mf
     }
+
+    override fun getPositionUs(): Long = super.getPositionUs().also { onPositionRead() }
 
     override fun canReuseCodec(codecInfo: MediaCodecInfo, oldFormat: Format, newFormat: Format, isExplicitReuse: Boolean): DecoderReuseEvaluation {
         if (needsFloatDecode(oldFormat.pcmEncoding) != needsFloatDecode(newFormat.pcmEncoding)) {
