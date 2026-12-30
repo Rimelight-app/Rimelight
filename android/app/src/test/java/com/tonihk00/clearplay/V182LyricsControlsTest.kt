@@ -69,6 +69,22 @@ private fun app() = ClearPlayApp.instance
 private fun signIn(client: SubsonicClient) =
     ClearPlayApp::class.java.getDeclaredField("session").apply { isAccessible = true }.set(app(), MutableStateFlow<Session>(Session.Active(client)))
 
+/** The app looks through its downloads when it starts: until that is over, it would take [downloaded]'s away again. */
+private fun downloadsRead() {
+    val d = app().downloads
+    fun until(cond: () -> Boolean) { val end = System.nanoTime() + 15_000_000_000L; while (!cond()) { check(System.nanoTime() < end); org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(2) } }
+    fun field(n: String) = d.javaClass.getDeclaredField(n).apply { isAccessible = true }.get(d)
+    until { (field("manager") as androidx.media3.exoplayer.offline.DownloadManager).isInitialized }
+    @Suppress("UNCHECKED_CAST") val states = field("_states") as MutableStateFlow<Map<String, DownloadState>>
+    // Twice: the first answer may be of a look that had begun before.
+    repeat(2) {
+        val mark = mapOf("mark" to DownloadState(0, 0f))
+        states.value = mark
+        d.javaClass.getDeclaredMethod("refresh").apply { isAccessible = true }.invoke(d)
+        until { states.value !== mark }
+    }
+}
+
 /** [songs] are finished downloads of [server]. */
 private fun downloaded(vararg songs: Song, server: String? = SERVER) {
     val d = app().downloads
@@ -109,7 +125,7 @@ class V182LyricsLoaderTest {
     private val shown get() = lyrics.state as? LyricsState.Ready
     private val store get() = app().downloads.lyrics
 
-    @Before fun signedIn() { signIn(FakeServer.client) }
+    @Before fun signedIn() { signIn(FakeServer.client); downloadsRead() }
     @After fun clean() { store.deleteAll(); app().ownLyrics.forget(LyricsTrack.of(a, app().client).account); downloaded() }
 
     private suspend fun until(what: String, cond: () -> Boolean) = try {
