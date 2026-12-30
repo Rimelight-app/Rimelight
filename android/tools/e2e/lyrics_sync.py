@@ -158,9 +158,9 @@ def remove_all_downloads():
         n = ui.scroll_to("Remove all downloads", exact=True)
     except TimeoutError:
         # The row shows only while something is downloaded (a fresh install: nothing to remove).
-        if ui.scroll_to("Storage used", exact=True, up=True) and any(t.startswith("0 songs ") for t in ui.texts()):
-            for _ in range(6):
-                ui.swipe(ui.sx(540), ui.sy(700), ui.sx(540), ui.sy(1800), 200)
+        if ui.scroll_to("Cover cache", exact=True, up=True):
+            ui.key("KEYCODE_BACK")
+            time.sleep(1)
             return
         raise
     ui.tap_xy(*n["center"])
