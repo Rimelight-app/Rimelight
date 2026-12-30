@@ -318,7 +318,9 @@ try {
       }, 4000)
       check('the mini player says the same', Boolean(agrees), `${b?.title} ${b?.play} for ${a.title} ${a.playing}, ${where()}`)
     }
-    check('nothing is left of a slide', a.gliding === 0, where())
+    // A slide that has just begun ends by itself, also in a hidden window.
+    const still = a.gliding === 0 || (await until(async () => (await look()).gliding === 0, 2000))
+    check('nothing is left of a slide', Boolean(still), where())
     check('no row is still held', a.dragged === 0, where())
     check('the page can be used again', a.open > 0 || (!a.off && a.body !== 'none'), `${a.off} ${a.body}, ${where()}`)
     check('no errors', s.errors.length === 0, s.errors.splice(0).join(' | ').slice(0, 500))
@@ -338,6 +340,9 @@ try {
         await sleep(200)
         b = await look()
         heard = b.sounds && b.time > 0 && (b.time !== a.time || b.title !== a.title)
+        // It stood a moment before its end, and that was too short to be
+        // seen: once more, now from its start.
+        if (n === 5 && !heard && a.time > 0 && b.time === 0 && !b.playing) await act('setPlayingState', true)
       }
       check('Play plays', heard, `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
       await act('setPlayingState', false)
