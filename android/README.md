@@ -24,11 +24,22 @@ offline; what doesn't play offline is grey.
   queue (`queue.json`, `position.json`) and downloads.
 - The rules are in `SyncRules`; their cases (`app/src/test/resources/library-sync-cases.json`) are shared with the desktop.
 
+## Lyrics
+
+Word by word since 1.8.2, only from times that are there: `getLyricsBySongId` with `enhanced=true` (cue lines), or enhanced
+LRC (`<mm:ss.xx>`) in any lyrics text. `data/api/LyricWords` turns both into spans of the line's text; a line whose times
+don't fit its text stays a line. `followLyrics` (`ui/player/LyricMotion`) is the one loop that follows the player for lines
+and words. A source's `offset` is applied once, when it is read.
+
+- **Saved with downloads:** `filesDir/lyrics/<song id>~<hash of server and id>.json`, shown at once and kept as the server has them.
+- **The listener's own:** `filesDir/lyrics-own/`, one file per song: an imported file, which goes before everything else, and a
+  correction in time. Only on this phone, not in the settings backup, and gone with the account.
+
 ## Playlists
 
 New playlist, add songs, reorder, remove, rename and delete (1.8.0), and the queue saved as a playlist (1.8.1). Changes go to the server at once and need it; they
 don't wait like likes do. Before a changed order is saved the app reads the list again: changed on another device, that
-list wins. Songs whose file is missing on the server can't be kept when a list is saved, so the app asks first. Smart
+list wins. Before songs are added that would be in the list twice, the app asks (1.8.2). Songs whose file is missing on the server can't be kept when a list is saved, so the app asks first. Smart
 playlists and those of other users are read-only. A playlist of more than 9,900 songs can be filled, renamed and
 deleted, but not reordered (Navidrome's limit for one request).
 
@@ -94,7 +105,7 @@ echo "sdk.dir=$HOME/android-sdk" > local.properties   # once
 ```
 app/src/main/java/com/tonihk00/clearplay/
   ClearPlayApp.kt          app graph (no DI framework), session, Coil setup
-  data/api/                OpenSubsonic client (token auth), models, LRC parser
+  data/api/                OpenSubsonic client (token auth), models, LRC parser, times for words
   data/ServerStore.kt      saved servers (DataStore; token + salt only, never the password)
   data/library/AppLibrary  the library of the signed-in account: read from the phone, online and offline
   data/library/LibrarySync when it is read from the server, and whether a read is accepted (SyncRules)

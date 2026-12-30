@@ -2,6 +2,23 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
+## [1.8.2] - Unreleased
+
+### Lyrics
+- **Words light up as they are sung,** in Glass and Liquid Glass. Songs need lyrics with a time for each word: from your server (checked with enhanced LRC in tags on Navidrome 0.64), saved with a download, or from a file you import. The app never guesses times, so other songs look as before: synced lines, or plain text.
+- **They work without your server.** New downloads save the times of the words, too; for older downloads they come the next time you play the song with your server.
+- A downloaded song shows its saved lyrics at once, without waiting for the server's answer.
+- Settings → Playback → Lyrics: Auto, or Lines for whole lines as before.
+- **Lyrics options,** the three dots on the lyrics page: how the lyrics are timed and where they come from, and
+  - Adjust timing: earlier or later in steps of 50 ms, for this song on this phone.
+  - Import lyrics: an .lrc or .elrc file (UTF-8, up to 1 MB) for one song. It is only on this phone and is shown until you remove it. Signing out removes it.
+  - Retry.
+- If the lyrics couldn't be loaded, the page says so instead of "No lyrics".
+
+### Library
+- **Adding a song that is in the playlist already asks first:** add only the new songs, all of them, or none.
+- **Rediscover,** under "Sort albums": up to 12 albums that you played at least twice, but not in the last 60 days. Every day has others. It only opens when there are such albums.
+
 ## [1.8.1] - 2026-12-30
 
 ### Settings

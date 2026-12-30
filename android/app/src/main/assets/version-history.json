@@ -1,4 +1,9 @@
 [
+  { "version": "1.8.2", "date": null, "points": [
+    "Lyrics word by word, where the song has times for its words",
+    "Move lyrics in time, or import a file for a song",
+    "Rediscover albums, and a question before a song is in a playlist twice"
+  ] },
   { "version": "1.8.1", "date": "2026-12-30", "credit": "dimovvv1", "points": [
     "Shorter Settings, and every menu in the same glass",
     "Sort albums, and save the queue as a playlist",

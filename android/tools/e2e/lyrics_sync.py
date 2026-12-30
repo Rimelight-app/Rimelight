@@ -65,13 +65,18 @@ def proxy(rules):
     urllib.request.urlopen(req, timeout=5).read()
 
 
+def on_phone(command):
+    """In the app's own folder, by a shell there: it knows the files' names (since 1.8.2 <id>~<server and id>.json)."""
+    return ui.adb("shell", f"run-as {APP} sh -c '{command} 2>/dev/null'", check=False).strip()
+
+
 def saved(sid):
-    out = ui.adb("shell", f"run-as {APP} cat files/lyrics/{sid}.json 2>/dev/null", check=False).strip()
+    out = on_phone(f"cat files/lyrics/{sid}*.json")
     return json.loads(out) if out.startswith("{") else None
 
 
 def mtime(sid):
-    out = ui.adb("shell", f"run-as {APP} stat -c %Y files/lyrics/{sid}.json 2>/dev/null", check=False).strip()
+    out = on_phone(f"stat -c %Y files/lyrics/{sid}*.json")
     return int(out) if out.isdigit() else None
 
 
@@ -180,7 +185,7 @@ s1, s2, s3 = ids[:3]
 ui.shell(f"am force-stop {APP}")
 remove_all_downloads()
 for sid in ids:
-    ui.adb("shell", f"run-as {APP} rm -f files/lyrics/{sid}.json", check=False)
+    on_phone(f"rm -f files/lyrics/{sid}*.json")
 V1 = "[00:01.00]First synced line\n[00:05.00]Second synced line"
 V2 = "[00:01.00]Changed first line\n[00:05.00]Changed second line"
 V1B = "[00:01.00]Replayed first line\n[00:05.00]Replayed second line"
