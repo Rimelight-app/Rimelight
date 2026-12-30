@@ -20,6 +20,10 @@ Called ClearPlay for Android up to 1.6.0.
 - **Adding a song that is in the playlist already asks first:** add only the new songs, all of them, or none.
 - **Rediscover,** under "Sort albums": up to 12 albums that you played at least twice, but not in the last 60 days. Every day has others. It only opens when there are such albums.
 
+### Faster
+- Songs, albums, artists and playlists do less work while they scroll: the page around the rows is no longer built again with every row that passes.
+- Searching this phone's own music without the server no longer goes through every name again at each letter.
+
 ## [1.8.1] - 2026-12-30
 
 ### Settings
