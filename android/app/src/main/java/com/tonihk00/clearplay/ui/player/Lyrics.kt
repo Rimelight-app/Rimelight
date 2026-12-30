@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -63,12 +65,11 @@ import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
-import kotlin.math.min
 
 /** Soft fade at the top and bottom edges (the desktop's lyrics mask). */
 fun Modifier.edgeFade(top: Float = 0.12f, bottom: Float = 0.18f) = this
@@ -87,9 +88,10 @@ fun Modifier.edgeFade(top: Float = 0.12f, bottom: Float = 0.18f) = this
 fun LyricsView(
     lyrics: Lyrics, position: () -> Long, playing: Boolean, onSeek: (Long) -> Unit, modifier: Modifier = Modifier,
     songKey: Any? = null, fixedPositionMs: Long? = null, timing: StateFlow<PlaybackTiming>? = null, live: Boolean = true,
+    words: Boolean = true, delayMs: Int = 0,
 ) {
     if (lyrics.synced) {
-        SyncedLyrics(lyrics.lines, position, playing, onSeek, modifier, songKey, fixedPositionMs, timing, live)
+        SyncedLyrics(lyrics.lines, position, playing, onSeek, modifier, songKey, fixedPositionMs, timing, live, words, delayMs)
     } else {
         Column(modifier.fillMaxSize().edgeFade().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
             lyrics.lines.forEach {
@@ -113,6 +115,10 @@ fun LyricsView(
  * [timing]: the player's word on every seek, start, stop and speed change (a preview or test without
  * one follows [playing]). [live]: false while the lyrics are on their way out or covered: they keep
  * their last picture and nothing waits for the next line.
+ *
+ * Lines with word times (1.8.2) light up word by word while they are sung ([LyricWords]); [words] false:
+ * every line as a whole. [delayMs]: the listener's correction, later when positive. It moves what is shown at a
+ * position, and where a tap on a line seeks to, never the playback.
  */
 @Composable
 fun SyncedLyrics(
@@ -125,15 +131,39 @@ fun SyncedLyrics(
     fixedPositionMs: Long? = null,
     timing: StateFlow<PlaybackTiming>? = null,
     live: Boolean = true,
+    words: Boolean = true,
+    delayMs: Int = 0,
+    /** False: only to look at, no finger moves it and a tap seeks nowhere. */
+    browse: Boolean = true,
 ) {
     val reduce by rememberUpdatedState(LocalReduceMotion.current)
-    val now by rememberUpdatedState(position)
+    val delay by rememberUpdatedState(delayMs.toLong())
+    val byWord by rememberUpdatedState(words)
+    val playerNow by rememberUpdatedState(position)
+    val now = remember { { playerNow() - delay } }
+    val seekTo by rememberUpdatedState(onSeek)
+    fun seek(lineMs: Long) = seekTo((lineMs + delay).coerceAtLeast(0))
     val cues = remember(lines) { inTimeOrder(lines).map(::shownLine) }
     val n = cues.size
     val scope = rememberCoroutineScope()
-    val motion = remember(cues, songKey) {
-        LyricMotion(n, scope).also { it.start(cueAt(cues, fixedPositionMs ?: position()).index) }
+    // The same lines whose words became known (the server's answer after the saved copy) stay where they are.
+    val shape = remember(cues) { cues.map { it.timeMs to it.text } }
+    val motion = remember(shape, songKey) {
+        LyricMotion(n, scope).also { it.start(cueAt(cues, fixedPositionMs ?: (position() - delayMs)).index) }
     }
+    val layouts = remember(motion) { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(n) }
+    // The same functions at every composition: a new one would have its text measured again.
+    val onLayout = remember(motion) { List(n) { i -> { l: androidx.compose.ui.text.TextLayoutResult -> layouts[i] = l } } }
+    val sung = remember(motion, cues) {
+        LyricWords(cues, motion, layouts).also {
+            motion.onLeave = it::leave
+            motion.onSettled = it::settled
+            it.on = words
+            it.start(motion.active, fixedPositionMs ?: (position() - delayMs), still = fixedPositionMs != null || !(timing?.value?.progressing ?: playing))
+        }
+    }
+    androidx.compose.runtime.SideEffect { sung.on = words }
+    val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(motion) { onDispose { motion.stop() } }
     // True shortly before a line change: frames start flowing early (see below).
     var warm by remember(motion) { mutableStateOf(false) }
@@ -141,21 +171,29 @@ fun SyncedLyrics(
     var over by remember(motion) { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val clock = timing ?: remember(playing) { MutableStateFlow(PlaybackTiming(progressing = playing)) }
-    LaunchedEffect(motion, fixedPositionMs, clock, live, lifecycle) {
+    if (sung.any) LaunchedEffect(sung, live) { if (live) sung.frames(now) }
+    LaunchedEffect(motion, sung, fixedPositionMs, clock, live, lifecycle) {
         if (fixedPositionMs != null || !live) return@LaunchedEffect
         var jumps = clock.value.jumps
+        var late = delay
+        // The system's own animation speed ("Animator duration scale"); a cue's time doesn't follow it.
+        val pace = kotlin.coroutines.coroutineContext[androidx.compose.ui.MotionDurationScale]
         // Only while the app is on screen: in the background nothing waits or draws. Back on
         // screen the position is read at once.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var first = true
             try {
-                clock.collectLatest { t ->
+                // Another mode or correction is looked at like a word from the player.
+                combine(clock, snapshotFlow { byWord to delay }) { t, _ -> t }.collectLatest { t ->
                     warm = false
                     over = false
                     // What changed while nobody looked isn't a step to glide through.
                     var jumped = first || t.jumps != jumps
+                    var moved = jumped || delay != late
                     first = false
                     jumps = t.jumps
+                    late = delay
+                    sung.setPace(t.speed, if (reduce) 0f else pace?.scaleFactor ?: 1f, 1_000f / (view.display?.refreshRate?.takeIf { it > 0f } ?: 60f))
                     followLyrics(
                         t, { now() }, { cueAt(cues, it) },
                         onCue = { cue ->
@@ -164,20 +202,25 @@ fun SyncedLyrics(
                             motion.to(cue.index, move, jumped)
                             jumped = false
                         },
-                        beforeCue = { cue, wait ->
+                        warmUp = { cue ->
                             // One warm-up per glide, and only for a line that will glide.
                             val next = cue.nextMs?.let { cueAt(cues, it) }
                             val glides = !reduce && next != null && LyricRules.move(cues, cue.index, next, t.speed, false).travelMs > 0
-                            val early = if (glides) WARM_UP_MS else 0L
-                            if (wait > early) delay(wait - early)
-                            warm = glides
-                            min(wait, early)
+                            if (glides) WARM_UP_MS else 0L
+                        },
+                        onWarm = {
+                            warm = true
+                            sung.prepare(motion.active + 1)
+                        },
+                        words = { cue, pos ->
+                            sung.follow(cue.index, pos, cue.nextMs, t.progressing, moved).also { moved = false }
                         },
                     )
-                    if (t.progressing) { delay(LAST_GLIDE_MS); over = true }
+                    if (t.progressing) { kotlinx.coroutines.delay(LAST_GLIDE_MS); over = true }
                 }
             } finally {
                 warm = false
+                sung.rest()
             }
         }
     }
@@ -207,20 +250,21 @@ fun SyncedLyrics(
             .preferredFrameRate(FrameRateCategory.High)
             // A tap on a line seeks to it. Lines are found from their geometry and the current
             // offset (the glide is drawn, not placed, so the lines' own bounds don't move).
-            .pointerInput(motion) {
-                detectTapGestures { p ->
-                    val y = p.y - offsetNow[0]
-                    for (i in 0 until n) {
-                        if (y >= motion.tops[i] && y < motion.tops[i] + motion.heights[i]) { cues[i].timeMs?.let(onSeek); break }
+            .then(
+                if (!browse) Modifier else Modifier.pointerInput(motion) {
+                    detectTapGestures { p ->
+                        val y = p.y - offsetNow[0]
+                        for (i in 0 until n) {
+                            if (y >= motion.tops[i] && y < motion.tops[i] + motion.heights[i]) { cues[i].timeMs?.let(::seek); break }
+                        }
                     }
-                }
-            }
-            .draggable(
-                // The finger moves the column directly, in the same frame.
-                rememberDraggableState { d -> motion.drag(d) },
-                Orientation.Vertical,
-                onDragStarted = { motion.grab() },
-                onDragStopped = { motion.release(if (reduce) 0 else LyricRules.RETURN_MS) },
+                }.draggable(
+                    // The finger moves the column directly, in the same frame.
+                    rememberDraggableState { d -> motion.drag(d) },
+                    Orientation.Vertical,
+                    onDragStarted = { motion.grab() },
+                    onDragStopped = { motion.release(if (reduce) 0 else LyricRules.RETURN_MS) },
+                ),
             ),
     ) {
         val boxH = with(LocalDensity.current) { maxHeight.toPx() }
@@ -266,6 +310,8 @@ fun SyncedLyrics(
                         fontSize = 27.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em,
                     ),
                     color = Color.White,
+                    // (Only for these: a line that nobody asks for its layout is a lighter kind of text.)
+                    onTextLayout = if (line.spans.isEmpty()) null else onLayout[i],
                     modifier = Modifier
                         .fillMaxWidth()
                         .onPlaced { c ->
@@ -277,7 +323,7 @@ fun SyncedLyrics(
                                 motion.geometry++
                             }
                         }
-                        .semantics { line.timeMs?.let { t -> onClick { onSeek(t); true } } }
+                        .semantics { line.timeMs?.let { t -> onClick { seek(t); true } } }
                         .padding(vertical = 12.dp)
                         .graphicsLayer {
                             if (i !in visible) { alpha = 0f; return@graphicsLayer }
@@ -285,7 +331,8 @@ fun SyncedLyrics(
                             val s = motion.scaleOf(i)
                             scaleX = s; scaleY = s
                             transformOrigin = TransformOrigin(0f, 0.5f)
-                            var alphaNow = motion.alphaOf(i)
+                            // While its words have a brightness of their own, the line has only the edges' fade.
+                            var alphaNow = if (sung.own(i)) 1f else motion.alphaOf(i)
                             // Soft fade near the top and bottom edges (replaces the offscreen mask).
                             val y = motion.offset(anchor) + motion.tops[i] + motion.heights[i] / 2f
                             val top = boxH * 0.12f
@@ -293,7 +340,11 @@ fun SyncedLyrics(
                             if (y < top) alphaNow *= (y / top).coerceIn(0f, 1f)
                             if (y > bottom) alphaNow *= ((boxH - y) / (boxH - bottom)).coerceIn(0f, 1f)
                             alpha = alphaNow
-                        },
+                        }
+                        .then(
+                            if (line.spans.isEmpty()) Modifier
+                            else Modifier.drawWithContent { if (sung.own(i)) with(sung) { draw(i) } else drawContent() },
+                        ),
                 )
             }
             Spacer(Modifier.height(400.dp))
@@ -350,13 +401,15 @@ private const val WARM_UP_MS = 350L
 /** Longer than any glide: after the last line the screen may slow down again. */
 private const val LAST_GLIDE_MS = 1_500L
 
+/** In place of lyrics: nothing while [loading]; that there are none; or that nobody could say ([failed]), and [onRetry]. */
 @Composable
-fun NoLyrics(modifier: Modifier = Modifier, loading: Boolean) {
-    Box(modifier.fillMaxSize().padding(24.dp)) {
+fun NoLyrics(modifier: Modifier = Modifier, loading: Boolean, failed: Boolean = false, onRetry: (() -> Unit)? = null) {
+    Column(modifier.fillMaxSize().padding(24.dp)) {
         Text(
-            if (loading) "" else "No lyrics for this song",
+            if (loading) "" else if (failed) "Couldn't load lyrics" else "No lyrics for this song",
             style = MaterialTheme.typography.titleMedium,
-            color = Cp.TextFaint,
+            color = if (failed) Cp.TextSoft else Cp.TextFaint,
         )
+        if (failed && onRetry != null) com.tonihk00.clearplay.ui.components.SheetButton("Retry", onRetry, Modifier.padding(top = 14.dp).widthIn(min = 112.dp))
     }
 }

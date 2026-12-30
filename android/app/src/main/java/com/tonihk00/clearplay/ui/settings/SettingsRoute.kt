@@ -159,6 +159,10 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
     if (page == null) LaunchedEffect(Unit) {
         if (licence == null) licence = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readAppLicence(app) }
     }
+    var importedFor by remember { mutableStateOf(emptySet<String>()) }
+    if (page == SettingsPage.Server) LaunchedEffect(servers) {
+        importedFor = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { servers.map { "${it.baseUrl}|${it.user}" }.filter(app.ownLyrics::hasImports).toSet() }
+    }
     // The Settings choice stays on the outgoing theme until its frame has been captured.
     val shown = if (LocalLiquidMode.current == LiquidMode.Off) AppTheme.Glass else AppTheme.LiquidGlass
     val ui = SettingsUi(
@@ -176,6 +180,7 @@ internal fun SettingsRoute(page: SettingsPage?, client: SubsonicClient?, bottom:
         scan = scanText,
         scanning = scanning,
         library = library,
+        importedFor = importedFor,
     )
     if (page == null) SettingsScreen(ui, actions, bottom) else SettingsSubpage(page, ui, actions, bottom, onBack)
 }

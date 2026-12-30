@@ -79,6 +79,8 @@ data class SettingsUi(
     val scanning: Boolean = false,
     /** Reload library's line ([libraryLine]); null: no such row (no server). */
     val library: String? = null,
+    /** Accounts ("address|user") with lyrics imported on this phone: those go when the account does. */
+    val importedFor: Set<String> = emptySet(),
 )
 
 /** What Settings says about the library kept on this phone, and how reading it goes. */

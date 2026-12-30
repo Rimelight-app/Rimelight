@@ -19,7 +19,7 @@ import com.tonihk00.clearplay.player.PlayerConnection
 import com.tonihk00.clearplay.player.PlayerState
 import com.tonihk00.clearplay.ui.BackMotion
 import com.tonihk00.clearplay.ui.player.FullPlayer
-import com.tonihk00.clearplay.ui.player.LyricsState
+import com.tonihk00.clearplay.ui.player.LyricsTools
 import com.tonihk00.clearplay.ui.player.PlayerControls
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
@@ -31,7 +31,7 @@ import dev.chrisbanes.haze.hazeSource
 internal fun PlayerLayer(
     state: State<PlayerState>,
     controls: PlayerControls,
-    lyrics: LyricsState,
+    lyrics: CurrentLyrics,
     sleep: PlayerConnection.Sleep?,
     streamCap: Pair<Int, String>?,
     open: Boolean,
@@ -40,6 +40,8 @@ internal fun PlayerLayer(
     covers: () -> com.tonihk00.clearplay.ui.player.ArtFlight.Covers,
     pageBackdrop: androidx.compose.ui.graphics.ImageBitmap?,
     hazeState: HazeState,
+    wordByWord: Boolean,
+    lyricsTools: LyricsTools,
     liveBlur: Boolean,
     sheetShowing: Boolean,
     onReveal: (Boolean) -> Unit,
@@ -66,7 +68,7 @@ internal fun PlayerLayer(
             onDispose { flight.end(); flight.shown = null; flight.sheet = null; flight.pull = { 0f } }
         }
         Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
-            FullPlayer(state.value, controls, lyrics, onClose = { flight.closing(covers); flight.closed(); onClose() },
+            FullPlayer(state.value, controls, lyrics.state, wordByWord = wordByWord, lyricsTools = lyricsTools, onClose = { flight.closing(covers); flight.closed(); onClose() },
                 // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
                 backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f, kept = true) }, sleep = sleep, streamCap = streamCap, onReveal = onReveal, liveBlur = liveBlur, open = open, onPull = { if (open) flight.closing(covers) })
         }

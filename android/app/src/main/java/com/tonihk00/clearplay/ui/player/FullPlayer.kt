@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -100,9 +101,21 @@ interface PlayerControls {
 
 sealed interface LyricsState {
     data object Loading : LyricsState
+    /** The server says that there are none. */
     data object None : LyricsState
-    data class Ready(val lyrics: Lyrics) : LyricsState
+    /** Nobody could say whether there are any. */
+    data object Failed : LyricsState
+    /**
+     * [delayMs]: the listener's correction, later when positive. [revision] and [file]: of an imported file.
+     * [stale]: the copy saved with the download, because the server gave no answer this time.
+     */
+    data class Ready(
+        val lyrics: Lyrics, val source: LyricsSource = LyricsSource.Server, val delayMs: Int = 0,
+        val revision: String? = null, val file: String? = null, val stale: Boolean = false,
+    ) : LyricsState
 }
+
+enum class LyricsSource(val label: String) { Server("Server"), Download("Download"), File("Imported file") }
 
 enum class Panel { None, Lyrics, Queue }
 
@@ -127,6 +140,10 @@ fun FullPlayer(
     open: Boolean = true,
     /** The player starts being pulled down (finger or back swipe). */
     onPull: () -> Unit = {},
+    /** Settings → Playback → Lyrics is Auto: lines with times for their words light up word by word. */
+    wordByWord: Boolean = true,
+    /** What More on the lyrics page does; null (previews): no such button. */
+    lyricsTools: LyricsTools? = null,
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
@@ -136,6 +153,7 @@ fun FullPlayer(
     val listed = remember(state.queue, state.index, state.current, state.endless) { PlayerState(state.current, queue = state.queue, index = state.index, endless = state.endless) }
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
     var sleepSheet by remember { mutableStateOf(false) }
+    var lyricsSheet by rememberSaveable { mutableStateOf(LyricsSheet.None) }
     fun toggle(p: Panel) { panel = if (panel == p) Panel.None else p }
     val pull = rememberPullToDismiss(onClose)
     LaunchedEffect(pull) { androidx.compose.runtime.snapshotFlow { pull.offset > 0f }.collect { if (it) onPull(); onReveal(it) } }
@@ -251,16 +269,21 @@ fun FullPlayer(
                             }
                         }
                         Panel.Lyrics -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
-                            SmallHeader(song)
+                            SmallHeader(song, onMore = lyricsTools?.let { { lyricsSheet = LyricsSheet.More } })
                             Box(Modifier.weight(1f).animateEnterExit(slide, stay).padding(horizontal = 24.dp)) {
                                 DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
                                     is LyricsState.Ready -> LyricsView(
-                                        lyrics.lyrics, controls::position, now.isPlaying, controls::seekTo,
+                                        lyrics.lyrics, controls::position, now.isPlaying,
+                                        // Never past the song's end, where a corrected last line may be.
+                                        onSeek = { ms -> controls.seekTo(if (now.durationMs > 0) ms.coerceAtMost((now.durationMs - 1).coerceAtLeast(0)) else ms) },
                                         songKey = raw.id, fixedPositionMs = fixedPositionMs,
-                                        timing = controls.timing, live = open && panel == Panel.Lyrics,
+                                        // (While the timing is adjusted, its sheet has the moving line.)
+                                        timing = controls.timing, live = open && panel == Panel.Lyrics && lyricsSheet != LyricsSheet.Timing,
+                                        words = wordByWord, delayMs = lyrics.delayMs,
                                     )
                                     LyricsState.Loading -> NoLyrics(loading = true)
                                     LyricsState.None -> NoLyrics(loading = false)
+                                    LyricsState.Failed -> NoLyrics(loading = false, failed = true, onRetry = lyricsTools?.let { it::retry })
                                 } }
                             }
                         }
@@ -299,6 +322,7 @@ fun FullPlayer(
         }
     }
     if (sleepSheet) SleepSheet(sleep, controls::setSleep) { sleepSheet = false }
+    if (lyricsTools != null && open) LyricsSheets(lyricsSheet, { lyricsSheet = it }, state, raw, lyrics, wordByWord, lyricsTools, controls)
 }
 
 /** Leaves [height] free below; read while measuring, after the controls were measured in the same pass. */
@@ -566,7 +590,7 @@ fun outputText(songRate: Int?, songBits: Int?, path: com.tonihk00.clearplay.play
 }
 
 @Composable
-private fun SmallHeader(song: Song) {
+private fun SmallHeader(song: Song, onMore: (() -> Unit)? = null) {
     val actions = LocalActions.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(song.coverArt, Modifier.size(56.dp), RoundedCornerShape(12.dp), 200)
@@ -575,6 +599,8 @@ private fun SmallHeader(song: Song) {
             Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp)
+        // 48 dp to touch; its dots stand where the row ends.
+        if (onMore != null) IconButtonCp(R.drawable.ic_ellipsis_vertical, "Lyrics options", onMore, Modifier.offset(x = 12.dp), size = 48.dp, iconSize = 20.dp, tint = Cp.TextSoft)
     }
 }
 

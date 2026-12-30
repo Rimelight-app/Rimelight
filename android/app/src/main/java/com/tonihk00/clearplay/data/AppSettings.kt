@@ -52,6 +52,12 @@ enum class PlaybackSource(val label: String, val detail: String) {
     }
 }
 
+/** How synced lyrics light up in the full player (Settings → Playback → Lyrics). */
+enum class LyricsDisplay(val label: String, val detail: String) {
+    Auto("Auto", "Word by word where the lyrics have times for words"),
+    Lines("Lines", "Always one whole line at a time"),
+}
+
 data class Settings(
     /** 0 = original quality. */
     val wifiBitrate: Int = 0,
@@ -75,6 +81,7 @@ data class Settings(
     val liveCovers: LiveCoverSettings = LiveCoverSettings(),
     val theme: AppTheme = AppTheme.Glass,
     val albumSort: AlbumSort = AlbumSort.Name,
+    val lyrics: LyricsDisplay = LyricsDisplay.Auto,
 ) {
     /**
      * Whether something in the app would change the samples. Bit-perfect output is only honest
@@ -136,6 +143,7 @@ class AppSettings(
         val liveGridCount = intPreferencesKey("live_cover_grid_count")
         val liveMobile = booleanPreferencesKey("live_cover_mobile_data")
         val albumSort = stringPreferencesKey("album_sort")
+        val lyrics = stringPreferencesKey("lyrics_display")
         val handled = stringPreferencesKey("handled_changed")
     }
 
@@ -163,6 +171,7 @@ class AppSettings(
             mobileData = p[K.liveMobile] ?: false,
         ),
         albumSort = AlbumSort.entries.firstOrNull { it.name == p[K.albumSort] } ?: AlbumSort.Name,
+        lyrics = LyricsDisplay.entries.firstOrNull { it.name == p[K.lyrics] } ?: LyricsDisplay.Auto,
     )
 
     val state: StateFlow<Settings> = context.settingsStore.data.map(::read).stateIn(scope, SharingStarted.Eagerly, Settings(liveBlur = blurDefault))
@@ -195,6 +204,7 @@ class AppSettings(
             p[K.liveGridCount] = s.liveCovers.gridCount.coerceIn(LiveCoverSettings.MIN_GRID, LiveCoverSettings.MAX_GRID)
             p[K.liveMobile] = s.liveCovers.mobileData
             p[K.albumSort] = s.albumSort.name
+            p[K.lyrics] = s.lyrics.name
         }
     }
 

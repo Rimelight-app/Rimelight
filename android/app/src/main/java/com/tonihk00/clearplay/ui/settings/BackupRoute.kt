@@ -83,7 +83,7 @@ internal fun BackupRoute(client: SubsonicClient?, bottom: Dp, onSignIn: (com.ton
 }
 
 /** Up to [max] bytes of [input] (InputStream.readNBytes needs Android 13). */
-private fun readAtMost(input: java.io.InputStream, max: Int): ByteArray {
+internal fun readAtMost(input: java.io.InputStream, max: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8192)
     while (out.size() < max) {

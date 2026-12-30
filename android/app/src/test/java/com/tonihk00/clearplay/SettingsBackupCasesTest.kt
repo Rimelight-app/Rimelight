@@ -3,6 +3,7 @@ package com.tonihk00.clearplay
 import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.data.Backdrop
 import com.tonihk00.clearplay.data.LiveCoverSettings
+import com.tonihk00.clearplay.data.LyricsDisplay
 import com.tonihk00.clearplay.data.PlaybackSource
 import com.tonihk00.clearplay.data.Settings
 import com.tonihk00.clearplay.data.SettingsBackup
@@ -58,6 +59,7 @@ class SettingsBackupCasesTest {
             phoneMusic = b("android.phoneMusic"),
             playbackSource = mapOf("auto" to PlaybackSource.Auto, "server" to PlaybackSource.Server, "downloads" to PlaybackSource.Downloads).getValue(s("android.playbackSource")),
             bitPerfect = b("android.bitPerfect"),
+            lyrics = mapOf("auto" to LyricsDisplay.Auto, "lines" to LyricsDisplay.Lines).getValue(s("android.lyricsDisplay")),
             liveCovers = LiveCoverSettings(
                 albumPage = b("shared.liveCovers.albumPage"),
                 nowPlayingBar = b("shared.liveCovers.nowPlayingBar"),
@@ -190,7 +192,7 @@ class SettingsBackupCasesTest {
         // Every allowed value of every key survives export → parse.
         val variants = listOf(
             Settings(),
-            Settings(theme = AppTheme.LiquidGlass, wifiBitrate = 320, mobileBitrate = 96, format = StreamFormat.Aac, backdrop = Backdrop.Off, playbackSource = PlaybackSource.Server,
+            Settings(theme = AppTheme.LiquidGlass, lyrics = LyricsDisplay.Lines, wifiBitrate = 320, mobileBitrate = 96, format = StreamFormat.Aac, backdrop = Backdrop.Off, playbackSource = PlaybackSource.Server,
                 liveCovers = LiveCoverSettings(albumPage = false, nowPlayingBar = false, fullPlayer = false, albumsGrid = true, gridCount = 1, mobileData = true)),
             Settings(wifiBitrate = 128, mobileBitrate = 256, format = StreamFormat.Mp3, backdrop = Backdrop.Dim, downloadBitrate = 96,
                 downloadWifiOnly = false, scrobble = false, liveBlur = false, phoneMusic = false, bitPerfect = true, syncQueue = true, similarMusic = true,

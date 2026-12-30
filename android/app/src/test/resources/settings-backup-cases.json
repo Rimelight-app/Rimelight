@@ -154,6 +154,15 @@
       "desktop": null
     },
     {
+      "key": "android.lyricsDisplay",
+      "values": [
+        "auto",
+        "lines"
+      ],
+      "android": "lyrics",
+      "desktop": null
+    },
+    {
       "key": "android.liveCovers.albumsGrid",
       "values": "bool",
       "android": "liveCovers.albumsGrid",
@@ -536,6 +545,7 @@
     "android.phoneMusic": true,
     "android.playbackSource": "auto",
     "android.bitPerfect": false,
+    "android.lyricsDisplay": "auto",
     "android.liveCovers.albumsGrid": false,
     "android.liveCovers.gridCount": 4,
     "android.liveCovers.mobileData": false,
@@ -624,6 +634,7 @@
           "android.phoneMusic": false,
           "android.playbackSource": "downloads",
           "android.bitPerfect": true,
+          "android.lyricsDisplay": "lines",
           "android.liveCovers.albumsGrid": true,
           "android.liveCovers.gridCount": 6,
           "android.liveCovers.mobileData": true
@@ -680,6 +691,7 @@
           "phoneMusic": false,
           "playbackSource": "downloads",
           "bitPerfect": true,
+          "lyricsDisplay": "lines",
           "liveCovers": {
             "albumsGrid": true,
             "gridCount": 6,
@@ -708,6 +720,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false
@@ -744,6 +757,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false
@@ -3705,6 +3719,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -3801,6 +3816,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -3897,6 +3913,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -3993,6 +4010,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4089,6 +4107,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4185,6 +4204,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4281,6 +4301,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4377,6 +4398,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4472,6 +4494,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4568,6 +4591,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4664,6 +4688,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4760,6 +4785,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -4855,6 +4881,7 @@
           "android.phoneMusic": true,
           "android.playbackSource": "auto",
           "android.bitPerfect": false,
+          "android.lyricsDisplay": "auto",
           "android.liveCovers.albumsGrid": false,
           "android.liveCovers.gridCount": 4,
           "android.liveCovers.mobileData": false,
@@ -5809,6 +5836,76 @@
         },
         "changed": [],
         "skipped": []
+      }
+    },
+    {
+      "name": "import: lyrics shown as whole lines (Android 1.8.2)",
+      "appliesTo": [
+        "android"
+      ],
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "lyricsDisplay": "lines"
+        }
+      },
+      "expect": {
+        "values": {
+          "android.lyricsDisplay": "lines"
+        },
+        "changed": [
+          "android.lyricsDisplay"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "import: a file from before 1.8.2 keeps how lyrics are shown",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.lyricsDisplay": "lines"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "liveBlur": false
+        }
+      },
+      "expect": {
+        "values": {
+          "android.liveBlur": false
+        },
+        "changed": [
+          "android.liveBlur"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "name": "import: a way to show lyrics that this version doesn't know is skipped",
+      "appliesTo": [
+        "android"
+      ],
+      "current": {
+        "android.lyricsDisplay": "lines"
+      },
+      "input": {
+        "format": "rimelight-settings",
+        "version": 1,
+        "android": {
+          "lyricsDisplay": "karaoke"
+        }
+      },
+      "expect": {
+        "values": {},
+        "changed": [],
+        "skipped": [
+          "android.lyricsDisplay"
+        ]
       }
     }
   ]

@@ -63,30 +63,55 @@ object LyricRules {
 }
 
 /**
- * Follows playback through [lines] and tells [onCue] at every change of line, at [position]'s own
+ * Follows playback through the lines and tells [onCue] at every change of line, at [position]'s own
  * time: one wait until the next line starts, then the position is read again. Runs until cancelled,
- * or returns when nothing more can change by itself (paused, buffering, after the last line); the
- * caller starts it again on each new [timing]. [beforeCue] may use up part of the wait and returns
- * what is left of it (the frames that wake the screen up before a glide).
+ * or returns when nothing more can change by itself (paused, buffering, after the last line and its
+ * last word); the caller starts it again on each new [timing].
+ *
+ * [warmUp] says how long before the next line [onWarm] is told, once per line (0: not at all; the frames that
+ * wake the screen up before a glide). [words] is given every position that is read, and says when the next
+ * word of that line begins (null: none before the next line): it is woken for that too, and such a
+ * wake-up touches neither the line nor its warm-up.
  */
 internal suspend fun followLyrics(
     timing: PlaybackTiming,
     position: () -> Long,
     cueAt: (Long) -> LyricCue,
     onCue: (LyricCue) -> Unit,
-    beforeCue: suspend (LyricCue, waitMs: Long) -> Long = { _, wait -> wait },
+    warmUp: (LyricCue) -> Long = { 0L },
+    onWarm: () -> Unit = {},
+    words: (LyricCue, Long) -> Long? = { _, _ -> null },
 ) {
     var stalled = 0
+    var line: LyricCue? = null
+    var forWord = false
+    var warmed = false
     while (true) {
         val pos = position()
         val cue = cueAt(pos)
-        onCue(cue)
-        val next = cue.nextMs ?: return
+        if (!forWord || cue != line) {
+            line = cue
+            warmed = false
+            onCue(cue)
+        }
+        val word = words(cue, pos)?.takeIf { cue.nextMs == null || it < cue.nextMs }
+        val next = word ?: cue.nextMs ?: return
         if (!timing.progressing || timing.speed <= 0f) return
+        forWord = word != null
         var wait = LyricRules.waitMs(pos, next, timing.speed).coerceAtLeast(1)
         // Playback said it runs but stands still: look again less and less often (at most once a second).
         if (stalled > 0) wait = max(wait, min(1_000L, 4L shl min(stalled, 8)))
-        delay(beforeCue(cue, wait))
+        var left = wait
+        val early = if (warmed || cue.nextMs == null) 0L else warmUp(cue)
+        if (early > 0) {
+            val cold = (if (forWord) LyricRules.waitMs(pos, cue.nextMs!!, timing.speed) else wait) - early
+            if (cold < wait) {
+                if (cold > 0) { delay(cold); left -= cold }
+                warmed = true
+                onWarm()
+            }
+        }
+        delay(left)
         val moved = position() - pos
         stalled = if (moved * 2 < wait * timing.speed && moved < next - pos) stalled + 1 else 0
     }
@@ -113,7 +138,11 @@ internal class LyricMotion(count: Int, private val scope: CoroutineScope) {
     var visible: () -> IntRange = { tops.indices }
 
     /** How far the lines are from what they showed (0) to what they become (1), eased. */
-    private var emphasis by mutableFloatStateOf(1f)
+    var emphasis by mutableFloatStateOf(1f)
+        private set
+    /** Told before the active line changes, and when the change of size and brightness is over (the words' own brightness). */
+    var onLeave: (to: Int) -> Unit = {}
+    var onSettled: () -> Unit = {}
     private val fromScale = FloatArray(count)
     private val fromAlpha = FloatArray(count)
     private var fromRange = IntRange.EMPTY
@@ -139,12 +168,16 @@ internal class LyricMotion(count: Int, private val scope: CoroutineScope) {
         return if (t >= 1f) to else from + (to - from) * t
     }
 
+    /** [line] is as it will be at the end of the change, now. */
+    fun settleLine(line: Int) { fromAlpha[line] = LyricRules.alpha(line, active) }
+
     /** First composition: the line is simply there. */
     fun start(index: Int) { active = index; before = index }
 
     fun to(index: Int, move: LyricMove, jumped: Boolean) {
         if (index != active) {
             // Everything starts from what is on screen now, also in the middle of a change.
+            onLeave(index)
             val drawn = visible()
             for (i in drawn) { fromScale[i] = scaleOf(i); fromAlpha[i] = alphaOf(i) }
             val moved = centre(index) - centre(active)
@@ -158,7 +191,8 @@ internal class LyricMotion(count: Int, private val scope: CoroutineScope) {
             emphasis = if (move.emphasisMs > 0) 0f else 1f
             if (move.emphasisMs > 0) change = scope.launch {
                 animate(0f, 1f, animationSpec = tween(move.emphasisMs, easing = Cp.EaseOutSoft)) { v, _ -> emphasis = v }
-            }
+                onSettled()
+            } else onSettled()
         } else if (!jumped) return
         // Never against the finger: it keeps the column, only the bright line changes.
         if (held) return

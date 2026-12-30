@@ -118,7 +118,7 @@ class V181SettingsTest {
         show(SettingsPage.Server)
         val all = listOf(
             "Add a server", "Sign out", "Scan library", "Reload library", "Music on this phone", "On Wi-Fi", "On mobile data", "Convert to", "Download quality",
-            "Download on Wi-Fi only", "Downloads", "Remove all downloads", "Playback source", "USB DAC details", "Sleep timer", "Scrobble plays",
+            "Download on Wi-Fi only", "Downloads", "Remove all downloads", "Playback source", "Lyrics", "USB DAC details", "Sleep timer", "Scrobble plays",
             "Continue on other devices", "Keep playing similar music", "Theme", "Background", "Live glass blur", "Live covers", "App icon", "Widget", "Cover cache", "Back up and restore",
         )
         val found = all.associateWith { ArrayList<SettingsPage>() }
@@ -163,6 +163,10 @@ class V181SettingsTest {
         for (t in listOf("Scrobble plays", "Continue on other devices", "Keep playing similar music")) { rule.onNodeWithText(t).performScrollTo(); tap(t) }
         val d = streaming
         assertEquals(d.copy(playbackSource = PlaybackSource.Downloads, scrobble = !d.scrobble, syncQueue = !d.syncQueue, similarMusic = !d.similarMusic), ui.settings)
+        // 1.8.2: word by word where there are times for words, or whole lines.
+        val lines = ui.settings
+        tap("Lyrics"); rule.onNodeWithText("Lines").performClick(); rule.waitForIdle()
+        assertEquals(lines.copy(lyrics = com.tonihk00.clearplay.data.LyricsDisplay.Lines), ui.settings)
         tap("Sleep timer"); rule.onNodeWithContentDescription("45 minutes").performClick(); rule.waitForIdle()
         assertEquals(listOf("sleep 45 false"), did)
 

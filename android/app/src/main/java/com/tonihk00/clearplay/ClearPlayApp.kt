@@ -128,6 +128,9 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
     /** The home-screen widget's cover or title was tapped: open the full player (replayed once to a late collector). */
     val openPlayerRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
 
+    /** Lyrics imported on this phone, and corrections of their timing. */
+    val ownLyrics by lazy { com.tonihk00.clearplay.data.OwnLyricsStore(filesDir.resolve("lyrics-own")) }
+
     /** Likes and ratings: shown at once, kept until the server has them. */
     val edits: EditQueue by lazy { EditQueue(filesDir.resolve("edits.json")) }
 
@@ -220,9 +223,10 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         appScope.launch { l.close(delete) }
     }
 
-    /** Signing out of [server], or removing it: its library leaves the phone. */
+    /** Signing out of [server], or removing it: its library leaves the phone, and so do lyrics imported for it. */
     fun forgetLibrary(server: com.tonihk00.clearplay.data.api.ServerConfig) {
         val account = "${server.baseUrl}|${server.user}"
+        appScope.launch(Dispatchers.IO) { ownLyrics.forget(account) }
         if (appLibrary?.account == account) signedOut += account // closed first, by [library]
         else appScope.launch(Dispatchers.IO) { LibraryStore.delete(this@ClearPlayApp, server) }
     }

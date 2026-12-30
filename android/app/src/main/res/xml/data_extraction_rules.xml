@@ -4,7 +4,7 @@
   android:allowBackup="false" turns cloud backup off, but on Android 12+ device-to-device transfer
   ignores it, so the login (DataStore "clearplay": server address, user, token and salt) is
   excluded here explicitly. So are the stored libraries ("library/"): copies of what the servers
-  list, read again on the new phone. Cloud backup stays off for everything, as before.
+  list, read again on the new phone. And lyrics imported on this phone ("lyrics-own/"). Cloud backup stays off for everything, as before.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -17,5 +17,6 @@
     <device-transfer>
         <exclude domain="file" path="datastore/clearplay.preferences_pb" />
         <exclude domain="file" path="library" />
+        <exclude domain="file" path="lyrics-own" />
     </device-transfer>
 </data-extraction-rules>

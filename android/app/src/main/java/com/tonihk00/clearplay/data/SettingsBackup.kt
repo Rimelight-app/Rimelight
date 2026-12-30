@@ -136,6 +136,7 @@ object SettingsBackup {
                 put("phoneMusic", s.phoneMusic)
                 put("playbackSource", sourceKey(s.playbackSource))
                 put("bitPerfect", s.bitPerfect)
+                put("lyricsDisplay", lyricsKey(s.lyrics))
                 putJsonObject("liveCovers") {
                     put("albumsGrid", s.liveCovers.albumsGrid)
                     put("gridCount", s.liveCovers.gridCount)
@@ -176,6 +177,11 @@ object SettingsBackup {
         PlaybackSource.Auto -> "auto"
         PlaybackSource.Server -> "server"
         PlaybackSource.Downloads -> "downloads"
+    }
+
+    private fun lyricsKey(l: LyricsDisplay) = when (l) {
+        LyricsDisplay.Auto -> "auto"
+        LyricsDisplay.Lines -> "lines"
     }
 
     // ------------------------------------------------------------------------------------- reading
@@ -224,6 +230,7 @@ object SettingsBackup {
         r.bool(android, "phoneMusic") { s, v -> s.copy(phoneMusic = v) }
         r.choice(android, "playbackSource", PlaybackSource.entries.associateBy(::sourceKey)) { s, v -> s.copy(playbackSource = v) }
         r.bitPerfect(android)
+        r.choice(android, "lyricsDisplay", LyricsDisplay.entries.associateBy(::lyricsKey)) { s, v -> s.copy(lyrics = v) }
         val androidLive = r.section(android, "liveCovers")
         r.bool(androidLive, "albumsGrid") { s, v -> s.copy(liveCovers = s.liveCovers.copy(albumsGrid = v)) }
         r.int(androidLive, "gridCount", (LiveCoverSettings.MIN_GRID..LiveCoverSettings.MAX_GRID).toList()) { s, v -> s.copy(liveCovers = s.liveCovers.copy(gridCount = v)) }
@@ -347,6 +354,7 @@ object SettingsBackup {
         add("android.phoneMusic", "Music on this phone", onOff(a.phoneMusic), onOff(b.phoneMusic))
         add("android.playbackSource", "Playback source", a.playbackSource.label, b.playbackSource.label)
         add("android.bitPerfect", "Bit-perfect USB output", onOff(a.bitPerfect), onOff(b.bitPerfect))
+        add("android.lyricsDisplay", "Lyrics", a.lyrics.label, b.lyrics.label)
         add("shared.scrobbling.enabled", "Scrobble plays", onOff(a.scrobble), onOff(b.scrobble))
         add("shared.playback.continueOnOtherDevices", "Continue on other devices", onOff(a.syncQueue), onOff(b.syncQueue))
         add("shared.playback.similarMusic", "Keep playing similar music", onOff(a.similarMusic), onOff(b.similarMusic))

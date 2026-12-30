@@ -156,6 +156,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
     )
 
     val lyrics = rememberLyrics(app, current, starts, library, online)
+    val lyricsTools = rememberLyricsTools(app, lyrics, client)
     // Warm the big cover as soon as a song starts, so the full player opens without a blink.
     LaunchedEffect(current?.coverArt) {
         current?.coverArt?.let { art ->
@@ -305,10 +306,12 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
             }
             PlayerLayer(
                 state, controls, lyrics, sleep, streamCap, open = fullOpen, playerVisibility, flight, covers, pageBackdrop, hazeState,
+                wordByWord = settings.lyrics == com.tonihk00.clearplay.data.LyricsDisplay.Auto, lyricsTools = lyricsTools,
                 liveBlur = haze != null, sheetShowing, onReveal = { revealing = it }, onClose = { fullOpen = false },
             )
             menuSong?.let { SongMenu(it) { menuSong = null } }
             (library as? AppLibrary)?.let { lib -> playlistAsk?.let { PlaylistAskSheet(it, lib, toast::show) { next -> playlistAsk = next } } }
+            lyricsTools.Sheets(app, lyrics, client)
             sheetHost.Overlay()
             if (addingServer) {
                 BackHandler { addingServer = false; loginPrefill = null }

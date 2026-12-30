@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.tonihk00.clearplay.R
 import com.tonihk00.clearplay.data.AppTheme
 import com.tonihk00.clearplay.data.Backdrop
+import com.tonihk00.clearplay.data.LyricsDisplay
 import com.tonihk00.clearplay.data.PlaybackSource
 import com.tonihk00.clearplay.data.StreamFormat
 import com.tonihk00.clearplay.data.api.ServerConfig
@@ -95,9 +96,11 @@ fun SettingsSubpage(page: SettingsPage, ui: SettingsUi, actions: SettingsActions
 @Composable
 private fun ServerPage(ui: SettingsUi, actions: SettingsActions) {
     var signOut by rememberSaveable { mutableStateOf(false) }
+    var remove by remember { mutableStateOf<ServerConfig?>(null) }
+    fun imported(s: ServerConfig?) = s != null && "${s.baseUrl}|${s.user}" in ui.importedFor
     Group(null, if (ui.localMode) "Playing music on this phone. Connect a server for your whole library." else if (ui.servers.size > 1) "Tap a server to switch to it." else null) {
         ui.servers.forEach { srv ->
-            ServerRow(srv, ui.active?.let { it.baseUrl == srv.baseUrl && it.user == srv.user } == true, ui.latency, actions)
+            ServerRow(srv, ui.active?.let { it.baseUrl == srv.baseUrl && it.user == srv.user } == true, ui.latency, actions) { if (imported(srv)) remove = srv else actions.removeServer(srv) }
             Divider()
         }
         ActionRow(null, "Add a server", "Home, Tailscale or a friend's", opens = true) { actions.addServer() }
@@ -106,16 +109,22 @@ private fun ServerPage(ui: SettingsUi, actions: SettingsActions) {
         if (ui.localMode) ActionRow(null, "Back to sign-in", "Leave phone-only mode") { actions.signOut() }
         else ActionRow(null, "Sign out", ui.active?.let { "${it.user} on ${it.host}" }, danger = true) { signOut = true }
     }
-    if (signOut) QuestionSheet("Sign out", "Sign out?", "This server is removed from the app and the queue stops. Downloads stay.", "Sign out", danger = true, onDismiss = { signOut = false }) {
+    if (signOut) QuestionSheet("Sign out", "Sign out?", "This server is removed from the app and the queue stops. Downloads stay." + if (imported(ui.active)) " Lyrics you imported for this account are deleted." else "", "Sign out", danger = true, onDismiss = { signOut = false }) {
         signOut = false
         actions.signOut()
+    }
+    remove?.let { s ->
+        QuestionSheet("Remove server", "Remove ${s.host}?", "Lyrics you imported for ${s.user} on this server are deleted, too.", "Remove", danger = true, onDismiss = { remove = null }) {
+            remove = null
+            actions.removeServer(s)
+        }
     }
 }
 
 internal val ServerConfig.host get() = baseUrl.removePrefix("http://").removePrefix("https://")
 
 @Composable
-private fun ServerRow(srv: ServerConfig, inUse: Boolean, latency: Map<String, Long?>, actions: SettingsActions) {
+private fun ServerRow(srv: ServerConfig, inUse: Boolean, latency: Map<String, Long?>, actions: SettingsActions, onRemove: () -> Unit) {
     val lat = latency[srv.baseUrl]
     val time = when {
         !latency.containsKey(srv.baseUrl) -> ""
@@ -132,7 +141,7 @@ private fun ServerRow(srv: ServerConfig, inUse: Boolean, latency: Map<String, Lo
             Text(srv.user + time, style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (inUse) Text("In use", style = MaterialTheme.typography.labelMedium, color = Cp.TextSoft, modifier = Modifier.padding(start = 10.dp, end = 10.dp))
-        else IconButtonCp(R.drawable.ic_x, "Remove server", { actions.removeServer(srv) }, size = 48.dp, iconSize = 16.dp, tint = Cp.TextSoft)
+        else IconButtonCp(R.drawable.ic_x, "Remove server", onRemove, size = 48.dp, iconSize = 16.dp, tint = Cp.TextSoft)
     }
 }
 
@@ -152,12 +161,15 @@ private fun PlaybackPage(ui: SettingsUi, actions: SettingsActions) {
     val s = ui.settings
     var source by rememberSaveable { mutableStateOf(false) }
     var sleep by rememberSaveable { mutableStateOf(false) }
+    var lyrics by rememberSaveable { mutableStateOf(false) }
     Group(null) {
         if (!ui.localMode) {
             ActionRow(null, "Playback source", s.playbackSource.label, opens = true) { source = true }
             Divider()
         }
         ActionRow(null, "Sleep timer", sleepLabel(ui.sleep) ?: "Off", opens = true) { sleep = true }
+        Divider()
+        ActionRow(null, "Lyrics", s.lyrics.label, opens = true) { lyrics = true }
         Divider()
         ActionRow(null, "Bit-perfect USB output", bitPerfectLine(s.bitPerfect), opens = true) { actions.open(SettingsPage.BitPerfect) }
         Divider()
@@ -172,6 +184,7 @@ private fun PlaybackPage(ui: SettingsUi, actions: SettingsActions) {
         }
     }
     if (source) ChoiceSheet("Playback source", PlaybackSource.entries, s.playbackSource, { it.label }, { source = false }, detail = { it.detail }) { v -> actions.update { it.copy(playbackSource = v) } }
+    if (lyrics) ChoiceSheet("Lyrics", LyricsDisplay.entries, s.lyrics, { it.label }, { lyrics = false }, below = "How they light up while a song plays", detail = { it.detail }) { v -> actions.update { it.copy(lyrics = v) } }
     if (sleep) SleepSheet(ui.sleep, actions::setSleep) { sleep = false }
 }
 
