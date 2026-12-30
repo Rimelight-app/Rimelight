@@ -310,7 +310,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 liveBlur = haze != null, sheetShowing, onReveal = { revealing = it }, onClose = { fullOpen = false },
             )
             menuSong?.let { SongMenu(it) { menuSong = null } }
-            (library as? AppLibrary)?.let { lib -> playlistAsk?.let { PlaylistAskSheet(it, lib, toast::show) { next -> playlistAsk = next } } }
+            (library as? AppLibrary)?.let { lib -> playlistAsk?.let { PlaylistAskSheet(it, lib, toast::show, { playlistAsk }) { next -> playlistAsk = next } } }
             lyricsTools.Sheets(app, lyrics, client)
             sheetHost.Overlay()
             if (addingServer) {

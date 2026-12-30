@@ -105,7 +105,14 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         settle(4_000)
         menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
         assertTrue("now the first", texts().getValue("Kitchen") < texts().getValue("Long drive"))
-        tap("Kitchen"); said("Added to Kitchen. It was there already.")
+        
+        // 1.8.2: it is there, so it is asked first; Cancel adds nothing.
+        tap("Kitchen"); await("the question") { sees("This song is already in this playlist.") }; settle()
+        tap("Cancel"); settle(); assertEquals(3, onServer("c").size); assertEquals(1, updates())
+        menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle()
+        tap("Kitchen"); await("the question") { sees("Add anyway") }; settle()
+        tap("Add anyway"); said("Added to Kitchen. It was there already.")
+        assertEquals(2, updates())
         assertEquals(listOf(t[2], t[3], song, song), onServer("c"))
         settle(4_000)
         // Into a new one.
@@ -116,8 +123,15 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         // It doesn't work.
         settle(4_000)
         nd.before = { e, _ -> if (e == "updatePlaylist") FAILS else null }
+        menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); tap("Long drive")
+        said(FAILED); assertEquals(1, onServer("b").size)
+        settle(4_000)
+        // The same from the question: it says so and stays, to try again.
         menuOf(song); tapIcon("Add to playlist"); await("the sheet") { sees("Kitchen") }; settle(); tap("Kitchen")
-        said(FAILED); assertEquals(4, onServer("c").size)
+        await("the question") { sees("Add anyway") }; settle()
+        tap("Add anyway"); await("why not") { sees(FAILED) }; assertEquals(4, onServer("c").size); assertTrue(sees("Add anyway"))
+        nd.before = { _, _ -> null }
+        tap("Add anyway"); await("added") { onServer("c").size == 5 }; await("closed") { !sees("Add anyway") }
     }
 
     @Test fun albumsAreAdded() {
@@ -125,8 +139,14 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         libraryTab("Albums"); tap("Album 00000"); await("the album") { seesIcon("Start radio") || seesIcon("Add to playlist") }; settle()
         tapIcon("Add to playlist"); await("the sheet") { sees("Evening walk") }; settle()
         assertTrue("${texts().keys}", sees("10 songs"))
-        tap("Evening walk"); said("Added to Evening walk. 3 of 10 were there already.")
-        assertEquals(listOf(t[0], t[1], t[9]) + t.subList(0, 10), onServer())
+        tap("Evening walk"); await("the question") { sees("3 of 10 songs are already in this playlist.") }; settle()
+        assertTrue(sees("Add 7 new") && sees("Add all 10") && sees("Cancel")); assertEquals(0, updates())
+        // One of them comes from another device meanwhile: asked again with what is there now.
+        nd.playlists.single().let { l -> kotlinx.coroutines.runBlocking { nd.otherDevice().updatePlaylist(l.id, add = listOf(album0[2])) } }
+        val before = updates()
+        tap("Add 7 new"); await("asked again") { sees("4 of 10 songs are already in this playlist.") }; settle(); assertEquals(before, updates())
+        tap("Add 6 new"); said("Added 6 songs to Evening walk")
+        assertEquals(listOf(t[0], t[1], t[9], t[2]) + t.subList(3, 9), onServer())
         settle(4_000); tapIcon("Back")
         val tile = rule.onAllNodes(hasText("Album 00001"), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot.center
         rule.onRoot().performTouchInput { down(tile) }; settle(700); rule.onRoot().performTouchInput { up() }
@@ -134,12 +154,15 @@ class V180PlaylistScreenTest : V180App(V180Server(V180Server.big(40))) {
         for (b in listOf("Play", "Shuffle", "Play next", "Add to queue", "Add to playlist", "Download")) assertTrue(b, target(b).let { it.width >= 47.5f * d && it.height >= 41.5f * d })
         tapIcon("Add to playlist"); await("the sheet") { sees("Evening walk") }; settle()
         tap("Evening walk"); said("Added to Evening walk")
-        assertEquals(t.subList(10, 30), onServer().drop(13))
+        assertEquals(t.subList(10, 30), onServer().drop(10))
         settle(4_000)
         tap("Album 00000"); settle(); tapIcon("Add to playlist"); await("the sheet") { sees("Evening walk") }; settle(); tap("Evening walk")
-        said("Added to Evening walk. All 10 were there already.")
+        await("the question") { sees("All 10 songs are already in this playlist.") }; settle(); assertFalse(sees("Add all 10"))
+        tap("Add anyway"); said("Added to Evening walk. All 10 were there already.")
     }
 
+    private fun updates() = nd.log.count { it.startsWith("updatePlaylist") }
+    private val album0 get() = nd.songs.filter { it.album == "Album 00000" }.map { it.id }
     private val d get() = rule.density.density
     private fun target(name: String) = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(name) and hasClickAction()).onLast().fetchSemanticsNode().touchBoundsInRoot
 

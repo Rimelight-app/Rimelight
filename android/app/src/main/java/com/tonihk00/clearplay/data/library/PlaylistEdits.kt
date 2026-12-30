@@ -112,9 +112,44 @@ class PlaylistEdits(
         Made(id, readAgain(c, id)?.second?.size ?: songs.size)
     }
 
-    /** Adds [songs] at the end. */
-    suspend fun add(id: String, songs: List<String>): Added = work { c ->
-        val before = c.playlist(id)
+    /**
+     * What adding [songs] would repeat: so many of them are in the list already ([there]), and so many more were chosen
+     * more than once ([twice]). [new]: the others, each once, in the order they were chosen.
+     */
+    data class Repeats(val songs: List<String>, val there: Int, val twice: Int, val new: List<String>) {
+        val any: Boolean get() = there + twice > 0
+
+        companion object {
+            fun of(songs: List<String>, list: Collection<String>): Repeats {
+                val had = list.toHashSet()
+                val (there, others) = songs.partition { it in had }
+                val new = others.distinct()
+                return Repeats(songs, there.size, others.size - new.size, new)
+            }
+        }
+    }
+
+    sealed interface Adding {
+        class Done(val added: Added) : Adding
+        /** Nothing was added: first somebody has to say what is to become of the repeats. */
+        class Ask(val repeats: Repeats) : Adding
+    }
+
+    /**
+     * Adds [songs] at the end, if that repeats nothing, or if the listener [agreed] to it: then all of them, or [onlyNew].
+     * They agreed to what they saw; if the list has changed since, they are asked again.
+     */
+    suspend fun addOrAsk(id: String, songs: List<String>, agreed: Repeats? = null, onlyNew: Boolean = false): Adding = work { c ->
+        val list = c.playlist(id)
+        val now = Repeats.of(songs, list.entry.map { it.id })
+        if (now.any && now != agreed) Adding.Ask(now)
+        else Adding.Done(append(c, id, list, if (onlyNew) now.new else songs))
+    }
+
+    /** Adds [songs] at the end, whatever is there. */
+    suspend fun add(id: String, songs: List<String>): Added = work { c -> append(c, id, c.playlist(id), songs) }
+
+    private suspend fun append(c: SubsonicClient, id: String, before: Playlist, songs: List<String>): Added {
         var there = before.entry.map { it.id }
         val had = there.toHashSet()
         for (part in songs.chunked(MAX_SONGS)) {
@@ -126,7 +161,7 @@ class PlaylistEdits(
         if (now != null && now.second.size >= before.entry.size && now.second.subList(0, before.entry.size) == before.entry.map { it.id }) {
             ownWas(id, before.changed, now.first.changed, now.second.drop(before.entry.size))
         }
-        Added(now?.let { it.second.size - before.entry.size } ?: songs.size, songs.count { it in had })
+        return Added(now?.let { it.second.size - before.entry.size } ?: songs.size, songs.count { it in had })
     }
 
     /** Returns the name it had. */

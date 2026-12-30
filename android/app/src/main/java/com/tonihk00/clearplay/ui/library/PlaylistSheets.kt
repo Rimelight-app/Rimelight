@@ -66,6 +66,7 @@ import com.tonihk00.clearplay.ui.components.GlassField
 import com.tonihk00.clearplay.ui.components.GlassSheet
 import com.tonihk00.clearplay.ui.components.LocalSheetFaint
 import com.tonihk00.clearplay.ui.components.Question
+import com.tonihk00.clearplay.ui.components.SheetButton
 import com.tonihk00.clearplay.ui.components.countOf
 import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.ui.liquid.LiquidGeometry
@@ -83,6 +84,12 @@ sealed interface PlaylistAsk {
     data class New(val songs: List<Song>, val leftOut: Int = 0) : PlaylistAsk {
         internal val naming = Naming()
     }
+    /** Adding [songs] to [list] would repeat some: nothing was added yet. */
+    data class Again(val songs: List<Song>, val list: Playlist, val repeats: PlaylistEdits.Repeats) : PlaylistAsk {
+        internal val adding = Naming()
+        /** The sheet was closed while they were being added: what came of it is said elsewhere. */
+        internal var left = false
+    }
 }
 
 /** A name that is being saved: whoever shows the sheet, also after the phone was turned, waits for the same answer. */
@@ -92,23 +99,84 @@ class Naming { var saving by mutableStateOf<Deferred<Boolean>?>(null) }
 suspend fun AppLibrary.playlistsToFill(): List<Playlist> =
     playlists().filter { it.editableBy(client.server.user) }.sortedByDescending { timeKey(it.changed) ?: 0L }
 
-/** The sheet for [ask], and what becomes of it. */
+/** The sheet for [ask], and what becomes of it. [asked]: what is asked just now. */
 @Composable
-fun PlaylistAskSheet(ask: PlaylistAsk, library: AppLibrary, say: (String) -> Unit, onAsk: (PlaylistAsk?) -> Unit) {
+fun PlaylistAskSheet(ask: PlaylistAsk, library: AppLibrary, say: (String) -> Unit, asked: () -> PlaylistAsk?, onAsk: (PlaylistAsk?) -> Unit) {
     when (ask) {
         is PlaylistAsk.Add -> AddToPlaylistSheet(ask, onNew = { onAsk(PlaylistAsk.New(ask.songs)) }, onDismiss = { onAsk(null) }) { list ->
             onAsk(null)
             library.keepOn {
                 // On a slow connection it takes a moment: something was tapped, and it is under way.
                 val slow = launch { delay(SLOW_MS); say("Adding to ${short(list.name)}…") }
-                attempt { library.lists.add(list.id, ask.songs.map { it.id }) }.also { slow.cancel() }
-                    .fold({ say(addedText(list.name, ask.songs.size, it)) }, { say(PlaylistEditor.FAILED) })
+                attempt { library.lists.addOrAsk(list.id, ask.songs.map { it.id }) }.also { slow.cancel() }
+                    .fold({
+                        when (it) {
+                            is PlaylistEdits.Adding.Done -> say(addedText(list.name, ask.songs.size, it.added))
+                            // Not over a sheet that was opened meanwhile.
+                            is PlaylistEdits.Adding.Ask -> if (asked() == null) onAsk(PlaylistAsk.Again(ask.songs, list, it.repeats)) else say(notAdded(list.name))
+                        }
+                    }, { say(PlaylistEditor.FAILED) })
+            }
+        }
+        is PlaylistAsk.Again -> androidx.compose.runtime.key(ask) {
+            AddAgainSheet(ask, { ask.left = true; onAsk(null) }) { onlyNew ->
+                ask.adding.saving = library.keepOn {
+                    attempt { library.lists.addOrAsk(ask.list.id, ask.songs.map { it.id }, ask.repeats, onlyNew) }.fold({
+                        when (it) {
+                            is PlaylistEdits.Adding.Done -> {
+                                val sent = if (onlyNew) ask.repeats.new.size else ask.songs.size
+                                say(if (sent < ask.songs.size && it.added.arrived == sent) "Added ${countOf(sent, "song")} to ${short(ask.list.name)}" else addedText(ask.list.name, sent, it.added))
+                                if (asked() === ask) onAsk(null)
+                            }
+                            is PlaylistEdits.Adding.Ask -> if (asked() === ask) onAsk(ask.copy(repeats = it.repeats)) else say(notAdded(ask.list.name))
+                        }
+                        true
+                    }, { if (ask.left) say(PlaylistEditor.FAILED); false })
+                }
             }
         }
         is PlaylistAsk.New -> NameSheet("New playlist", "", library, say, { name ->
             attempt { library.lists.create(name, ask.songs.map { it.id }) }
                 .onSuccess { say(if (ask.songs.isEmpty()) "Created ${short(name)}" else addedText(name, ask.songs.size, PlaylistEdits.Added(it.arrived, 0), ask.leftOut)) }.isSuccess
         }, ask.naming) { onAsk(null) }
+    }
+}
+
+private fun notAdded(list: String) = "Nothing was added. Some songs are already in ${short(list, 24)}"
+
+/** What adding would repeat: "3 of 12 songs are already in this playlist." */
+internal fun repeatsText(r: PlaylistEdits.Repeats): String {
+    val all = r.songs.size
+    val there = "${if (r.there == all) "All $all" else "${r.there} of $all"} songs ${if (r.there == 1) "is" else "are"} already in this playlist"
+    return when {
+        all == 1 -> "This song is already in this playlist."
+        r.twice == 0 -> "$there."
+        r.there == 0 -> "${r.twice} of $all songs ${if (r.twice == 1) "repeats another one" else "repeat others"} you chose."
+        else -> "$there, and ${r.twice} more ${if (r.twice == 1) "repeats another one" else "repeat others"} you chose."
+    }
+}
+
+/** Asks before songs are in a list twice. [onAdd]: only the new ones, or all. */
+@Composable
+internal fun AddAgainSheet(ask: PlaylistAsk.Again, onDismiss: () -> Unit, onAdd: (onlyNew: Boolean) -> Unit) {
+    val r = ask.repeats
+    val busy = ask.adding.saving != null
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(ask.adding.saving) {
+        if (ask.adding.saving?.await() == false) { failed = true; ask.adding.saving = null }
+    }
+    // (A second tap in the same frame finds it busy, too.)
+    fun add(onlyNew: Boolean) { if (ask.adding.saving == null) { failed = false; onAdd(onlyNew) } }
+    GlassSheet("Add to playlist", onDismiss) {
+        Question("Add to ${ask.list.name}?", repeatsText(r)) {
+            if (failed) Text(PlaylistEditor.FAILED, Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = Danger)
+            if (r.new.isEmpty()) Answers("Add anyway", onDismiss, enabled = !busy) { add(false) }
+            else Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SheetButton("Add ${r.new.size} new", { add(true) }, Modifier.fillMaxWidth(), enabled = !busy)
+                SheetButton("Add all ${r.songs.size}", { add(false) }, Modifier.fillMaxWidth(), enabled = !busy)
+                SheetButton("Cancel", onDismiss, Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

@@ -12,6 +12,8 @@ import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.data.library.EditQueue
 import com.tonihk00.clearplay.data.library.LibraryStore
 import com.tonihk00.clearplay.data.library.PlaylistEdits
+import com.tonihk00.clearplay.data.library.PlaylistEdits.Adding
+import com.tonihk00.clearplay.data.library.PlaylistEdits.Repeats
 import com.tonihk00.clearplay.data.library.PlaylistEdits.Saved
 import com.tonihk00.clearplay.data.library.PlaylistEdits.Seen
 import com.tonihk00.clearplay.data.library.SyncRules
@@ -208,6 +210,45 @@ abstract class V180PlaylistEditsCases(host: ListHost) : V180ListCases(host) {
         hasBoth(id, ids(0, 1, 3, 4, 1))
         assertEquals("the same song again", 1, edits.add(id, ids(0)).already)
         hasBoth(id, ids(0, 1, 3, 4, 1, 0))
+    }
+
+    /** 1.8.2: what would be in the list twice is asked first. A is there; A, B, B, C are chosen. */
+    @Test fun repeatsAreAskedForBeforeAnythingIsSent() = runBlocking {
+        val id = list(0)
+        val chosen = ids(0, 1, 1, 2)
+        val ask = (edits.addOrAsk(id, chosen) as Adding.Ask).repeats
+        assertEquals(Repeats(chosen, there = 1, twice = 1, new = ids(1, 2)), ask)
+        hasBoth(id, ids(0)) // nothing sent: closing the question leaves it so
+        assertEquals(2, (edits.addOrAsk(id, chosen, ask, onlyNew = true) as Adding.Done).added.arrived)
+        hasBoth(id, ids(0, 1, 2))
+        val other = list(0, name = "Other")
+        assertEquals(4, (edits.addOrAsk(other, chosen, ask) as Adding.Done).added.arrived)
+        hasBoth(other, ids(0) + chosen)
+        // What is there twice already stays, and nothing new is no question.
+        assertEquals(Repeats(ids(1), 1, 0, emptyList()), (edits.addOrAsk(other, ids(1)) as Adding.Ask).repeats)
+        assertTrue(edits.addOrAsk(other, ids(4, 3)) is Adding.Done)
+        hasBoth(other, ids(0) + chosen + ids(4, 3))
+        assertEquals("a new list has them as chosen", 4, edits.create("As it was", chosen).also { made += it.id!! }.arrived)
+    }
+
+    @Test fun aListThatChangedMeanwhileIsAskedForAgain() = runBlocking {
+        val id = list(0)
+        val chosen = ids(0, 1, 1, 2)
+        val first = (edits.addOrAsk(id, chosen) as Adding.Ask).repeats
+        other.updatePlaylist(id, add = ids(1)) // from another device, while the question is on screen
+        for (onlyNew in listOf(true, false)) {
+            val now = (edits.addOrAsk(id, chosen, first, onlyNew) as Adding.Ask).repeats
+            assertEquals(Repeats(chosen, there = 3, twice = 0, new = ids(2)), now)
+        }
+        assertEquals("nothing was sent", ids(0, 1), other.playlist(id).entry.map { it.id })
+        val now = (edits.addOrAsk(id, chosen) as Adding.Ask).repeats
+        edits.addOrAsk(id, chosen, now, onlyNew = true)
+        hasBoth(id, ids(0, 1, 2))
+        // Something else was added there: the answer is still good.
+        val again = (edits.addOrAsk(id, ids(0, 3)) as Adding.Ask).repeats
+        other.updatePlaylist(id, add = ids(5))
+        assertTrue(edits.addOrAsk(id, ids(0, 3), again, onlyNew = true) is Adding.Done)
+        hasBoth(id, ids(0, 1, 2, 5, 3))
     }
 
     @Test fun aRenamedListKeepsItsSongs() = runBlocking {
@@ -415,6 +456,10 @@ class V180PlaylistEditsTest : V180PlaylistEditsCases(TestHost()) {
         loseTheAnswerTo("updatePlaylist")
         assertEquals(0, edits.add(id, ids(4)).already)
         hasBoth(id, ids(0, 1, 2, 4))
+        loseTheAnswerTo("updatePlaylist")
+        val again = (edits.addOrAsk(id, ids(4)) as Adding.Ask).repeats
+        assertEquals("added once", 1, (edits.addOrAsk(id, ids(4), again) as Adding.Done).added.arrived)
+        hasBoth(id, ids(0, 1, 2, 4, 4))
         loseTheAnswerTo("updatePlaylist")
         edits.rename(id, "Other")
         assertEquals("Other", lib.playlist(id).name)
