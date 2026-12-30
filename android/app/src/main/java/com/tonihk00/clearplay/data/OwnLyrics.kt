@@ -111,7 +111,7 @@ sealed interface LyricsFile {
             val text = runCatching {
                 Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                     .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-            }.getOrNull()?.removePrefix("﻿")
+            }.getOrNull()?.removePrefix("\uFEFF")
             // A picture or a song can be valid text by chance, but not without control characters.
             if (text == null || text.any { it < ' ' && it != '\n' && it != '\r' && it != '\t' }) return Bad("This isn't a text file in UTF-8.")
             val start = text.trimStart().take(1)
