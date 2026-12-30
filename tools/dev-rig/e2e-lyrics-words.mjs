@@ -11,7 +11,7 @@
 //   - lyrics without word times, or with damaged ones, are drawn as before;
 //   - lyrics that 0.8.1 kept on this computer without words get theirs.
 // Usage (from tools/dev-rig, small library): perf/xrun.sh node e2e-lyrics-words.mjs [shots dir]
-// ONLY=<regex> runs some groups; THEME.
+// ONLY=<regex> runs some groups; THEME; ENGINE=mpv.
 import fs from 'node:fs'
 import path from 'node:path'
 import { FULLSCREEN } from './lib/open-fullscreen.mjs'
@@ -96,6 +96,23 @@ await win.evaluate(() => {
       (p) => Boolean(p.closest('aside')) !== full,
     )
   }
+  // Where the song is (ms). The built-in engine always knows. mpv says it a
+  // few times a second: its last word, and the time since then.
+  const said = { el: null, at: 0, time: 0 }
+  window.__ms = () => {
+    const el = window.__cp.player.getState().playerState.audioPlayerRef
+    if (el instanceof HTMLMediaElement) return el.currentTime * 1000
+    if (said.el !== el) {
+      said.el = el
+      const note = () =>
+        Object.assign(said, { at: performance.now(), time: el.currentTime })
+      note()
+      for (const what of ['timeupdate', 'seeked', 'pause', 'playing'])
+        el.addEventListener(what, note)
+    }
+    const since = el.paused ? 0 : (performance.now() - said.at) / 1000
+    return (said.time + since * el.playbackRate) * 1000
+  }
 })
 await sleep(2500)
 
@@ -118,7 +135,13 @@ const play = async (title, at = 0) => {
   )
   if (at) await seek(at)
 }
-const seek = (ms) =>
+/** mpv answers a little later. */
+const ANSWER = process.env.ENGINE === 'mpv' ? 350 : 0
+const seek = async (ms) => {
+  await jump(ms)
+  if (ANSWER) await sleep(ANSWER)
+}
+const jump = (ms) =>
   win.evaluate(
     (x) =>
       (window.__cp.player.getState().playerState.audioPlayerRef.currentTime =
@@ -137,7 +160,6 @@ const look = () =>
     const at = lines.findIndex((p) => p.style.opacity === '1')
     const words =
       at < 0 ? [] : [...lines[at].querySelectorAll('.cp-lyrics-word')]
-    const el = window.__cp.player.getState().playerState.audioPlayerRef
     return {
       line: at,
       text: lines[at]?.textContent,
@@ -146,7 +168,7 @@ const look = () =>
       asWords: lines
         .map((p, i) => (p.querySelector('.cp-lyrics-word') ? i : -1))
         .filter((i) => i >= 0),
-      ms: el.currentTime * 1000,
+      ms: window.__ms(),
     }
   })
 /** What should be lit at that place. */
@@ -178,7 +200,6 @@ const right = async () => {
 const watch = async (ms) => {
   const seen = await win.evaluate(async (ms) => {
     const box = window.__lines()[0].parentElement
-    const el = window.__cp.player.getState().playerState.audioPlayerRef
     const out = []
     let other = 0
     const mo = new MutationObserver((list) => {
@@ -193,7 +214,7 @@ const watch = async (ms) => {
           out.push({
             line: [...box.children].indexOf(p),
             word: [...m.target.parentElement.children].indexOf(m.target),
-            at: el.currentTime * 1000,
+            at: window.__ms(),
           })
       }
     })
@@ -494,19 +515,18 @@ async function inPlace(where) {
   )
   if (!old) {
     // Up to 0.64 the server adds a TTML word's time to its line's.
-    for (const [ms, sung] of [
-      [200, '1000'],
-      [400, '1010'],
-      [800, '1110'],
-      [1700, '1111'],
-    ]) {
+    // The bit-perfect engine takes no notice of a seek under a quarter second.
+    for (const ms of [200, 460, 800, 1700]) {
       await seek(LINE(1) + ms)
       await sleep(150)
       const l = await look()
+      // Where the song really is: mpv goes to the nearest piece of the file.
+      const into = l.ms - LINE(1)
+      const sung = [0, 500, 300, 1500].map((x) => (x <= into ? 1 : 0)).join('')
       check(
         n(`TTML: both voices ${ms} ms into the line`),
-        l.line === 1 && l.sung === sung,
-        `line ${l.line} ${l.sung}`,
+        l.line === 1 && l.sung === sung && Math.abs(into - ms) < 200,
+        `at ${Math.round(into)} ms: line ${l.line} ${l.sung}, wanted ${sung}`,
       )
     }
   }
