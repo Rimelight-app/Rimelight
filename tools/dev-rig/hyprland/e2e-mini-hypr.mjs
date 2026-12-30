@@ -25,6 +25,8 @@ const pages = () => browser.contexts().flatMap((c) => c.pages())
 const win = pages().find((p) => /index\.html/.test(p.url()))
 await vm('h', 'pkill -x foot')
 if (await mini()) { await win.evaluate(() => window.api.mini.toggle()); await until(async () => !(await mini()), 20000); await sleep(3000) }
+// The first page, whichever it is: with KVM this script is here before it.
+await win.waitForSelector('input[name="url"], [data-testid=player-mini-button]', { timeout: 60000 })
 if (await win.locator('input[name="url"]').count()) await login(win, 'http://10.0.2.2:4533')
 await win.waitForSelector('[data-testid=player-mini-button]', { timeout: 60000 })
 const album = (await api('search3', { query: 'Neon Tides', songCount: 0, artistCount: 0 })).searchResult3.album[0]
@@ -41,7 +43,7 @@ try {
     await btn.click()
     const parked = await until(async () => { const m = await main(); return m?.workspace.name === 'special:minimized' && m }, 15000)
     check('the minimize button parks Rimelight', Boolean(parked), brief(parked || (await main())))
-    await vm('h', '(/opt/mini/rimelight-mini-test --no-sandbox --disable-gpu >/dev/null 2>&1 &)')
+    await vm('h', '(/opt/rimelight/rimelight --no-sandbox --disable-gpu >/dev/null 2>&1 &)')
     const back = await until(async () => { const m = await main(); return m?.workspace.name === before.workspace.name && m }, 60000)
     check('starting it again brings it back to its workspace', Boolean(back), brief(back || (await main())))
     check('with the keyboard', (await until(async () => /rimelight/.test((await active()).class), 8000)) === true, (await active()).title)

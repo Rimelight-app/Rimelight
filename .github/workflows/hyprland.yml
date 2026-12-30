@@ -1,0 +1,48 @@
+name: Hyprland
+
+# The minimize button and the mini player on a real Hyprland, in a virtual
+# machine (0.8.2). tools/dev-rig/hyprland. Part of every build; a branch
+# hyprland-* runs it alone.
+on:
+  workflow_call:
+  push:
+    branches: ['hyprland-*']
+
+permissions:
+  contents: read
+
+jobs:
+  hyprland:
+    name: Hyprland
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RIG: /tmp/rig
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg python3-pil python3-mutagen debootstrap qemu-system-x86
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - run: pnpm electron:build
+      - run: npx electron-builder --linux dir --x64 --publish never
+      - name: Test server
+        run: |
+          setsid nohup bash tools/dev-rig/setup.sh </dev/null >/tmp/setup.log 2>&1 &
+          for i in $(seq 1 120); do grep -q 'rig ready' /tmp/setup.log && break; sleep 2; done; cat /tmp/setup.log
+      - name: The machine
+        run: |
+          sudo chmod 666 /dev/kvm || true
+          tools/dev-rig/hyprland/machine.sh make dist/linux-unpacked > /tmp/make.log 2>&1 || { tail -40 /tmp/make.log; exit 1; }
+          tail -5 /tmp/make.log
+          tools/dev-rig/hyprland/machine.sh start
+      - name: The minimize button and the mini player
+        run: node hyprland/e2e-mini-hypr.mjs
+        working-directory: tools/dev-rig

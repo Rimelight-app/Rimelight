@@ -3,7 +3,7 @@ name: Build
 on:
   push:
     # A checkpoint is a commit that was already checked on its own branch.
-    branches: ['**', '!checkpoint-*']
+    branches: ['**', '!checkpoint-*', '!hyprland-*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -435,6 +435,11 @@ jobs:
           path: /tmp/rig/gnome-shots
           retention-days: 7
 
+  # The minimize button and the mini player on a real Hyprland (0.8.2), as on
+  # Omarchy: in a virtual machine at 125 %. tools/dev-rig/hyprland
+  hyprland:
+    uses: ./.github/workflows/hyprland.yml
+
   # The installer on a real Windows (0.8.0): released versions update themselves
   # to this build, and this build is used. tools/dev-rig/windows/check.mjs
   windows:
@@ -532,7 +537,7 @@ jobs:
     # Publishes a GitHub release for the version in package.json, once per
     # version: on a v* tag, or on a push to main whose version has no tag yet.
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-    needs: [build, e2e, speed, gnome, windows, linux-update]
+    needs: [build, e2e, speed, gnome, hyprland, windows, linux-update]
     runs-on: ubuntu-latest
     permissions:
       contents: write

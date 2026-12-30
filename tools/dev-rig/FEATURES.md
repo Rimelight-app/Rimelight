@@ -105,7 +105,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Rules: size and place, snapping, what a message may hold, the wheel's steps | `mini-unit` |
 | On top of other windows and of a fullscreen app, drag, resize, snap, all workspaces, minimize and back: GNOME 46, 50 and 51 at 100, 125, 150 and 200 %, Ubuntu's and Fedora's packages | `gnome/e2e-mini-gnome` (job `GNOME`) |
 | The same on Windows, installed | `windows/mini.mjs` (called by `windows/check.mjs`) |
-| Hyprland: the rule for its window, its place, minimizing Rimelight and back | `hyprland-unit`; `hyprland/e2e-mini-hypr` in a virtual machine, by hand (`hyprland/README.md`) |
+| Hyprland: the rule for its window, its place, minimizing Rimelight and back | `hyprland-unit`; `hyprland/e2e-mini-hypr` in a virtual machine, on GitHub at every push (`hyprland/README.md`) |
 | Rimelight minimized for ten minutes: songs follow each other, both windows agree, both engines | `e2e-mini-long`, by hand before a release |
 | The installed deb, AppImage (Ubuntu) and rpm (Fedora) | job `GNOME`, its last step |
 | KDE, two screens, a real screen | **hand** |
@@ -177,7 +177,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Updates | `e2e-frost` (the window); a real one, 0.7.5 → this version through the app's own window: `windows/check.mjs` on GitHub (Windows), by hand before a release (Linux, AppImage) |
 | The bar without a song and with one, cards of the pages: names, buttons, links | `e2e-bar-and-cards` |
 | The update from a released version: file, settings, queue, place, sign-in | Windows: `windows/check.mjs`; Linux: `linux-update`; both on GitHub, from 0.8.1, too (0.8.2) |
-| The minimize button on Hyprland (0.8.1) | `hyprland-unit`; `hyprland/e2e-mini-hypr`, by hand |
+| The minimize button on Hyprland (0.8.1) | `hyprland-unit`; `hyprland/e2e-mini-hypr` |
 | Keyboard shortcuts | `e2e`, `e2e-features`, `e2e-mini` (Ctrl+M), `e2e-behind-fullscreen` (Ctrl+Enter); one list for the code and the window (0.8.2): `shortcuts-unit` |
 
 ## Other
