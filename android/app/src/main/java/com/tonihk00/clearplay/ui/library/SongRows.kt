@@ -15,7 +15,13 @@ import com.tonihk00.clearplay.data.api.Song
 import com.tonihk00.clearplay.data.library.AppLibrary
 import com.tonihk00.clearplay.ui.LocalLibrary
 import com.tonihk00.clearplay.ui.screenCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /**
  * A list of songs as a page gets it. [ids]: every row at once, in order; null for the list of all songs,
@@ -42,6 +48,9 @@ class SongRows(list: SongList, private val read: suspend (SongList, from: Int, t
     private var blocks = HashMap<Int, MutableState<List<Song?>?>>()
     /** The blocks on screen last: what a change of the library reads again at once. */
     private var near = 0..0
+    /** The blocks being read now, for [readingFor]. */
+    private val reading = HashMap<Int, Job>()
+    private var readingFor: SongList? = null
 
     init { fill(list) }
 
@@ -78,19 +87,53 @@ class SongRows(list: SongList, private val read: suspend (SongList, from: Int, t
         return ids.subList(from, to).map { by[it] }
     }
 
-    /** Reads what rows [from]..[to] show, then the blocks next to them. */
-    suspend fun show(from: Int, to: Int) {
+    /** Blocks [first]..[last] of [list] are on screen. Equal as long as nothing else has to be read. */
+    class Seen(val list: SongList, val first: Int, val last: Int) {
+        override fun equals(other: Any?) = other is Seen && other.list === list && other.first == first && other.last == last
+        override fun hashCode() = 31 * first + last
+    }
+
+    /** Where rows [from]..[to] are; null for a list without rows. */
+    fun seen(from: Int, to: Int): Seen? {
         val l = list
-        if (l.size == 0) return
+        if (l.size == 0) return null
         val last = (l.size - 1) / BLOCK
-        val seen = (from.coerceAtLeast(0) / BLOCK).coerceAtMost(last)..(to.coerceAtLeast(0) / BLOCK).coerceAtMost(last)
-        near = seen
-        for (n in seen.toList() + (seen.last + 1) + (seen.first - 1)) if (n in 0..last) {
+        return Seen(l, (from.coerceAtLeast(0) / BLOCK).coerceAtMost(last), (to.coerceAtLeast(0) / BLOCK).coerceAtMost(last))
+    }
+
+    /** Reads what rows [from]..[to] show, then the blocks next to them. */
+    suspend fun show(from: Int, to: Int) { seen(from, to)?.let { s -> coroutineScope { show(s, this) } } }
+
+    /**
+     * The same for [seen]. A read runs in [reads], not in the caller: when the next block comes on screen while one is
+     * being read that is still wanted, it goes on instead of beginning again. What nobody wants any more is stopped.
+     */
+    suspend fun show(seen: Seen, reads: CoroutineScope) {
+        val l = seen.list
+        if (list !== l) return
+        near = seen.first..seen.last
+        val last = (l.size - 1) / BLOCK
+        val wanted = (near.toList() + (seen.last + 1) + (seen.first - 1)).filter { it in 0..last }
+        reading.entries.removeAll { (n, job) -> (readingFor !== l || n !in wanted).also { if (it) job.cancel() } || !job.isActive }
+        readingFor = l
+        for (n in wanted) {
             val b = block(n)
             if (b.value != null) continue
-            val songs = songs(l, n)
-            if (list === l) b.value = songs
+            val job = reading[n]?.takeIf { it.isActive } ?: reads.launch(start = CoroutineStart.UNDISPATCHED) {
+                val songs = songs(l, n)
+                if (list === l) b.value = songs
+            }.also { reading[n] = it }
+            job.join()
         }
+        forget(l)
+    }
+
+    /** Of a list that is read in blocks at most [KEEP] stay: those farthest from the screen are read again when they are seen again. */
+    private fun forget(l: SongList) {
+        if (list !== l || l.complete) return
+        val there = blocks.filterValues { it.value != null }.keys
+        if (there.size <= KEEP) return
+        for (n in there.sortedByDescending { if (it < near.first) near.first - it else it - near.last }.take(there.size - KEEP)) block(n).value = null
     }
 
     /** The library changed: the rows on screen are replaced in one go, the others are read when they come on screen. */
@@ -111,6 +154,8 @@ class SongRows(list: SongList, private val read: suspend (SongList, from: Int, t
 
     companion object {
         const val BLOCK = 100
+        /** So many blocks of a list are kept: 4,000 songs. */
+        const val KEEP = 40
         /** So many songs are queued at most from the list of all songs and from a genre, and so many of them before the tapped one. */
         const val QUEUE = 1_000
         const val BEFORE = 100
@@ -128,8 +173,13 @@ class SongRows(list: SongList, private val read: suspend (SongList, from: Int, t
          * those that [play], at most [max], [BEFORE] of them before it. A row that doesn't play: the next that does.
          */
         fun queue(size: Int, tapped: Int, max: Int = Int.MAX_VALUE, play: ((Int) -> Boolean)? = null): Pair<List<Int>, Int> {
-            val rows: List<Int> = if (play == null) (0 until size).toList() else (0 until size).filter(play)
-            val at = if (play == null) tapped else rows.binarySearch(tapped).let { if (it >= 0) it else (-it - 1).takeIf { n -> n < rows.size } ?: 0 }
+            if (play == null) {
+                // (Without a list of every row first: there may be 50,000.)
+                val from = if (size <= max) 0 else (tapped - BEFORE).coerceAtLeast(0)
+                return (from until if (size <= max) size else minOf(size, from + max)).toList() to tapped - from
+            }
+            val rows = (0 until size).filter(play)
+            val at = rows.binarySearch(tapped).let { if (it >= 0) it else (-it - 1).takeIf { n -> n < rows.size } ?: 0 }
             if (rows.size <= max) return rows to at
             val from = (at - BEFORE).coerceAtLeast(0)
             return rows.subList(from, minOf(rows.size, from + max)) to at - from
@@ -161,8 +211,9 @@ fun ReadRows(rows: SongRows, state: LazyListState, before: Int = 1) {
     LaunchedEffect(rows, state) {
         snapshotFlow {
             val seen = state.layoutInfo.visibleItemsInfo
-            Triple((seen.firstOrNull()?.index ?: 0) - before, (seen.lastOrNull()?.index ?: 0) - before, rows.list)
-        }.collectLatest { (from, to) -> rows.show(from, to) }
+            // The blocks, not the rows: in a fast fling a row passes every few milliseconds, sooner than a block is read.
+            if (seen.isEmpty()) null else rows.seen(seen.first().index - before, seen.last().index - before)
+        }.filterNotNull().collectLatest { rows.show(it, this) }
     }
 }
 

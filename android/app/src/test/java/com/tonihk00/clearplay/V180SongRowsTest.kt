@@ -9,6 +9,12 @@ import com.tonihk00.clearplay.ui.library.SongRows
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +67,58 @@ class V180SongRowsTest {
         assertEquals("the blocks around the screen only", listOf(100 until 200, 200 until 300, 300 until 400), l.read.sortedBy { it.first })
     }
 
+    /** 1.8.2: a fling, a row every 5 ms, over a phone that needs 30 ms for a block. Every row change began the read again. */
+    @Test fun aFlingReadsEachBlockOnceAndHasItInTime() = kotlinx.coroutines.test.runTest {
+        var begun = 0; var done = 0
+        val rows = SongRows(SongList(5_000, null, songs(0 until 100), 1)) { _, from, to -> begun++; kotlinx.coroutines.delay(30); done++; (from until to).map(::song) }
+        val top = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val reader = launch { top.map { rows.seen(it, it + 11) }.distinctUntilChanged().filterNotNull().collectLatest { rows.show(it, this@runTest) } }
+        var empty = 0
+        for (row in 0..1_500) { top.value = row; kotlinx.coroutines.delay(5); for (i in row..row + 11) if (rows[i] == null) empty++ }
+        println("FLING begun $begun done $done empty $empty")
+        assertEquals("never an empty row", 0, empty)
+        assertEquals("nothing twice, nothing stopped", begun, done)
+        assertEquals("the blocks passed and the next one", 16, begun)
+        reader.cancel()
+    }
+
+    @Test fun aReadThatIsStillWantedGoesOnAndTheOthersStop() {
+        val gates = HashMap<Int, CompletableDeferred<Unit>>(); val stopped = ArrayList<Int>()
+        val rows = SongRows(SongList(2_000, null, songs(0 until 100), 1)) { _, from, to ->
+            try { CompletableDeferred<Unit>().also { gates[from / 100] = it }.await() } catch (e: kotlinx.coroutines.CancellationException) { stopped += from / 100; throw e }
+            (from until to).map(::song)
+        }
+        val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)
+        var show = scope.launch { rows.show(rows.seen(310, 320)!!, scope) }
+        assertEquals(setOf(3), gates.keys)
+        show.cancel(); show = scope.launch { rows.show(rows.seen(395, 405)!!, scope) }
+        assertEquals("block 3 goes on", emptyList<Int>() to setOf(3), stopped.toList() to gates.keys.toSet())
+        gates[3]!!.complete(Unit)
+        assertEquals("s310", rows[310]!!.id)
+        assertEquals("then block 4", setOf(3, 4), gates.keys)
+        show.cancel(); scope.launch { rows.show(rows.seen(1_510, 1_520)!!, scope) }
+        assertEquals("far away now", listOf(4), stopped)
+        gates[15]!!.complete(Unit)
+        assertEquals("s1510", rows[1_510]!!.id)
+        scope.cancel()
+    }
+
+    @Test fun ofAVeryLongListOnlyThePartAroundTheScreenIsKept() = runBlocking {
+        val read = ArrayList<Int>()
+        val rows = SongRows(SongList(20_000, null, songs(0 until 100), 1)) { _, from, to -> read += from / 100; (from until to).map(::song) }
+        for (row in 0 until 20_000 step 50) rows.show(row, row + 11)
+        val there = (0 until 200).filter { rows[it * 100] != null }
+        println("KEPT ${there.size} blocks of 200, read ${read.size}")
+        assertEquals((200 - SongRows.KEEP until 200).toList(), there)
+        assertEquals("each once on the way", 199, read.size)
+        // Turning round: what was passed last is still there.
+        read.clear()
+        for (row in 19_900 downTo 17_000 step 50) rows.show(row, row + 11)
+        assertEquals("nothing is read again", emptyList<Int>(), read)
+        rows.show(10_010, 10_020)
+        assertEquals("s10010", rows[10_010]!!.id)
+    }
+
     @Test fun anAnswerForTheListBeforeIsNotPutIntoTheNewOne() = runBlocking(Dispatchers.Unconfined) {
         val l = All()
         l.gate = CompletableDeferred()
@@ -110,6 +168,18 @@ class V180SongRowsTest {
         assertEquals("near its start", Triple(0, 999, 40), q(50_000, 40))
         assertEquals("100 before it", Triple(9_900, 10_899, 100), q(50_000, 10_000))
         assertEquals("near its end", Triple(49_899, 49_999, 100), q(50_000, 49_999))
+    }
+
+    /** 1.8.2: the window is worked out, not cut from a list of every row. The same rows as before. */
+    @Test fun theWindowIsTheSameAsBefore() {
+        fun before(size: Int, tapped: Int, max: Int): Pair<List<Int>, Int> {
+            val rows = (0 until size).toList()
+            if (rows.size <= max) return rows to tapped
+            val from = (tapped - 100).coerceAtLeast(0)
+            return rows.subList(from, minOf(rows.size, from + max)) to tapped - from
+        }
+        for (max in listOf(50, 1_000, Int.MAX_VALUE)) for (size in listOf(1, 99, 100, 101, 999, 1_000, 1_001, 1_350)) for (at in 0 until size step 7) assertEquals("$size/$at/$max", before(size, at, max), SongRows.queue(size, at, max))
+        assertEquals(emptyList<Int>() to 0, SongRows.queue(0, 0, 1_000))
     }
 
     @Test fun offlineOnlyWhatPlaysIsQueued() {
