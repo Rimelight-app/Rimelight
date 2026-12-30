@@ -9,7 +9,7 @@
 Linux · Windows · Android
 
 [![Latest release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?style=flat-square&label=desktop&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/latest)
-[![Android release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?filter=android-v*&style=flat-square&label=android&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3)
+[![Android release](https://img.shields.io/github/v/release/Rimelight-app/Rimelight?filter=android-v*&style=flat-square&label=android&color=0b0b0e)](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.8.0)
 [![Build](https://img.shields.io/github/actions/workflow/status/Rimelight-app/Rimelight/build.yml?style=flat-square&label=build)](https://github.com/Rimelight-app/Rimelight/actions)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-0b0b0e?style=flat-square)](LICENSE.txt)
 
@@ -60,7 +60,7 @@ You host your own music. Your player should feel as good as the streaming apps, 
 | <img src="docs/screenshots/android-album.jpg" alt="Android album page" width="170"> | <img src="docs/screenshots/android-now-playing.jpg" alt="Android now playing" width="170"> | <img src="docs/screenshots/android-lyrics.jpg" alt="Android synced lyrics" width="170"> | <img src="docs/screenshots/android-stats.jpg" alt="Android statistics" width="170"> | <img src="docs/screenshots/android-settings.jpg" alt="Android settings" width="170"> |
 | **Album** | **Now playing** | **Lyrics** | **Statistics** | **Settings** |
 
-**Rimelight for Android** is the same frosted-glass player on your phone. Get the APK from [the Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3) (1.7.3), or install it with F-Droid (below). It works in Android Auto too. It was called ClearPlay for Android up to 1.6.0; 1.6.1 installs over it and keeps your login, queue, downloads and settings.
+**Rimelight for Android** is the same frosted-glass player on your phone. Get the APK from [the Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.8.0) (1.8.0), or install it with F-Droid (below). It works in Android Auto too. It was called ClearPlay for Android up to 1.6.0; 1.6.1 installs over it and keeps your login, queue, downloads and settings.
 
 #### Install with F-Droid
 
@@ -152,7 +152,7 @@ Get the latest build from **[Releases](https://github.com/Rimelight-app/Rimeligh
 | Debian, Ubuntu, Mint | `Rimelight-*.deb` | `sudo apt install ./Rimelight-*.deb` |
 | Fedora, RHEL, openSUSE | `Rimelight-*.rpm` | `sudo dnf install ./Rimelight-*.rpm` |
 | Windows 10/11 | `Rimelight-*-win-x64.exe` | run the installer* |
-| Android 8 or newer | `Rimelight-*.apk` from the [Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.7.3) | open it on the phone and allow installs from your browser or file manager |
+| Android 8 or newer | `Rimelight-*.apk` from the [Android release](https://github.com/Rimelight-app/Rimelight/releases/tag/android-v1.8.0) | open it on the phone and allow installs from your browser or file manager |
 
 <sub>*The Windows installer isn't code-signed, so SmartScreen may warn on first run: More info → Run anyway.</sub>
 
