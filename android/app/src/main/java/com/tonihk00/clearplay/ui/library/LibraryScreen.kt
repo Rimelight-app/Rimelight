@@ -605,7 +605,7 @@ private fun isStored(library: com.tonihk00.clearplay.data.api.MusicLibrary?): Bo
  * was one frame of 55 to 60 ms the first time. A tab that comes back scrolled has them all, or it would lose its place.
  */
 @Composable
-private fun rowsOf(list: androidx.compose.foundation.lazy.LazyListState) = belowHeader(list.atTop, TAB_ROWS)
+private fun rowsOf(list: androidx.compose.foundation.lazy.LazyListState) = belowHeader(TAB_ROWS) { list.atTop }
 private val TAB_ROWS = intArrayOf(3, 6, 9, 12)
 
 @Composable

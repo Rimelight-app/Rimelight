@@ -166,7 +166,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp), waiting = { WaitingPage { WaitingRows(PaddingValues(horizontal = 18.dp, vertical = 6.dp)) } }) { p: ListPage ->
                 val rows = rememberRows("playlist:$id", p.songs)
                 val list = rememberLazyListState()
-                val shown = belowHeader(list.atTop, ROWS)
+                val shown = belowHeader(ROWS) { list.atTop }
                 ReadRows(rows, list)
                 // The songs of the edited rows. Those on screen are there from the start.
                 val byId = remember(e) {
