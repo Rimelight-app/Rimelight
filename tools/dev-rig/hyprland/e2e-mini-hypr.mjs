@@ -18,6 +18,8 @@ const clients = async () => { for (let i = 0; i < 20; i++) { const r = await vm(
 const TITLE = 'Rimelight Mini Player'
 const brief = (c) => c && { title: c.title, at: c.at, size: c.size, pinned: c.pinned, floating: c.floating, ws: c.workspace.name }
 const mini = async () => (await clients()).find((c) => c.title === TITLE)
+/** Where it is once it no longer moves: the machine may be behind the hand. */
+const settled = async () => { let was; for (let i = 0; i < 15; i++) { const m = await mini(); const is = JSON.stringify([m?.at, m?.size]); if (m && is === was) return m; was = is; await sleep(1000) } return mini() }
 const main = async () => (await clients()).find((c) => /rimelight/.test(c.class) && c.title !== TITLE)
 const active = async () => { for (let i = 0; i < 16; i++) { const r = await vm('hc', 'activewindow'); if (r && typeof r === 'object') return r; await sleep(500) } return {} }
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9333')
@@ -74,7 +76,7 @@ try {
     const [x, y] = [m.at[0] + dx, m.at[1] + dy]
     await vm('move', [x, y]); await sleep(900); await vm('btn', [true]); await sleep(400)
     await vm('path', [[x, y], [x - 120, y - 90]]); await sleep(500); await vm('btn', [false]); await sleep(1500)
-    const n = await mini()
+    const n = await settled()
     check(`dragged by the ${name}`, n.at[0] - m.at[0] < -40 && n.at[1] - m.at[1] < -30, { from: m.at, to: n.at })
   }
   // wheel on free surface
@@ -89,7 +91,7 @@ try {
     const [x, y] = [m.at[0] + dx + (dx < 0 ? m.size[0] : 0), m.at[1] + dy + (dy < 0 ? m.size[1] : 0)]
     await vm('move', [x, y]); await sleep(900); await vm('btn', [true]); await sleep(500)
     await vm('path', [[x, y], [x + (bw || 5), y + (bh || 5)]]); await sleep(900); await vm('btn', [false]); await sleep(2000)
-    const n = await mini()
+    const n = await settled()
     check(`resized at the ${edge}`, Math.abs(n.size[0] - m.size[0] - bw) <= 6 && Math.abs(n.size[1] - m.size[1] - bh) <= 6 && n.at[0] === m.at[0] && n.at[1] === m.at[1], { from: m.size, to: n.size, at: [m.at, n.at] })
   }
   // pin off and on
