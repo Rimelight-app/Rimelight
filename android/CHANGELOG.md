@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.8.1] - unreleased
+## [1.8.1] - 2026-12-30
 
 ### Settings
 - **Settings is short now:** seven places on the first screen, each with what is set at the moment, instead of one long page. Every setting is still there and keeps its value.
