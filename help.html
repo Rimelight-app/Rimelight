@@ -17,7 +17,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=0.8.1">
+<link rel="stylesheet" href="assets/site.css?v=0.8.2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -38,11 +38,12 @@
 <main id="main">
 <section class="w" id="faq">
 <h2 style="margin-bottom: 44px">Questions</h2>
-<details open=""><summary>Which servers does it work with?</summary><p>On the computer: Navidrome, tested with version 0.64. Up to version 0.7.5 it also signed in to other Subsonic servers. The phone app still does, but it’s tested with Navidrome only.</p></details>
+<details open=""><summary>Which servers does it work with?</summary><p>On the computer: Navidrome, tested with versions 0.64 and 0.66. Up to version 0.7.5 it also signed in to other Subsonic servers. The phone app still does, but it’s tested with Navidrome only.</p></details>
 <details><summary>Do I need a server?</summary><p>No. Choose “Use music on this computer” and add your folders, or use the phone’s own music on Android. Artist biographies, similar artists and Start radio do need a server.</p></details>
 <details><summary>Is it free?</summary><p>Yes. There are no ads, no account and no paid version. The code is on GitHub under the MIT licence.</p></details>
 <details><summary>Which theme should I use?</summary><p>Glass is lighter on your computer and is the one you start with. Liquid Glass asks more of the graphics card. If it feels slow, go back to Glass; switching takes a second and the music keeps playing.</p></details>
 <details><summary>Which music formats does it play?</summary><p>MP3, FLAC, Ogg, Opus, AAC, M4A, ALAC and WAV. On Linux, ALAC needs mpv installed.</p></details>
+<details><summary>Why don’t my lyrics light up word by word?</summary><p>They need a time for every word. Most .lrc files only have one for each line, and those glide line by line. You need an .lrc file with word times or a .ttml file. It works on the computer, from version 0.8.2.</p></details>
 <details><summary>Is there a version for Mac or iPhone?</summary><p>Not yet. Rimelight runs on Linux, Windows and Android.</p></details>
 <details><summary>Can I use it in my language?</summary><p>Rimelight is in English, on the computer and on the phone.</p></details>
 <details><summary>Can it play podcasts or internet radio?</summary><p>No. The computer app could, up to version 0.7.5. Start radio is something else, and it’s still there: it plays music from your own library that goes with a song, an album or an artist.</p></details>
@@ -57,10 +58,14 @@
 <tr><th scope="row">Play or pause</th><td><kbd>Space</kbd></td></tr>
 <tr><th scope="row">Next song</th><td><kbd>Ctrl</kbd> <kbd>→</kbd></td></tr>
 <tr><th scope="row">Previous song</th><td><kbd>Ctrl</kbd> <kbd>←</kbd></td></tr>
+<tr><th scope="row">Queue</th><td><kbd>Ctrl</kbd> <kbd>J</kbd></td></tr>
+<tr><th scope="row">Lyrics</th><td><kbd>Ctrl</kbd> <kbd>L</kbd></td></tr>
 <tr><th scope="row">Fullscreen player</th><td><kbd>Ctrl</kbd> <kbd>Enter</kbd></td></tr>
 <tr><th scope="row">Mini player</th><td><kbd>Ctrl</kbd> <kbd>M</kbd></td></tr>
 <tr><th scope="row">Volume up</th><td><kbd>Ctrl</kbd> <kbd>↑</kbd></td></tr>
 <tr><th scope="row">Volume down</th><td><kbd>Ctrl</kbd> <kbd>↓</kbd></td></tr>
+<tr><th scope="row">Mute</th><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></td></tr>
+<tr><th scope="row">Like the song</th><td><kbd>Ctrl</kbd> <kbd>D</kbd></td></tr>
 <tr><th scope="row">Shuffle</th><td><kbd>Ctrl</kbd> <kbd>S</kbd></td></tr>
 <tr><th scope="row">Repeat</th><td><kbd>Ctrl</kbd> <kbd>R</kbd></td></tr>
 <tr><th scope="row">Settings</th><td><kbd>Ctrl</kbd> <kbd>,</kbd></td></tr>
@@ -68,10 +73,11 @@
 </tbody>
 </table></div>
 <div class="k2" style="align-items: start; margin-top: 88px">
-<div><h3>Queue, progress bar and panels</h3><p class="s" style="margin-top: 14px; max-width: 420px">These work once you’ve clicked the queue or the bar, or reached it with <kbd>Tab</kbd>.</p></div>
+<div><h3>Lists, queue and progress bar</h3><p class="s" style="margin-top: 14px; max-width: 420px">These work once you’ve clicked the list, the queue or the bar, or reached it with <kbd>Tab</kbd>.</p></div>
 <table class="t">
 <thead><tr><th scope="col" style="width: 56%">Action</th><th scope="col" style="width: 44%">Keys</th></tr></thead>
 <tbody>
+<tr><th scope="row">Select all songs of a list</th><td><kbd>Ctrl</kbd> <kbd>A</kbd></td></tr>
 <tr><th scope="row">Move through the queue</th><td><kbd>↑</kbd> <kbd>↓</kbd></td></tr>
 <tr><th scope="row">Play the selected song</th><td><kbd>Enter</kbd></td></tr>
 <tr><th scope="row">Remove it from the queue</th><td><kbd>Delete</kbd></td></tr>
@@ -90,7 +96,7 @@
 <tr><th scope="row">Albums or songs don’t load</th><td>Press Retry on the page. Rimelight tells a failed connection apart from an empty library, so if you see Retry, check that your server is running.</td></tr>
 <tr><th scope="row">A download fails on the phone</th><td>Open Library → Downloads. It shows the reason, such as no space left. Tap Retry when it’s fixed.</td></tr>
 <tr><th scope="row">Continue doesn’t appear</th><td>Turn it on on both devices, and sign in to the same server as the same user. It works between a computer and a phone, not between two computers.</td></tr>
-<tr><th scope="row">Start radio plays random songs</th><td>Navidrome has no similar-song data. Add a Last.fm API key to it.</td></tr>
+<tr><th scope="row">Start radio plays random songs</th><td>Navidrome has no similar-song data. Set up a service for it there, for example with a Last.fm API key.</td></tr>
 <tr><th scope="row">The streaming limit does nothing</th><td>Turn on transcoding in Navidrome. It needs ffmpeg.</td></tr>
 <tr><th scope="row">Plays don’t reach ListenBrainz</th><td>Link it in Navidrome: your user, then Personal. Recent plays are listed in Settings → Player &amp; Audio → Scrobbling.</td></tr>
 <tr><th scope="row">Linux asks for a password at the start</th><td>That is your desktop’s keyring, where Rimelight keeps your sign-in. Type the password of your computer account. If you cancel, you sign in to your server by hand.</td></tr>
@@ -113,7 +119,7 @@
 <footer class="ft" style="border-top: 1px solid rgba(236,240,241,.13); padding: 72px 0 64px">
 <div class="w">
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 40px 48px">
-<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome.</p><p class="m" style="margin-top: 12px">Desktop 0.8.1<br>Android 1.8.0</p></div>
+<div><p style="font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 27px; line-height: 1.2; letter-spacing: -0.015em">Rimelight</p><p class="m" style="margin-top: 12px; max-width: 250px">A calm music player for Navidrome.</p><p class="m" style="margin-top: 12px">Desktop 0.8.2<br>Android 1.8.0</p></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Pages</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="index.html">Home</a></li><li><a href="features.html">Features</a></li><li><a href="continue.html">Continue</a></li><li><a href="android.html">Android</a></li><li><a href="install.html">Install</a></li><li><a href="about.html">About</a></li><li><a href="help.html">Help</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Project</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight">Source code</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/releases">All releases</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/CHANGELOG.md">Desktop changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/android/android/CHANGELOG.md">Android changelog</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/issues">Report a problem</a></li></ul></div>
 <div><h2 style="font: 500 15px/1.5 Inter, system-ui, sans-serif; letter-spacing: 0; color: #93a1aa">Legal</h2><ul style="list-style: none; margin: 12px 0 0; padding: 0"><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/LICENSE.txt">MIT licence</a></li><li><a href="https://github.com/Rimelight-app/Rimelight/blob/main/NOTICE.md">Third-party notices</a></li><li><a href="about.html#privacy">Privacy</a></li><li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a></li></ul></div>
