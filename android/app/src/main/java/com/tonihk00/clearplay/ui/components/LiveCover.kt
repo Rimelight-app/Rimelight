@@ -33,6 +33,7 @@ import com.tonihk00.clearplay.live.LiveVideo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.takeWhile
 
 /** Settings → Live covers, as the app has them (AppRoot). Off by default: previews and tests play nothing. */
 val LocalLiveSettings = compositionLocalOf { LiveCoverSettings.Off }
@@ -219,13 +220,16 @@ fun rememberGridLive(grid: LazyGridState, albums: () -> List<Album>): GridLive? 
             }
             if (scrolling) {
                 // Keep only what is still visible; start nothing.
-                snapshotFlow { visibleIds(grid) }.collect { vis -> live.playing = live.playing.filterTo(HashSet()) { it in vis } }
+                if (live.playing.isNotEmpty()) snapshotFlow { visibleIds(grid) }.takeWhile { vis ->
+                    live.playing = live.playing.filterTo(HashSet()) { it in vis }
+                    live.playing.isNotEmpty()
+                }.collect {}
                 return@collectLatest
             }
             delay(GridLive.SETTLE_MS)
             engine.loaded() // the streams found earlier count from the first choice on
             snapshotFlow { tilesOf(grid) }.distinctUntilChanged().collectLatest { (tiles, bottom) ->
-                val byId = latestAlbums().associateBy { it.id }
+                val byId = albumsOnScreen(grid, latestAlbums())
                 val centre = grid.layoutInfo.viewportSize.width / 2
                 fun choose() = LiveCoverRules.gridChoice(
                     tiles, 0, bottom, centre, count,
@@ -245,6 +249,16 @@ fun rememberGridLive(grid: LazyGridState, albums: () -> List<Album>): GridLive? 
         }
     }
     return live
+}
+
+/** The albums of the tiles on screen, by id. The grid's places are the list's; a tile of a list that just changed is looked for. */
+internal fun albumsOnScreen(grid: LazyGridState, albums: List<Album>): Map<String, Album> {
+    val by = HashMap<String, Album>()
+    for (tile in grid.layoutInfo.visibleItemsInfo) {
+        val id = tile.key as? String ?: continue
+        (albums.getOrNull(tile.index)?.takeIf { it.id == id } ?: albums.firstOrNull { it.id == id })?.let { by[id] = it }
+    }
+    return by
 }
 
 private fun visibleIds(grid: LazyGridState): Set<String> {
