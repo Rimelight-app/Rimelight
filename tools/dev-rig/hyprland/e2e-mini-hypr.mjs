@@ -64,7 +64,10 @@ try {
   // drag by the cover and by the title
   // Comes in like a hand: one single step wouldn't give it the keyboard, and
   // then Hyprland takes the first press for that instead of a drag.
+  // And from the song's start, so that the title stays the same under it.
+  await win.evaluate(() => { window.__cp.player.getState().playerState.audioPlayerRef.currentTime = 2 })
   await vm('path', [[m.at[0] - 200, m.at[1] + 60], [m.at[0] + 150, m.at[1] + 32]])
+  check('the pointer over it gives it the keyboard', (await until(async () => (await active()).title === TITLE, 15000)) === true, (await active()).title)
   await sleep(1500)
   for (const [name, dx, dy] of [['title', 150, 32], ['cover', 80, 90], ['cover', 40, 40]]) {
     m = await mini()
