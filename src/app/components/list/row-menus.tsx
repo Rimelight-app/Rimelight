@@ -1,7 +1,13 @@
+import { Slot } from '@radix-ui/react-slot'
 import {
+  type ComponentProps,
+  createContext,
   type ReactNode,
   type RefObject,
+  useContext,
   useImperativeHandle,
+  useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -63,9 +69,16 @@ export function RowMoreMenu({
   )
 }
 
+/** The list and the menu as they are now, past the parts between. */
+const List = createContext<ReactNode>(null)
+const Build = createContext<(() => ReactNode) | undefined>(undefined)
+
 /**
  * The right-click menu, one for the whole table: `build` makes it for the row
  * that was clicked, when it opens. Without `build` there is none.
+ *
+ * The list in it is drawn anew at every few rows of a scroll. The menu's own
+ * parts around it stay as they are then (0.8.2).
  */
 export function RowContextMenu({
   build,
@@ -80,19 +93,41 @@ export function RowContextMenu({
   onClosed?: (event: Event) => void
   children: ReactNode
 }) {
+  const now = useRef({ onOpen, onClosed })
+  now.current = { onOpen, onClosed }
+  const has = Boolean(build)
+  const menu = useMemo(
+    () => (
+      <ContextMenu
+        modal={false}
+        onOpenChange={(open) => now.current.onOpen?.(open)}
+      >
+        <ContextMenuTrigger asChild disabled={!has}>
+          <Inside />
+        </ContextMenuTrigger>
+        {has && (
+          <ContextMenuContent
+            className="min-w-56"
+            onCloseAutoFocus={(e) => now.current.onClosed?.(e)}
+          >
+            <Built />
+          </ContextMenuContent>
+        )}
+      </ContextMenu>
+    ),
+    [has],
+  )
   return (
-    <ContextMenu modal={false} onOpenChange={onOpen}>
-      <ContextMenuTrigger asChild disabled={!build}>
-        {children}
-      </ContextMenuTrigger>
-      {build && (
-        <ContextMenuContent className="min-w-56" onCloseAutoFocus={onClosed}>
-          <Built build={build} />
-        </ContextMenuContent>
-      )}
-    </ContextMenu>
+    <List.Provider value={children}>
+      <Build.Provider value={build}>{menu}</Build.Provider>
+    </List.Provider>
   )
 }
 
+/** What a right click has to be on: the list. */
+const Inside = (trigger: ComponentProps<typeof Slot>) => (
+  <Slot {...trigger}>{useContext(List)}</Slot>
+)
+
 /** Drawn only while the menu is open. */
-const Built = ({ build }: { build: () => ReactNode }) => build()
+const Built = () => useContext(Build)?.() ?? null

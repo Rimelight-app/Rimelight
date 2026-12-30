@@ -442,6 +442,9 @@ try {
     }
     await download(0)
     check('download: the app says when it is there', await until(async () => (await toasts()).some((x) => /has been downloaded/.test(x)), 10000), (await toasts()).join(' | '))
+    // Until 0.8.1 the message's X had none.
+    const unnamed = await win.evaluate(() => [...document.querySelectorAll('.Toastify button')].filter((b) => !b.getAttribute('aria-label')).length)
+    check("a message's buttons have names", unnamed === 0 && (await win.locator('.Toastify button').count()) > 0, unnamed)
     check('download: the file is the original', JSON.stringify(saved()) === JSON.stringify([await original(album.song[0])]), `${fs.readdirSync(dir)}`)
     // Two at once: one message, and only when both are there.
     await proxy.setRules([`download:id=${album.song[1].id}:delay=2500`])

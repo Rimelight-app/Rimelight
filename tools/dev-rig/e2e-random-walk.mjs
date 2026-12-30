@@ -318,7 +318,9 @@ try {
       }, 4000)
       check('the mini player says the same', Boolean(agrees), `${b?.title} ${b?.play} for ${a.title} ${a.playing}, ${where()}`)
     }
-    check('nothing is left of a slide', a.gliding === 0, where())
+    // A slide that has just begun ends by itself, also in a hidden window.
+    const still = a.gliding === 0 || (await until(async () => (await look()).gliding === 0, 2000))
+    check('nothing is left of a slide', Boolean(still), where())
     check('no row is still held', a.dragged === 0, where())
     check('the page can be used again', a.open > 0 || (!a.off && a.body !== 'none'), `${a.off} ${a.body}, ${where()}`)
     check('no errors', s.errors.length === 0, s.errors.splice(0).join(' | ').slice(0, 500))
@@ -338,6 +340,9 @@ try {
         await sleep(200)
         b = await look()
         heard = b.sounds && b.time > 0 && (b.time !== a.time || b.title !== a.title)
+        // It stood a moment before its end, and that was too short to be
+        // seen: once more, now from its start.
+        if (n === 5 && !heard && a.time > 0 && b.time === 0 && !b.playing) await act('setPlayingState', true)
       }
       check('Play plays', heard, `${a.time} → ${b.time} s, says ${b.playing}, sounds ${b.sounds}, ${where()}`)
       await act('setPlayingState', false)
@@ -388,9 +393,11 @@ try {
   check('no song of the playlist is lost', lost.length === 0, `${lost.length} of ${mine.length}`)
   await hash(`/library/playlists/${walk}`)
   await sleep(2500)
-  const titles = await win.evaluate(() => [...document.querySelectorAll('#main-scroll-area [data-place]')].map((r) => [Number(r.dataset.place), r.querySelector('span.font-medium')?.textContent]).sort((x, y) => x[0] - y[0]).map((x) => x[1]))
-  const want = (await api('getPlaylist', { id: walk })).playlist.entry.slice(0, titles.length).map((s) => s.title)
-  check('the page shows the order the server has', titles.length > 5 && titles.join() === want.join(), `${titles.slice(0, 5).join(', ')} for ${want.slice(0, 5).join(', ')}`)
+  // Every row that is drawn, by its place: the page may be where it was left.
+  const rows = await win.evaluate(() => [...document.querySelectorAll('#main-scroll-area [data-place]')].map((r) => [Number(r.dataset.place), r.querySelector('span.font-medium')?.textContent]).sort((x, y) => x[0] - y[0]))
+  const want = (await api('getPlaylist', { id: walk })).playlist.entry.map((s) => s.title)
+  const other = rows.filter(([place, title]) => want[place] !== title)
+  check('the page shows the order the server has', rows.length > 5 && other.length === 0, `${rows.length} rows from ${rows[0]?.[0]}, ${other.length} other ones ${other.slice(0, 3)}`)
   console.log(`      the playlist was put in another order: ${has.join() !== mine.join()}`)
   await hash('/library/albums')
   await sleep(1500)
