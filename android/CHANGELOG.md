@@ -21,6 +21,8 @@ Called ClearPlay for Android up to 1.6.0.
 - **Rediscover,** under "Sort albums": up to 12 albums that you played at least twice, but not in the last 60 days. Every day has others. It only opens when there are such albums.
 
 ### Faster
+- Opening an album and going back begin sooner: the page, and the covers behind it, are built over a few frames instead of all in one.
+- Live covers move evenly, every picture at its own time, and showing one in the now playing bar as well costs far less.
 - Songs, albums, artists and playlists do less work while they scroll: the page around the rows is no longer built again with every row that passes.
 - Searching this phone's own music without the server no longer goes through every name again at each letter.
 
