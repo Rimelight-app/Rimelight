@@ -60,6 +60,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Feature | Checked by |
 |---|---|
 | Drag to reorder, scroll at the edges, cancel | `e2e-queue-drag`, `e2e-queue-cancel`, `e2e-queue-autoscroll` |
+| Follows the song only while somebody looks at it; else it stays and offers "Back to playing" (0.8.3) | `e2e-queue-follow` |
 | Remove and undo, the same song twice | `e2e-queue-undo`, `queue-entries-unit` |
 | Keyboard in the queue | `e2e-queue-undo`, `e2e-panel-focus` |
 | The song menu in the queue (0.8.2): Remove from queue takes out the entry it was opened for and never touches a playlist behind it; menu key, Escape, no menu while dragging, in the fullscreen player | `e2e-song-menu` |

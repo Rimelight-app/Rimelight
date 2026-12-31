@@ -28,7 +28,7 @@ measure and investigate a regression.
 | Time text, store `playerProgress` | player store `setProgress` | once a second; equal values are not set |
 | Synced lyrics | `src/app/components/fullscreen/smooth-lyrics.tsx` | one timeout to the next line's start, rechecked against the clock when it fires, on every clock change and when the page becomes visible |
 | Lyrics with word times | `LineWords` there, `line-words.ts` (how they fade) | the current line only: one timeout to the next word, which sets an attribute on its `<span>` and fades its colour (60 to 140 ms, painted on the main thread); React draws once per line. **Never its opacity:** an animated opacity gives the word a layer, everything drawn behind it another one, and letters there are rounded to other pixels: the lines below hopped with every word in 0.8.2. For the same reason the 16 lines on either side of the current one have layers of their own all the time. While the window is hidden or the panel lies behind the fullscreen player the line is plain text and there is no timeout |
-| Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design |
+| Fullscreen moving background | `gradient-backdrop.tsx` | 30 fps by design; none while the song is paused (0.8.3), once a new cover has faded in |
 | Queue drag edge scroll | `queue-drag.ts` (`queueAutoScrollSpeed/Step`) | px per second, independent of refresh |
 
 The clock turns reports into segments `{at, from, rate, adjust, adjustMs}`:

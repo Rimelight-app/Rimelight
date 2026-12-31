@@ -946,7 +946,8 @@
       "removeShort": "Remove from queue",
       "removed": "Removed from queue",
       "undo": "Undo",
-      "empty": "No songs in the queue"
+      "empty": "No songs in the queue",
+      "back": "Back to playing"
     },
     "shuffleLibrary": {
       "label": "Shuffle library",

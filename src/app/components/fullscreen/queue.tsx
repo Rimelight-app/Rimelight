@@ -21,11 +21,17 @@ import {
   usePlayerStore,
 } from '@/store/player.store'
 import type { ISong } from '@/types/responses/song'
+import { BackToPlaying, useFollowPlaying } from './queue-follow'
 import { QueueItem } from './queue-item'
 
 const ROW = 64
 
-export function FullscreenSongQueue() {
+/** `compact`: in the side panel, under the queue's buttons. */
+export function FullscreenSongQueue({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
   const { t } = useTranslation()
   const { setSongList, moveInQueue } = usePlayerActions()
   const { currentList, currentSongIndex } = usePlayerSonglist()
@@ -50,18 +56,16 @@ export function FullscreenSongQueue() {
     ahead: 8,
     behind: 3,
   })
-  const { placed } = drawn
-  /** Puts a row at the top, or with 'nearest' just into view. */
+  const { placed, view } = drawn
+  /** Brings a row just into view. */
   const scrollToRow = useCallback(
-    (index: number, where: 'top' | 'nearest') => {
+    (index: number) => {
       const viewport = getScrollElement()
       if (!viewport || index < 0) return
       const top = index * ROW
       const { scrollTop, clientHeight } = viewport
       const to =
-        where === 'top' || top < scrollTop
-          ? top
-          : Math.max(scrollTop, top + ROW - clientHeight)
+        top < scrollTop ? top : Math.max(scrollTop, top + ROW - clientHeight)
       if (to === scrollTop) return
       viewport.scrollTop = to
       // Drawn with this change, not a frame later.
@@ -69,17 +73,6 @@ export function FullscreenSongQueue() {
     },
     [getScrollElement, placed],
   )
-
-  // Follow the playing song when it changes (not when the queue is
-  // reordered around it, which would make the list jump after a drag).
-  // By its own entry (0.7.5): the same song further down is another row.
-  const playing = currentList[currentSongIndex]
-  const currentKey = playing?.queueKey ?? playing?.id
-  const indexRef = useRef(currentSongIndex)
-  indexRef.current = currentSongIndex
-  useEffect(() => {
-    if (currentKey) scrollToRow(indexRef.current, 'top')
-  }, [currentKey, scrollToRow])
 
   const count = currentList.length
 
@@ -90,6 +83,24 @@ export function FullscreenSongQueue() {
     size: ROW,
     scroller: getScrollElement,
     onDrop: moveInQueue,
+  })
+
+  // The menu (0.8.2) is for an entry, not for a place: the queue may move on
+  // while it is open.
+  const [menuFor, setMenuFor] = useState<ISong | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const playing = currentList[currentSongIndex]
+  const { go, inSight, choose } = useFollowPlaying({
+    playing: playing?.queueKey ?? playing?.id,
+    index: currentSongIndex,
+    indexOf: (entry) =>
+      currentList.findIndex((s) => (s.queueKey ?? s.id) === entry),
+    row: ROW,
+    scroller: getScrollElement,
+    view,
+    placed,
+    busy: dragging || menuOpen,
   })
 
   // The keyboard in the list (0.7.5): one row takes Tab, the arrows move,
@@ -108,7 +119,7 @@ export function FullscreenSongQueue() {
       if (!entry?.queueKey) return
       wantFocus.current = true
       setFocusKey(entry.queueKey)
-      scrollToRow(index, 'nearest')
+      scrollToRow(index)
     },
     [scrollToRow],
   )
@@ -147,13 +158,11 @@ export function FullscreenSongQueue() {
   }, [focusRow])
 
   const play = (index: number) => {
-    if (index !== currentSongIndex) setSongList(currentList, index)
+    if (index === currentSongIndex) return
+    choose(currentList[index].queueKey)
+    setSongList(currentList, index)
   }
 
-  // The menu (0.8.2) is for an entry, not for a place: the queue may move on
-  // while it is open.
-  const [menuFor, setMenuFor] = useState<ISong | null>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
   const next = useRef<number | null>(null)
   const removeByMenu = ({ queueKey }: ISong) => {
     const index = () =>
@@ -220,77 +229,92 @@ export function FullscreenSongQueue() {
     (e.target as Element).closest('[data-testid=queue-remove]') !== null
 
   return (
-    <ScrollArea
-      ref={parentRef}
-      type="always"
-      className="min-h-full h-full"
-      thumbClassName="secondary-thumb-bar"
-      // Dragging a song must not drag the fullscreen sheet closed.
-      data-vaul-no-drag=""
-    >
-      <RowContextMenu
-        build={buildMenu}
-        onOpen={setMenuOpen}
-        onClosed={onMenuClosed}
+    <div className="relative h-full min-h-full">
+      <ScrollArea
+        ref={parentRef}
+        type="always"
+        className="min-h-full h-full"
+        thumbClassName="secondary-thumb-bar"
+        // Dragging a song must not drag the fullscreen sheet closed.
+        data-vaul-no-drag=""
       >
-        <div
-          ref={boxRef}
-          style={
-            {
-              height: `${count * ROW}px`,
-              width: '100%',
-              position: 'relative',
-              readingFlow: 'source-order',
-            } as CSSProperties
-          }
-          className={dragging ? 'select-none cursor-grabbing' : undefined}
-          role="list"
-          aria-label={t('fullscreen.queue')}
-          onFocus={(e) =>
-            setFocusKey(currentList[rowIndex(e)]?.queueKey ?? null)
-          }
-          onKeyDown={(e) => {
-            const index = rowIndex(e)
-            if (index >= 0) onRowKey(e, index)
-          }}
-          onPointerDown={(e) => {
-            const index = rowIndex(e)
-            // A press on Remove is not the start of a drag.
-            if (onRemoveButton(e)) e.stopPropagation()
-            else if (index >= 0) press(e, index)
-          }}
-          onContextMenu={(e) => {
-            const index = rowIndex(e)
-            // Neither ours nor the browser's, also not while a row is dragged.
-            if (index < 0 || dragging) e.preventDefault()
-            else setMenuFor(currentList[index])
-          }}
-          onClick={(e) => {
-            const index = rowIndex(e)
-            if (index < 0) return
-            if (onRemoveButton(e)) {
-              e.stopPropagation()
-              remove(index)
-            } else if (!isDragsClick()) play(index)
-          }}
+        <RowContextMenu
+          build={buildMenu}
+          onOpen={setMenuOpen}
+          onClosed={onMenuClosed}
         >
-          {elements(drawn.rows).map(({ element, index, fresh }) => (
-            <QueueItem
-              key={element}
-              song={currentList[index]}
-              index={index}
-              count={count}
-              {...place(index, fresh)}
-              isCurrent={index === currentSongIndex}
-              isPlaying={index === currentSongIndex && isPlaying}
-              hasFocus={index === focusIndex}
-              hasMenu={
-                menuOpen && currentList[index].queueKey === menuFor?.queueKey
-              }
-            />
-          ))}
-        </div>
-      </RowContextMenu>
-    </ScrollArea>
+          <div
+            ref={boxRef}
+            style={
+              {
+                height: `${count * ROW}px`,
+                width: '100%',
+                position: 'relative',
+                readingFlow: 'source-order',
+              } as CSSProperties
+            }
+            className={dragging ? 'select-none cursor-grabbing' : undefined}
+            role="list"
+            aria-label={t('fullscreen.queue')}
+            onFocus={(e) =>
+              setFocusKey(currentList[rowIndex(e)]?.queueKey ?? null)
+            }
+            onKeyDown={(e) => {
+              const index = rowIndex(e)
+              if (index >= 0) onRowKey(e, index)
+            }}
+            onPointerDown={(e) => {
+              const index = rowIndex(e)
+              // A press on Remove is not the start of a drag.
+              if (onRemoveButton(e)) e.stopPropagation()
+              else if (index >= 0) press(e, index)
+            }}
+            onContextMenu={(e) => {
+              const index = rowIndex(e)
+              // Neither ours nor the browser's, also not while a row is dragged.
+              if (index < 0 || dragging) e.preventDefault()
+              else setMenuFor(currentList[index])
+            }}
+            onClick={(e) => {
+              const index = rowIndex(e)
+              if (index < 0) return
+              if (onRemoveButton(e)) {
+                e.stopPropagation()
+                remove(index)
+              } else if (!isDragsClick()) play(index)
+            }}
+          >
+            {elements(drawn.rows).map(({ element, index, fresh }) => (
+              <QueueItem
+                key={element}
+                song={currentList[index]}
+                index={index}
+                count={count}
+                {...place(index, fresh)}
+                isCurrent={index === currentSongIndex}
+                isPlaying={index === currentSongIndex && isPlaying}
+                hasFocus={index === focusIndex}
+                hasMenu={
+                  menuOpen && currentList[index].queueKey === menuFor?.queueKey
+                }
+              />
+            ))}
+          </div>
+        </RowContextMenu>
+      </ScrollArea>
+      <BackToPlaying
+        index={currentSongIndex}
+        hidden={dragging}
+        above={compact}
+        inSight={inSight}
+        scroller={getScrollElement}
+        onClick={(keyboard) => {
+          go(true)
+          if (!keyboard || !playing?.queueKey) return
+          wantFocus.current = true
+          setFocusKey(playing.queueKey)
+        }}
+      />
+    </div>
   )
 }

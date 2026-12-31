@@ -12,6 +12,10 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 - After a seek the right words are there at once, without a second fade. With *Reduce visual effects* or the system's reduced motion a word goes straight from dim to bright.
 - No work for words while the window is hidden.
 
+### The Queue stays where you are reading
+
+- When you have scrolled away in the Queue, a new song no longer pulls you back. A small *Back to playing* button brings you to the song. While you are looking at the playing song, the Queue follows it as before.
+
 ### Fixed
 
 - **Lyrics of another recording.** A studio and a live version with the same artist and title shared their lyrics: the wrong ones showed first, and those from LRCLIB stayed for good. Now every song has its own. A recording without lyrics of its own shows none instead of the other one's. The lyrics already saved on your computer are kept, except where two songs have the same name: those are looked up again, once.
@@ -21,6 +25,7 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 ### Smoother
 
 - **Settings opens faster the first time.** Its page is made in small pieces, and the options of a drop-down only when you come to it.
+- **The moving background of the fullscreen player rests while the song is paused** and goes on from the same place. That saves power.
 
 ## [0.8.2] - 2026-12-30
 

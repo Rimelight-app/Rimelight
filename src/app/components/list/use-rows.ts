@@ -71,6 +71,8 @@ export interface Rows {
   look: () => void
   /** Where the first row is while the list is at its top, pixels. */
   start: () => number
+  /** What part of the rows is in view, pixels. Asks no layout. */
+  view: () => { top: number; height: number }
 }
 
 function byElement({ first, last }: RowWindow, pool: number) {
@@ -209,6 +211,10 @@ export function useRows({
   }, [look])
   const read = useCallback(() => readRef.current(), [])
   const start = useCallback(() => view.current.start, [])
+  const inSight = useCallback(() => {
+    const { top, height, start } = view.current
+    return { top: top - start, height }
+  }, [])
 
   const pool = Math.max(
     1,
@@ -216,7 +222,14 @@ export function useRows({
     Math.min(count, poolSize(view.current.height, rules)),
   )
   return useMemo(
-    () => ({ rows: byElement(shown, pool), pool, placed, look: read, start }),
-    [shown, pool, placed, read, start],
+    () => ({
+      rows: byElement(shown, pool),
+      pool,
+      placed,
+      look: read,
+      start,
+      view: inSight,
+    }),
+    [shown, pool, placed, read, start, inSight],
   )
 }

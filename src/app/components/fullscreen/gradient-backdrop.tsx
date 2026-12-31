@@ -3,13 +3,15 @@ import { useCoverPicture } from '@/app/hooks/use-cover-picture'
 import { useReducedMotion } from '@/app/hooks/use-reduced-motion'
 import { times } from '@/design/tokens'
 import { type RGB, usePaletteStore } from '@/store/palette.store'
-import { usePlayerCurrentSong } from '@/store/player.store'
+import { usePlayerCurrentSong, usePlayerIsPlaying } from '@/store/player.store'
 import { blurredCoverCanvas, glareOf, rgb } from '@/utils/coverImage'
 
 /** Width of the canvas the backdrop is drawn into; CSS stretches it. */
 const CANVAS_WIDTH = 192
 /** Redraws per second. The motion is very slow, so this is plenty. */
 const FPS = 30
+/** Longer between two of them: nobody was looking (the window was hidden). */
+const MOST_STEP_MS = 250
 
 /** `cover` null: no picture, the plain colours come back. `look` tells two
  * copies of the same picture apart from two different ones. */
@@ -33,6 +35,9 @@ const MOST_LIGHT = 150
  * small texture per frame. The earlier version rotated five window-sized
  * layers every frame, which kept the GPU busy for as long as the player was
  * open. Still with "Reduce visual effects" or the system "reduce motion".
+ *
+ * It rests while the song is paused (0.8.3): it comes to a stop, nothing is
+ * drawn and no picture asked for any more, and it goes on from there.
  */
 export function GradientBackdrop() {
   const song = usePlayerCurrentSong()
@@ -42,7 +47,11 @@ export function GradientBackdrop() {
   const layers = useRef<Layer[]>([])
   const paletteRef = useRef(palette)
   paletteRef.current = palette
+  /** Something to draw changed. */
   const redraw = useRef<() => void>(() => undefined)
+  const playing = usePlayerIsPlaying()
+  const playingRef = useRef(playing)
+  playingRef.current = playing
 
   // Each new cover becomes a small pre-blurred canvas and fades in. A song of
   // the same album often has its own copy of the same picture: that isn't a
@@ -76,13 +85,31 @@ export function GradientBackdrop() {
   useEffect(() => {
     redraw.current()
   }, [palette])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read through a ref
+  useEffect(() => {
+    redraw.current()
+  }, [playing])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d', { alpha: false })
     if (!canvas || !ctx) return
 
-    const start = performance.now()
+    /** How far the motion is, seconds, and how fast it goes on, 0 to 1. */
+    let at = 0
+    let pace = playingRef.current ? 1 : 0
+    let before = performance.now()
+    /** The motion since the last picture. */
+    const move = (now: number) => {
+      const ms = Math.min(MOST_STEP_MS, Math.max(0, now - before))
+      before = now
+      const was = pace
+      const step = ms / times.backdrop
+      pace = playingRef.current
+        ? Math.min(1, pace + step)
+        : Math.max(0, pace - step)
+      at += (((was + pace) / 2) * ms) / 1000
+    }
 
     // Assigning a canvas size clears it even when the size is the same, so
     // only a real change assigns and repaints (0.7.4: every observer call
@@ -115,12 +142,11 @@ export function GradientBackdrop() {
         latest.since = now - times.backdrop
         if (layers.current.length > 1) layers.current = [latest]
       }
-      const t = still ? 0 : (now - start) / 1000
       paint(
         ctx,
         canvas.width,
         canvas.height,
-        t,
+        at,
         now,
         layers.current,
         paletteRef.current,
@@ -134,7 +160,12 @@ export function GradientBackdrop() {
         layers.current = list.slice(-1)
       }
     }
-    redraw.current = () => draw(performance.now())
+    if (still) {
+      // Cover loads, palette changes and resizes request their own draw.
+      redraw.current = () => draw(performance.now())
+      redraw.current()
+      return () => ro.disconnect()
+    }
 
     let frame = 0
     let last = 0
@@ -142,16 +173,26 @@ export function GradientBackdrop() {
       frame = requestAnimationFrame(loop)
       if (now - last < 1000 / FPS - 2) return
       last = now
+      move(now)
+      const { length } = layers.current
+      const { since } = layers.current[length - 1] ?? { since: 0 }
+      const fades = length > 1 || now - since < times.backdrop
       draw(now)
+      // At rest, and this was the last of it.
+      if (playingRef.current || pace > 0 || fades) return
+      cancelAnimationFrame(frame)
+      frame = 0
     }
-    if (still) {
-      draw(performance.now())
-      // Cover loads, palette changes and resizes request their own draw.
-      return () => ro.disconnect()
+    redraw.current = () => {
+      if (frame) return
+      // The time at rest is no motion.
+      before = performance.now()
+      frame = requestAnimationFrame(loop)
     }
-    frame = requestAnimationFrame(loop)
+    redraw.current()
     return () => {
       cancelAnimationFrame(frame)
+      redraw.current = () => undefined
       ro.disconnect()
     }
   }, [still])

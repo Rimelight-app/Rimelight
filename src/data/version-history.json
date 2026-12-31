@@ -3,9 +3,9 @@
     "version": "0.8.3",
     "date": null,
     "points": [
-      "Word-by-word lyrics fade in calmly, without a flicker",
+      "Word-by-word lyrics fade in calmly, and nothing else moves",
       "A live version no longer shows the studio version's lyrics",
-      "Settings opens faster the first time"
+      "The Queue stays where you are reading when the song changes"
     ]
   },
   {
