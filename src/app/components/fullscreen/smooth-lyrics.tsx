@@ -10,10 +10,13 @@ import {
   useRef,
   useState,
 } from 'react'
+import { watchMotion } from '@/app/hooks/use-reduced-motion'
+import { useWindowHidden } from '@/app/hooks/use-window-hidden'
 import { times } from '@/design/tokens'
 import { useTranslation } from '@/i18n'
 import { followClock } from '@/service/playback-clock'
 import { usePlayerStore } from '@/store/player.store'
+import { lightWords } from './line-words'
 import { type LrcLine, lineAt, lyricTravelMs, parseLrc } from './lrc'
 
 /** How long after the last scroll the lyrics follow the song again. */
@@ -46,8 +49,12 @@ export function SmoothLyrics({
 }: SmoothLyricsProps) {
   const { t } = useTranslation()
   const lines = useMemo(() => parseLrc(lrc), [lrc])
-  // The panel's own lyrics lie behind the fullscreen player: no words there.
-  const covered = usePlayerStore((s) => compact && s.fullscreen.isFullscreen)
+  // No words where nobody sees them: in a hidden window, and in the panel
+  // while the fullscreen player lies over it.
+  const hasWords = useMemo(() => lines.some((l) => l.words), [lines])
+  const hidden = useWindowHidden()
+  const behind = usePlayerStore((s) => compact && s.fullscreen.isFullscreen)
+  const covered = hasWords && (hidden || behind)
   const [active, setActive] = useState(-1)
   /** The line that was the current one before: its words go out with it. */
   const [left, setLeft] = useState(-1)
@@ -333,7 +340,7 @@ const LyricLines = memo(function LyricLines({
  * The current line with word times (0.8.2): the words that were sung are
  * bright, the others dimmer. Plain spans, because the line has to break where
  * it breaks as text. The clock writes on them directly, so React draws once
- * for a line, not for every word.
+ * for a line, not for every word; line-words.ts says how they light up.
  *
  * `sung`: the line has just been left (a seek, or the next singer came in
  * early). The words that were still dim go up while the line goes down
@@ -352,37 +359,34 @@ const LineWords = memo(function LineWords({
   fade: number
 }) {
   const box = useRef<HTMLSpanElement>(null)
+  const fadeRef = useRef(fade)
+  fadeRef.current = fade
 
   useLayoutEffect(() => {
-    const words = line.words ?? []
-    const light = (ms: number) => {
-      words.forEach((w, i) => {
-        box.current?.children[i]?.toggleAttribute('data-sung', w.time <= ms)
-      })
-    }
+    const el = box.current
+    if (!el?.parentElement) return
+    const lights = lightWords(el, line.words ?? [], until)
+    const offMotion = watchMotion(lights.settle)
     if (sung) {
-      light(Number.POSITIVE_INFINITY)
-      return
+      lights.leave(fadeRef.current)
+      return offMotion
     }
-    return followClock((ms) => {
+    const offClock = followClock((ms, { rate }) => {
       // Another line is the current one by now: this one is about to go.
       if (ms < line.time || ms >= until) return
-      light(ms)
-      // Nobody sees it; it is worked out anew when the window is back.
-      if (document.visibilityState === 'hidden') return
-      const later = words.filter((w) => w.time > ms).map((w) => w.time)
-      return later.length ? Math.min(...later) : undefined
+      return lights.at(ms, rate)
     })
+    lights.comeWith(el.parentElement)
+    return () => {
+      offClock()
+      offMotion()
+    }
   }, [line, until, sung])
 
   return (
     <span ref={box}>
       {line.words?.map((w, i) => (
-        <span
-          key={i}
-          className="cp-lyrics-word"
-          style={sung ? { transitionDuration: `${fade}ms` } : undefined}
-        >
+        <span key={i} className="cp-lyrics-word">
           {w.text}
         </span>
       ))}

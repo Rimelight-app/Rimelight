@@ -1,3 +1,4 @@
+import { times } from '../design/tokens.ts'
 import type { IStructuredCueLine } from '../types/responses/song'
 
 /**
@@ -8,8 +9,9 @@ import type { IStructuredCueLine } from '../types/responses/song'
  *
  * A mark before a word is its start, a mark with nothing behind it the end of
  * the one before. After such an end a second voice may begin, earlier than
- * the first one stopped. Pure (no app imports): the renderer, the reader
- * of local files and tools/dev-rig/lyrics-words-unit.mjs use it.
+ * the first one stopped. Of the app it needs only the table of times, so the
+ * renderer, the reader of local files and tools/dev-rig/lyrics-words-unit.mjs
+ * can use it.
  */
 
 export interface LrcWord {
@@ -139,6 +141,38 @@ export function wordsFit(
   }
   return late * 2 < words.length && words.some((w) => w.time > start)
 }
+
+/** When a word of a line begins, in the order they are sung (0.8.3). */
+export interface WordCue {
+  time: number
+  /** Which of the line's words: two singers' may come in another order. */
+  index: number
+  /** Until the next one, or the next line (ms). */
+  gap: number
+}
+
+/** `until`: when the next line begins (ms). */
+export function wordCues(words: readonly LrcWord[], until: number): WordCue[] {
+  const cues = words
+    .map(({ time }, index) => ({ time, index, gap: 0 }))
+    .sort((a, b) => a.time - b.time)
+  let next = until
+  for (let i = cues.length - 1; i >= 0; i--) {
+    // Words that begin together all have until the next one after them.
+    if (cues[i + 1]?.time > cues[i].time) next = cues[i + 1].time
+    cues[i].gap = Math.max(0, next - cues[i].time)
+  }
+  return cues
+}
+
+/** How long a word takes to light up, with so much time until the next one. */
+export const wordFadeMs = (gap: number) =>
+  gap < times.lyricsWordQuick
+    ? Math.min(
+        times.lyricsWordQuickMost,
+        Math.max(times.lyricsWordQuickLeast, gap),
+      )
+    : times.lyricsWord
 
 const same = (a: string, b: string) =>
   a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()

@@ -111,7 +111,11 @@ export const times = {
   lyricsFollow: 320,
   lyricsWheel: 140,
   /** A word that is sung (lyrics with word times). */
-  lyricsWord: 150,
+  lyricsWord: 140,
+  // The next one comes sooner than this: until then, within these two.
+  lyricsWordQuick: 160,
+  lyricsWordQuickLeast: 60,
+  lyricsWordQuickMost: 85,
   // Markers that show where you are
   marker: 170,
   markerRail: 210,

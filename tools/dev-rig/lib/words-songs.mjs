@@ -1,5 +1,6 @@
 // Songs with word times in their lyrics, on a Navidrome of their own
-// (0.8.2): for e2e-lyrics-words.mjs and perf/lyrics-motion.mjs.
+// (0.8.2): for e2e-lyrics-words.mjs, e2e-lyrics-light.mjs and
+// perf/lyrics-motion.mjs.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -36,6 +37,24 @@ const damaged = TEXT.map(
       .map((w, k) => `<${stamp(LINE(i) - k * 700)}>${w}`)
       .join('')}`,
 ).join('\n')
+/**
+ * Difficult times (0.8.3), as [the line's start, [word, its start], …]: very
+ * fast syllables, a first word that comes later than its line, a long pause
+ * inside a line and one behind it, lines that follow each other quickly.
+ */
+export const HARD = [
+  [2000, ['Бър', 2000], ['зо ', 2080], ['ми', 2160], ['на', 2240], ['ва ', 2360], ['през ', 2510], ['целия ', 2720], ['град', 3300]],
+  [5000, ['Later ', 5350], ['than ', 5600], ['its ', 5750], ['line', 5900]],
+  [8000, ['A ', 8000], ['long ', 8300], ['pause ', 8700], ['here', 12_000]],
+  [16_000, ['One ', 16_000], ['quick ', 16_100], ['line', 16_250]],
+  [16_600, ['and ', 16_600], ['one ', 16_700], ['more', 16_800]],
+  [17_200, ['and ', 17_200], ['the ', 17_450], ['last ', 17_700], ['of ', 17_900], ['them ', 18_100], ['all', 18_400]],
+  [22_000, ['Кра', 22_000], ['ят ', 22_600], ['на ', 23_000], ['песента', 23_400]],
+]
+const hard = HARD.map(
+  ([start, ...words]) =>
+    `[${stamp(start)}]${words.map(([text, ms]) => `<${stamp(ms)}>${text}`).join('')}`,
+).join('\n')
 const sec = (ms) => `${(ms / 1000).toFixed(3)}s`
 const ttml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" itunes:timing="Word" xml:lang="en"><head><metadata><ttm:agent type="person" xml:id="v1"/><iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal"><translations><translation type="subtitle" xml:lang="bg"><text for="L1">Превод</text></translation></translations></iTunesMetadata></metadata></head><body dur="30s"><div>${[
   0, 1, 2,
@@ -46,7 +65,7 @@ const ttml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.a
   )
   .join('')}</div></body></tt>`
 
-/** The server with four songs of a minute each: Words, Whole lines, … */
+/** The server with five songs of a minute each: Words, Whole lines, … */
 export async function wordsServer(name, port) {
   const music = path.join(RIG, `${name}-music`)
   fs.rmSync(music, { recursive: true, force: true })
@@ -57,6 +76,7 @@ export async function wordsServer(name, port) {
     'Whole lines': ['lrc', whole],
     Damaged: ['lrc', damaged],
     Voices: ['ttml', ttml],
+    'Fast and slow': ['lrc', hard],
   }
   for (const [i, [title, [ext, text]]] of Object.entries(FILES).entries()) {
     const file = path.join(folder, `0${i + 1} ${title}`)

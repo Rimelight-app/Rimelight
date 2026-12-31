@@ -9,9 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const load = (f) => import(pathToFileURL(path.join(root, f)).href)
-const { cueLinesOf, readWords, stamp, wordsToLrc } = await load(
-  'src/service/lyrics-words.ts',
-)
+const { cueLinesOf, readWords, stamp, wordCues, wordFadeMs, wordsToLrc } =
+  await load('src/service/lyrics-words.ts')
 const { isSyncedLrc, parseLrc } = await load(
   'src/app/components/fullscreen/lrc.ts',
 )
@@ -328,6 +327,28 @@ t('it still counts as synced', () =>
     true,
   ),
 )
+
+// ---------------------------------------------------------------- lighting up
+t('words light up in the order they are sung, each knows the next (0.8.3)', () => {
+  const words = [1000, 1500, 1200, 1200, 2300].map((time) => ({ time, text: 'x ' }))
+  assert.deepEqual(wordCues(words, 2350), [
+    { time: 1000, index: 0, gap: 200 },
+    // Two voices that begin together both have until the next word.
+    { time: 1200, index: 2, gap: 300 },
+    { time: 1200, index: 3, gap: 300 },
+    { time: 1500, index: 1, gap: 800 },
+    { time: 2300, index: 4, gap: 50 },
+  ])
+  // Nothing behind it; the next line has begun already.
+  assert.equal(wordCues([{ time: 5, text: 'x' }], Infinity)[0].gap, Infinity)
+  assert.equal(wordCues([{ time: 50, text: 'x' }], 20)[0].gap, 0)
+  assert.deepEqual(wordCues([], 100), [])
+})
+t('140 ms for a word; before a quick one until then, 60 to 85 ms (0.8.3)', () =>
+  assert.deepEqual(
+    [Infinity, 400, 160, 159, 85, 70, 60, 20, 0].map(wordFadeMs),
+    [140, 140, 140, 85, 85, 70, 60, 60, 60],
+  ))
 
 // ---------------------------------------------------------------- local files
 t('"Music on this computer": the same words, by the same way', () => {

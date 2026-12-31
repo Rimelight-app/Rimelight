@@ -76,7 +76,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 |---|---|
 | Synced and plain, from files, the server, LRCLIB | `e2e-lyrics-refresh`, `e2e-local-lyrics`, `lyrics-cache-unit`, `lyrics-sync-unit` |
 | Follow the song | `e2e-progress-lyrics` |
-| Word by word, where the lyrics have times for words; glides like whole lines | `e2e-lyrics-words`, `lyrics-words-unit`, `perf/lyrics-motion`, `e2e-local-lyrics` |
+| Word by word, where the lyrics have times for words; glides like whole lines | `e2e-lyrics-words`, `e2e-lyrics-light`, `lyrics-words-unit`, `perf/lyrics-motion`, `e2e-local-lyrics` |
 | Read ahead, "Follow lyrics" | `e2e-lyrics-browse` |
 | Panel and fullscreen | `e2e-motion`, pictures |
 
