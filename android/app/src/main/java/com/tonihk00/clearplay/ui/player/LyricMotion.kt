@@ -71,7 +71,8 @@ object LyricRules {
  * [warmUp] says how long before the next line [onWarm] is told, once per line (0: not at all; the frames that
  * wake the screen up before a glide). [words] is given every position that is read, and says when the next
  * word of that line begins (null: none before the next line): it is woken for that too, and such a
- * wake-up touches neither the line nor its warm-up.
+ * wake-up touches neither the line nor its warm-up. [soon]: how long before that word, which is so many milliseconds
+ * away, [onSoon] is told (0: not at all).
  */
 internal suspend fun followLyrics(
     timing: PlaybackTiming,
@@ -81,6 +82,8 @@ internal suspend fun followLyrics(
     warmUp: (LyricCue) -> Long = { 0L },
     onWarm: () -> Unit = {},
     words: (LyricCue, Long) -> Long? = { _, _ -> null },
+    soon: (Long) -> Long = { 0L },
+    onSoon: () -> Unit = {},
 ) {
     var stalled = 0
     var line: LyricCue? = null
@@ -111,6 +114,8 @@ internal suspend fun followLyrics(
                 onWarm()
             }
         }
+        val lead = if (forWord && stalled == 0) soon(left) else 0L
+        if (lead in 1..<left) { delay(left - lead); left = lead; onSoon() }
         delay(left)
         val moved = position() - pos
         stalled = if (moved * 2 < wait * timing.speed && moved < next - pos) stalled + 1 else 0

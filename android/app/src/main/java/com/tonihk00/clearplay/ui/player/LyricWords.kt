@@ -26,6 +26,12 @@ object WordRules {
     /** A word that is still to come, next to one that was sung. */
     const val UPCOMING = 0.45f
     const val FADE_MS = 150
+    /**
+     * Between two words nothing is drawn for so long (ms): then the frames begin early, by so many. Measured: the
+     * late ones come after these short pauses, hardly ever after a longer one.
+     */
+    val PAUSE_MS = 30f..100f
+    const val EARLY_FRAMES = 3
     val Easing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
     /**
@@ -94,6 +100,10 @@ internal class LyricWords(
     var fading = false
         private set
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    /** Nothing changes yet, but the next word is about to begin: see [lead]. */
+    private var soon = false
+    private var beat by mutableIntStateOf(0)
+    internal val beats get() = beat
     private var anchored = false
     /** The next word or line: a fade never runs into it by itself. */
     private var until = Long.MAX_VALUE
@@ -119,6 +129,7 @@ internal class LyricWords(
      * [moved]: it went there on purpose (a seek, another correction).
      */
     fun follow(line: Int, pos: Long, nextLineMs: Long?, progressing: Boolean, moved: Boolean): Long? {
+        soon = false
         if (moved) full = Long.MIN_VALUE
         // A clock read again after a stop may be a moment behind what was drawn: that puts no word out.
         val now = if (!moved && at - pos in 1..BACK_MS) at else pos
@@ -134,7 +145,20 @@ internal class LyricWords(
     }
 
     /** Nobody looks, or nothing moves: no more frames. The picture stays. */
-    fun rest() { fading = false }
+    fun rest() { fading = false; soon = false }
+
+    /**
+     * How long before the next word, [leftMs] from now, the frames begin to flow again (0: not at all). After a short pause
+     * the first ones are late now and then; those then change nothing anybody sees.
+     */
+    fun lead(leftMs: Long): Long {
+        val w = of(sung) ?: return 0
+        if (!on || frameMs <= 0f) return 0
+        val fades = w.starts.indices.maxOf { i -> if (w.starts[i] in (full + 1)..at) w.fadeOf(i) - (at - w.starts[i]) / speed else 0f }
+        val pause = leftMs - max(0f, fades)
+        return if (pause in WordRules.PAUSE_MS) min(pause, WordRules.EARLY_FRAMES * frameMs).toLong() else 0
+    }
+    fun soon() { if (!fading) { soon = true; wake.trySend(Unit) } }
 
     private fun LineWords.unfinished(now: Long) = starts.indices.any { i -> starts[i] in (full + 1)..now && (now - starts[i]) / speed < fadeOf(i) }
     private fun LineWords.fadeOf(i: Int) = WordRules.fadeMs(gaps[i], speed, scale, frameMs)
@@ -144,7 +168,8 @@ internal class LyricWords(
         for (x in wake) {
             var base = 0L
             var from = 0L
-            while (fading) withFrameNanos { t ->
+            while (fading || soon) withFrameNanos { t ->
+                if (soon) beat++
                 if (!fading) return@withFrameNanos
                 if (!anchored) {
                     anchored = true
@@ -232,6 +257,7 @@ internal class LyricWords(
      * itself would shape and place letters anew: they moved a hair, and joined ones had seams.)
      */
     fun ContentDrawScope.draw(line: Int) {
+        @Suppress("UNUSED_VARIABLE") val b = if (line == sung) beat else 0
         val t = prepare(line) ?: return drawContent()
         var plain = true
         val n = lines[line].spans.size

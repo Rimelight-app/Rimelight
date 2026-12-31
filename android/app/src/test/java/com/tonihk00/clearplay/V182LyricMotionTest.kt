@@ -120,6 +120,39 @@ class V182LyricMotionTest {
         assertTrue("$reads reads in a stalled minute", reads in 60..160)
     }
 
+    @Test fun theFramesBeforeAWordTouchNoWord() = runTest {
+        for (speed in listOf(1f, 2f)) {
+            val start = currentTime
+            fun pos() = 9_000 + ((currentTime - start) * speed.toDouble()).toLong()
+            val all = example.mapIndexed { i, l -> if (l.spans.isEmpty()) null else LineWords(l, example.getOrNull(i + 1)?.timeMs) }
+            val seen = ArrayList<Long>(); val soon = ArrayList<Long>()
+            followLyrics(PlaybackTiming(progressing = true, speed = speed), ::pos, { cueAt(example, it) }, {},
+                words = { cue, at -> seen += at; all.getOrNull(cue.index)?.nextAfter(at) }, soon = { if (it > 30) 25 else 0 }, onSoon = { soon += pos() })
+            for (t in listOf(10_000L, 10_600L, 14_000L, 14_500L, 16_000L)) assertTrue("$t at ${speed}x: $seen", seen.first { it >= t } - t <= 2)
+            assertEquals("only before a word that is not its line's first: $soon", 2, soon.size)
+            listOf(10_600L, 14_500L).zip(soon).forEach { (word, at) -> assertTrue("$at before $word", (word - at) / speed in 23.0..27.0) }
+        }
+    }
+
+    @Test fun afterAPauseTheFramesBeginEarlyAndShowNothing() {
+        words(at = 10_000)
+        look(10_000)
+        assertEquals("lit until 10150, then nothing for 70 ms: three frames early", 24L, w.lead(220))
+        assertEquals("a pause that short isn't one", 0L, w.lead(175))
+        assertEquals("nor does a long one need it", 0L, w.lead(600))
+        after(500)
+        assertFalse(w.fading)
+        val before = bright(1)
+        rule.runOnUiThread { w.soon() }
+        repeat(2) { after(8); assertFalse(w.fading); assertEquals("nothing lights up before its time", before, bright(1)) }
+        look(10_600); after(16)
+        assertTrue("and then it does: ${bright(1)}", bright(1)[1] > .5f)
+        after(1_000); assertFalse(w.fading)
+        // Paused, or nothing left: no frames.
+        look(10_610, playing = false); val at = w.beats; after(300); assertEquals(at, w.beats)
+        w.on = false; assertEquals("Lines", 0L, w.lead(220))
+    }
+
     // ---------------------------------------------------------------- brightness
 
     private lateinit var m: LyricMotion

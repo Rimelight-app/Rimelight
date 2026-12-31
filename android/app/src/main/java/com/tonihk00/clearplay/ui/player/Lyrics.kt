@@ -215,6 +215,8 @@ fun SyncedLyrics(
                         words = { cue, pos ->
                             sung.follow(cue.index, pos, cue.nextMs, t.progressing, moved).also { moved = false }
                         },
+                        soon = { if (reduce) 0L else sung.lead(it) },
+                        onSoon = sung::soon,
                     )
                     if (t.progressing) { kotlinx.coroutines.delay(LAST_GLIDE_MS); over = true }
                 }
