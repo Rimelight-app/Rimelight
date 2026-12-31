@@ -65,7 +65,7 @@ object Journeys {
         .maxByOrNull { it.visibleBounds.height() }?.also { clearOfBars(it) } ?: error("No album grid")
 
     /** A page reaches under the mini player and the tab bar, and a swipe that starts on those moves nothing: start above them. */
-    fun UiDevice.clearOfBars(page: UiObject2) = page.setGestureMargins(displayWidth / 6, displayHeight / 20, displayWidth / 6, displayHeight / 5)
+    fun UiDevice.clearOfBars(page: UiObject2) = page.setGestureMargins(displayWidth / 6, displayHeight / 20, displayWidth / 6, displayHeight / 4)
 
     /** Five flings down the Albums grid, then back up. */
     fun UiAutomatorTestScope.flingAlbums() {

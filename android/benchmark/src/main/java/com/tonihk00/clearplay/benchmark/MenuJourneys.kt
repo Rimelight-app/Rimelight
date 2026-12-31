@@ -95,7 +95,7 @@ internal object Menus {
     private fun UiAutomatorTestScope.history() {
         settingsHome()
         var tries = 0
-        while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .7 } && tries++ < 8) target().checkedStepDown(device.displayHeight)
+        while (device.findObject(name("Version history")).let { it == null || it.visibleBounds.bottom > device.displayHeight * .77 } && tries++ < 8) target().checkedStepDown(device.displayHeight)
         fresh { device.findObject(name("Version history")) ?: fail("No Version history") }.checkedClick()
         SystemClock.sleep(1_200)
         for (d in listOf(Direction.DOWN, Direction.DOWN, Direction.UP)) { target().checkedScroll(d, 0.8f); SystemClock.sleep(600) }
