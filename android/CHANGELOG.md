@@ -2,7 +2,7 @@
 
 Called ClearPlay for Android up to 1.6.0.
 
-## [1.8.2] - 2026-12-31
+## [1.8.2] - 2027-01-01
 
 ### Lyrics
 - **Words light up as they are sung,** in Glass and Liquid Glass. Songs need lyrics with a time for each word: from your server (checked with enhanced LRC in tags on Navidrome 0.64), saved with a download, or from a file you import. The app never guesses times, so other songs look as before: synced lines, or plain text.
