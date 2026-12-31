@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -114,9 +115,19 @@ class CoverTravel(private val place: () -> Any?, private val may: (Album) -> Boo
     }
 
     internal fun fades(page: String) = fading == page
+    /** Whether a cover travels to or from [page] in the movement under way. */
+    internal fun joins(page: String) = course != null && way?.let { page == it.first || page == it.second } == true
+
+    /** The page that is gone back to, with the one it lay under still over it; null: in any other movement. */
+    internal var under: String? = null
+    /** How far down each page is that a finger can pull. */
+    internal val pulls = LinkedHashSet<() -> Float>()
+    /** Whether [page] is made anew now under the page that is left, which hides all of it until it moves. (One that was pulled down has moved already.) */
+    internal fun comesBack(page: TravelPage) = under == page.entry && page.scope.transition.run { currentState == EnterExitState.PreEnter && targetState == EnterExitState.Visible } &&
+        Snapshot.withoutReadObservation { tied == null && pulls.all { it() <= 0f } }
 
     /** A page is at rest: the next movement is a new one. */
-    internal fun settled() { if (!fingerDown()) { way = null; course = null; pulled = null; tied = null } }
+    internal fun settled() { if (!fingerDown()) { way = null; course = null; pulled = null; tied = null; under = null } }
 
     /** Whether these are a grid and an album page over it, between which the cover travels: the grid fills the screen. */
     internal fun covers(pages: List<NavBackStackEntry>) = pages.size == 2 && (goes(pages[0].id, pages[1].id) || goes(pages[1].id, pages[0].id))

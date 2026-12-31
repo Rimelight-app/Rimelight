@@ -562,6 +562,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, albumSort: AlbumS
     }
     // Live covers in the grid (Settings → Live covers → Albums grid); null, and nothing at all, when off.
     val gridLive = com.tonihk00.clearplay.ui.components.rememberGridLive(grid) { albums }
+    val back = com.tonihk00.clearplay.ui.shell.rememberTilesBack(grid)
     androidx.compose.runtime.CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalGridLive provides gridLive) {
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp),
@@ -572,6 +573,7 @@ fun AlbumsTab(pad: PaddingValues, sel: AlbumSelection? = null, albumSort: AlbumS
         modifier = Modifier.fillMaxSize().dragSelect(grid, albums, sel),
     ) {
         items(albums, key = { it.id }) {
+            back?.placeOf(it.id)?.let { high -> return@items com.tonihk00.clearplay.ui.shell.EmptyTile(high) }
             androidx.compose.runtime.CompositionLocalProvider(com.tonihk00.clearplay.ui.components.LocalCoverLoaded provides coverLoaded) {
                 SelectableAlbum(it, sel, gridHandlesLongPress = sel != null)
             }
@@ -823,6 +825,11 @@ fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
     val every = remember(albums, phoneAlbums) { albums + phoneAlbums }
     LaunchedEffect(every) { sel?.setVisible?.invoke(every) }
     val grid = rememberLazyGridState()
+    val back = com.tonihk00.clearplay.ui.shell.rememberTilesBack(grid) { (it as String).removePrefix("dl") }
+    @Composable fun tile(a: Album) {
+        val place = back?.placeOf("dl" + a.id)
+        if (place != null) com.tonihk00.clearplay.ui.shell.EmptyTile(place) else SelectableAlbum(a, sel, gridHandlesLongPress = sel != null)
+    }
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp),
         state = grid,
@@ -834,12 +841,12 @@ fun DownloadsTab(pad: PaddingValues, sel: AlbumSelection? = null) {
         if (unfinished) item(span = { GridItemSpan(maxLineSpan) }) { UnfinishedDownloads(pending) }
         if (songs.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { GroupHead(albums.size, songs, "Shuffle downloads", actions) }
-            items(albums, key = { "dl" + it.id }) { SelectableAlbum(it, sel, gridHandlesLongPress = sel != null) }
+            items(albums, key = { "dl" + it.id }) { tile(it) }
         }
         if (phone.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("On this phone", Modifier.padding(start = 4.dp, top = if (songs.isEmpty()) 0.dp else 16.dp)) }
             item(span = { GridItemSpan(maxLineSpan) }) { GroupHead(phoneAlbums.size, phone, "Shuffle music on this phone", actions) }
-            items(phoneAlbums, key = { "dl" + it.id }) { SelectableAlbum(it, sel, gridHandlesLongPress = sel != null) }
+            items(phoneAlbums, key = { "dl" + it.id }) { tile(it) }
         }
     }
 }

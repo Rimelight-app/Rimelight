@@ -119,6 +119,8 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
     travel?.top = { nav.currentBackStackEntry?.id }
     // An album whose cover travels: the page fades over the grid meanwhile (OnTravelPage); NavHost only keeps both.
     fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.course() = travel?.course(initialState, targetState)
+    // The same for going back: the page under it comes back.
+    fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.goingBack(): CoverCourse? { if (!reduce) travel?.under = targetState.id; return course() }
     NavHost(
         nav, startDestination = Tab.Library.route,
         // Pages are opaque sheets (each paints the blurred cover). Opening one slides it in
@@ -137,7 +139,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         },
         popEnterTransition = {
             if (isTabSwitch(initialState.destination.route, targetState.destination.route)) fadeIn(tween(t * 2 / 3))
-            else course()?.let { EnterTransition.None }
+            else goingBack()?.let { EnterTransition.None }
                 ?: slideInHorizontally(tween(back, easing = BackMotion.Easing)) { -it / 4 }
         },
         popExitTransition = {
@@ -150,7 +152,7 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
         // lifts, finishes (or returns) like the arrow: gestureSpec, BackMotion's timing.
         predictivePopEnterTransition = {
             if (reduce) slideInHorizontally(tween(0, easing = LinearEasing)) { -it / 4 }
-            else course()?.let { EnterTransition.None }
+            else goingBack()?.let { EnterTransition.None }
                 ?: slideInHorizontally(gestureSpec(fingerDown)) { -it / 4 }
         },
         predictivePopExitTransition = {

@@ -491,7 +491,8 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
                 val songs = pageSongs(page.songIds, page.songs)
                 val albums = androidx.compose.runtime.remember(a) { a.album.sortedByDescending { it.year ?: 0 } }
                 val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                val shown = belowHeader(TILES) { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0 }
+                val back = com.tonihk00.clearplay.ui.shell.rememberTilesBack(grid)
+                val shown = belowHeader(TILES) { back == null && grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0 }
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
@@ -508,7 +509,11 @@ fun ArtistScreen(id: String, bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Albums", Modifier.padding(start = 8.dp, top = 8.dp)) }
-                    items(minOf(albums.size, shown.intValue), key = { albums[it].id }) { albums[it].let { al -> AlbumCard(al, openFromTile(al)) } }
+                    items(minOf(albums.size, shown.intValue), key = { albums[it].id }) { i ->
+                        val al = albums[i]
+                        val place = back?.placeOf(al.id)
+                        if (place != null) com.tonihk00.clearplay.ui.shell.EmptyTile(place) else AlbumCard(al, openFromTile(al))
+                    }
                 }
             }
         }) {
@@ -541,9 +546,12 @@ private fun AlbumsPage(state: com.tonihk00.clearplay.ui.Load<List<Album>>, label
     PullDownToGoBack(onBack) {
         LiquidPageSurface({
             LoadBox(state, Modifier.statusBarsPadding().padding(top = 80.dp)) { albums: List<Album> ->
+                val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                val back = com.tonihk00.clearplay.ui.shell.rememberTilesBack(grid)
                 LazyVerticalGrid(
                     GridCells.Adaptive(150.dp),
                     Modifier.fillMaxSize(),
+                    state = grid,
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding + 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -555,7 +563,10 @@ private fun AlbumsPage(state: com.tonihk00.clearplay.ui.Load<List<Album>>, label
                             Text(line(albums), style = MaterialTheme.typography.titleMedium, color = Cp.TextSoft, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
-                    items(albums, key = { it.id }) { SelectableAlbum(it, null) }
+                    items(albums, key = { it.id }) {
+                        val place = back?.placeOf(it.id)
+                        if (place != null) com.tonihk00.clearplay.ui.shell.EmptyTile(place) else SelectableAlbum(it, null)
+                    }
                 }
             }
         }) {
@@ -622,6 +633,12 @@ internal fun PullDownToGoBack(onBack: () -> Unit, home: com.tonihk00.clearplay.u
         home.offset = { pull.offset }
         home.goBack = onBack
         androidx.compose.runtime.LaunchedEffect(home, pull) { androidx.compose.runtime.snapshotFlow { pull.offset }.collect { home.moved(it) } }
+    }
+    val travel = com.tonihk00.clearplay.ui.shell.LocalCoverTravel.current
+    androidx.compose.runtime.DisposableEffect(travel, pull) {
+        val down = { pull.offset }
+        travel?.pulls?.add(down)
+        onDispose { travel?.pulls?.remove(down) }
     }
     Box(
         Modifier.fillMaxSize()
