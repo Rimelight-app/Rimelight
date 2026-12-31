@@ -69,6 +69,7 @@ import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.data.stats.LibraryStats
 import com.tonihk00.clearplay.data.stats.Ranked
 import com.tonihk00.clearplay.data.stats.computeStats
+import com.tonihk00.clearplay.data.stats.withPhonePlays
 import com.tonihk00.clearplay.data.stats.fmtBytes
 import com.tonihk00.clearplay.data.stats.fmtHours
 import com.tonihk00.clearplay.data.stats.fmtInt
@@ -122,6 +123,7 @@ fun StatsScreen(bottomPadding: Dp, preset: LibraryStats? = null, presetSyncedAt:
 }
 
 private const val SERVER_SUBTITLE = "Your listening, from Navidrome's play counts"
+private const val LOCAL_SUBTITLE = "Your listening, counted on this phone"
 private const val OFFLINE_SUBTITLE = "Saved from Navidrome · you're offline"
 
 /** The refresh button's state: [running] turns the icon; disabled offline. */
@@ -257,26 +259,30 @@ private fun serverStats(client: com.tonihk00.clearplay.data.api.SubsonicClient, 
     }
 }
 
-/** Without a server (phone music mode): computed from downloads and phone music, as before. */
+/** Without a server (phone music mode): downloads and phone music, with the plays counted on this phone. */
 @Composable
 private fun localStats(): StatsView {
     val library = LocalLibrary.current
     val cache = com.tonihk00.clearplay.ui.screenCache()
     val cacheKey = "stats@${System.identityHashCode(library)}"
+    val counted = com.tonihk00.clearplay.ClearPlayApp.instance.phonePlays
+    val plays by counted.all.collectAsState()
     var stats by remember(library) { mutableStateOf(cache.map[cacheKey] as LibraryStats?) }
     var loaded by remember(library) { mutableIntStateOf(0) }
     var failed by remember(library) { mutableStateOf(false) }
     var running by remember(library) { mutableStateOf(false) }
-    // Refresh: forget the cached numbers and count again.
+    // Refresh: count again. A listen that finishes does so by itself; the numbers stay until the new ones are there.
     var generation by remember(library) { mutableIntStateOf(0) }
-    LaunchedEffect(library, generation) {
-        if (stats != null || library == null) return@LaunchedEffect
-        running = true
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { counted.load() } }
+    LaunchedEffect(library, generation, plays) {
+        val here = plays ?: return@LaunchedEffect
+        if (library == null) return@LaunchedEffect
+        running = stats == null
         failed = false
         try {
             com.tonihk00.clearplay.ui.attempt { library.allSongs { loaded = it } }
                 .onSuccess { songs ->
-                    stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeStats(songs) }
+                    stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeStats(withPhonePlays(songs, here)) }
                     cache.map[cacheKey] = stats
                 }
                 .onFailure { failed = true }
@@ -285,7 +291,7 @@ private fun localStats(): StatsView {
         }
     }
     return StatsView(
-        stats, "From your downloads and phone music", loaded = loaded,
+        stats, LOCAL_SUBTITLE, loaded = loaded,
         empty = if (failed) Triple(R.drawable.ic_circle_alert, "Couldn't read your library", null) else null,
         refresh = StatsRefresh(enabled = library != null, running = running) {
             cache.map.remove(cacheKey)

@@ -20,6 +20,9 @@ Called ClearPlay for Android up to 1.6.0.
 - **Adding a song that is in the playlist already asks first:** add only the new songs, all of them, or none.
 - **Rediscover,** under "Sort albums": up to 12 albums that you played at least twice, but not in the last 60 days. Every day has others. It only opens when there are such albums.
 
+### Statistics
+- **Statistics work without a server, too.** Used with the music on your phone, the app counts what you listen to: listening time, plays, and your top artists, albums, songs and genres, and the decades of songs whose year Android knows (for FLAC and some MP3 files it doesn't). A song counts once half of it or four minutes were played, as with a server. The counts begin with this version, stay on this phone and don't depend on "Scrobble plays".
+
 ### Player
 - **Tap the small cover or the title above the queue or the lyrics** to go back to the big cover. The cover grows into its place, the title comes along under it, and the seek bar and the buttons glide to theirs. Opening the queue or the lyrics is the same the other way round.
 

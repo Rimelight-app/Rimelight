@@ -274,6 +274,9 @@ class ClearPlayApp : Application(), SingletonImageLoader.Factory {
         com.tonihk00.clearplay.data.ScrobbleQueue(filesDir.resolve("scrobbles.json"))
     }
 
+    /** Plays of this phone's own music, and of downloads without a server: counted here, for Statistics. */
+    val phonePlays by lazy { com.tonihk00.clearplay.data.stats.PhonePlays(filesDir.resolve("phone-plays.json")) }
+
     /** Statistics snapshots per server account: refreshed online, shown unchanged offline. */
     val stats: com.tonihk00.clearplay.data.stats.StatsRepository by lazy {
         com.tonihk00.clearplay.data.stats.StatsRepository(

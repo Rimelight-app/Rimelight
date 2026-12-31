@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
  * ignoreScrobble=true: plays are counted only by the submission above, exactly as before.
  * Other servers get the old `scrobble?submission=false` once per song. Nothing "now playing"
  * is sent or kept while offline.
+ *
+ * The same rule decides what counts as a play on this phone ([count]), whatever "Scrobble plays" says: that is
+ * only about sending.
  */
 class Scrobbler(
     private val player: Player,
@@ -32,6 +35,8 @@ class Scrobbler(
     private val online: () -> Boolean = { runCatching { app.connection.online.value }.getOrDefault(true) },
     /** Hands a finished listen to the scrobble queue (song id, start time, server it came from). */
     private val submit: (id: String, startedAt: Long, songServer: String?) -> Unit = ::queueListen,
+    /** A song was listened to, once per play: for the counts on this phone. */
+    private val count: (com.tonihk00.clearplay.data.api.Song) -> Unit = ::countHere,
     /** For the final "stopped" when the service shuts down, after [scope] is cancelled. */
     private val shutdownScope: () -> CoroutineScope = { app.appScope },
 ) : Player.Listener {
@@ -42,6 +47,8 @@ class Scrobbler(
     private var submitted = false
     private var ticker: Job? = null
     private var songServer: String? = null
+    private var song: com.tonihk00.clearplay.data.api.Song? = null
+    private var counted = false
 
     /** Last playback state reported for the current song (deduplicates pause/resume events). */
     private var reported: String? = null
@@ -63,11 +70,13 @@ class Scrobbler(
         // Queue cleared: the session is over.
         if (mediaItem == null && songId != null) report(STOPPED, lastPositionMs)
         songId = mediaItem?.mediaId
-        songServer = mediaItem?.toSong()?.server
+        song = mediaItem?.toSong()
+        songServer = song?.server
         durationMs = (mediaItem?.mediaMetadata?.durationMs ?: 0L)
         listenedMs = 0
         startedAt = System.currentTimeMillis()
         submitted = false
+        counted = false
         reported = null
         lastPositionMs = 0
         if (mediaItem == null) return
@@ -155,10 +164,15 @@ class Scrobbler(
 
     private fun maybeSubmit() {
         val id = songId ?: return
-        if (submitted || !enabled() || id.startsWith(com.tonihk00.clearplay.data.api.Song.LOCAL_PREFIX)) return
+        if (submitted && counted) return
         val dur = if (durationMs > 0) durationMs else player.duration.coerceAtLeast(0)
         if (dur in 1 until 30_000) return
         if (listenedMs < minOf(dur / 2, 240_000L).coerceAtLeast(30_000L)) return
+        if (!counted) {
+            counted = true
+            song?.let(count)
+        }
+        if (submitted || !enabled() || id.startsWith(com.tonihk00.clearplay.data.api.Song.LOCAL_PREFIX)) return
         submitted = true
         submit(id, startedAt, songServer)
     }
@@ -204,6 +218,13 @@ class Scrobbler(
                 ),
             )
             app.flushScrobbles()
+        }
+
+        /** This phone's own music always; a download only while the app is used without a server (else that one counts it). */
+        private fun countHere(song: com.tonihk00.clearplay.data.api.Song) {
+            val app = app
+            if (!song.isLocal && app.session.value !is com.tonihk00.clearplay.Session.Local) return
+            app.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.phonePlays.add(song) }
         }
 
         private fun savedUserFor(baseUrl: String): String? =
