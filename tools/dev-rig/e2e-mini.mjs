@@ -130,6 +130,10 @@ try {
   await win.evaluate(() => document.activeElement?.blur())
   let mini = watch(await openMini(s))
   await resizeMini(s, 340, 124)
+  // While the desktop takes the window over, for up to 10 ms, it says "at 0,0,
+  // not on top". What counts is what it is then, and that it stays so.
+  await until(async () => (await miniWindow(s)).onTop, 2000).catch(() => {})
+  await sleep(500)
   let w = await miniWindow(s)
   const area = await s.app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea)
   check('it opens at the bottom right, 340x124', w.width === 340 && w.height === 124 && Math.abs(area.x + area.width - w.x - w.width - 12) <= 1 && Math.abs(area.y + area.height - w.y - w.height - 12) <= 1, { w, area })
