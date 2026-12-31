@@ -389,4 +389,40 @@ class V164LiveCoverTest {
         assertEquals("and the page shows the bar's", android.view.View.VISIBLE, views[0].getChildAt(1).visibility)
         holds.forEach { e.release(it, park = false) }
     }
+
+    /** A picture handed over early waits for its own time, unless the main thread is about to wait for the player. */
+    @Test @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun aPictureIsHandedOverAtItsOwnTime() {
+        val given = ArrayList<Pair<Int, Long>>()
+        val codec = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(androidx.media3.exoplayer.mediacodec.MediaCodecAdapter::class.java)) { _, m, a ->
+            if (m.name == "releaseOutputBuffer") given += (a!![0] as Int) to System.nanoTime()
+            null
+        } as androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+        val onTime = com.tonihk00.clearplay.live.OnTime(codec)
+        Thread.sleep(150) // another test's hurry() is over
+        val due = System.nanoTime() + 8_000_000
+        onTime.releaseOutputBuffer(1, due)
+        assertTrue("not before its time", given[0].second >= due)
+        val late = System.nanoTime()
+        onTime.releaseOutputBuffer(2, late - 5_000_000)
+        assertTrue("a late one at once", given[1].second - late < 5_000_000)
+        val far = System.nanoTime()
+        onTime.releaseOutputBuffer(3, far + 10_000_000_000)
+        assertTrue("never longer than the player may be early", given[2].second - far < 200_000_000)
+        com.tonihk00.clearplay.live.OnTime.hurry()
+        val asked = System.nanoTime()
+        onTime.releaseOutputBuffer(4, asked + 14_000_000)
+        assertTrue("the main thread is about to wait for the player: no picture waits", given[3].second - asked < 14_000_000)
+        // A busy machine may wake the other thread too late: once in five is enough.
+        val left = (1..5).minOf { n ->
+            Thread.sleep(120)
+            val waits = System.nanoTime()
+            val other = kotlin.concurrent.thread { Thread.sleep(2); com.tonihk00.clearplay.live.OnTime.hurry() }
+            onTime.releaseOutputBuffer(4 + n, waits + 14_000_000)
+            other.join()
+            given.last().second - waits
+        }
+        assertTrue("one that waits already goes, too: ${left / 1_000_000} ms", left < 12_000_000)
+        assertEquals((1..9).toList(), given.map { it.first })
+    }
 }

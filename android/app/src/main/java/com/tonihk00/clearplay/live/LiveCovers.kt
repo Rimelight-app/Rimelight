@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import kotlinx.coroutines.CoroutineScope
@@ -436,6 +437,7 @@ class LiveCovers(
         streams.remove(s.url)
         s.output?.stopDrawing(s.player)
         s.output = null
+        OnTime.hurry()
         runCatching { s.player.clearVideoSurface() }
         s.player.release()
         players--
@@ -454,6 +456,7 @@ class LiveCovers(
         }
     }
 
+    @OptIn(androidx.media3.common.util.ExperimentalApi::class) // setEarlySchedulingThresholdUs
     private fun exoPlayer(place: LivePlace, url: String): Player {
         val selector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters().apply {
@@ -474,6 +477,8 @@ class LiveCovers(
                     .setEventHandler(handler).setEventListener(video)
                     .setEnableDecoderFallback(true)
                     .setAllowedJoiningTimeMs(0)
+                    .setCodecAdapterFactory(OnTime.factory(MediaCodecAdapter.Factory.getDefault(context)))
+                    .setEarlySchedulingThresholdUs(OnTime.EARLY_US)
                     .build(),
             )
         }

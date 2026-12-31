@@ -67,14 +67,14 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
     internal fun startDrawing(player: Player) {
         drawing = player
         hasPicture = false
-        surface?.let { player.setVideoSurface(it) }
+        surface?.let { OnTime.hurry(); player.setVideoSurface(it) }
     }
 
     internal fun stopDrawing(player: Player) {
         if (drawing !== player) return
         followers = emptyList()
         drawing = null
-        surface?.let { player.clearVideoSurface(it) }
+        surface?.let { OnTime.hurry(); player.clearVideoSurface(it) }
     }
 
     /** Shows [source]'s picture (its stream's output) from its first frame on; until then what it showed before stays. */
@@ -118,12 +118,14 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
         surface = Surface(st)
+        OnTime.hurry()
         drawing?.setVideoSurface(surface)
     }
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = centreCrop()
 
     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+        OnTime.hurry()
         surface?.let { drawing?.clearVideoSurface(it) }
         surface?.release()
         surface = null
