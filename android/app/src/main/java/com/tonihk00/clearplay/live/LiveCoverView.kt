@@ -5,19 +5,22 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RenderNode
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 
 /**
  * A place's live cover on screen. The stream's player draws into one of its places' views (the
- * output, LiveCovers.route); every other view of the stream copies that picture at each new frame,
- * so all places show the same decoded frame, like the desktop's captureStream(). Transparent until
- * it has a picture: the still cover underneath shows through.
+ * output, LiveCovers.route); every other view of the stream draws that same picture once more (its
+ * [followers]), so all places show the same decoded frame, like the desktop's captureStream().
+ * Transparent until it has a picture: the still cover underneath shows through.
  */
 class LiveCoverView(context: Context) : FrameLayout(context), TextureView.SurfaceTextureListener {
     private val texture = TextureView(context).apply { isOpaque = false }
@@ -28,8 +31,14 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
 
     /** The hold this view shows (LiveCovers.attach / detach). */
     internal var video: LiveVideo? = null
-    /** At each new frame while this view is the output: the other views copy it. */
-    internal var onFrame: (() -> Unit)? = null
+    /** The stream's other views, while this one is its output: they show this view's picture. */
+    internal var followers: List<LiveCoverView> = emptyList()
+        set(value) {
+            val left = field - value.toSet()
+            field = value
+            left.forEach { it.leave(this) }
+            value.forEach { it.follow(this) }
+        }
     /** Its size changed: the output may move to the biggest view. */
     internal var onSizeChange: (() -> Unit)? = null
 
@@ -63,26 +72,45 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
 
     internal fun stopDrawing(player: Player) {
         if (drawing !== player) return
+        followers = emptyList()
         drawing = null
-        onFrame = null
         surface?.let { player.clearVideoSurface(it) }
     }
 
-    /** Copies [source]'s picture (its stream's output) into this view. */
-    internal fun copyFrom(source: LiveCoverView) {
+    /** Shows [source]'s picture (its stream's output) from its first frame on; until then what it showed before stays. */
+    private fun follow(source: LiveCoverView) {
         if (width <= 0 || height <= 0 || !source.texture.isAvailable || !source.hasPicture) return
-        val bmp = copy.bitmapFor(width, height, source.videoSize)
-        source.texture.getBitmap(bmp)
-        // Before Android 10, getBitmap(Bitmap) writes the pixels without telling the renderer, which then
-        // keeps drawing the first upload of this bitmap (the copy froze on Android 8). setPixel marks the
-        // pixels changed, so the new frame is uploaded.
-        bmp.setPixel(0, 0, bmp.getPixel(0, 0))
+        if (sharesPicture(source)) {
+            if (copy.source === source.texture && copy.visibility == View.VISIBLE) return
+            copy.source = source.texture
+        } else {
+            copy.source = null
+            copy.read(source.texture, source.videoSize)
+        }
         copy.visibility = View.VISIBLE
         copy.invalidate()
         // A picture that moves over from another place is there at once.
         animate().cancel()
         shown = true
         alpha = 1f
+    }
+
+    /**
+     * The renderer can draw one texture in two places of a window: nothing is read back, and both
+     * places change in the same frame. Before Android 10 (another renderer) the pixels are read.
+     */
+    private fun sharesPicture(source: LiveCoverView) =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isAttachedToWindow && rootView === source.rootView
+
+    /** [source] stops being the output. Its last frame stays here ([CopyView.shared]) until the next output has a picture. */
+    private fun leave(source: LiveCoverView) {
+        if (copy.source === source.texture) copy.source = null
+    }
+
+    /** A new frame for the texture: the places that show it too are drawn again in the same frame. */
+    override fun onDescendantInvalidated(child: View, target: View) {
+        super.onDescendantInvalidated(child, target)
+        if (child === texture) followers.forEach { if (it.copy.source === texture) it.copy.invalidate() }
     }
 
     /** The output has drawn at least one frame since it became the output. */
@@ -108,7 +136,7 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         hasPicture = true
         copy.visibility = View.INVISIBLE
         reveal()
-        onFrame?.invoke()
+        followers.forEach { it.follow(this) }
     }
 
     /** The first frame this view ever shows fades in over the still cover; every later one is just drawn (M9). */
@@ -140,12 +168,28 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         texture.setTransform(m)
     }
 
-    /** The copied picture: the whole frame at the clip's shape, drawn centre-cropped. */
+    /** The output's picture in another place: its texture drawn again ([source]) or, before Android 10, a copy of it; centre-cropped. */
     private class CopyView(context: Context) : View(context) {
+        /** The output's texture, while there is one in this window. */
+        var source: TextureView? = null
+        /** Its picture in a layer of its own: the renderer keeps that when the texture is gone, so the last frame stays. */
+        private var shared: RenderNode? = null
         private var bitmap: Bitmap? = null
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-        fun bitmapFor(w: Int, h: Int, size: VideoSize): Bitmap {
+        /** One frame of [from], read back (slow: the main thread waits for the renderer). */
+        fun read(from: TextureView, size: VideoSize) {
+            if (width <= 0 || height <= 0) return
+            shared = null
+            val bmp = bitmapFor(width, height, size)
+            from.getBitmap(bmp)
+            // Before Android 10, getBitmap(Bitmap) writes the pixels without telling the renderer, which then
+            // keeps drawing the first upload of this bitmap (the copy froze on Android 8). setPixel marks the
+            // pixels changed, so the new frame is uploaded.
+            bmp.setPixel(0, 0, bmp.getPixel(0, 0))
+        }
+
+        private fun bitmapFor(w: Int, h: Int, size: VideoSize): Bitmap {
             val video = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 1f
             // Cover the view: one side matches, the other overflows and is cropped when drawn.
             val (bw, bh) = if (video > w.toFloat() / h) (h * video).toInt().coerceAtLeast(1) to h else w to (w / video).toInt().coerceAtLeast(1)
@@ -156,8 +200,30 @@ class LiveCoverView(context: Context) : FrameLayout(context), TextureView.Surfac
         }
 
         override fun onDraw(canvas: Canvas) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canvas.isHardwareAccelerated && drawShared(canvas)) return
             val b = bitmap ?: return
             canvas.drawBitmap(b, (width - b.width) / 2f, (height - b.height) / 2f, paint)
+        }
+
+        @RequiresApi(Build.VERSION_CODES.Q)
+        private fun drawShared(canvas: Canvas): Boolean {
+            val live = source
+            if (live != null && live.isAvailable && live.width > 0 && live.height > 0) {
+                val node = shared ?: RenderNode("live cover").also { it.setUseCompositingLayer(true, null); shared = it }
+                node.setPosition(0, 0, width, height)
+                val into = node.beginRecording()
+                try {
+                    val scale = maxOf(width.toFloat() / live.width, height.toFloat() / live.height)
+                    into.translate((width - live.width * scale) / 2f, (height - live.height * scale) / 2f)
+                    into.scale(scale, scale)
+                    live.draw(into)
+                } finally {
+                    node.endRecording()
+                }
+            }
+            val node = shared ?: return false
+            canvas.drawRenderNode(node)
+            return true
         }
     }
 }

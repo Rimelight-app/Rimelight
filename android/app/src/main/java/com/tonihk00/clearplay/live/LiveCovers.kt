@@ -373,7 +373,7 @@ class LiveCovers(
 
     /**
      * Which view the player draws into: the biggest view of a playing place (else the biggest
-     * view); every other view of the stream copies it at each new frame.
+     * view); every other view of the stream shows that picture too.
      */
     private fun route(s: LiveStream) {
         val views = s.holders.mapNotNull { h -> h.view?.let { h to it } }
@@ -383,9 +383,7 @@ class LiveCovers(
             s.output = best
             best?.startDrawing(s.player)
         }
-        val copies = views.map { it.second }.filter { it !== best }
-        best?.onFrame = if (copies.isEmpty()) null else ({ copies.forEach { it.copyFrom(best) } })
-        if (best != null) copies.forEach { it.copyFrom(best) }
+        best?.followers = views.map { it.second }.filter { it !== best }
     }
 
     /** Released now ([park] false), or kept paused for [PARK_MS] first. */

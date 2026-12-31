@@ -323,4 +323,70 @@ class V164LiveCoverTest {
         assertNull(bar.stream.output)
         assertTrue(made.single().released)
     }
+
+    private fun exactly(px: Int) = android.view.View.MeasureSpec.makeMeasureSpec(px, android.view.View.MeasureSpec.EXACTLY)
+
+    /** The bar draws the album page's own texture (nothing read back per frame) and keeps its last frame when the page goes. */
+    @Test fun theOthersShareThePictureAndKeepItsLastFrameWhenItGoes() {
+        val e = engine()
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().visible().get()
+        val window = android.widget.FrameLayout(act).also { act.setContentView(it) }
+        fun view(px: Int) = com.tonihk00.clearplay.live.LiveCoverView(act).also { window.addView(it, px, px); it.measure(exactly(px), exactly(px)); it.layout(0, 0, px, px) }
+        val pageView = view(580)
+        val barView = view(120)
+        fun copyOf(v: com.tonihk00.clearplay.live.LiveCoverView) = v.getChildAt(1)
+        fun sharedBy(v: com.tonihk00.clearplay.live.LiveCoverView) =
+            copyOf(v).javaClass.getDeclaredField("source").apply { isAccessible = true }.get(copyOf(v))
+        fun stillOf(v: com.tonihk00.clearplay.live.LiveCoverView) =
+            copyOf(v).javaClass.getDeclaredField("bitmap").apply { isAccessible = true }.get(copyOf(v))
+        val texture = pageView.getChildAt(0) as android.view.TextureView
+        val page = e.acquire(LivePlace.AlbumPage, u)
+        val bar = e.acquire(LivePlace.NowPlayingBar, u)
+        e.attach(page, pageView)
+        e.attach(bar, barView)
+        e.setPlaying(page, true)
+        e.setPlaying(bar, true)
+        val st = android.graphics.SurfaceTexture(0)
+        texture.setSurfaceTexture(st)
+        assertNull("no picture yet: the still cover shows", sharedBy(barView))
+        assertEquals(android.view.View.INVISIBLE, copyOf(barView).visibility)
+
+        pageView.onSurfaceTextureUpdated(st)
+        assertTrue("the page's own texture", sharedBy(barView) === texture)
+        assertEquals(android.view.View.VISIBLE, copyOf(barView).visibility)
+        assertEquals(1f, barView.alpha)
+        repeat(3) { pageView.onSurfaceTextureUpdated(st) }
+
+        // The page leaves: the texture goes with it, the bar holds the last frame until its own first one.
+        window.removeView(pageView)
+        e.detach(pageView)
+        assertTrue(page.stream.output === barView)
+        assertNull("no longer the page's texture", sharedBy(barView))
+        assertEquals("still there while the bar has no frame of its own", android.view.View.VISIBLE, copyOf(barView).visibility)
+        barView.onSurfaceTextureUpdated(st)
+        assertEquals(android.view.View.INVISIBLE, copyOf(barView).visibility)
+        assertNull("nothing was read back at any time", stillOf(barView))
+        e.release(page, park = false)
+        e.release(bar, park = false)
+    }
+
+    /** The page only holds its frame now, so the bar draws: until its own first frame lands it keeps the page's last one. */
+    @Test fun aNewOutputLeavesNoPlaceWithoutAPicture() {
+        val e = engine()
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().visible().get()
+        val window = android.widget.FrameLayout(act).also { act.setContentView(it) }
+        val views = listOf(580, 120).map { px -> com.tonihk00.clearplay.live.LiveCoverView(act).also { window.addView(it, px, px); it.measure(exactly(px), exactly(px)); it.layout(0, 0, px, px) } }
+        val holds = listOf(LivePlace.AlbumPage, LivePlace.NowPlayingBar).map { e.acquire(it, u) }
+        holds.zip(views).forEach { (h, v) -> e.attach(h, v); e.setPlaying(h, true) }
+        val st = android.graphics.SurfaceTexture(0)
+        views.forEach { (it.getChildAt(0) as android.view.TextureView).setSurfaceTexture(st) }
+        views[0].onSurfaceTextureUpdated(st)
+        e.setPlaying(holds[0], false)
+        assertTrue(holds[0].stream.output === views[1])
+        assertEquals("the bar still shows the page's last frame", android.view.View.VISIBLE, views[1].getChildAt(1).visibility)
+        views[1].onSurfaceTextureUpdated(st)
+        assertEquals("now its own", android.view.View.INVISIBLE, views[1].getChildAt(1).visibility)
+        assertEquals("and the page shows the bar's", android.view.View.VISIBLE, views[0].getChildAt(1).visibility)
+        holds.forEach { e.release(it, park = false) }
+    }
 }
