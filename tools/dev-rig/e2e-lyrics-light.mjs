@@ -4,7 +4,7 @@
 //          from the brightness they had (37 %) to 45 %, never darker; the
 //          first word comes up together with its line; the line that is left
 //          doesn't flash
-//   start  a word begins to brighten within 50 ms of its time and is bright
+//   start  a word begins to brighten within 45 ms of its time and is bright
 //          140 ms later; before a quick next word after 60 to 85 ms. Nothing
 //          is moved, scaled or masked for it
 //   jumps  a seek, back or forward, playing or paused: the right words at
@@ -44,11 +44,24 @@ const nd = await wordsServer('lyrics-light', 4673)
 const songs = (
   await nd.api('search3', { query: '', songCount: 20 })
 ).searchResult3.song.sort((a, b) => a.track - b.track)
-/** Both songs' words as [line's start, …[text, ms]]. */
+/** The songs' words as [line's start, …[text, ms]]. */
 const LINES = {
   Words: WORDS.map((ws, i) => [LINE(i), ...ws.map((w) => [w.text, w.ms])]),
   'Fast and slow': HARD,
+  // Two singers: the second one's words begin between the first one's.
+  Voices: [0, 1, 2].map((i) => [
+    LINE(i),
+    ...[
+      ['Two ', 0],
+      ['voices ', 500],
+      ['(ooh ', 300],
+      ['yeah)', 1500],
+    ].map(([text, ms]) => [text, LINE(i) + ms]),
+  ]),
 }
+/** Navidrome up to 0.64 adds the time of a TTML word to its line's. */
+const TWO_SINGERS =
+  Number(/^0\.(\d+)/.exec((await nd.api('ping')).serverVersion)?.[1]) >= 65
 
 const s = await launch({
   size: [1440, 900],
@@ -263,17 +276,20 @@ const group = (name, fn) => groups.push([name, fn])
 for (const where of ['panel', 'fullscreen'])
   group(`light, ${where}`, async () => {
     await show(where)
-    for (const title of ['Words', 'Fast and slow']) {
+    for (const title of ['Words', 'Fast and slow', 'Voices']) {
+      if (title === 'Voices' && !TWO_SINGERS) continue
       const n = (x) => `${where}, ${title}: ${x}`
       const song = LINES[title]
       await play(title, song[0][0] - 700)
-      const shots = await film(title === 'Words' ? 13_500 : 22_500)
+      const shots = await film(
+        { Words: 13_500, 'Fast and slow': 22_500, Voices: 9500 }[title],
+      )
       const all = changes(shots, song)
       const seen = all.map((c) => lightOf(c, song))
       const worst = (k) => Math.max(...seen.map((x) => x[k]))
       check(
         n('line changes seen'),
-        all.length >= (title === 'Words' ? 3 : 6),
+        all.length >= { Words: 3, 'Fast and slow': 6, Voices: 2 }[title],
         all.map((c) => c.line).join(','),
       )
       check(
@@ -300,6 +316,8 @@ for (const where of ['panel', 'fullscreen'])
     }
   })
 
+/** The app's clock may be this far from the engine's (playback-clock-rules). */
+const CLOCK = 30
 /** How long a word takes (ms of the clock on the wall). */
 const fadeFor = (words, i, until, speed = 1) => {
   const later = words.map(([, ms]) => ms).filter((ms) => ms > words[i][1])
@@ -312,21 +330,25 @@ group('start', async () => {
     ['Fast and slow', 1],
     ['Words', 1],
     ['Fast and slow', 1.5],
+    ['Voices', 1],
   ]) {
+    if (title === 'Voices' && !TWO_SINGERS) continue
     const n = (x) => `${title}${speed === 1 ? '' : `, ${speed}x`}: ${x}`
     const song = LINES[title]
     await play(title)
     await rate(speed)
     await seek(song[0][0] - 700)
-    const shots = await film((title === 'Words' ? 13_500 : 22_500) / speed)
+    const shots = await film(
+      { Words: 13_500, 'Fast and slow': 22_500, Voices: 11_500 }[title] / speed,
+    )
     await rate(1)
     const late = []
-    const long = []
+    const wrong = []
     let odd = 0
     for (const [k, [start, ...words]] of song.entries()) {
       const until = song[k + 1]?.[0] ?? Number.POSITIVE_INFINITY
       const part = shots.filter((x) => x.lines[k].on && x.lines[k].w.length)
-      for (const [i, [, ms]] of words.entries()) {
+      for (const [i, [text, ms]] of words.entries()) {
         // The first one comes with its line (the group above).
         if (ms <= start) continue
         const at = part.findIndex(
@@ -338,32 +360,32 @@ group('start', async () => {
           continue
         }
         late.push((part[at].ms - ms) / speed)
-        const done = part.findIndex(
-          (x, f) => f >= at && x.lines[k].w[i] > 0.995,
-        )
-        if (done > 0)
-          long.push(
-            (part[done].ms - ms) / speed - fadeFor(words, i, until, speed),
-          )
+        // The pictures around the moments that count: a slow picture (Liquid
+        // Glass without a graphics chip) is not a late word.
+        const when = (x) => (x.ms - ms) / speed
+        const w = (x) => x.lines[k].w[i]
+        const dim = w(part[at - 1])
+        const fade = fadeFor(words, i, until, speed)
+        const first = (from) => part.find((x) => when(x) >= from)
+        const soon = part.findLast((x) => when(x) < -CLOCK)
+        const begun = first(CLOCK + 15)
+        const half = part.findLast((x) => when(x) < fade / 2 - CLOCK)
+        const over = first(fade + CLOCK + 15)
+        if (soon && w(soon) > dim + 0.004 && part.indexOf(soon) >= at)
+          wrong.push(`${text} early`)
+        if (begun && w(begun) <= dim + 0.004) wrong.push(`${text} late`)
+        if (half && w(half) > 0.995) wrong.push(`${text} at once`)
+        if (over && w(over) < 0.995)
+          wrong.push(`${text} ${w(over).toFixed(2)} after ${Math.round(when(over))} of ${Math.round(fade)} ms`)
         // Up, and never down again while the line is there.
         for (let f = at + 1; f < part.length; f++)
           if (part[f].lines[k].w[i] < part[f - 1].lines[k].w[i] - 0.004) odd++
       }
     }
-    const span = (l) =>
-      `${l.length} words, ${Math.round(Math.min(...l))} to ${Math.round(Math.max(...l))} ms`
     check(
-      n('a word begins to brighten at its time'),
-      late.length > 12 &&
-        late.every((x) => x >= -25 && x <= (speed === 1 ? 50 : 60)),
-      span(late),
-    )
-    check(
-      n('and is bright 140 ms later, 60 to 85 ms before a quick one'),
-      // It is seen with the next picture, and a timer may be a little late.
-      // The curve ends flat: the last part of it is not seen.
-      long.length > 12 && long.every((x) => x >= -70 && x <= 45),
-      `${span(long)} from that`,
+      n('a word begins at its time, is bright 140 ms later, 60 to 85 ms before a quick one'),
+      late.length >= (title === 'Voices' ? 8 : 13) && !wrong.length,
+      `${late.length} words, seen after ${Math.round(Math.min(...late))} to ${Math.round(Math.max(...late))} ms${wrong.length ? `; ${wrong.join(', ')}` : ''}`,
     )
     check(n('every word comes up once and stays'), odd === 0, odd)
   }

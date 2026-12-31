@@ -2,6 +2,25 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
+## [0.8.3] - Unreleased
+
+### Word-by-word lyrics are calmer
+
+- **Words no longer get darker when their line comes.** At every new line the words still to come dropped to half their brightness for a moment, which looked like a flicker. Now they go evenly from the brightness they had to the one they keep, and the first word lights up together with its line.
+- **A word fades in where it stands**, a little quicker than before, and in fast passages as quick as the singer. Nothing moves, grows or lifts. The lines glide exactly as they did.
+- After a seek the right words are there at once, without a second fade. With *Reduce visual effects* or the system's reduced motion a word goes straight from dim to bright.
+- No work for words while the window is hidden.
+
+### Fixed
+
+- **Lyrics of another recording.** A studio and a live version with the same artist and title shared their lyrics: the wrong ones showed first, and those from LRCLIB stayed for good. Now every song has its own. A recording without lyrics of its own shows none instead of the other one's. The lyrics already saved on your computer are kept, except where two songs have the same name: those are looked up again, once.
+- When LRCLIB doesn't answer, Rimelight shows the plain lyrics meanwhile and asks again the next time. Until now it stayed with the plain ones.
+- *Rescan library* no longer drops the saved lyrics of the playing song before it has found new ones.
+
+### Smoother
+
+- **Settings opens faster the first time.** Its page is made in small pieces, and the options of a drop-down only when you come to it.
+
 ## [0.8.2] - 2026-12-30
 
 ### New

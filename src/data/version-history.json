@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.8.3",
+    "date": null,
+    "points": [
+      "Word-by-word lyrics fade in calmly, without a flicker",
+      "A live version no longer shows the studio version's lyrics",
+      "Settings opens faster the first time"
+    ]
+  },
+  {
     "version": "0.8.2",
     "date": "2026-12-30",
     "points": [

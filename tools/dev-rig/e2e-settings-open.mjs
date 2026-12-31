@@ -116,6 +116,8 @@ await win.keyboard.press('Enter')
 await sleep(350)
 const first = await win.evaluate(() => document.activeElement?.textContent)
 await win.keyboard.press('ArrowDown')
+// Radix moves on a timer.
+await sleep(150)
 await win.keyboard.press('Enter')
 await sleep(350)
 check('Enter opens it on the chosen one, the arrows go on from there', first === 'Vivid' && (await label()) === 'Normal', `${first} → ${await label()}`)
