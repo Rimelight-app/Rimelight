@@ -143,6 +143,8 @@ fun FullPlayer(
     wordByWord: Boolean = true,
     /** What More on the lyrics page does; null (previews): no such button. */
     lyricsTools: LyricsTools? = null,
+    /** The still cover that travels to and from the small header; null (previews): the pages only fade. */
+    stills: (() -> PanelArt.Pictures)? = null,
 ) {
     val raw = state.current ?: return
     val song = raw.edited()
@@ -153,7 +155,15 @@ fun FullPlayer(
     var panel by rememberSaveable { mutableStateOf(initialPanel) }
     var sleepSheet by remember { mutableStateOf(false) }
     var lyricsSheet by rememberSaveable { mutableStateOf(LyricsSheet.None) }
-    fun toggle(p: Panel) { panel = if (panel == p) Panel.None else p }
+    val scope = rememberCoroutineScope()
+    val still = com.tonihk00.clearplay.ui.theme.LocalReduceMotion.current
+    val art = remember(scope) { PanelArt(scope) }
+    LaunchedEffect(art, raw.id) { art.stop() }
+    fun show(p: Panel) {
+        if ((p == Panel.None) != (panel == Panel.None) && !still && stills != null) art.go(p == Panel.None, stills())
+        panel = p
+    }
+    fun toggle(p: Panel) = show(if (panel == p) Panel.None else p)
     val pull = rememberPullToDismiss(onClose)
     LaunchedEffect(pull) { androidx.compose.runtime.snapshotFlow { pull.offset > 0f }.collect { if (it) onPull(); onReveal(it) } }
     val flight = LocalArtFlight.current
@@ -161,6 +171,7 @@ fun FullPlayer(
         androidx.compose.runtime.SideEffect {
             flight.pull = { pull.offset }
             flight.coverPanel = panel == Panel.None
+            flight.panelMoves = { art.flying }
         }
         // Opened again while it was closing after a pull: back up from where it is.
         LaunchedEffect(open) { if (open && pull.offset > 0f) pull.cancelBack() }
@@ -178,7 +189,7 @@ fun FullPlayer(
     }
     // Back (key and gesture) from lyrics or the queue returns to the player; Back again closes it.
     // Registered after the player's own handler, so it is asked first while a panel shows.
-    androidx.activity.compose.BackHandler(enabled = panel != Panel.None) { panel = Panel.None }
+    androidx.activity.compose.BackHandler(enabled = panel != Panel.None) { show(Panel.None) }
 
     Box(
         modifier.fillMaxSize()
@@ -257,14 +268,14 @@ fun FullPlayer(
                 ) { p ->
                     when (p) {
                         Panel.None -> Box(Modifier.fillMaxSize().leaving(p != panel)) {
-                            CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning) {
+                            CoverAndTitle(song, streamCap, coverShown = panel == Panel.None, settled = !transition.isRunning, art = art) {
                                 SeekBar(controls::position, now.durationMs, now.isPlaying, "${now.current?.id}#${now.starts}", controls::seekTo, timing = controls.timing)
                                 Spacer(Modifier.height(6.dp))
                                 TransportRow(now, controls)
                             }
                         }
                         Panel.Lyrics -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
-                            SmallHeader(song, onMore = lyricsTools?.let { { lyricsSheet = LyricsSheet.More } })
+                            SmallHeader(song, art, { show(Panel.None) }, onMore = lyricsTools?.let { { lyricsSheet = LyricsSheet.More } })
                             Box(Modifier.weight(1f).animateEnterExit(slide, stay).padding(horizontal = 24.dp)) {
                                 DelayedContent(lyrics == LyricsState.Loading, raw.id) { when (lyrics) {
                                     is LyricsState.Ready -> LyricsView(
@@ -283,7 +294,7 @@ fun FullPlayer(
                             }
                         }
                         Panel.Queue -> Column(Modifier.fillMaxSize().above(controlsHeight).leaving(p != panel)) {
-                            SmallHeader(song)
+                            SmallHeader(song, art, { show(Panel.None) })
                             Box(Modifier.weight(1f)) {
                                 // (The slide on a box of its own: as the list's modifier it would be a new one at every pause.)
                                 Box(Modifier.animateEnterExit(slide, stay)) { QueueList(listed, controls, glass = queueGlass) }
@@ -294,11 +305,13 @@ fun FullPlayer(
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     panel != Panel.None,
+                    // (Outside its fade, whose layer would cut off what moves out of it.)
+                    Modifier.panelBar(art, big = false),
                     enter = if (reduce) androidx.compose.animation.EnterTransition.None else fadeIn(tween(ShortMotion.RESULT_MS, easing = ShortMotion.Enter)),
                     exit = if (reduce) androidx.compose.animation.ExitTransition.None else fadeOut(tween(ShortMotion.LEAVE_MS, easing = ShortMotion.Exit)),
                     label = "controls",
                 ) {
-                    Column(Modifier.leaving(panel == Panel.None).padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
+                    Column(Modifier.leaving(panel == Panel.None).padding(horizontal = PanelArt.BarSide).padding(bottom = PanelArt.BarBelow)) {
                         Spacer(Modifier.height(10.dp))
                         SeekBar(controls::position, state.durationMs, state.isPlaying, "${raw.id}#${state.starts}", controls::seekTo, timing = controls.timing)
                         Spacer(Modifier.height(6.dp))
@@ -315,6 +328,7 @@ fun FullPlayer(
                 }
             }
         }
+        PanelArtOverlay(art)
     }
     if (sleepSheet) SleepSheet(sleep, controls::setSleep) { sleepSheet = false }
     if (lyricsTools != null && open) LyricsSheets(lyricsSheet, { lyricsSheet = it }, state, raw, lyrics, wordByWord, lyricsTools, controls)
@@ -393,14 +407,15 @@ fun rememberPullToDismiss(onDismiss: () -> Unit): PullToDismiss {
  * height is split one third above, two thirds below, so nothing floats apart on tall phones.
  */
 @Composable
-private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, settled: Boolean = true, controls: @Composable () -> Unit) {
+private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown: Boolean = true, settled: Boolean = true, art: PanelArt? = null, controls: @Composable () -> Unit) {
     val flight = LocalArtFlight.current
     androidx.compose.runtime.SideEffect { flight?.coverSettled = settled }
+    val place = rememberPlace(art, big = true)
     androidx.compose.ui.layout.Layout({
         Cover(
             song.coverArt,
-            if (flight != null) Modifier.fullArt(flight, 36.dp)
-            else Modifier.shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
+            if (flight != null) Modifier.fullArt(flight, 36.dp) { art?.shadow() ?: 1f }.panelCover(art, place, big = true)
+            else Modifier.panelCover(art, place, big = true).shadow(36.dp, Cp.BigCoverShape, ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black),
             Cp.BigCoverShape,
             sizePx = 600,
             overlay = {
@@ -412,8 +427,8 @@ private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown:
                 )
             },
         )
-        TitleBlock(song, streamCap)
-        Column { controls() }
+        TitleBlock(song, streamCap, art, place)
+        Column(Modifier.panelBar(art, big = true)) { controls() }
     }, Modifier.fillMaxSize()) { (cover, title, buttons), room ->
         val w = room.maxWidth; val h = room.maxHeight
         val edge = 24.dp.roundToPx(); val between = 10.dp.roundToPx()
@@ -450,20 +465,21 @@ private fun CoverAndTitle(song: Song, streamCap: Pair<Int, String>?, coverShown:
 }
 
 @Composable
-private fun TitleBlock(song: Song, streamCap: Pair<Int, String>?) {
+private fun TitleBlock(song: Song, streamCap: Pair<Int, String>?, art: PanelArt?, place: PanelArt.Place) {
     val actions = LocalActions.current
     Row(verticalAlignment = Alignment.Top) {
         // These lines keep their room when a song has less to say, so the seek bar and the buttons
         // below stay where they are from song to song, and when the first one starts to play.
         WhatFits(Modifier.weight(1f), first = intArrayOf(0, 1, 4, 2, 3)) {
-            Text(song.title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.title, Modifier.panelTitle(art, place), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { place.titleText = it })
             Text(
                 listOfNotNull(song.artist, song.album).joinToString(" · "),
                 style = MaterialTheme.typography.titleMedium,
                 color = Cp.TextSoft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp).clickable { song.albumId?.let(actions::openAlbum) },
+                modifier = Modifier.padding(top = 4.dp).clickable { song.albumId?.let(actions::openAlbum) }.panelSecond(art, place),
+                onTextLayout = { place.secondText = it },
             )
             Reserved({ Row { Text("", style = MaterialTheme.typography.labelMedium); HiResBadge() } }, Modifier.padding(top = 6.dp)) { QualityLine(song, streamCap) }
             Reserved({ Text("", style = MaterialTheme.typography.labelMedium) }, Modifier.padding(top = 2.dp)) {
@@ -585,13 +601,20 @@ fun outputText(songRate: Int?, songBits: Int?, path: com.tonihk00.clearplay.play
 }
 
 @Composable
-private fun SmallHeader(song: Song, onMore: (() -> Unit)? = null) {
+private fun SmallHeader(song: Song, art: PanelArt, onOpen: () -> Unit, onMore: (() -> Unit)? = null) {
     val actions = LocalActions.current
+    val place = rememberPlace(art, big = false)
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(song.coverArt, Modifier.size(56.dp), RoundedCornerShape(12.dp), 200)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(song.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(song.artist.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Tapped, it opens the big cover's page.
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Show the cover", role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(song.coverArt, Modifier.panelCover(art, place, big = false).size(56.dp), RoundedCornerShape(12.dp), 200)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(song.title, Modifier.panelTitle(art, place), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { place.titleText = it })
+                Text(song.artist.orEmpty(), Modifier.panelSecond(art, place), style = MaterialTheme.typography.bodyMedium, color = Cp.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { place.secondText = it })
+            }
         }
         if (!song.isLocal) LikeButton(song.isStarred, { actions.toggleLike(song) }, size = 40.dp, iconSize = 20.dp)
         // 48 dp to touch; its dots stand where the row ends.

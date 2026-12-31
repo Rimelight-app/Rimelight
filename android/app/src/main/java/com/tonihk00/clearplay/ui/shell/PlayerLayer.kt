@@ -38,6 +38,7 @@ internal fun PlayerLayer(
     playerVisibility: androidx.compose.animation.core.MutableTransitionState<Boolean>,
     flight: com.tonihk00.clearplay.ui.player.ArtFlight,
     covers: () -> com.tonihk00.clearplay.ui.player.ArtFlight.Covers,
+    stills: () -> com.tonihk00.clearplay.ui.player.PanelArt.Pictures,
     pageBackdrop: androidx.compose.ui.graphics.ImageBitmap?,
     hazeState: HazeState,
     wordByWord: Boolean,
@@ -70,7 +71,7 @@ internal fun PlayerLayer(
         Box(Modifier.hazeSource(hazeState, zIndex = 2f).then(if (sheetShowing) Modifier.clearAndSetSemantics {} else Modifier)) {
             FullPlayer(state.value, controls, lyrics.state, wordByWord = wordByWord, lyricsTools = lyricsTools, onClose = { flight.closing(covers); flight.closed(); onClose() },
                 // The page's blurred cover: the same song, so nothing is loaded and blurred twice.
-                backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f, kept = true) }, sleep = sleep, streamCap = streamCap, onReveal = onReveal, liveBlur = liveBlur, open = open, onPull = { if (open) flight.closing(covers) })
+                backdrop = { com.tonihk00.clearplay.ui.components.BackdropLayer(pageBackdrop, dim = 0.05f, kept = true) }, sleep = sleep, streamCap = streamCap, onReveal = onReveal, liveBlur = liveBlur, open = open, onPull = { if (open) flight.closing(covers) }, stills = stills)
         }
     }
     com.tonihk00.clearplay.ui.player.ArtFlightOverlay(flight, covers)

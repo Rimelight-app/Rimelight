@@ -79,6 +79,8 @@ class ArtFlight {
     var coverPanel by mutableStateOf(true)
     /** ... and has finished changing to it. */
     var coverSettled = false
+    /** ... and nothing is on its way between its pages ([PanelArt]). */
+    var panelMoves: () -> Boolean = { false }
     var miniRadius: Dp = 12.dp
 
     /** How long the player takes to close: less after a pull, by the part already done. */
@@ -114,7 +116,7 @@ class ArtFlight {
     fun closing(images: () -> Covers) {
         if (!flying) {
             // Only from a player at rest with its cover showing; anything else closes as it always did.
-            if (shown?.value == 1f && coverPanel && coverSettled && full != null && mini != null) start(images()) else art = null
+            if (shown?.value == 1f && coverPanel && coverSettled && !panelMoves() && full != null && mini != null) start(images()) else art = null
         }
     }
 
@@ -163,13 +165,13 @@ fun Modifier.miniArt(flight: ArtFlight?, radius: Dp): Modifier {
     return onGloballyPositioned { flight.mini = it }.drawWithContent { if (!flight.flying) drawContent() }
 }
 
-/** The full player's cover with its [elevation] shadow, which comes in as the flight lands. */
+/** The full player's cover with its [elevation] shadow, which comes in as the flight lands; [shadow]: the same for a [PanelArt]'s. */
 @Composable
-fun Modifier.fullArt(flight: ArtFlight, elevation: Dp): Modifier {
+fun Modifier.fullArt(flight: ArtFlight, elevation: Dp, shadow: () -> Float = { 1f }): Modifier {
     DisposableEffect(flight) { onDispose { flight.full = null } }
     return graphicsLayer {
         val near = if (flight.flying) ((flight.progress - LAND) / (1f - LAND)).coerceIn(0f, 1f) else 1f
-        shadowElevation = elevation.toPx() * near
+        shadowElevation = elevation.toPx() * near * shadow()
         shape = Cp.BigCoverShape
         clip = true
         ambientShadowColor = Color.Black
@@ -219,9 +221,14 @@ class ArtPainter {
     private val card = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Cp.Card.toArgb() }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Cp.GlassStroke.toArgb() }
 
+    private companion object {
+        val CARD = Cp.Card.toArgb() ushr 24
+        val LINE = Cp.GlassStroke.toArgb() ushr 24
+    }
+
     fun clear() { if (images.isNotEmpty()) { images = emptyList(); shaders = emptyList(); fill.shader = null } }
 
-    fun draw(canvas: android.graphics.Canvas, pictures: List<Bitmap>, r: Rect, radius: Float, stroke: Float) {
+    fun draw(canvas: android.graphics.Canvas, pictures: List<Bitmap>, r: Rect, radius: Float, stroke: Float, alpha: Float = 1f) {
         if (pictures !== images) {
             images = pictures
             shaders = pictures.map { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
@@ -235,6 +242,8 @@ class ArtPainter {
         matrix.postTranslate(r.left + (r.width - b.width * scale) / 2f, r.top + (r.height - b.height * scale) / 2f)
         shaders[i].setLocalMatrix(matrix)
         fill.shader = shaders[i]
+        // (Setting a paint's colour would lose these two their own alpha.)
+        fill.alpha = (255 * alpha).toInt(); card.alpha = (CARD * alpha).toInt(); line.alpha = (LINE * alpha).toInt()
         if (b.hasAlpha()) canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, radius, radius, card)
         canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, radius, radius, fill)
         val h = stroke / 2f

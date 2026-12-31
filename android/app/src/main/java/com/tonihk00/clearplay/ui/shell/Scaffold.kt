@@ -244,6 +244,8 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                     com.tonihk00.clearplay.ui.player.ArtFlight.Covers(flightSong, emptyList(), best = true)
                 } else coversInMemory(context, flightSong, coverKeys)
             }
+            // The same inside the player, between its pages: there the still cover travels when a live one plays, too.
+            val stills = { com.tonihk00.clearplay.ui.player.PanelArt.Pictures(coversInMemory(context, flightSong, coverKeys).images, moving = current?.let { liveCoverOf(app, settings.liveCovers, it) } == true) }
             val openFromMini = { flight.opening(covers); fullOpen = true }
             val covered = playerVisibility.currentState && playerVisibility.isIdle && playerVisibility.targetState && !revealing
             liveScene.barDrawn = !covered && !imeUp
@@ -305,7 +307,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 }
             }
             PlayerLayer(
-                state, controls, lyrics, sleep, streamCap, open = fullOpen, playerVisibility, flight, covers, pageBackdrop, hazeState,
+                state, controls, lyrics, sleep, streamCap, open = fullOpen, playerVisibility, flight, covers, stills, pageBackdrop, hazeState,
                 wordByWord = settings.lyrics == com.tonihk00.clearplay.data.LyricsDisplay.Auto, lyricsTools = lyricsTools,
                 liveBlur = haze != null, sheetShowing, onReveal = { revealing = it }, onClose = { fullOpen = false },
             )

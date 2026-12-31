@@ -120,7 +120,8 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
     HeldGlassSources(glass, drag)
 
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // (Room above: the header there can be tapped, and a finger that means Clear must not hit it.)
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (state.endless) "Queue · shuffling the library" else "Queue · ${state.queue.size} song${if (state.queue.size == 1) "" else "s"}",
                 style = MaterialTheme.typography.titleSmall,
