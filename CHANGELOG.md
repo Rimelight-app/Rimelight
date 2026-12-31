@@ -6,8 +6,9 @@ All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely 
 
 ### Word-by-word lyrics are calmer
 
+- **The lyrics stand still while the words light up.** With every word the lines below jumped by up to a pixel and back, on every screen, most visibly at 125 %. Now not a single pixel moves.
 - **Words no longer get darker when their line comes.** At every new line the words still to come dropped to half their brightness for a moment, which looked like a flicker. Now they go evenly from the brightness they had to the one they keep, and the first word lights up together with its line.
-- **A word fades in where it stands**, a little quicker than before, and in fast passages as quick as the singer. Nothing moves, grows or lifts. The lines glide exactly as they did.
+- **A word fades in where it stands**, a little quicker than before, and in fast passages as quick as the singer. The lines glide exactly as they did.
 - After a seek the right words are there at once, without a second fade. With *Reduce visual effects* or the system's reduced motion a word goes straight from dim to bright.
 - No work for words while the window is hidden.
 

@@ -1,13 +1,18 @@
 import { motionReduced } from '@/app/hooks/use-reduced-motion'
-import { curve } from '@/design/tokens'
+import { curve, white } from '@/design/tokens'
 import { type LrcWord, wordCues, wordFadeMs } from '@/service/lyrics-words'
 
 /**
  * How the words of the current lyrics line light up (0.8.3). A word fades from
- * dim to bright where it stands: only its opacity changes, so nothing is
- * measured, laid out or moved. What a word is in the end is always written on
- * the page (`data-sung`, index.css); a fade lies on top of that, and nothing
+ * dim to bright where it stands. What a word is in the end is always written
+ * on the page (`data-sung`, index.css); a fade lies on top of that, and nothing
  * is left of it when it is over.
+ *
+ * It is the letters' colour that fades, never their opacity. An opacity that
+ * is animated gives the word a layer of its own, and with it everything that is
+ * drawn behind it, the lines below, too. On another layer letters are rounded
+ * to other pixels: with every word, half the lyrics jumped by up to a pixel and
+ * back (all of 0.8.2; e2e-lyrics-still.mjs films it).
  */
 
 /** What is on its way, for each word. */
@@ -34,32 +39,22 @@ function fade(
   fades.set(el, way)
 }
 
-const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity)
+/** How strong a word's white is now. */
+const strengthOf = (el: Element) => {
+  const [, , , a] = getComputedStyle(el).color.match(/[\d.]+/g) ?? []
+  return a === undefined ? 1 : Number(a)
+}
+const colour = (strength: number) => ({ color: white(strength) })
 const sing = (el: Element, on: boolean) => el.toggleAttribute('data-sung', on)
 
 /** To bright from where it is now; `since` ms of the way are over already. */
 function brighten(el: Element, duration: number, since = 0) {
   if (since >= duration || motionReduced()) stop(el)
   else {
-    const now = { opacity: opacityOf(el) }
-    fade(el, [now, { opacity: 1 }], duration, curve('out'), since)
+    fade(el, [colour(strengthOf(el)), colour(1)], duration, curve('out'), since)
   }
   sing(el, true)
 }
-
-/** So many steps that nobody can tell them from the curve itself. */
-const STEPS = 24
-
-/**
- * A line that becomes the current one fades from `line` to 1 and takes its
- * words along. A word still to come runs against that, so that what the eye
- * gets, one times the other, goes evenly from `line` to `dim`.
- */
-const against = (line: number, dim: number) =>
-  Array.from({ length: STEPS + 1 }, (_, i) => {
-    const e = i / STEPS
-    return { opacity: (line + (dim - line) * e) / (line + (1 - line) * e) }
-  })
 
 /** The words in `box`, one element each. `until`: the next line begins (ms). */
 export function lightWords(
@@ -97,23 +92,27 @@ export function lightWords(
       }
       return cues[lit]?.time
     },
-    /** `line` has just begun to fade in: its words come evenly with it. */
-    comeWith(line: Element) {
-      const coming = els.filter((el) => !el.hasAttribute('data-sung'))
-      if (!coming.length) return
-      const its = line
+    /**
+     * `line` has just become the current one: its words come from the strength
+     * it had until now (`from`), the sung ones up to bright, the others evenly
+     * to dim, as long as the line takes to grow. The line itself is at full
+     * strength at once then (smooth-lyrics.tsx): two fades, one times the
+     * other, on two threads would flicker.
+     */
+    comeWith(line: Element, from: number) {
+      const grows = line
         .getAnimations()
         .find(
           (a) =>
-            a instanceof CSSTransition && a.transitionProperty === 'opacity',
-        )?.effect as KeyframeEffect | undefined
-      const from = Number(its?.getKeyframes()[0].opacity)
-      const duration = Number(its?.getComputedTiming().duration)
+            a instanceof CSSTransition && a.transitionProperty === 'transform',
+        )
       // It is there already (a seek in the line, the window is back), or
       // nothing fades (less motion).
-      if (!(from < 1) || !(duration > 0)) return
-      const frames = against(from, opacityOf(coming[0]))
-      for (const el of coming) fade(el, frames, duration, curve('settle'))
+      if (!grows || motionReduced()) return
+      const duration = Number(grows.effect?.getComputedTiming().duration)
+      const to = els.map(strengthOf)
+      for (const [i, el] of els.entries())
+        fade(el, [colour(from), colour(to[i])], duration, curve('settle'))
     },
     /** The line has been left: what is dim comes up while the line goes down. */
     leave(ms: number) {

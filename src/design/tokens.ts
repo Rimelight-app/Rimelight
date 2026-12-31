@@ -287,7 +287,7 @@ const shared: Record<string, string> = {
   'switch-track-off': white(0.14),
   'slider-accent': 'rgb(244 244 245)',
   /** Words of the current line that are still to come. */
-  'lyrics-word': '0.45',
+  'lyrics-word': white(0.45),
   'progress-ring': `0 0 0 3px ${white(0.45)}`,
   /** A player button under the pointer and pressed. */
   'press-fill': white(0.16),

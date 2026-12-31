@@ -22,7 +22,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { FULLSCREEN } from './lib/open-fullscreen.mjs'
-import { HARD, LINE, WORDS, wordsServer } from './lib/words-songs.mjs'
+import { HARD, LINE, WORDS, wordStrength, wordsServer } from './lib/words-songs.mjs'
 import { launch, RIG, sleep } from './perf/lib.mjs'
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null
@@ -83,6 +83,7 @@ await win.evaluate(
 )
 await win.reload()
 await win.waitForFunction(() => window.__cp?.library)
+await wordStrength(win)
 await win.evaluate(() => {
   window.__lines = () => {
     const full = window.__cp.player.getState().fullscreen.isFullscreen
@@ -105,7 +106,7 @@ await win.evaluate(() => {
     const since = el.paused ? 0 : (performance.now() - said.at) / 1000
     return (said.time + since * el.playbackRate) * 1000
   }
-  /** Every picture for `ms`: the lines' and their words' own opacity. */
+  /** Every picture for `ms`: the lines' size and strength, and their words'. */
   window.__film = async (ms) => {
     const out = []
     const t0 = performance.now()
@@ -118,8 +119,9 @@ await win.evaluate(() => {
         lines: window.__lines().map((p) => ({
           on: p.style.opacity === '1',
           p: Number(getComputedStyle(p).opacity),
+          size: new DOMMatrix(getComputedStyle(p).transform).a,
           w: [...p.querySelectorAll('.cp-lyrics-word')].map((w) =>
-            Number(getComputedStyle(w).opacity),
+            window.__strength(w),
           ),
           sung: [...p.querySelectorAll('.cp-lyrics-word')].map((w) =>
             w.hasAttribute('data-sung'),
@@ -207,7 +209,7 @@ const num = (x) => x.toFixed(3).replace(/^0/, '')
 
 /**
  * Every change to another line in a film: what the eye gets of each word (the
- * line's opacity times the word's) from the picture before until the word is
+ * line's strength times the word's) from the picture before until the word is
  * sung.
  */
 function changes(shots, song) {
@@ -225,11 +227,13 @@ function changes(shots, song) {
     )
       to++
     const before = shots[f - 1].lines[line].p
+    const small = shots[f - 1].lines[line].size
     out.push({
       line,
       was,
       start: song[line][0],
       before,
+      small,
       list: shots.slice(f, to).map((x) => ({ t: x.now, ...x.lines[line] })),
       left: shots.slice(f - 1, to).map((x) => ({ t: x.now, ...x.lines[was] })),
     })
@@ -242,6 +246,8 @@ function lightOf(c, song) {
   let uneven = 0
   let first = 0
   let end = null
+  // The line grows on the same curve and as long: it tells how far it is.
+  const way = (x) => (x.size - c.small) / (1 - c.small)
   for (const [i, [, ms]] of words.entries()) {
     let last = c.before
     for (const x of c.list) {
@@ -250,16 +256,15 @@ function lightOf(c, song) {
       last = seen
       if (x.sung[i]) {
         // Sung with its line: as bright as the line itself.
-        if (ms <= c.start) first = Math.max(first, x.p - seen)
+        if (ms <= c.start)
+          first = Math.max(first, c.before + (1 - c.before) * way(x) - seen)
         continue
       }
-      // The way the line has come tells where the word should be.
-      const way = (x.p - c.before) / (1 - c.before)
       uneven = Math.max(
         uneven,
-        Math.abs(seen - (c.before + (DIM - c.before) * way)),
+        Math.abs(seen - (c.before + (DIM - c.before) * way(x))),
       )
-      if (x.p > 0.999) end = seen
+      if (way(x) > 0.999) end = seen
     }
   }
   // The line that goes: its words may not come up again on their way.
@@ -351,9 +356,8 @@ group('start', async () => {
       for (const [i, [text, ms]] of words.entries()) {
         // The first one comes with its line (the group above).
         if (ms <= start) continue
-        const at = part.findIndex(
-          (x, f) => f && x.lines[k].w[i] > part[f - 1].lines[k].w[i] + 0.004,
-        )
+        // Until it is sung it is never stronger than dim.
+        const at = part.findIndex((x) => x.lines[k].w[i] > DIM + 0.004)
         // Not seen: the film ended before it.
         if (at < 0) {
           if (part.length && part.at(-1).ms > ms + 200) odd++
@@ -364,7 +368,7 @@ group('start', async () => {
         // Glass without a graphics chip) is not a late word.
         const when = (x) => (x.ms - ms) / speed
         const w = (x) => x.lines[k].w[i]
-        const dim = w(part[at - 1])
+        const dim = DIM
         const fade = fadeFor(words, i, until, speed)
         const first = (from) => part.find((x) => when(x) >= from)
         const soon = part.findLast((x) => when(x) < -CLOCK)
@@ -410,12 +414,19 @@ group('start', async () => {
         })
         const c = getComputedStyle(w)
         what.add(
-          [c.transform, c.maskImage, c.backgroundImage, c.fontWeight].join(' '),
+          [
+            c.transform,
+            c.maskImage,
+            c.backgroundImage,
+            c.fontWeight,
+            c.opacity,
+            c.willChange,
+          ].join(' '),
         )
         for (const a of w.getAnimations())
           for (const f of a.effect.getKeyframes())
             for (const k of Object.keys(f))
-              if (!['offset', 'computedOffset', 'easing', 'composite', 'opacity'].includes(k))
+              if (!['offset', 'computedOffset', 'easing', 'composite', 'color'].includes(k))
                 what.add(`moves ${k}`)
       })
     }
@@ -454,8 +465,9 @@ group('jumps', async () => {
         const since = x.ms - ms
         const sung = since >= 0
         if (x.lines[1].sung[i] !== sung) wrong++
-        if (sung && since > 200 && w < 0.99) half++
-        if (!sung && x.lines[1].p > 0.999 && Math.abs(w - DIM) > EPS) half++
+        // With its line, if that has only just come.
+        if (sung && since > 200 && x.lines[1].size > 0.999 && w < 0.99) half++
+        if (!sung && x.lines[1].size > 0.999 && Math.abs(w - DIM) > EPS) half++
       }
     return { ok: from >= 0 && !wrong && !half, detail: `${wrong} wrong, ${half} on their way` }
   }
@@ -522,13 +534,13 @@ group('jumps', async () => {
           const look = () => {
             const w = [...document.querySelectorAll('.cp-lyrics-word')].find(
               (x) => {
-                const o = Number(getComputedStyle(x).opacity)
+                const o = window.__strength(x)
                 return o > 0.47 && o < 0.9
               },
             )
             if (!w) return requestAnimationFrame(look)
             window.__half = w
-            res(Number(getComputedStyle(w).opacity))
+            res(window.__strength(w))
           }
           look()
           setTimeout(() => res(null), 3000)
@@ -540,7 +552,7 @@ group('jumps', async () => {
       for (let i = 0; i < 2; i++)
         await new Promise((r) => requestAnimationFrame(r))
       return window.__half
-        ? Number(getComputedStyle(window.__half).opacity)
+        ? window.__strength(window.__half)
         : null
     })
     check(

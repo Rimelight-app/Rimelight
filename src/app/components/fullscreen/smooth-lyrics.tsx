@@ -239,6 +239,7 @@ export function SmoothLyrics({
             active={active}
             left={left}
             covered={covered}
+            steady={hasWords}
             compact={compact}
             lang={lang}
             emphasis={emphasis}
@@ -265,6 +266,17 @@ export function SmoothLyrics({
 }
 
 /**
+ * In lyrics with word times each line around the current one is on a layer of
+ * its own all the time (0.8.3). Otherwise a line that begins or ends to grow
+ * comes to one and leaves it, the lines below change theirs with it, and hop by
+ * up to a pixel in the middle of their glide. As many as a tall screen shows.
+ */
+const STEADY_LINES = 16
+
+/** How strong a line is, so many lines away from the current one. */
+const strengthAt = (distance: number) => Math.max(0.18, 0.42 - distance * 0.05)
+
+/**
  * The lines themselves (0.7.4). Kept apart from the column's offset, so
  * wheel browsing (which moves only the column) re-renders no paragraph and
  * re-attaches no line ref; only a line change, new lyrics or a new size
@@ -275,6 +287,7 @@ const LyricLines = memo(function LyricLines({
   active,
   left,
   covered,
+  steady,
   compact,
   lang,
   emphasis,
@@ -285,6 +298,7 @@ const LyricLines = memo(function LyricLines({
   active: number
   left: number
   covered: boolean
+  steady: boolean
   compact: boolean
   lang?: string
   emphasis: number
@@ -296,6 +310,7 @@ const LyricLines = memo(function LyricLines({
       {lines.map((line, i) => {
         const distance = active < 0 ? i + 1 : Math.abs(i - active)
         const isActive = i === active
+        const asWords = line.words && !covered && (isActive || i === left)
         return (
           <p
             key={`${line.time}-${i}`}
@@ -307,7 +322,10 @@ const LyricLines = memo(function LyricLines({
             className={clsx(
               'origin-left cursor-pointer',
               compact ? 'py-2.5' : 'py-4',
-              'transition-[transform,opacity]',
+              // As words it is their colour that comes up (line-words.ts).
+              isActive && asWords
+                ? 'transition-transform'
+                : 'transition-[transform,opacity]',
               'motion-reduce:transition-none',
               'text-white',
             )}
@@ -316,15 +334,18 @@ const LyricLines = memo(function LyricLines({
               transitionDuration: `${emphasis}ms`,
               transform: `scale(${isActive ? 1 : compact ? 0.9 : 0.82})`,
               // Only transform + opacity change: both stay on the compositor.
-              opacity: isActive ? 1 : Math.max(0.18, 0.42 - distance * 0.05),
+              opacity: isActive ? 1 : strengthAt(distance),
+              willChange:
+                steady && distance <= STEADY_LINES ? 'opacity' : undefined,
             }}
           >
-            {line.words && !covered && (isActive || i === left) ? (
+            {asWords ? (
               <LineWords
                 line={line}
                 until={lines[i + 1]?.time ?? Number.POSITIVE_INFINITY}
                 sung={!isActive}
                 fade={emphasis}
+                from={strengthAt(left < 0 ? i + 1 : Math.abs(i - left))}
               />
             ) : (
               line.text || '♪'
@@ -351,16 +372,19 @@ const LineWords = memo(function LineWords({
   until,
   sung,
   fade,
+  from,
 }: {
   line: LrcLine
   /** When the next line begins (ms). */
   until: number
   sung: boolean
   fade: number
+  /** How strong the line was before it became the current one. */
+  from: number
 }) {
   const box = useRef<HTMLSpanElement>(null)
-  const fadeRef = useRef(fade)
-  fadeRef.current = fade
+  const now = useRef({ fade, from })
+  now.current = { fade, from }
 
   useLayoutEffect(() => {
     const el = box.current
@@ -368,7 +392,7 @@ const LineWords = memo(function LineWords({
     const lights = lightWords(el, line.words ?? [], until)
     const offMotion = watchMotion(lights.settle)
     if (sung) {
-      lights.leave(fadeRef.current)
+      lights.leave(now.current.fade)
       return offMotion
     }
     const offClock = followClock((ms, { rate }) => {
@@ -376,7 +400,7 @@ const LineWords = memo(function LineWords({
       if (ms < line.time || ms >= until) return
       return lights.at(ms, rate)
     })
-    lights.comeWith(el.parentElement)
+    lights.comeWith(el.parentElement, now.current.from)
     return () => {
       offClock()
       offMotion()

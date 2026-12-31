@@ -21,6 +21,7 @@ import {
   stamp,
   TEXT,
   WORDS,
+  wordStrength,
   wordsServer,
 } from './lib/words-songs.mjs'
 import { launch, RIG, sleep } from './perf/lib.mjs'
@@ -93,6 +94,7 @@ await win.evaluate(
 )
 await win.reload()
 await win.waitForFunction(() => window.__cp?.library)
+await wordStrength(win)
 /** The lines on screen: the panel's stay behind the fullscreen player. */
 await win.evaluate(() => {
   window.__lines = () => {
@@ -471,7 +473,7 @@ async function inPlace(where) {
     const t0 = performance.now()
     while (performance.now() - t0 < 500) {
       await new Promise((r) => requestAnimationFrame(r))
-      const w = last.isConnected ? Number(getComputedStyle(last).opacity) : 1
+      const w = last.isConnected ? window.__strength(last) : 1
       out.push(Number(getComputedStyle(p).opacity) * w)
     }
     return out
@@ -610,7 +612,7 @@ group('reduced motion', async () => {
     while (performance.now() - t0 < 2500) {
       await new Promise((r) => requestAnimationFrame(r))
       for (const w of document.querySelectorAll('.cp-lyrics-word'))
-        out.add(getComputedStyle(w).opacity)
+        out.add(String(window.__strength(w)))
     }
     return [...out]
   })

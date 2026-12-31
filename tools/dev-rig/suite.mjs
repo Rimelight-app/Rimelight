@@ -68,6 +68,8 @@ export const SCRIPTS = [
   { f: 'e2e-lyrics-light.mjs', rig: 'small', min: 10, size: '1440x900' },
   { f: 'e2e-lyrics-light.mjs', rig: 'small', min: 8, size: '1440x900', env: { THEME: 'liquid-glass', ONLY: 'light|start' } },
   { f: 'e2e-lyrics-light.mjs', rig: 'small', min: 8, size: '1440x900', env: { ENGINE: 'mpv', ONLY: 'panel|start|jumps' } },
+  { f: 'e2e-lyrics-still.mjs', rig: 'small', min: 8, size: '1440x900' },
+  { f: 'e2e-lyrics-still.mjs', rig: 'small', min: 6, size: '1440x900', env: { THEME: 'liquid-glass', SCALES: '1.25' } },
   { f: 'perf/lyrics-motion.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-live-covers.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-settings-backup.mjs', rig: 'small', min: 6, size: '1440x900' },

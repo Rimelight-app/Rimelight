@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { FULLSCREEN } from '../lib/open-fullscreen.mjs'
-import { LINE, wordsServer } from '../lib/words-songs.mjs'
+import { LINE, wordStrength, wordsServer } from '../lib/words-songs.mjs'
 import { cpuOver, launch, median, RIG, sleep } from './lib.mjs'
 
 const [out, film] = process.argv.slice(2)
@@ -44,6 +44,7 @@ await win.evaluate(
 await win.reload()
 await win.waitForFunction(() => window.__cp?.library)
 await sleep(3000)
+await wordStrength(win)
 await win.evaluate(() => {
   window.__cp.app.getState().pages.setHomeAutoScrollEnabled?.(false)
   window.__lines = () => {
@@ -108,7 +109,12 @@ for (const where of ['panel', 'fullscreen']) {
           y: new DOMMatrix(getComputedStyle(col).transform).m42,
           lines: lines.map((p) => {
             const c = getComputedStyle(p)
-            return [new DOMMatrix(c.transform).a, Number(c.opacity)]
+            // As words, the first one says how bright the line has become.
+            const word = p.querySelector('.cp-lyrics-word')
+            return [
+              new DOMMatrix(c.transform).a,
+              Number(c.opacity) * (word ? window.__strength(word) : 1),
+            ]
           }),
         })
       }

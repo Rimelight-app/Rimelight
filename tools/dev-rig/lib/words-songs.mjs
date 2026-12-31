@@ -104,3 +104,16 @@ export async function wordsServer(name, port) {
   }
   return ownServer({ rig: RIG, dir: path.join(RIG, name), port, music })
 }
+
+/**
+ * For the page: how strong a word is. Since 0.8.3 its colour says so, up to
+ * 0.8.2 its opacity did.
+ */
+export const wordStrength = (win) =>
+  win.evaluate(() => {
+    window.__strength = (el) => {
+      const c = getComputedStyle(el)
+      const a = c.color.match(/[\d.]+/g)?.[3]
+      return Number(c.opacity) * (a === undefined ? 1 : Number(a))
+    }
+  })
