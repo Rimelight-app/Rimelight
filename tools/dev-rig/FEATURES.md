@@ -184,6 +184,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 
 | Feature | Checked by |
 |---|---|
+| Settings opens: its page a moment after the window, a drop-down's options when somebody comes to it; mouse and keyboard as ever | `e2e-settings-open` |
 | Settings backup, shared with Android | `settings-backup-unit`, `e2e-settings-backup` |
 | Cache clean-up: lyrics and artwork addresses go, everything else stays | `e2e-lyrics-refresh` |
 | Privacy switches | `e2e-address-fields`, `e2e-live-covers` |

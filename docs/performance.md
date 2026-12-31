@@ -162,7 +162,7 @@ the app slower than promised fails, and a release needs this job to pass.
 | Song change, 10 000 songs | under 20 ms | 14 % |
 | Song change, queue of 300 | under 16 ms | 47 % |
 | Playlist of 10 000 opens | under 50 ms | 50 ms and 35 % (measured: 23–31 %) |
-| Settings, first time / again | under 30 ms | 36 / 44 % |
+| Settings, first time / again | under 30 ms | 36 / 44 % (0.8.3 measured: 31 / 25 %, 0.8.2: 50 / 21 % in the same run) |
 | Style work when fullscreen opens | under 60 ms | 22 % |
 | Long scroll in Albums, Liquid Glass | about 900 ms | 53 % |
 | The same in Glass; Songs, a playlist, the queue | lower | 60 %; 85 % |

@@ -71,6 +71,7 @@ export const SCRIPTS = [
   { f: 'perf/lyrics-motion.mjs', rig: 'small', min: 8, size: '1440x900' },
   { f: 'e2e-live-covers.mjs', rig: 'small', min: 6, size: '1440x900' },
   { f: 'e2e-settings-backup.mjs', rig: 'small', min: 6, size: '1440x900' },
+  { f: 'e2e-settings-open.mjs', rig: 'small', min: 3, size: '1440x900' },
   { f: 'e2e-address-fields.mjs', rig: 'small', min: 3, size: '1440x900' },
   { f: 'e2e-about.mjs', rig: 'small', min: 5, size: '1440x900' },
   { f: 'e2e-radio-button.mjs', rig: 'small', min: 4 },

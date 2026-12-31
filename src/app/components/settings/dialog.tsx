@@ -1,4 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useGlassNode } from '@/app/components/liquid/use-glass'
 import { Dialog, DialogContent, DialogTitle } from '@/app/components/ui/dialog'
 import { ScrollArea } from '@/app/components/ui/scroll-area'
@@ -17,14 +23,16 @@ import { Pages } from './pages'
 /**
  * The page on the right comes one frame after the window it is in: both in one
  * piece blocked the app for 40 to 60 ms (0.8.0). The window is only just
- * fading in then, so it can't be seen.
+ * fading in then, so it can't be seen. It is made as a transition (0.8.3), in
+ * pieces of a few milliseconds: until 0.8.2 it was the longest block of the
+ * first opening.
  */
 function NextFrame({ children }: { children: ReactNode }) {
   const [there, setThere] = useState(false)
   useEffect(() => {
     let timer = 0
     const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => setThere(true))
+      timer = window.setTimeout(() => startTransition(() => setThere(true)))
     })
     return () => {
       cancelAnimationFrame(frame)
