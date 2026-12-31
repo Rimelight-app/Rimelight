@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -196,12 +195,8 @@ fun FullPlayer(
         val headerHaze = surfaceHaze()
         val queueHaze = dev.chrisbanes.haze.rememberHazeState()
         val queueGlass = remember(queueHaze, liveBlur) { if (liveBlur) QueueGlass(queueHaze) else null }
-        // The cover behind a held queue row (a Haze source only while a row is lifted).
-        Box(
-            Modifier.fillMaxSize().surfaceSource(headerHaze).then(
-                if (queueGlass != null && queueGlass.sourcesOn) Modifier.hazeSource(queueHaze, zIndex = 0f) else Modifier,
-            ),
-        ) { backdrop() }
+        // The cover behind a held queue row and Undo (a Haze source only while one of them is there).
+        Box(Modifier.fillMaxSize().surfaceSource(headerHaze)) { queueGlass?.Backdrop { backdrop() } ?: backdrop() }
         Column(Modifier.fillMaxSize().sideInsets().systemBarsPadding()) {
             // Grab handle: pull down anywhere outside the lyrics to minimise.
             Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
@@ -292,7 +287,7 @@ fun FullPlayer(
                             Box(Modifier.weight(1f)) {
                                 // (The slide on a box of its own: as the list's modifier it would be a new one at every pause.)
                                 Box(Modifier.animateEnterExit(slide, stay)) { QueueList(listed, controls, glass = queueGlass) }
-                                UndoPill(controls, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp))
+                                UndoPill(controls, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp), over = queueGlass)
                             }
                         }
                     }

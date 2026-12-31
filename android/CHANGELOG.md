@@ -20,6 +20,9 @@ Called ClearPlay for Android up to 1.6.0.
 - **Adding a song that is in the playlist already asks first:** add only the new songs, all of them, or none.
 - **Rediscover,** under "Sort albums": up to 12 albums that you played at least twice, but not in the last 60 days. Every day has others. It only opens when there are such albums.
 
+### Glass
+- "Removed … Undo" in the queue and in a playlist, and Done while you edit a playlist, are made of the theme's glass now: frosted in Glass, liquid in Liquid Glass. They were solid grey. With Live glass blur off they stay solid.
+
 ### Faster
 - Opening an album and going back begin sooner: the page, and the covers behind it, are built over a few frames instead of all in one.
 - Live covers move evenly, every picture at its own time, and showing one in the now playing bar as well costs far less.

@@ -98,13 +98,13 @@ fun CoverBackdrop(coverArt: String?, modifier: Modifier = Modifier, dim: Float =
 /** The blurred cover shared by every page, so each page can paint its own opaque background. */
 val LocalPageBackdrop = androidx.compose.runtime.compositionLocalOf<ImageBitmap?> { null }
 
-/** A page with its own backdrop: an opaque sheet, so pages can slide over each other cleanly. */
+/** A page with its own backdrop: an opaque sheet, so pages can slide over each other cleanly. [around]: around the backdrop. */
 @Composable
-fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, content: @Composable () -> Unit) {
+fun Page(modifier: Modifier = Modifier, backdropHaze: HazeState? = null, around: @Composable (@Composable () -> Unit) -> Unit = { it() }, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize()) {
         // Fill transparent gaps in the list under a pinned control (z = 0) without sampling its header.
         val source = if (backdropHaze == null) Modifier else Modifier.hazeSource(backdropHaze, zIndex = -1f)
-        BackdropLayer(LocalPageBackdrop.current, source, kept = true)
+        around { BackdropLayer(LocalPageBackdrop.current, source, kept = true) }
         Box(Modifier.sideInsets()) { content() }
     }
 }

@@ -280,9 +280,9 @@ internal fun AppNavHost(nav: NavHostController, p: PageArgs) {
             } }
         }
         composable("playlist/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
-            // A row that is held while the list is edited blurs the page's backdrop too, only then.
+            // A row that is held while the list is edited, Undo and Done blur the page's backdrop too, only then.
             val held = rememberHeldGlass()
-            com.tonihk00.clearplay.ui.components.Page(backdropHaze = held?.takeIf { it.sourcesOn }?.haze) {
+            com.tonihk00.clearplay.ui.components.Page(around = { backdrop -> held?.Backdrop(-1f, backdrop) ?: backdrop() }) {
                 PlaylistScreen(dec(it.arguments?.getString("id")), p.bottom, p.playingId, held) { safe.back() }
             }
         }
@@ -397,7 +397,7 @@ private fun TabPage(backdropHaze: HazeState? = null, content: @Composable () -> 
             drawContent()
         }
     }
-    com.tonihk00.clearplay.ui.components.Page(marker, backdropHaze, content)
+    com.tonihk00.clearplay.ui.components.Page(marker, backdropHaze, content = content)
 }
 
 private val tabRoutes = setOf("library", "search", "stats", "settings")

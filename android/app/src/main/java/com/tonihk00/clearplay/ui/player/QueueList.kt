@@ -138,7 +138,7 @@ fun QueueList(state: PlayerState, controls: PlayerControls, modifier: Modifier =
             if (controls.hasServer) QueueServerMenu(controls) { actions.queueAsPlaylist(state.queue) }
         }
         LazyColumn(
-            Modifier.fillMaxSize().dragsRows(drag).edgeFade(0.04f, 0.08f),
+            Modifier.fillMaxSize().then(glass?.list() ?: Modifier).dragsRows(drag).edgeFade(0.04f, 0.08f),
             state = list,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {

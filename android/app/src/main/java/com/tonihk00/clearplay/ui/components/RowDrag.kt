@@ -400,7 +400,7 @@ internal fun <T> LazyItemScope.DragRow(
             )
             .then(if (held) Modifier.zIndex(1f) else animated())
             // What the held row blurs: the other rows (never itself).
-            .then(if (glass != null && glass.sourcesOn && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
+            .then(if (glass != null && glass.held && !frosted) Modifier.hazeSource(glass.haze, zIndex = 1f) else Modifier)
             .graphicsLayer { translationY = drag.shift(key) },
         lift, frosted,
     )
@@ -411,7 +411,7 @@ internal fun <T> LazyItemScope.DragRow(
 internal fun <T> HeldGlassSources(glass: QueueGlass?, drag: RowDrag<T>) {
     if (glass != null) {
         LaunchedEffect(glass, drag) {
-            snapshotFlow { drag.key != null || drag.lastKey != null }.collect { glass.sourcesOn = it }
+            snapshotFlow { drag.key != null || drag.lastKey != null }.collect { glass.held = it }
         }
     }
 }

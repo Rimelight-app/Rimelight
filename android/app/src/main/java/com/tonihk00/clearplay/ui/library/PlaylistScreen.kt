@@ -82,7 +82,6 @@ import com.tonihk00.clearplay.ui.components.Cover
 import com.tonihk00.clearplay.ui.components.CpIcon
 import com.tonihk00.clearplay.ui.components.DragRow
 import com.tonihk00.clearplay.ui.components.EmptySongRow
-import com.tonihk00.clearplay.ui.components.GlassTint
 import com.tonihk00.clearplay.ui.components.HeldGlassSources
 import com.tonihk00.clearplay.ui.components.IconButtonCp
 import com.tonihk00.clearplay.ui.components.LiftedSurface
@@ -95,7 +94,6 @@ import com.tonihk00.clearplay.ui.components.dragsRows
 import com.tonihk00.clearplay.ui.components.formatLongDuration
 import com.tonihk00.clearplay.ui.components.glassPanel
 import com.tonihk00.clearplay.ui.components.greyUnless
-import com.tonihk00.clearplay.ui.components.liveGlass
 import com.tonihk00.clearplay.ui.components.rememberRowDrag
 import com.tonihk00.clearplay.ui.liquid.LiquidMode
 import com.tonihk00.clearplay.ui.liquid.LiquidPageSurface
@@ -106,6 +104,7 @@ import com.tonihk00.clearplay.ui.liquid.liquidGlass
 import com.tonihk00.clearplay.ui.player.QueueGlass
 import com.tonihk00.clearplay.ui.player.UndoPill
 import com.tonihk00.clearplay.ui.player.UndoTimeout
+import com.tonihk00.clearplay.ui.player.glassOver
 import com.tonihk00.clearplay.ui.rememberLoad
 import com.tonihk00.clearplay.ui.theme.Cp
 import com.tonihk00.clearplay.ui.theme.LocalReduceMotion
@@ -192,6 +191,7 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
                 val reduce = LocalReduceMotion.current
                 LazyColumn(
                     Modifier.fillMaxSize()
+                        .then(glass?.list() ?: Modifier)
                         .then(if (drag != null) Modifier.dragsRows(drag, enabled = moves) else Modifier)
                         .then(if (moves) Modifier.cardBehind(list, { drag?.rows?.size ?: 0 }, if (liquid) LiquidTokens.card else Cp.GlassFill) else Modifier),
                     state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
@@ -243,12 +243,12 @@ fun PlaylistScreen(id: String, bottomPadding: Dp, playingId: String?, glass: Que
         }) {
             BackButton({ if (editing) e.leave() else onBack() })
             if (page?.mine == true) PageButtons {
-                if (editing) DonePill { e.leave() }
+                if (editing) DonePill(glass) { e.leave() }
                 else Box(Modifier.greyUnless(online)) { PageButton(R.drawable.ic_pencil, "Edit playlist", ::edit) }
             }
             UndoTimeout(e?.removed) { e?.dismissUndo() }
             Box(Modifier.fillMaxSize().padding(bottom = bottomPadding + 8.dp), contentAlignment = Alignment.BottomCenter) {
-                UndoPill(e?.removed, { it.title.ifEmpty { "a song" } }, { e?.undo(it) }, { e?.dismissUndo() }, Modifier.padding(horizontal = 16.dp))
+                UndoPill(e?.removed, { it.title.ifEmpty { "a song" } }, { e?.undo(it) }, { e?.dismissUndo() }, Modifier.padding(horizontal = 16.dp), over = glass)
             }
         }
     }
@@ -376,10 +376,10 @@ private fun QuietPill(text: String, icon: Int, tint: Color, onClick: () -> Unit)
     }
 }
 
-/** Top right while editing. Rows with their Remove buttons pass under it, so without Liquid's blur it is solid. */
+/** Top right while editing. Rows with their Remove buttons pass under it, so without a blur it is solid. */
 @Composable
-private fun DonePill(onClick: () -> Unit) {
-    val glass = if (LocalLiquidMode.current != LiquidMode.Off && LocalSurface.current != null) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current, CircleShape) else Modifier.liveGlass(null, CircleShape, opaque = true, tint = GlassTint.Neutral)
+private fun DonePill(over: QueueGlass?, onClick: () -> Unit) {
+    val glass = if (LocalLiquidMode.current != LiquidMode.Off && LocalSurface.current != null) Modifier.liquidGlass(LiquidTokens.Piece.ThinRegular, LocalSurface.current, CircleShape) else Modifier.glassOver(over)
     Box(glass.clip(CircleShape).clickable(role = Role.Button, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
         Text("Done", style = MaterialTheme.typography.titleSmall, color = Cp.TextStrong)
     }

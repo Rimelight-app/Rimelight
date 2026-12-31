@@ -282,7 +282,7 @@ internal fun MainScaffold(player: PlayerConnection, client: SubsonicClient?, onL
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // The queue itself offers Undo; here it is for a queue that is gone with its last song.
-                if (current == null) com.tonihk00.clearplay.ui.player.UndoPill(controls, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                if (current == null) com.tonihk00.clearplay.ui.player.UndoPill(controls, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), haze = haze)
                 ToastHost(toast, haze, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 if (client != null) {
                     com.tonihk00.clearplay.ui.player.HandoffPills(

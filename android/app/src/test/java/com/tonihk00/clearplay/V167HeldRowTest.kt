@@ -133,26 +133,26 @@ class V167HeldRowTest {
     @Test fun theSourcesRecordOnlyWhileARowIsLifted() {
         val glass = QueueGlass(HazeState())
         show(glass)
-        assertFalse("nobody holds a row: no Haze work", glass.sourcesOn)
+        assertFalse("nobody holds a row: no Haze work", glass.held)
         val t = title(24)
         rule.onNodeWithTag("box").performTouchInput { down(Offset(t.center.x, t.center.y)) }
         frames(40)
-        assertTrue("a row is lifted: the cover and the rows record", glass.sourcesOn)
+        assertTrue("a row is lifted: the cover and the rows record", glass.held)
         rule.onRoot().captureRoboImage("build/screens/v167-held-row-blur.png")
         // Drag it a row down and drop it: the glass stays until the lift has eased out, then stops.
         repeat(20) { i -> rule.onNodeWithTag("box").performTouchInput { moveTo(Offset(t.center.x, t.center.y + 70 * px * (i + 1) / 20)) }; frames(1) }
         rule.onNodeWithTag("box").performTouchInput { up() }
         frames(2)
-        assertTrue("settling: still frosted", glass.sourcesOn)
+        assertTrue("settling: still frosted", glass.held)
         frames(60)
-        assertFalse("dropped and settled: no Haze work", glass.sourcesOn)
+        assertFalse("dropped and settled: no Haze work", glass.held)
     }
 
     @Test fun aQueueNobodyHoldsStaysWithoutHazeWork() {
         val glass = QueueGlass(HazeState())
         show(glass)
         // Five seconds of an idle queue (the player plays on): the sources never switch on.
-        repeat(300) { frames(1); assertFalse("frame $it: no Haze work while nobody holds a row", glass.sourcesOn) }
+        repeat(300) { frames(1); assertFalse("frame $it: no Haze work while nobody holds a row", glass.held) }
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onRoot() = onNodeWithTag("box")
