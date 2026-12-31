@@ -56,7 +56,8 @@ class V180PagesTest : V180App(V180Server(V180Server.big(1_500))) {
         val back = { seesIcon("Back") }
 
         fun rows(songs: List<Song>) = listOf(1, 3, 4).map { last -> { sees(songs[last].title) } }
-        firstFrame("an album", back, { tap(album.name, now = true) }, { sees("${album.songCount} songs") && seesIcon("Shuffle") }, rows(songsOf(album.id)))
+        // (Its cover first; the rest of the header is a step of its own.)
+        firstFrame("an album", back, { tap(album.name, now = true) }, back, listOf({ sees("${album.songCount} songs") && seesIcon("Shuffle") }) + rows(songsOf(album.id)))
         tapIcon("Back")
         libraryTab("Artists")
         val own = nd.songs.count { s -> s.albumArtists.any { it.id == artist.id } }

@@ -128,7 +128,8 @@ fun DetailHeader(
     onSubtitle: (() -> Unit)? = null,
     albumId: String? = null,
     live: com.tonihk00.clearplay.live.LiveCoverRules.Query? = null,
-) = DetailHeader(label, title, coverArt, chips, androidx.compose.runtime.remember(songs) { PageSongs(songs) }, subtitle, onSubtitle, albumId = albumId, live = live)
+    whole: Boolean = true,
+) = DetailHeader(label, title, coverArt, chips, androidx.compose.runtime.remember(songs) { PageSongs(songs) }, subtitle, onSubtitle, albumId = albumId, live = live, whole = whole)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -149,6 +150,8 @@ fun DetailHeader(
     live: com.tonihk00.clearplay.live.LiveCoverRules.Query? = null,
     /** Instead of the buttons that play it: what a playlist offers while it is being edited, as high as those. */
     instead: (@Composable () -> Unit)? = null,
+    /** False: only the cover yet, in its place. */
+    whole: Boolean = true,
 ) {
     val actions = LocalActions.current
     Column(
@@ -178,6 +181,7 @@ fun DetailHeader(
                 )
             },
         )
+        if (!whole) return@Column
         Spacer(Modifier.height(22.dp))
         SectionLabel(label)
         Spacer(Modifier.height(6.dp))
@@ -297,11 +301,13 @@ private fun AlbumPlay(albumId: String, plays: Boolean, play: () -> Unit, pill: @
  *
  * [atTop] is asked once, as the page opens, and not observed: the page would be composed again with every row that
  * passes, and at its top with every pixel.
+ *
+ * [first]: what the first frame has; less than 0: not even all of the header.
  */
 @Composable
-internal fun belowHeader(steps: IntArray, atTop: () -> Boolean): androidx.compose.runtime.IntState {
+internal fun belowHeader(steps: IntArray, first: Int = 0, atTop: () -> Boolean): androidx.compose.runtime.IntState {
     val shown = androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableIntStateOf(if (androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation(atTop)) 0 else Int.MAX_VALUE)
+        androidx.compose.runtime.mutableIntStateOf(if (androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation(atTop)) first else Int.MAX_VALUE)
     }
     androidx.compose.runtime.LaunchedEffect(shown) {
         if (shown.intValue == Int.MAX_VALUE) return@LaunchedEffect
@@ -313,6 +319,13 @@ internal fun belowHeader(steps: IntArray, atTop: () -> Boolean): androidx.compos
 
 /** Rows of songs, two in a frame, as many as a phone shows below a header; one row of albums, then the others. */
 internal val ROWS = intArrayOf(2, 4, 6, 8)
+/**
+ * An album's page opens with its cover, which may travel; the header's text and buttons come in the next frame, before
+ * anything of the page shows (it fades in, or slides in from the right), and the rows after them. All of the header was
+ * one frame of 14 to 20 ms.
+ */
+private const val COVER_ONLY = -1
+private val ALBUM_ROWS = intArrayOf(0) + ROWS
 private val TILES = intArrayOf(2)
 
 internal val androidx.compose.foundation.lazy.LazyListState.atTop get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
@@ -418,7 +431,7 @@ fun AlbumScreen(id: String, bottomPadding: Dp, playingId: String?, onBack: () ->
 fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
     val actions = LocalActions.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val shown = belowHeader(ROWS) { list.atTop }
+    val shown = belowHeader(ALBUM_ROWS, COVER_ONLY) { list.atTop }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
         item {
             DetailHeader(
@@ -427,9 +440,10 @@ fun AlbumContent(a: Album, bottomPadding: Dp, playingId: String?) {
                 a.song, a.artist, a.artistId?.let { { actions.openArtist(it) } },
                 albumId = a.id,
                 live = androidx.compose.runtime.remember(a) { com.tonihk00.clearplay.live.LiveCoverRules.forAlbum(a) },
+                whole = shown.intValue != COVER_ONLY,
             )
         }
-        songCard(a.song, shown.intValue, playingId, actions)
+        songCard(a.song, shown.intValue.coerceAtLeast(0), playingId, actions)
     }
 }
 
