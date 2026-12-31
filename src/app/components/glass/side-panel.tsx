@@ -259,17 +259,10 @@ export function SidePanel() {
           </div>
         )}
         {tabNow === 'queue' && (
-          <div
-            key="queue"
-            className={clsx(
-              'flex h-full flex-col',
-              // The field for a playlist's name needs the whole row.
-              '[&:has(>form)_.cp-follow]:hidden',
-              fadeIn,
-            )}
-          >
+          <div key="queue" className={clsx('flex h-full flex-col', fadeIn)}>
             <MemoQueueActions />
-            <div className="min-h-0 flex-1">
+            {/* The field for a playlist's name needs the whole row. */}
+            <div className="min-h-0 flex-1 [form+&_.cp-follow]:hidden">
               <MemoQueue compact />
             </div>
           </div>

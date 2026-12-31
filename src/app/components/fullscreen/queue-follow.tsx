@@ -100,12 +100,19 @@ export function useFollowPlaying({
   useEffect(() => {
     const el = scroller()
     if (!el) return
-    const taken = () => {
+    const arrived = () => {
       going.current = null
+    }
+    // Somebody takes the list on its way: it stops there. (Chromium would
+    // glide to the end and ignore the wheel until then.)
+    const taken = () => {
+      if (isGoing()) el.scrollTo({ top: el.scrollTop, behavior: 'instant' })
+      arrived()
     }
     const scrolled = () => {
       if (!isGoing()) lastLook.current = performance.now()
-      else if (Math.abs(scrolledTo(el) - (going.current?.to ?? 0)) < 1) taken()
+      else if (Math.abs(scrolledTo(el) - (going.current?.to ?? 0)) < 1)
+        arrived()
     }
     // Its scrollbar isn't in the element that scrolls.
     const area = el.parentElement ?? el
@@ -178,11 +185,18 @@ export function BackToPlaying({
 }) {
   const { t } = useTranslation()
   const [away, setAway] = useState(false)
+  /** The same, for the scroll: React is told when it changes, not at every
+   * step. */
+  const was = useRef(false)
+  const say = useCallback((now: boolean) => {
+    if (now !== was.current) setAway(now)
+    was.current = now
+  }, [])
   // At every new place of the song, and wherever the list goes.
   useEffect(() => {
     const el = scroller()
     if (!el) return
-    const look = () => setAway(!inSight(index))
+    const look = () => say(!inSight(index))
     look()
     el.addEventListener('scroll', look, { passive: true })
     const ro = new ResizeObserver(look)
@@ -191,7 +205,7 @@ export function BackToPlaying({
       el.removeEventListener('scroll', look)
       ro.disconnect()
     }
-  }, [index, inSight, scroller])
+  }, [index, inSight, scroller, say])
 
   if (!away || hidden) return null
   return (
@@ -199,7 +213,7 @@ export function BackToPlaying({
       type="button"
       data-testid="queue-back"
       onClick={(e: ReactMouseEvent) => {
-        setAway(false)
+        say(false)
         onClick(e.detail === 0)
       }}
       className={clsx(

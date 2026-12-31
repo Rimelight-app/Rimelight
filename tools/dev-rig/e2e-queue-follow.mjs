@@ -132,6 +132,20 @@ try {
     x = await look()
     check(n('and it follows again'), atTop(x), `${x.top} of ${x.at}`)
 
+    // Caught on the way back: the list stops there, the button is there again.
+    // (The mouse stays over the list.)
+    await wheel(2600)
+    await back.evaluate((b) => b.click())
+    await sleep(120)
+    await win.mouse.wheel(0, 100)
+    await sleep(120)
+    await win.mouse.wheel(0, 2500)
+    await sleep(600)
+    x = await look()
+    check(n('turned round on the way back: the button is there again'), x.back && x.top > x.at + 700, `${x.top}, song at ${x.at}`)
+    await back.click()
+    await sleep(900)
+
     // The keyboard, from above it.
     await wheel(-1500)
     x = await look()
