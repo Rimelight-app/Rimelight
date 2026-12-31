@@ -2,7 +2,7 @@
 
 All notable changes to Rimelight (called ClearPlay up to 0.6.1). Format loosely follows Keep a Changelog.
 
-## [0.8.3] - Unreleased
+## [0.8.3] - 2027-01-01
 
 ### Word-by-word lyrics are calmer
 
