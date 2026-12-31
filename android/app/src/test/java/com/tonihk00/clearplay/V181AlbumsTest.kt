@@ -132,8 +132,9 @@ class V181AlbumsTest : V180App(V180Server(List(60) { i ->
         assertFalse(seesIcon("Sort albums"))
         gate.complete(Unit)
         await("stored", 30_000) { app.appLibrary!!.isStored }
+        await("the page follows") { seesIcon("Sort albums") }
         settle()
-        assertTrue(seesIcon("Sort albums"))
+        await("the order, too") { tiles().take(4) == stored(AlbumSort.Year).take(4) }
         assertEquals("then in the order that was chosen", stored(AlbumSort.Year).take(4), tiles().take(4))
     }
 
