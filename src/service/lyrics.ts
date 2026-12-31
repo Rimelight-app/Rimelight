@@ -13,6 +13,7 @@ import {
 } from '@/types/responses/song'
 import { lrclibClient } from '@/utils/appName'
 import { getServerExtensions } from '@/utils/servers'
+import { getLyricsCacheKey, type LyricsSong } from './lyrics-saved'
 import { stamp, wordsToLrc } from './lyrics-words'
 
 // normalizes the ISO 639 code returned by the server to the BCP 47 language tag recognized by the html lang selector
@@ -31,12 +32,8 @@ function normalizeLangCode(lang: string | undefined): string | undefined {
   return lang
 }
 
-interface GetLyricsData {
-  id: string
-  artist: string
-  title: string
+interface GetLyricsData extends LyricsSong {
   album?: string
-  duration?: number
 }
 
 interface LRCLibResponse {
@@ -54,16 +51,31 @@ interface LRCLibResponse {
 type LyricsSource =
   'server-synced' | 'lrclib' | 'server-plain' | 'server-legacy'
 
-type CachedLyric = ILyric & { source?: LyricsSource }
+type CachedLyric = ILyric & {
+  source?: LyricsSource
+  /** LRCLIB, which comes first, didn't answer: it is asked again (0.8.3). */
+  askLrclib?: true
+}
 
 /**
  * The order getLyrics tries the sources in (first = preferred). Revalidation
- * only replaces a cached copy with a server answer from the same or an
- * earlier step, so a server answer never pushes out better lyrics.
+ * only replaces a cached copy with an answer from the same or an earlier
+ * step, so a server answer never pushes out better lyrics.
+ *
+ * A server that knows lyrics by the song's ID (every Navidrome) is asked only
+ * that way (0.8.3). By artist and title ("legacy") it answers with any
+ * recording of that name: the studio version's lyrics for the live one.
  */
-function sourceOrder(preferSyncedLyrics: boolean): LyricsSource[] {
+function sourceOrder(
+  preferSyncedLyrics: boolean,
+  byId: boolean,
+): LyricsSource[] {
+  if (byId)
+    return preferSyncedLyrics
+      ? ['server-synced', 'lrclib', 'server-plain']
+      : ['server-plain', 'lrclib']
   return preferSyncedLyrics
-    ? ['server-synced', 'lrclib', 'server-plain', 'server-legacy']
+    ? ['lrclib', 'server-legacy']
     : ['server-legacy', 'lrclib']
 }
 
@@ -80,10 +92,6 @@ function answered<T extends { status?: string }>(
   return response !== undefined && response.data?.status !== 'failed'
 }
 
-function withSource(lyrics: ILyric, source: LyricsSource): CachedLyric {
-  return { ...lyrics, source }
-}
-
 function sameLyrics(a: ILyric, b: ILyric) {
   return (
     (a.value ?? '') === (b.value ?? '') && (a.lang ?? '') === (b.lang ?? '')
@@ -97,6 +105,8 @@ interface GetLyricsOptions {
    * cache already holds them by then.
    */
   onUpdate?: (lyrics: CachedLyric) => void
+  /** Ask everybody, although there is a cached copy (after a rescan). */
+  anew?: boolean
 }
 
 /** With the words' times, where the server has them (0.8.2). */
@@ -116,213 +126,144 @@ function ownLyrics(response: { data: StructuredLyricsResponse } | undefined) {
   return all.filter((l) => !l.kind || l.kind === 'main')
 }
 
+/** What the sources say about a song, each asked once and only if needed. */
+function askingFor(data: GetLyricsData, preferSyncedLyrics: boolean) {
+  let structured: Promise<IStructuredLyric[] | null> | undefined
+  /** The server's own, by the song's ID; null: no answer. */
+  const own = () => {
+    structured ??= askStructured(data.id).then((response) =>
+      answered(response) ? ownLyrics(response) : null,
+    )
+    return structured
+  }
+  /** Lyrics, maybe without text ("there are none"); null: no answer. */
+  return async (source: LyricsSource): Promise<ILyric | null> => {
+    if (source === 'lrclib') return getLyricsFromLRCLib(data)
+    if (source === 'server-legacy') {
+      const response = await httpClient<LyricsResponse>('/getLyrics', {
+        method: 'GET',
+        query: { artist: data.artist, title: data.title },
+      })
+      return answered(response) ? (response.data.lyrics ?? {}) : null
+    }
+    const all = await own()
+    if (!all) return null
+    const pick =
+      source === 'server-synced'
+        ? all.find((l) => l.synced && l.line?.length)
+        : all.find((l) => l.line?.length)
+    if (!pick) return {}
+    // Asked for plain lyrics: without the times.
+    return osStructuredLyricsToILyric(pick, preferSyncedLyrics)
+  }
+}
+
 async function getLyrics(
   getLyricsData: GetLyricsData,
   options: GetLyricsOptions = {},
 ): Promise<CachedLyric | undefined> {
   const { preferSyncedLyrics } = usePlayerStore.getState().settings.lyrics
-  const { songLyricsEnabled } = getServerExtensions()
+  const byId = Boolean(getServerExtensions().songLyricsEnabled)
   const cacheEnabled = useAppStore.getState().pages.lyricsCacheEnabled
+  const cacheKey = getLyricsCacheKey(getLyricsData, preferSyncedLyrics, byId)
+  const order = sourceOrder(preferSyncedLyrics, byId)
+  const ask = askingFor(getLyricsData, preferSyncedLyrics)
 
-  const cacheKey = getLyricsCacheKey(
-    getLyricsData,
-    preferSyncedLyrics,
-    songLyricsEnabled,
-  )
-
-  const readCache = cacheEnabled
-    ? (key: string) => get(key)
-    : async () => undefined
-  // Only lyrics with text are ever written (0.6.8): a cached "no lyrics"
-  // used to hide lyrics the server got later until Clear Caches.
-  const writeCache = cacheEnabled
-    ? (key: string, value: unknown) =>
-        hasLyricsText(value) ? set(key, value) : undefined
-    : () => undefined
-
-  const cachedLyrics: CachedLyric | undefined = await readCache(cacheKey)
+  const cached: CachedLyric | undefined = cacheEnabled
+    ? await get(cacheKey)
+    : undefined
 
   // An empty cached entry (written by 0.6.7 and older) counts as not cached.
-  if (hasLyricsText(cachedLyrics)) {
+  if (hasLyricsText(cached) && !options.anew) {
     // Show the cached copy now, then ask the server in the background.
-    revalidations.last = revalidate(
-      getLyricsData,
-      cachedLyrics,
-      preferSyncedLyrics,
-      Boolean(songLyricsEnabled),
-    )
+    revalidations.last = revalidate(order, ask, cached)
       .then(async (fresh) => {
         if (!fresh) return
-        await writeCache(cacheKey, fresh)
+        if (cacheEnabled) await set(cacheKey, fresh)
         options.onUpdate?.(fresh)
       })
       .catch(() => undefined)
-    return cachedLyrics
+    return cached
   }
 
-  // First attempt to retrieve lyrics from the server.
-  // If we know it supports the OpenSubsonic songLyrics extension with timing info, use that.
-  // If the server does not support the extension or the lyrics returned from the server did
-  // not include timing information, fetch them from the LrcLib
-
-  let osUnsyncedLyricsFound: ILyric | undefined
   // No answer isn't "no lyrics" (0.8.0): then the end is an error.
   let serverAnswered = true
-
-  if (songLyricsEnabled) {
-    const response = await askStructured(getLyricsData.id)
-
-    if (!response) serverAnswered = false
-    if (response && preferSyncedLyrics) {
-      const structuredLyrics = ownLyrics(response)
-
-      if (structuredLyrics.length > 0) {
-        const syncedLyrics = structuredLyrics.find((lyrics) => lyrics.synced)
-
-        if (syncedLyrics) {
-          const serverSyncedLyrics = withSource(
-            osStructuredLyricsToILyric(syncedLyrics),
-            'server-synced',
-          )
-
-          if (hasLyricsText(serverSyncedLyrics)) {
-            writeCache(cacheKey, serverSyncedLyrics)
-
-            return serverSyncedLyrics
-          }
-        }
-      }
-
-      // save the plain lyrics retrieved from the server (if there are any)
-      if (structuredLyrics[0]?.line?.length) {
-        osUnsyncedLyricsFound = osStructuredLyricsToILyric(structuredLyrics[0])
-      }
+  let lrclibAnswered = true
+  for (const source of order) {
+    const found = await ask(source)
+    if (!found) {
+      if (source === 'lrclib') lrclibAnswered = false
+      else serverAnswered = false
+      continue
     }
-  }
-
-  if (preferSyncedLyrics) {
-    const lyrics = await getLyricsFromLRCLib(getLyricsData)
-
-    if (hasLyricsText(lyrics)) {
-      const found = withSource(lyrics, 'lrclib')
-      writeCache(cacheKey, found)
-
-      return found
+    if (!hasLyricsText(found)) continue
+    const lyrics: CachedLyric = {
+      ...found,
+      source,
+      ...(!lrclibAnswered && { askLrclib: true }),
     }
-  }
-
-  // if the server supported the songLyrics extension and lrc did not have lyrics, we don't need to query the server and lrc again.
-  // so return the plain lyrics if we found them
-  if (hasLyricsText(osUnsyncedLyricsFound)) {
-    const found = withSource(osUnsyncedLyricsFound, 'server-plain')
-    writeCache(cacheKey, found)
-
-    return found
-  }
-
-  const response = await httpClient<LyricsResponse>('/getLyrics', {
-    method: 'GET',
-    query: {
-      artist: getLyricsData.artist,
-      title: getLyricsData.title,
-    },
-  })
-
-  if (!response) serverAnswered = false
-
-  // Navidrome answers "no match" with { value: "" }: an object, so truthy.
-  const lyricNotFound = !hasLyricsText(response?.data.lyrics)
-
-  // If the Subsonic API did not return lyrics and the user does not prefer synced lyrics,
-  // fallback to fetching lyrics from the LrcLib.
-  // Note: If `preferSyncedLyrics` is true and we reached this point, it means the LrcLib
-  // does not contains lyrics for the track, so the fallback is unnecessary in that case.
-  if (lyricNotFound && !preferSyncedLyrics) {
-    const lyrics = await getLyricsFromLRCLib(getLyricsData)
-
-    if (hasLyricsText(lyrics)) {
-      const found = withSource(lyrics, 'lrclib')
-      writeCache(cacheKey, found)
-      return found
-    }
-
-    if (!serverAnswered) throw new ServerError('noAnswer', 'lyrics')
+    // Only lyrics with text are ever written (0.6.8): a cached "no lyrics"
+    // used to hide lyrics the server got later until Clear Caches. And what
+    // is only second best, because the best didn't answer, doesn't take the
+    // place of a copy (0.8.3).
+    const secondBest = !lrclibAnswered || !serverAnswered
+    if (cacheEnabled && !(secondBest && hasLyricsText(cached)))
+      await set(cacheKey, lyrics)
     return lyrics
   }
-
-  if (!lyricNotFound && response) {
-    const found = withSource(response.data.lyrics, 'server-legacy')
-    writeCache(cacheKey, found)
-    return found
-  }
-
   if (!serverAnswered) throw new ServerError('noAnswer', 'lyrics')
-  return response?.data.lyrics
+  return { value: '' }
 }
 
 /** The last background check (for the tests). */
 const revalidations: { last: Promise<void> } = { last: Promise.resolve() }
 
 /**
- * The background check behind a cached copy: asks the server again (never
- * LRCLIB) and returns lyrics to replace the cached copy with, or null to keep
- * it. Null whenever a request fails, the server has nothing, or what it has
- * comes later in sourceOrder than the cached copy: a failed or empty answer
- * never clears or replaces cached lyrics.
+ * The background check behind a cached copy: asks the server again (LRCLIB
+ * only if it owes an answer) and returns lyrics to replace the cached copy
+ * with, or null to keep it. Null whenever a request fails, nothing is found,
+ * or what is found comes later in the order than the cached copy: a failed or
+ * empty answer never clears or replaces cached lyrics.
  */
 async function revalidate(
-  data: GetLyricsData,
+  order: LyricsSource[],
+  ask: ReturnType<typeof askingFor>,
   cached: CachedLyric,
-  preferSyncedLyrics: boolean,
-  songLyricsEnabled: boolean,
 ): Promise<CachedLyric | null> {
-  const order = sourceOrder(preferSyncedLyrics)
-  // A copy without a source (none in v3, but be safe) can be replaced by any
-  // server answer.
-  const cachedRank = cached.source ? order.indexOf(cached.source) : order.length
-  let structured: IStructuredLyric[] | undefined
-  let structuredFetched = false
+  // A copy from a source that is no longer asked, or without one, can be
+  // replaced by any server answer.
+  const at = cached.source ? order.indexOf(cached.source) : -1
+  const cachedRank = at < 0 ? order.length : at
+  let owed = cached.askLrclib
 
   for (const [rank, source] of order.entries()) {
     // Steps after the cached copy's can only give lyrics it outranks.
-    if (rank > cachedRank) return null
-    if (source === 'lrclib') continue
-
-    let found: ILyric | undefined
-    if (source === 'server-synced' || source === 'server-plain') {
-      if (!songLyricsEnabled) continue
-      if (!structuredFetched) {
-        const response = await askStructured(data.id)
-        if (!answered(response)) return null
-        structured = ownLyrics(response)
-        structuredFetched = true
-      }
-      const pick =
-        source === 'server-synced'
-          ? structured?.find((l) => l.synced && l.line?.length)
-          : structured?.[0]?.line?.length
-            ? structured[0]
-            : undefined
-      if (pick) found = osStructuredLyricsToILyric(pick)
-    } else {
-      const response = await httpClient<LyricsResponse>('/getLyrics', {
-        method: 'GET',
-        query: { artist: data.artist, title: data.title },
-      })
-      if (!answered(response)) return null
-      found = response.data.lyrics
+    if (rank > cachedRank) break
+    if (source === 'lrclib' && !owed) continue
+    const found = await ask(source)
+    if (!found) {
+      if (source === 'lrclib') continue
+      return null
     }
-
+    if (source === 'lrclib') owed = undefined
     if (hasLyricsText(found)) {
-      const fresh = withSource(found, source)
-      if (rank === cachedRank && sameLyrics(fresh, cached)) return null
+      const fresh = { ...found, source, ...(owed && { askLrclib: owed }) }
+      if (
+        rank === cachedRank &&
+        sameLyrics(fresh, cached) &&
+        owed === cached.askLrclib
+      )
+        return null
       return fresh
     }
   }
   return null
 }
 
-async function getLyricsFromLRCLib(getLyricsData: GetLyricsData) {
+/** Null: no answer. Without text: it has none, or it is switched off. */
+async function getLyricsFromLRCLib(
+  getLyricsData: GetLyricsData,
+): Promise<ILyric | null> {
   const { lrclib } = usePlayerStore.getState().settings.privacy
 
   const { title, album, duration, artist } = getLyricsData
@@ -360,6 +301,8 @@ async function getLyricsFromLRCLib(getLyricsData: GetLyricsData) {
       },
       signal: AbortSignal.timeout(TIME_LIMIT_MS.normal),
     })
+    // 404: it knows no such recording. Any other error says nothing.
+    if (!request.ok && request.status !== 404) return null
     const response: LRCLibResponse = await request.json()
 
     if (response) {
@@ -382,48 +325,17 @@ async function getLyricsFromLRCLib(getLyricsData: GetLyricsData) {
     }
   } catch {}
 
-  return {
-    artist,
-    title,
-    value: '',
-    lang: 'xxx',
-  }
+  return null
 }
 
 function formatLyrics(lyrics: string) {
   return lyrics.trim().replaceAll('\r\n', '\n')
 }
 
-/**
- * Bump to read every song's lyrics again once (cached copies become
- * unreachable). v2: 0.6.0 fixed embedded lyrics of local songs.
- * v3: 0.6.8 stopped caching empty results
- */
-const LYRICS_CACHE_VERSION = 'v3'
-
-function getLyricsCacheKey(
-  getLyricsData: GetLyricsData,
-  preferSyncedLyrics: boolean,
-  songLyricsEnabled?: boolean,
-) {
-  const { artist, title } = getLyricsData
-
-  const type = preferSyncedLyrics ? 'synced' : 'plain'
-  const serverExtension = songLyricsEnabled ? 'internal' : 'external'
-
-  const keys = [
-    'lyrics',
-    LYRICS_CACHE_VERSION,
-    artist,
-    title,
-    type,
-    serverExtension,
-  ]
-
-  return keys.join(':')
-}
-
-function osStructuredLyricsToILyric(lyrics: IStructuredLyric): ILyric {
+function osStructuredLyricsToILyric(
+  lyrics: IStructuredLyric,
+  withTimes: boolean,
+): ILyric {
   const cues = lyrics.cueLine ?? []
   return {
     artist: lyrics.displayArtist,
@@ -432,10 +344,12 @@ function osStructuredLyricsToILyric(lyrics: IStructuredLyric): ILyric {
     value: formatLyrics(
       lyrics.line
         .map((line, i) =>
-          osLineToILyricLine(
-            line,
-            cues.filter((c) => c.index === i),
-          ),
+          withTimes
+            ? osLineToILyricLine(
+                line,
+                cues.filter((c) => c.index === i),
+              )
+            : line.value,
         )
         .join('\n'),
     ),

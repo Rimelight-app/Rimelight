@@ -13,7 +13,8 @@ interface LyricsOf {
 /** A song's lyrics, asked for in one way by the panel, fullscreen and the
  * mini player, so that they always show the same. */
 export function lyricsQuery({ id, artist, title, duration }: LyricsOf) {
-  const queryKey = [queryKeys.song.lyrics, artist, title, duration]
+  // The ID, too (0.8.3): a studio and a live version have the same name.
+  const queryKey = [queryKeys.song.lyrics, id, artist, title, duration]
   return {
     queryKey,
     queryFn: () =>

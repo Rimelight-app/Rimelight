@@ -62,9 +62,11 @@ await win.evaluate(async (url) => {
     .getState()
     .actions.saveConfig({ url, username: 'admin', password: 'test1234' })
 }, nd.url)
-// What 0.8.1 kept of the first song: its lines without words.
+// What 0.8.1 kept of the first song: its lines without words (in the place it
+// has since 0.8.3, lyrics-move.ts).
+const first = songs.find((x) => x.title === 'Words')
 await win.evaluate(
-  ([text]) =>
+  ([text, key]) =>
     new Promise((res, rej) => {
       const open = indexedDB.open('keyval-store')
       open.onupgradeneeded = () => open.result.createObjectStore('keyval')
@@ -79,12 +81,15 @@ await win.evaluate(
             value: text,
             source: 'server-synced',
           },
-          'lyrics:v3:Rig Words:Words:synced:internal',
+          key,
         )
         tx.oncomplete = () => res(open.result.close())
       }
     }),
-  [TEXT.map((l, i) => `[${stamp(LINE(i))}] ${plain(l)}`).join('\n')],
+  [
+    TEXT.map((l, i) => `[${stamp(LINE(i))}] ${plain(l)}`).join('\n'),
+    `lyrics:v4:${first.id}:${first.duration}:Rig Words:Words:synced:internal`,
+  ],
 )
 await win.reload()
 await win.waitForFunction(() => window.__cp?.library)

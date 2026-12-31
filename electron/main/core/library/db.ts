@@ -375,6 +375,22 @@ export class LibraryDb {
     }
   }
 
+  /**
+   * The one song with this artist and title ("artist:title"), for each of
+   * `names`. None or several (a studio and a live version): not in the answer.
+   */
+  onlySongsCalled(names: string[]) {
+    return this.all<{ name: string; id: string; duration: number | null }>(
+      `SELECT name, id, duration FROM (
+         SELECT id, json_extract(data, '$.duration') AS duration,
+           coalesce(json_extract(data, '$.artist'), '') || ':' ||
+           coalesce(json_extract(data, '$.title'), '') AS name FROM song)
+       WHERE name IN (SELECT value FROM json_each(?))
+       GROUP BY name HAVING count(*) = 1`,
+      JSON.stringify(names),
+    )
+  }
+
   songCount() {
     return this.count('SELECT count(*) FROM song')
   }

@@ -24,6 +24,7 @@ const ALLOWED = {
     'artist',
     'songs',
     'song',
+    'onlySongsCalled',
     'songsByGenre',
     'randomSongs',
     'genres',

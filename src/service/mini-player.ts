@@ -75,7 +75,7 @@ function sharedClock(): MiniClock {
 /** Synced lines of the playing song, once they are known. */
 let lyrics: { of: string; lines: MiniState['lyrics'] } | null = null
 
-const nameOf = (s: ISong) => `${s.artist}\n${s.title}\n${s.duration}`
+const nameOf = (s: ISong) => `${s.id}\n${s.artist}\n${s.title}\n${s.duration}`
 
 function readLyrics(song: ISong) {
   const query = lyricsQuery(song)

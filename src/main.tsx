@@ -19,6 +19,7 @@ import { startLibrary, watchSongChanges } from '@/library'
 import { songsChangedElsewhere } from '@/playback/commands'
 import { initMpvEngine } from '@/playback/mpv-player'
 import { startPlayer, startSound } from '@/playback/start'
+import { startMovingLyrics } from '@/service/lyrics-move'
 import { startMiniPlayer } from '@/service/mini-player'
 import { forgetLikes } from '@/store/likes.store'
 import { forgetRatings } from '@/store/ratings.store'
@@ -39,6 +40,7 @@ watchSongChanges((songs) => {
   forgetLikes(songs.map((s) => s.id))
 })
 startLibrary()
+startMovingLyrics()
 
 // The audio engine (built-in or mpv) must be known before the player renders.
 const engineReady = Promise.race([

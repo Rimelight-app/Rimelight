@@ -1,4 +1,3 @@
-import { del } from 'idb-keyval'
 import { queryClient } from '@/lib/queryClient'
 import { scanned } from '@/library'
 import { lyrics } from '@/service/lyrics'
@@ -20,9 +19,9 @@ type RescanResult =
 /**
  * Asks the server (Navidrome, or "This computer") to scan for new and changed
  * files, waits until the scan ends, then refreshes every list in the app and
- * the lyrics: the current song's saved lyrics are dropped and fetched again,
- * and lyrics looked up earlier (e.g. "no lyrics" for a song that now has an
- * .lrc file) are fetched again the next time they are shown.
+ * the lyrics: the current song's are asked for anew, and lyrics looked up
+ * earlier (e.g. "no lyrics" for a song that now has an .lrc file) are fetched
+ * again the next time they are shown.
  */
 export async function rescanLibrary(): Promise<RescanResult> {
   const before = await subsonic.library.getScanStatus().catch(() => undefined)
@@ -52,15 +51,14 @@ export async function rescanLibrary(): Promise<RescanResult> {
 }
 
 async function refreshAfterScan() {
-  const { currentSong } = usePlayerStore.getState().songlist
-  if (currentSong?.title) {
-    const keys = [true, false].flatMap((synced) =>
-      [true, false].map((fromServer) =>
-        lyrics.getLyricsCacheKey(currentSong, synced, fromServer),
-      ),
-    )
-    await Promise.all(keys.map((k) => del(k).catch(() => undefined)))
-  }
+  // First, so that the page shows it right away. No answer or an empty one
+  // leaves the saved lyrics as they are (0.8.3).
+  const { id, artist, title, duration } =
+    usePlayerStore.getState().songlist.currentSong ?? {}
+  if (title)
+    await lyrics
+      .getLyrics({ id, artist, title, duration }, { anew: true })
+      .catch(() => undefined)
 
   await queryClient.invalidateQueries()
 }

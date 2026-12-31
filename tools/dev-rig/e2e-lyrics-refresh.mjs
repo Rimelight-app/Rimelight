@@ -6,7 +6,9 @@
 //      the old one (cached copy first, then the server's);
 //   4. stop the server → reload the window → the cached lyrics are still
 //      shown, and the cache entry is unchanged;
-//   5. a cached empty entry like 0.6.7 wrote (v2 and v3 keys) is ignored.
+//   5. a cached empty entry like 0.6.7 wrote is ignored;
+//   6. a studio and a live version with one name each show their own lyrics,
+//      also right after the other, and the copies of 0.8.2 find their songs.
 // Usage (from tools/dev-rig): perf/xrun.sh node e2e-lyrics-refresh.mjs [shots dir]
 // Only touches its own folder in the rig's music folder (Rig Lyrics Later).
 import { execFileSync, execSync } from 'node:child_process'
@@ -38,7 +40,7 @@ const assert = (ok, msg) => {
 }
 
 // ---- the rig copy ----
-function tagLyrics(text) {
+function tagLyrics(text, to = file, title = 'Lyrics Arrive', track = 1) {
   // text null: no lyrics tag at all.
   execFileSync('python3', [
     '-c',
@@ -47,20 +49,22 @@ from mutagen.flac import FLAC
 f = FLAC(sys.argv[1])
 for k in ('lyrics', 'unsyncedlyrics'):
     if k in f: del f[k]
-f['title'] = 'Lyrics Arrive'
+f['title'] = sys.argv[3]
 f['artist'] = 'Rig Lyrics'
 f['albumartist'] = 'Rig Lyrics'
 f['album'] = 'Later Lyrics'
-f['tracknumber'] = '1'
+f['tracknumber'] = sys.argv[4]
 if sys.argv[2] != '-':
     f['lyrics'] = sys.argv[2]
 f.save()`,
-    file,
+    to,
     text ?? '-',
+    title,
+    String(track),
   ])
   // Navidrome's quick scan looks at folder times.
   const now = new Date()
-  fs.utimesSync(file, now, now)
+  fs.utimesSync(to, now, now)
   fs.utimesSync(dir, now, now)
 }
 async function rescan() {
@@ -78,6 +82,12 @@ const LRC2 = '[00:00.50]The words were fixed\n[00:03.00]Second line of the new t
 fs.mkdirSync(dir, { recursive: true })
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=30', '-ac', '2', '-ar', '44100', file])
 tagLyrics(null)
+// One name, two recordings.
+for (const [track, name, seconds] of [[2, 'Studio', 20], [3, 'Live', 26]]) {
+  const to = path.join(dir, `0${track} - ${name}.flac`)
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=${200 * track}:duration=${seconds}`, '-ac', '2', '-ar', '44100', to])
+  tagLyrics(`[00:00.50]${name} words\n[00:03.00]${name} second line`, to, 'Same Name', track)
+}
 await rescan()
 const findSong = async (title) => {
   const r = await api('search3', { query: title, songCount: 10, albumCount: 0, artistCount: 0 })
@@ -158,7 +168,7 @@ await t('2. synced lyrics added on the server → shown on the next play, no cac
   await waitText(/Lyrics arrived later/)
   await win.screenshot({ path: path.join(shots, '2-lyrics-added.png') })
   const k = (await lyricKeys()).filter((x) => x.includes('Lyrics Arrive'))
-  assert(k.length === 1 && k[0].startsWith('lyrics:v3:'), `keys ${k.join(', ')}`)
+  assert(k.length === 1 && k[0].startsWith(`lyrics:v4:${target.id}:`), `keys ${k.join(', ')}`)
 })
 
 await t('3. lyrics text changed on the server → the new text replaces the old', async () => {
@@ -198,11 +208,10 @@ await sleep(1000)
 const errorsWhileDown = [errorsBeforeDown, s.errors.length]
 
 await t('5. a cached empty entry like 0.6.7 wrote is ignored', async () => {
-  // Afterglow has lyrics (.lrc on the rig). Poison its v2 and v3 keys the way
-  // 0.6.7 did ({ value: "" }), then play it.
-  const v3 = `lyrics:v3:${other.artist}:${other.title}:synced:internal`
+  // Afterglow has lyrics (.lrc on the rig). Poison its key the way 0.6.7 did
+  // ({ value: "" }), then play it.
+  const v3 = `lyrics:v4:${other.id}:${other.duration}:${other.artist}:${other.title}:synced:internal`
   for (const k of await lyricKeys()) if (k.includes(':Afterglow:')) await idb('del', k)
-  await idb('put', v3.replace(':v3:', ':v2:'), { value: '' })
   await idb('put', v3, { value: '' })
   // A reload forgets what this run already showed (the in-memory queries).
   await win.reload()
@@ -216,10 +225,59 @@ await t('5. a cached empty entry like 0.6.7 wrote is ignored', async () => {
   assert(!/No lyrics found/.test(v), `panel: ${v.slice(0, 120)}`)
   await win.screenshot({ path: path.join(shots, '5-old-empty-entry.png') })
   const stored = await idb('get', v3)
-  assert(stored?.value?.trim(), `v3 entry still empty: ${JSON.stringify(stored)}`)
+  assert(stored?.value?.trim(), `the entry is still empty: ${JSON.stringify(stored)}`)
 })
 
-await t('6. Settings → Content → Clear All takes the caches and nothing else', async () => {
+await t('6. a studio and a live version with one name: each its own lyrics, never the other\'s first', async () => {
+  const both = (await api('search3', { query: 'Same Name', songCount: 10, albumCount: 0, artistCount: 0 })).searchResult3.song.filter((x) => x.title === 'Same Name')
+  const studio = both.find((x) => x.track === 2)
+  const live = both.find((x) => x.track === 3)
+  assert(both.length === 2 && studio && live, `${both.length} songs`)
+  // Every text the panel has while they change.
+  await win.evaluate(() => {
+    window.__seen = []
+    window.__watch = new MutationObserver(() => {
+      const t = [...document.querySelectorAll('aside p.origin-left')].map((p) => p.textContent).join(' ')
+      if (t && t !== window.__seen.at(-1)) window.__seen.push(t)
+    })
+    window.__watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  for (let round = 0; round < 2; round++)
+    for (const [song, name] of [[studio, 'Studio'], [live, 'Live']]) {
+      await win.evaluate(() => (window.__seen = []))
+      await playSong(song)
+      await waitText(new RegExp(`${name} words`))
+      await sleep(1200)
+      const wrong = await win.evaluate((n) => window.__seen.filter((t) => /words/.test(t) && !t.startsWith(n)), name)
+      // The one before may stay until the new one is there, never come after it.
+      const seen = await win.evaluate(() => window.__seen)
+      const from = seen.findIndex((t) => t.startsWith(name))
+      assert(from >= 0 && seen.slice(from).every((t) => t.startsWith(name)) && wrong.length <= 1, `${name}: ${JSON.stringify(seen)}`)
+    }
+  await win.evaluate(() => window.__watch.disconnect())
+  await win.screenshot({ path: path.join(shots, '6-live.png') })
+  const k = (await lyricKeys()).filter((x) => x.includes('Same Name'))
+  assert(k.length === 2, k.join(', '))
+})
+
+await t("7. the copies of 0.8.2: the one song's is kept, of two with one name none is", async () => {
+  for (const k of await lyricKeys()) await idb('del', k)
+  await idb('del', 'lyrics-moved')
+  const old = (name) => `lyrics:v3:${name}:synced:internal`
+  const from = (value) => ({ value, lang: 'xxx', source: 'lrclib' })
+  await idb('put', old('Rig Lyrics:Same Name'), from('[00:01.00] Whose are these?'))
+  await idb('put', old('Rig Lyrics:Lyrics Arrive'), from('[00:01.00] From LRCLIB, kept'))
+  await idb('put', old('Nobody:Not here'), from('[00:01.00] No song'))
+  await win.reload()
+  for (let i = 0; i < 40 && !(await idb('get', 'lyrics-moved')); i++) await sleep(500)
+  const k = (await lyricKeys()).filter((x) => /Same Name|Lyrics Arrive|Not here/.test(x))
+  assert(k.length === 1 && k[0] === `lyrics:v4:${target.id}:${target.duration}:Rig Lyrics:Lyrics Arrive:synced:internal`, k.join(', '))
+  assert(/From LRCLIB, kept/.test((await idb('get', k[0])).value), 'another text')
+  await playSong(other)
+  await openLyrics()
+})
+
+await t('8. Settings → Content → Clear All takes the caches and nothing else', async () => {
   await idb('put', 'animated-artwork:rig', { value: 'x' })
   await idb('put', 'rig-something-else', 'stays')
   const before = await win.evaluate(() => {
