@@ -447,7 +447,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ['0.8.1', '0.8.0', '0.7.5']
+        from: ['0.8.2', '0.8.1', '0.8.0', '0.7.5']
     name: windows (update from ${{ matrix.from }})
     runs-on: windows-2022
     timeout-minutes: 30
@@ -501,7 +501,11 @@ jobs:
   # and starts again (0.8.2; until then by hand). tools/dev-rig/linux-update.mjs
   linux-update:
     needs: build
-    name: linux update (from 0.8.1)
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.8.2', '0.8.1']
+    name: linux update (from ${{ matrix.from }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -522,7 +526,7 @@ jobs:
       - name: The released version before
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.8.1 --pattern '*.AppImage' --dir old
+        run: gh release download v${{ matrix.from }} --pattern '*.AppImage' --dir old
       - name: Test server
         run: |
           setsid nohup bash tools/dev-rig/setup.sh </dev/null >/tmp/setup.log 2>&1 &

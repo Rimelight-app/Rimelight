@@ -177,7 +177,7 @@ Run them all: `node tools/dev-rig/suite.mjs --rig small`, then `--rig big`.
 | Own title bar | pictures |
 | Updates | `e2e-frost` (the window); a real one, 0.7.5 → this version through the app's own window: `windows/check.mjs` on GitHub (Windows), by hand before a release (Linux, AppImage) |
 | The bar without a song and with one, cards of the pages: names, buttons, links | `e2e-bar-and-cards` |
-| The update from a released version: file, settings, queue, place, sign-in | Windows: `windows/check.mjs`; Linux: `linux-update`; both on GitHub, from 0.8.1, too (0.8.2) |
+| The update from a released version: file, settings, queue, place, sign-in | Windows: `windows/check.mjs`; Linux: `linux-update`; both on GitHub, from 0.8.1 and 0.8.2, too (0.8.3) |
 | The minimize button on Hyprland (0.8.1) | `hyprland-unit`; `hyprland/e2e-mini-hypr` |
 | Keyboard shortcuts | `e2e`, `e2e-features`, `e2e-mini` (Ctrl+M), `e2e-behind-fullscreen` (Ctrl+Enter); one list for the code and the window (0.8.2): `shortcuts-unit` |
 
